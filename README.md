@@ -2,6 +2,8 @@
 
 A personal viewing guide for the Republic of Ireland. Open the guide to see dated, attributable broadcasts, selected sport and editorial picks. Programme times use Europe/Dublin. Views include a chronological schedule, Now & Next, highlights, a watchlist and source health.
 
+[Open the latest private guide on GitHub](https://github.com/eobversion1/whats-on-today-ie/releases/tag/daily-guide). Sign in to read the dated schedule or download the self-contained HTML edition for the interactive views. Each successful GitHub refresh updates the same release. Previously downloaded files retain their original publication time. Individual browser settings can be carried between editions using Settings → Export and Import preferences.
+
 ## Run locally
 
 Requires Python 3.12 or later and a current browser. No API credentials, package installation or database are needed for default feeds.

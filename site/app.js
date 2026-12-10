@@ -46,6 +46,8 @@ const sourceNames = {"tvmaze-ie": "TVmaze Ireland", "tvmaze-gb": "TVmaze UK", "t
 const $ = selector => document.querySelector(selector);
 const body = $("#guide-body");
 const controls = $("#day-controls");
+const embeddedGuide = document.getElementById("embedded-guide");
+const portableData = embeddedGuide ? JSON.parse(embeddedGuide.textContent) : null;
 const storageKey = "wot-ie-preferences-v1";
 const weekday = new Intl.DateTimeFormat("en-IE", {weekday: "short", timeZone: zone});
 const shortDate = new Intl.DateTimeFormat("en-IE", {day: "numeric", month: "short", timeZone: zone});
@@ -118,7 +120,7 @@ function navigate(changes, push = true) {
   else url.searchParams.set("view", state.view.toLowerCase().replaceAll(" ", "-"));
   if (state.date) url.searchParams.set("date", state.date);
   else url.searchParams.delete("date");
-  if (push) history.pushState({}, "", url);
+  if (push && !portableData) history.pushState({}, "", url);
   render();
 }
 
@@ -661,6 +663,7 @@ document.addEventListener("keydown", event => {
 });
 
 async function fetchJSON(name) {
+  if (portableData) return portableData[name];
   const response = await fetch(`./data/${name}.json`, {cache: "no-cache"});
   if (!response.ok) throw new Error(`Could not load ${name}`);
   return response.json();
@@ -708,4 +711,4 @@ setInterval(() => refreshSchedule().then(render), 300000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
 window.addEventListener("online", () => refreshSchedule().then(render));
 window.addEventListener("offline", render);
-if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+if (!portableData && "serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});

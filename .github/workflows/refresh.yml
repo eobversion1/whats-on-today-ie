@@ -57,7 +57,7 @@ jobs:
           case "$HOST" in
             self-hosted) test -n "$GUIDE_DEPLOY_ROOT" && test -w "$GUIDE_DEPLOY_ROOT" ;;
             pages) gh api "repos/$GITHUB_REPOSITORY/pages" | jq -e '.public == false and .build_type == "workflow"' ;;
-            "") echo "Running ingestion checks until a private hosting target is configured." ;;
+            "") echo "Publishing the signed-in GitHub edition." ;;
             *) echo "Unknown GUIDE_HOST"; exit 1 ;;
           esac
       - uses: actions/cache@v4
@@ -82,6 +82,16 @@ jobs:
           python -m guide.refresh "${args[@]}"
           python scripts/check_publication.py site/data/schedule.json >> "$GITHUB_STEP_SUMMARY"
           python scripts/build.py
+      - name: Build private GitHub edition
+        if: vars.GUIDE_HOST != 'self-hosted'
+        run: node scripts/github_edition.mjs dist edition "ireland-guide-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.html" "$GITHUB_REPOSITORY"
+      - uses: actions/upload-artifact@v4
+        if: vars.GUIDE_HOST != 'self-hosted'
+        with:
+          name: github-edition
+          path: edition
+          if-no-files-found: error
+          retention-days: 1
       - name: Publish to the owner-authenticated web server
         if: vars.GUIDE_HOST == 'self-hosted'
         run: python scripts/publish_private.py dist "$GUIDE_DEPLOY_ROOT"
@@ -90,6 +100,25 @@ jobs:
         with:
           path: dist
           retention-days: 1
+
+  github-edition:
+    needs: refresh
+    if: github.event.repository.private && vars.GUIDE_HOST != 'self-hosted'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: github-edition
+          path: edition
+      - name: Publish guide and interactive download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python scripts/publish_release.py
 
   pages:
     needs: refresh
