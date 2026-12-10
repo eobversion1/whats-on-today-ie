@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-IE" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Your personal guide to television, films, sport and streaming in Ireland.">
+  <meta name="theme-color" content="#10141d">
+  <title>What's On Today Ireland</title>
+  <link rel="icon" href="./icon.svg" type="image/svg+xml">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">Skip to schedule</a>
+  <header class="masthead">
+    <div class="topbar wrap">
+      <a class="brand" href="./" aria-label="What's On Today Ireland, home">
+        <span class="brand-mark" aria-hidden="true"><svg width="26" height="26" viewBox="0 0 32 32" fill="none"><path d="m11 5 5 5 5-5M9 29l2-4m12 4-2-4M7 10h18a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3v-9a3 3 0 0 1 3-3Z" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="m14 14 6 3.5-6 3.5v-7Z" fill="currentColor"/></svg></span>
+        <span><strong>What's On Today</strong><small>Ireland</small></span>
+      </a>
+      <div class="top-actions">
+        <button type="button" class="icon-button" id="search-shortcut" aria-label="Search listings" title="Search listings"></button>
+        <button type="button" class="icon-button" data-view="Watchlist" id="watchlist-shortcut" aria-label="Watchlist" title="Watchlist"></button>
+        <button type="button" class="icon-button" data-view="Settings" id="settings-shortcut" aria-label="Settings" title="Settings"></button>
+      </div>
+    </div>
+    <div class="nav-outer">
+      <nav class="tabs wrap" aria-label="Viewing guide" id="primary"></nav>
+    </div>
+  </header>
+  <main class="wrap" id="main">
+    <section class="page-heading" aria-labelledby="page-title">
+      <div>
+        <div class="eyebrow" id="date-label"></div>
+        <h1 id="page-title">Today’s Personal Viewing Guide</h1>
+      </div>
+      <div class="clock" id="clock"></div>
+    </section>
+    <div id="day-controls" class="day-controls"></div>
+    <div id="guide-body" aria-busy="true">
+      <div class="empty-state"><p>Loading the viewing guide…</p></div>
+    </div>
+    <div class="visually-hidden" id="announcement" role="status" aria-live="polite"></div>
+  </main>
+  <footer class="footer wrap">
+    <div class="footer-brand"><strong>What's On Today Ireland</strong><span>Times in Europe/Dublin</span></div>
+    <div class="footer-links">
+      <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze data</a>
+      <button type="button" data-view="Source health" class="text-button">Source health</button>
+    </div>
+  </footer>
+  <noscript><p class="wrap">Enable JavaScript to view the schedule and change your preferences.</p></noscript>
+</body>
+</html>

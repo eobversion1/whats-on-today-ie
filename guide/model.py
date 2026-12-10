@@ -1,0 +1,118 @@
+from datetime import UTC, date, datetime
+from hashlib import sha256
+from urllib.parse import urlsplit
+
+from .config import CHANNELS, DUBLIN, key
+
+CATEGORIES = {"Sport", "Films", "Soaps", "News", "TV", "Streaming", "Radio"}
+STATES = {"confirmed", "announced", "unverified", "rescheduled", "cancelled"}
+
+
+def iso(value):
+    if value.tzinfo is None:
+        raise ValueError("A timestamp must include its source timezone")
+    return value.astimezone(UTC).isoformat(timespec="seconds").replace("+00:00", "Z")
+
+
+def utc(value):
+    parsed = datetime.fromisoformat(value)
+    if parsed.tzinfo is None:
+        raise ValueError("Missing timezone")
+    return parsed.astimezone(UTC)
+
+
+def local_date(value):
+    return utc(value).astimezone(DUBLIN).date().isoformat()
+
+
+def source_url(value):
+    try:
+        parts = urlsplit(value)
+        return bool(parts.scheme == "https" and parts.hostname and not parts.username and not parts.password)
+    except (TypeError, ValueError):
+        return False
+
+
+def listing(title, category, source, url, *, start=None, end=None, day=None, channel=None,
+            platform=None, status="confirmed", identity=None, **details):
+    if not isinstance(title, str) or not title.strip() or category not in CATEGORIES or not source_url(url):
+        raise ValueError("Missing programme title, category or HTTPS source")
+    if status not in STATES:
+        raise ValueError("Unknown verification status")
+    if channel is not None and channel not in CHANNELS:
+        raise ValueError(f"Unknown channel: {channel}")
+    title = " ".join(title.split())
+    if category == "Streaming":
+        if start or end or details.get("market") != "IE" or not platform or not day:
+            raise ValueError("Streaming requires an Irish release date without a broadcast time")
+    elif not start and status == "confirmed":
+        raise ValueError("Confirmed broadcasts require start timestamps")
+    if end and (not start or utc(end) <= utc(start)):
+        raise ValueError("Programme end must follow the start")
+    if start:
+        start = iso(utc(start))
+        day = local_date(start)
+    if not day:
+        raise ValueError("Missing programme date")
+    day = date.fromisoformat(day).isoformat()
+    outlet = CHANNELS.get(channel)
+    return {
+        "id": sha256(f"{source}|{identity or key(title)}|{channel or platform}|{start or day}".encode()).hexdigest()[:20],
+        "title": title, "category": category, "source": source, "url": url,
+        "start": start, "end": iso(utc(end)) if end else None, "date": day, "channel": channel,
+        "platform": platform, "outlet": outlet[0] if outlet else platform, "status": status,
+        "market": outlet[2] if outlet else "unverified",
+        "access": outlet[1] if outlet else "unverified",
+        **details,
+    }
+
+
+def reconciled(entries):
+    """Ensure official schedules win over supplemental listings on the same outlet."""
+    selected = {}
+    alternatives = {}
+    priority = {"xmltv": 0, "virgin": 1, "verified": 1, "tvmaze-ie": 2, "tvmaze-gb": 3}
+    for item in sorted(entries, key=lambda value: priority.get(value["source"], 4)):
+        outlet = item["channel"] or item["platform"] or item.get("competition") or item["source"]
+        slot = (outlet, item["start"] or item["date"], key(item["title"]))
+        if slot in selected:
+            previous = selected[slot]
+            previous.setdefault("corroboration", [])
+            if item["url"] != previous["url"] and item["status"] == previous["status"]:
+                previous["corroboration"].append({"source": item["source"], "url": item["url"]})
+            for field in ("episodeId", "genres", "externalRating", "eventId"):
+                if not previous.get(field) and item.get(field):
+                    previous[field] = item[field]
+            continue
+        selected[slot] = dict(item)
+
+    # A verified event or episode correction supersedes the old slot on that outlet.
+    corrections = {}
+    for item in selected.values():
+        reference = item.get("eventId") or item.get("episodeId")
+        if reference and item["source"] == "verified":
+            corrections[(reference, item["channel"], item["platform"])] = item
+    items = []
+    for item in selected.values():
+        reference = item.get("eventId") or item.get("episodeId")
+        correction = corrections.get((reference, item["channel"], item["platform"]))
+        if correction and correction["id"] != item["id"]:
+            continue
+        items.append(item)
+    sorted_items = sorted(items, key=lambda item: (item["date"], item["start"] or "", item["title"]))
+    result = []
+    for item in sorted_items:
+        episode_id = item.get("episodeId") or item.get("eventId")
+        channel = item.get("channel")
+        suppressed = item["status"] in {"cancelled", "rescheduled"}
+        if episode_id and channel and item["start"] and not suppressed:
+            broadcast_key = (item["category"], episode_id, item["date"])
+            first = alternatives.get(broadcast_key)
+            if first and first.get("channel") != channel:
+                first.setdefault("alternatives", []).append({
+                    name: item[name] for name in ("channel", "outlet", "start", "end", "url", "access", "market")
+                })
+                continue
+            alternatives[broadcast_key] = item
+        result.append(item)
+    return result

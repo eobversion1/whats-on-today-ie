@@ -1,0 +1,271 @@
+{
+  "follow": {
+    "Soaps": [
+      [
+        "Coronation Street"
+      ],
+      [
+        "Emmerdale"
+      ],
+      [
+        "EastEnders"
+      ],
+      [
+        "Hollyoaks"
+      ],
+      [
+        "Fair City"
+      ],
+      [
+        "Ros na Rún",
+        "Ros na Run"
+      ]
+    ],
+    "News": [
+      [
+        "RTÉ News: One O’Clock",
+        "RTÉ News: One O'Clock and Weather",
+        "One O'Clock News",
+        "RTÉ News at One"
+      ],
+      [
+        "RTÉ News: Six One",
+        "RTÉ News: Six One and Weather",
+        "Six One News",
+        "RTÉ News at Six"
+      ],
+      [
+        "RTÉ News: Nine O’Clock",
+        "RTÉ News: Nine O'Clock and Weather",
+        "Nine O'Clock News",
+        "RTÉ News at Nine"
+      ],
+      [
+        "Virgin Media News",
+        "Virgin Media News at 12.30",
+        "Virgin Media News at 5.30",
+        "The 12.30 News",
+        "The 5.30 News",
+        "The 8 O'Clock News",
+        "News at 12:30",
+        "News at 5:30",
+        "News at 7"
+      ],
+      [
+        "5 News",
+        "5 News at 5",
+        "5 News at Lunchtime",
+        "5 News at 18.55",
+        "5 News at 19:55",
+        "5 News Tonight"
+      ],
+      [
+        "BBC News at One"
+      ],
+      [
+        "BBC News at Six"
+      ],
+      [
+        "BBC News at Ten"
+      ],
+      [
+        "ITV News",
+        "ITV Lunchtime News",
+        "ITV Evening News",
+        "ITV News at Ten",
+        "ITV Weekend News"
+      ],
+      [
+        "Channel 4 News"
+      ]
+    ],
+    "Comedy": [
+      [
+        "Saturday Night Live — US",
+        "Saturday Night Live"
+      ],
+      [
+        "Saturday Night Live — UK",
+        "Saturday Night Live UK"
+      ],
+      [
+        "The Daily Show"
+      ],
+      [
+        "Last Week Tonight with John Oliver"
+      ],
+      [
+        "The Late Late Show — RTÉ",
+        "The Late Late Show",
+        "The Late Late Toy Show"
+      ]
+    ],
+    "Teams": [
+      [
+        "Ireland Rugby",
+        "Ireland"
+      ],
+      [
+        "Munster Rugby",
+        "Munster"
+      ],
+      [
+        "Leinster Rugby",
+        "Leinster"
+      ],
+      [
+        "Ulster Rugby",
+        "Ulster"
+      ],
+      [
+        "Connacht Rugby",
+        "Connacht"
+      ],
+      [
+        "Boston Celtics",
+        "Celtics"
+      ],
+      [
+        "Chicago Bulls",
+        "Bulls"
+      ],
+      [
+        "Philadelphia Eagles",
+        "Eagles"
+      ],
+      [
+        "Pittsburgh Steelers",
+        "Steelers"
+      ],
+      [
+        "San Francisco 49ers",
+        "49ers"
+      ]
+    ],
+    "Competitions and wrestling": [
+      [
+        "United Rugby Championship",
+        "URC"
+      ],
+      [
+        "Six Nations"
+      ],
+      [
+        "European Champions Cup",
+        "Investec Champions Cup",
+        "Rugby Champions Cup"
+      ],
+      [
+        "European Challenge Cup",
+        "EPCR Challenge Cup",
+        "Rugby Challenge Cup"
+      ],
+      [
+        "WWE Raw",
+        "Monday Night Raw"
+      ],
+      [
+        "WWE SmackDown",
+        "Friday Night SmackDown"
+      ],
+      [
+        "WWE NXT",
+        "NXT"
+      ],
+      [
+        "WWE Premium Live Events"
+      ],
+      [
+        "AEW Dynamite"
+      ],
+      [
+        "AEW Collision"
+      ],
+      [
+        "AEW pay-per-view",
+        "AEW PPV"
+      ],
+      [
+        "Formula 1",
+        "F1"
+      ],
+      [
+        "MotoGP"
+      ],
+      [
+        "World Rally Championship",
+        "WRC"
+      ]
+    ]
+  },
+  "favouriteFilms": [
+    "Chinatown",
+    "Lawrence of Arabia",
+    "The Departed",
+    "Inception",
+    "The Dark Knight",
+    "Blade Runner",
+    "Blade Runner 2049",
+    "Se7en",
+    "There Will Be Blood",
+    "Dune: Part Two",
+    "Casablanca",
+    "The Thin Red Line",
+    "The Third Man",
+    "The Empire Strikes Back",
+    "Interstellar"
+  ],
+  "favouriteTV": [
+    "Mad Men",
+    "The Sopranos",
+    "True Detective — Season 1",
+    "Sherlock",
+    "Twin Peaks",
+    "The Americans",
+    "The Leftovers"
+  ],
+  "genres": [
+    "Crime",
+    "Thriller",
+    "Science-Fiction",
+    "History",
+    "Mystery",
+    "Documentary",
+    "Drama",
+    "Classic Hollywood",
+    "Film history",
+    "Irish culture",
+    "Politics",
+    "Motorsport",
+    "Classical music"
+  ],
+  "directors": [
+    "Billy Wilder",
+    "David Lean",
+    "Alfred Hitchcock",
+    "John Huston",
+    "Carol Reed",
+    "Ridley Scott",
+    "Paul Thomas Anderson",
+    "Christopher Nolan",
+    "Martin Scorsese",
+    "David Fincher",
+    "Akira Kurosawa",
+    "Denis Villeneuve"
+  ],
+  "services": [
+    "Netflix",
+    "Disney+",
+    "Prime Video",
+    "Apple TV",
+    "HBO Max",
+    "NOW",
+    "Paramount+",
+    "MUBI",
+    "RTÉ Player",
+    "Virgin Media Play",
+    "TG4 Player",
+    "NBA League Pass",
+    "DAZN"
+  ]
+}

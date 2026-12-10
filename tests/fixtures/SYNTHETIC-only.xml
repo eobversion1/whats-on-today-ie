@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Synthetic test data. Never load this fixture into a published schedule. -->
+<tv>
+  <channel id="test-one"><display-name>RTÉ One</display-name></channel>
+  <programme channel="test-one" start="20261210201500 +0000" stop="20261210204500 +0000">
+    <title>Fair City</title><category>Soap</category><new/><episode-num system="dd_progid">SYNTHETIC-123</episode-num>
+  </programme>
+</tv>

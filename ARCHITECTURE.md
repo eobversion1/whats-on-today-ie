@@ -1,0 +1,11 @@
+# Architecture
+
+The browser loads static HTML, CSS, ES modules and JSON. Native controls, CSS Grid and a small set of pure selection functions keep the guide fast and maintainable with no production framework dependencies. React, TypeScript and Vite were evaluated. This pilot's single-guide interface fits native browser modules and testable functions without a build-time dependency.
+
+Python's standard library fetches authorised sources, normalises timestamps to UTC, and validates provenance, access and geography before retaining a source unit. The date at each scheduled instant is derived in Europe/Dublin. On-demand items have a verified Irish date. Per-source and per-date successful units are saved separately. Conditional HTTP headers, bounded retries and source intervals limit requests. A valid snapshot is replaced atomically. Failed units retain their last valid timestamps and rows. The site clock moves to the correct Irish date independently of ingestion.
+
+The channel registry carries canonical identifiers, aliases and base availability. profile.json stores follows and tastes, while editorial.json stores curated title metadata. Follow matching bypasses editorial scoring. Discovery uses explicit title, genre, filmmaker, reputation, premiere and sports-significance evidence. The client computes fit from the profile and local overrides. Access filtering is explicit. Confirmed episode identifiers and matching times support deduplication and alternatives, with source-backed corrections taking precedence. A reported overlap depends on valid time intervals and is flagged if duration is estimated.
+
+The owner-private Site deploys a single Worker, bundling static browser assets and a seed snapshot. An authenticated writer replaces one R2 document containing the validated schedule and last-known-good unit state. Conditional writes prevent races. Deployment synchronises code. Normal schedule refreshes update data independently of deploying code.
+
+GitHub Actions uses standard Python and Node runners. The optional GitHub path and the linked Site automation are alternative schedulers. Only one should write the same Site. The initial workflow targets six daily checks, with request TTLs limiting which feeds need refreshing at each run.

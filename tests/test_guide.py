@@ -1,0 +1,115 @@
+from datetime import UTC, date, datetime
+from pathlib import Path
+from unittest import TestCase
+from urllib.error import URLError
+
+from guide.model import iso, listing, local_date, reconciled, utc
+from guide.refresh import Job, published_snapshot, run_job
+from guide.sources import sportsdb, tvmaze, xmltv
+
+
+SOURCE = "https://example.test/synthetic"
+FIXTURES = Path(__file__).parent / "fixtures"
+
+
+class TimeTests(TestCase):
+    def test_winter_and_summer_overnight(self):
+        for stamp, day in (("2026-01-08T20:00:00-05:00", "2026-01-09"),
+                           ("2026-06-08T20:00:00-04:00", "2026-06-09")):
+            self.assertEqual(local_date(stamp), day)
+            self.assertTrue(iso(utc(stamp)).endswith("Z"))
+            from guide.config import DUBLIN
+            self.assertEqual(utc(stamp).astimezone(DUBLIN).strftime("%H:%M"), "01:00")
+
+    def test_clock_changes(self):
+        from guide.config import DUBLIN
+        spring = [utc(f"2026-03-29T0{hour}:30:00Z").astimezone(DUBLIN).hour for hour in (0, 1)]
+        autumn = [utc(f"2026-10-25T0{hour}:30:00Z").astimezone(DUBLIN).hour for hour in (0, 1)]
+        self.assertEqual(spring, [0, 2])
+        self.assertEqual(autumn, [1, 1])
+
+
+class ScheduleTests(TestCase):
+    def setUp(self):
+        self.soap = next(xmltv(FIXTURES / "SYNTHETIC-only.xml", provenance=SOURCE))
+
+    def test_changed_soap_time_comes_from_source(self):
+        self.assertEqual(self.soap["start"], "2026-12-10T20:15:00Z")
+        self.assertEqual(self.soap["category"], "Soaps")
+        self.assertEqual(self.soap["broadcast"], "New")
+
+    def test_cancelled_episode_replaces_old_broadcast(self):
+        cancelled = listing("Fair City", "Soaps", "verified", SOURCE, day=self.soap["date"],
+                            status="cancelled", episodeId=self.soap["episodeId"], channel="rte-one")
+        result = reconciled([self.soap, cancelled])
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["status"], "cancelled")
+
+    def test_reschedule_replaces_old_fixture(self):
+        original = listing("Synthetic fixture", "Sport", "sportsdb", SOURCE, start="2026-12-10T21:00:00Z", eventId="fixture")
+        changed = listing("Synthetic fixture", "Sport", "verified", SOURCE, start="2026-12-11T21:00:00Z", eventId="fixture",
+                          status="rescheduled")
+        self.assertEqual(reconciled([original, changed]), [changed])
+
+    def test_duplicate_and_simulcast(self):
+        alternative = listing("Fair City", "Soaps", "xmltv", SOURCE, start="2026-12-10T21:15:00Z",
+                              episodeId=self.soap["episodeId"], channel="rte-one-plus-1")
+        result = reconciled([self.soap, alternative, self.soap])
+        self.assertEqual(len(result), 1)
+        self.assertEqual(result[0]["alternatives"][0]["channel"], "rte-one-plus-1")
+
+    def test_web_release_requires_irish_market_and_no_time(self):
+        with self.assertRaises(ValueError):
+            listing("Synthetic release", "Streaming", "verified", SOURCE, day="2026-12-10",
+                    platform="Synthetic Stream", market="GB")
+        with self.assertRaises(ValueError):
+            listing("Synthetic release", "Streaming", "verified", SOURCE, day="2026-12-10",
+                    platform="Synthetic Stream", market="IE", start="2026-12-10T12:00:00Z")
+        release = listing("Synthetic release", "Streaming", "verified", SOURCE, day="2026-12-10",
+                          platform="Synthetic Stream", market="IE")
+        self.assertIsNone(release["start"])
+
+    def test_us_airing_does_not_confirm_irish_streaming(self):
+        episode = {"id": 100, "airdate": "2026-12-10", "url": SOURCE,
+                   "_embedded": {"show": {"name": "The Daily Show", "webChannel": {"name": "Example", "country": {"code": "US"}}}}}
+        self.assertEqual(tvmaze([episode], market="IE", day="2026-12-10", web=True), [])
+
+    def test_no_assumption_of_friday_broadcast(self):
+        self.assertEqual(tvmaze([], market="IE", day="2026-12-11"), [])
+
+    def test_unverified_fixture_does_not_expose_a_broadcaster(self):
+        payload = {"events": [{"strLeague": "NFL", "strSport": "American Football",
+                               "strHomeTeam": "Philadelphia Eagles", "strAwayTeam": "Synthetic Team",
+                               "strTimestamp": "2026-12-11T01:15:00", "dateEvent": "2026-12-11",
+                               "strTime": "01:15:00", "idEvent": "100", "strEvent": "Synthetic fixture"}]}
+        event = next(sportsdb(payload, queried_date="2026-12-11"))
+        self.assertEqual(event["date"], "2026-12-11")
+        self.assertEqual(event["market"], "unverified")
+        self.assertIsNone(event["platform"])
+
+    def test_news_alias_and_unknown_start(self):
+        from guide.config import category_for
+        self.assertEqual(category_for("RTE News: Six One and Weather"), "News")
+        with self.assertRaises(ValueError):
+            listing("Synthetic bulletin", "News", "verified", SOURCE, day="2026-12-10")
+
+    def test_failure_retains_rows_but_marks_stale(self):
+        def unreachable():
+            raise URLError("synthetic outage")
+
+        started = datetime(2026, 12, 10, 9, tzinfo=UTC)
+        job = Job("synthetic", "xmltv", "2026-12-10", 0, unreachable)
+        unit = run_job(job, {"rows": [self.soap], "succeededAt": "2026-12-10T06:00:00Z"}, started, False)
+        result = published_snapshot({"synthetic": unit}, started, date(2026, 12, 10), date(2026, 12, 11))
+        self.assertTrue(result["listings"][0]["stale"])
+        self.assertEqual(result["lastSuccessful"], "2026-12-10T06:00:00Z")
+        self.assertEqual(next(source for source in result["sources"] if source["id"] == "xmltv")["status"], "partial")
+
+    def test_without_history_failure_is_distinct_from_empty_success(self):
+        started = datetime(2026, 12, 10, 9, tzinfo=UTC)
+        failed = {"source": "tvmaze-web-ie", "day": "2026-12-10", "error": "HTTP 503", "attemptedAt": iso(started)}
+        empty = {"source": "tvmaze-ie", "day": "2026-12-10", "rows": [], "succeededAt": iso(started), "attemptedAt": iso(started)}
+        result = published_snapshot({"failed": failed, "empty": empty}, started, date(2026, 12, 10), date(2026, 12, 11))
+        statuses = {source["id"]: source["status"] for source in result["sources"]}
+        self.assertEqual(statuses["tvmaze-web-ie"], "failed")
+        self.assertEqual(statuses["tvmaze-ie"], "empty")

@@ -1,0 +1,13 @@
+.cache/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.pyc
+node_modules/
+dist/
+site/data/schedule.json
+site/data/private-profile.json
+playwright-report/
+.DS_Store
+dist-build.tar.gz

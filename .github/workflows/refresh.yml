@@ -1,0 +1,57 @@
+name: Refresh Irish schedules
+on:
+  schedule:
+    - cron: "7 5,8,11,14,17,20 * * *"
+    - cron: "7 6,9,12,15,18,21 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ireland-listings-refresh
+  cancel-in-progress: false
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      GUIDE_SITE_URL: ${{ vars.GUIDE_SITE_URL }}
+      GUIDE_SITE_TOKEN: ${{ secrets.GUIDE_SITE_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - id: timing
+        name: Select the Irish daylight-saving schedule
+        env:
+          TRIGGER_SCHEDULE: ${{ github.event.schedule }}
+        run: |
+          python - <<'PY'
+          import os
+          from datetime import datetime
+          from zoneinfo import ZoneInfo
+          schedule = os.environ.get("TRIGGER_SCHEDULE", "")
+          summer = bool(datetime.now(ZoneInfo("Europe/Dublin")).utcoffset().total_seconds())
+          should_run = not schedule or summer == schedule.startswith("7 5,")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+              output.write(f"run={str(should_run).lower()}\n")
+          PY
+      - name: Restore source cache
+        if: steps.timing.outputs.run == 'true'
+        uses: actions/cache@v4
+        with:
+          path: .cache
+          key: guide-${{ runner.os }}-${{ github.run_id }}
+          restore-keys: guide-${{ runner.os }}-
+      - name: Validate ingestion
+        if: steps.timing.outputs.run == 'true'
+        run: python -m unittest discover -s tests -v
+      - name: Refresh and verify publication
+        if: steps.timing.outputs.run == 'true'
+        run: |
+          if [ -n "$GUIDE_SITE_URL" ] && [ -n "$GUIDE_SITE_TOKEN" ]; then
+            python -m guide.site_sync
+          else
+            python -m guide.refresh
+            echo "Guide generated on the runner. Private publication requires the Site URL and credential." >> "$GITHUB_STEP_SUMMARY"
+          fi

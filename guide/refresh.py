@@ -1,0 +1,284 @@
+"""Fetch and validate dated schedules, then atomically publish a rolling snapshot."""
+import argparse
+import concurrent.futures
+import json
+import logging
+import os
+import tempfile
+import time
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, timedelta
+from email.utils import parsedate_to_datetime
+from hashlib import sha256
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+from urllib.robotparser import RobotFileParser
+
+from . import sources
+from .config import DATA, DUBLIN, ROOT
+from .model import iso, reconciled, source_url, utc
+
+LOG = logging.getLogger("guide")
+AGENT = "WhatsOnTodayIreland/1.0"
+RELEASE_SERVICES = ["Netflix", "Disney+", "Prime Video", "Apple TV", "HBO Max", "NOW",
+                    "Paramount+", "MUBI", "RTÉ Player", "Virgin Media Play", "TG4 Player"]
+SPORTDB = "https://www.thesportsdb.com/api/v1/json/123"
+SOURCES = {
+    "virgin": ("Virgin Media Television", "Linear TV", sources.VIRGIN_GUIDE, "Private personal use"),
+    "tvmaze-ie": ("TVmaze Ireland", "Linear TV", "https://www.tvmaze.com/api", "Irish episodes only"),
+    "tvmaze-gb": ("TVmaze UK", "Linear TV", "https://www.tvmaze.com/api", "UK linear schedules. Provider access varies in Ireland."),
+    "tvmaze-web-ie": ("TVmaze Irish web", "Streaming", "https://www.tvmaze.com/api", "Ireland-tagged episodes only"),
+    "sportsdb": ("TheSportsDB", "Sport", "https://www.thesportsdb.com/documentation", "Partial fixtures. An event time and Irish rights are checked independently."),
+    "jolpica": ("Jolpica F1", "Sport", "https://github.com/jolpica/jolpica-f1", "Race schedules only"),
+    "xmltv": ("Authorised XMLTV", "Linear TV", "https://wiki.xmltv.org/", "An authorised feed has not been supplied."),
+    "verified": ("Verified announcements", "Cross-category", "https://www.tvmaze.com/api", "Optional source-backed releases and corrections."),
+}
+
+
+@dataclass(frozen=True)
+class Job:
+    name: str
+    source: str
+    day: str | None
+    ttl: int
+    run: object
+    allow_empty: bool = True
+
+
+def read_json(path, default):
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return default
+
+
+def write_json(path, data):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as handle:
+        temporary = Path(handle.name)
+        try:
+            json.dump(data, handle, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+            handle.write("\n")
+            handle.flush()
+            os.replace(temporary, path)
+        finally:
+            temporary.unlink(missing_ok=True)
+
+
+class Cache:
+    """Conditional HTTP reads backed by local response metadata and last-good snapshots."""
+
+    def __init__(self, path, now):
+        self.path = path
+        self.now = now
+
+    def request(self, url, ttl, force=False):
+        cache_file = self.path / "http" / (sha256(url.encode()).hexdigest() + ".json")
+        cached = read_json(cache_file, {})
+        cached_at = cached.get("checkedAt")
+        if cached_at and not force and self.now - utc(cached_at) < timedelta(hours=ttl):
+            return cached["body"]
+        headers = {"User-Agent": AGENT, "Accept": "application/json, text/html;q=0.8, text/plain;q=0.8"}
+        for field in ("ETag", "Last-Modified"):
+            if cached.get(field):
+                headers["If-None-Match" if field == "ETag" else "If-Modified-Since"] = cached[field]
+        for attempt in range(3):
+            try:
+                with urlopen(Request(url, headers=headers), timeout=12) as response:
+                    response_url = response.geturl()
+                    if not source_url(response_url):
+                        raise ValueError("Unexpected upstream redirect")
+                    body = response.read(8 * 1024 * 1024 + 1)
+                    if len(body) > 8 * 1024 * 1024:
+                        raise ValueError("Source response exceeds the size limit")
+                    cache = {"body": body.decode(response.headers.get_content_charset() or "utf-8"),
+                             "checkedAt": iso(self.now), "ETag": response.headers.get("ETag"),
+                             "Last-Modified": response.headers.get("Last-Modified")}
+                    write_json(cache_file, cache)
+                    return cache["body"]
+            except HTTPError as error:
+                if error.code == 304 and cached:
+                    cached["checkedAt"] = iso(self.now)
+                    write_json(cache_file, cached)
+                    return cached["body"]
+                if error.code not in {429, 500, 502, 503, 504} or attempt == 2:
+                    raise
+                delay = retry_after(error.headers.get("Retry-After"), self.now)
+                if delay > 15:
+                    raise
+                time.sleep(max(delay, 1 + attempt))
+            except (TimeoutError, URLError):
+                if attempt == 2:
+                    raise
+                time.sleep(1 + attempt)
+
+
+def retry_after(value, now):
+    if not value:
+        return 0
+    if value.isdigit():
+        return int(value)
+    try:
+        return max(0, (parsedate_to_datetime(value) - now).total_seconds())
+    except (TypeError, ValueError):
+        return 0
+
+
+def jobs(cache, start, end, today, force):
+    def get_json(url):
+        return json.loads(cache.request(url, 0, force=force))
+
+    days = [(start + timedelta(days=index)).isoformat() for index in range((end - start).days + 1)]
+    for day in days:
+        distance = (date.fromisoformat(day) - today).days
+        for market in ("IE", "GB"):
+            origin = f"tvmaze-{market.lower()}"
+            url = f"https://api.tvmaze.com/schedule?country={market}&date={day}"
+            yield Job(f"{origin}:{day}", origin, day, 3 if distance < 2 else 12,
+                      lambda url=url, market=market, day=day: sources.tvmaze(get_json(url), market=market, day=day))
+        url = f"https://api.tvmaze.com/schedule/web?country=IE&date={day}"
+        yield Job(f"tvmaze-web-ie:{day}", "tvmaze-web-ie", day, 6 if distance < 2 else 24,
+                  lambda url=url, day=day: sources.tvmaze(get_json(url), market="IE", day=day, web=True))
+
+        if date.fromisoformat(day).weekday() >= 4 and 0 <= distance <= 8:
+            url = f"{SPORTDB}/eventsday.php?d={day}&s=Rugby"
+            yield Job(f"sportsdb:{day}:Rugby", "sportsdb", day, 12,
+                      lambda url=url, day=day: sources.sportsdb(get_json(url), queried_date=day))
+
+    team_ids = ("134860", "134870", "134925", "134948", "135597", "135600", "135601", "135605")
+    for team_id in team_ids:
+        url = f"{SPORTDB}/eventsnext.php?id={team_id}"
+        yield Job(f"sportsdb:team:{team_id}", "sportsdb", None, 12,
+                  lambda url=url: sources.sportsdb(get_json(url), queried_date=today.isoformat()))
+
+    def get_virgin():
+        robots_url = "https://www.virginmediatelevision.ie/robots.txt"
+        robots = RobotFileParser()
+        robots.parse(cache.request(robots_url, 24).splitlines())
+        if not robots.can_fetch(AGENT, sources.VIRGIN_GUIDE):
+            raise ValueError("Virgin Media's robots policy excludes the schedule")
+        rows = sources.virgin(cache.request(sources.VIRGIN_GUIDE, 0, force=force))
+        if not any(row["date"] == today.isoformat() for row in rows):
+            raise ValueError("Virgin Media returned a guide without today's date")
+        return rows
+
+    if os.environ.get("GUIDE_PRIVATE_VIRGIN") == "1":
+        yield Job("virgin", "virgin", None, 2.8, get_virgin, allow_empty=False)
+    for year in sorted({start.year, end.year}):
+        url = f"https://api.jolpi.ca/ergast/f1/{year}.json"
+        yield Job(f"jolpica:{year}", "jolpica", None, 24, lambda url=url: sources.f1(get_json(url)))
+
+    if path := os.environ.get("GUIDE_XMLTV_PATH"):
+        provenance = os.environ.get("GUIDE_XMLTV_PROVENANCE")
+        yield Job("xmltv", "xmltv", None, 0, lambda: sources.xmltv(path, provenance=provenance), allow_empty=False)
+    if path := os.environ.get("GUIDE_VERIFIED_PATH"):
+        yield Job("verified", "verified", None, 0, lambda: sources.verified_entries(path))
+
+
+def run_job(job, previous, now, force):
+    good = previous.get("succeededAt")
+    if good and not previous.get("error") and not force and now - utc(good) < timedelta(hours=job.ttl):
+        return previous
+    attempted = iso(now)
+    try:
+        rows = list(job.run())
+        if not rows and not job.allow_empty:
+            raise ValueError("No programme rows found")
+        LOG.info("%s: %s usable rows", job.name, len(rows))
+        return {"source": job.source, "day": job.day, "rows": rows, "attemptedAt": attempted, "succeededAt": attempted}
+    except (OSError, ValueError, KeyError, TypeError, ArithmeticError, AttributeError) as error:
+        # Keep network error text short and avoid including credentials or local paths.
+        explanation = f"HTTP {error.code}" if isinstance(error, HTTPError) else type(error).__name__
+        LOG.warning("%s: %s", job.name, explanation)
+        return {**previous, "source": job.source, "day": job.day, "attemptedAt": attempted, "error": explanation}
+
+
+def published_snapshot(units, now, start, end):
+    rows = []
+    diagnostics = []
+    for source, (name, kind, url, note) in SOURCES.items():
+        subset = [unit for unit in units.values() if unit["source"] == source]
+        checks = {}
+        selected_rows = []
+        dates = set()
+        for unit in subset:
+            day = unit["day"]
+            old = unit.get("succeededAt")
+            error = unit.get("error")
+            records = unit.get("rows", [])
+            for checked in {day} if day else {item["date"] for item in records}:
+                health = checks.setdefault(checked, {"ok": 0, "failed": 0})
+                health["failed" if error else "ok"] += 1
+            if old:
+                dates.update({day} if day else (item["date"] for item in records))
+            for item in records:
+                if start.isoformat() <= item["date"] <= end.isoformat():
+                    selected_rows.append({**item, "retrievedAt": old, "verifiedAt": old, "stale": bool(error)})
+        rows.extend(selected_rows)
+        has_error = any(unit.get("error") for unit in subset)
+        succeeded = [unit["succeededAt"] for unit in subset if unit.get("succeededAt")]
+        attempts = [unit["attemptedAt"] for unit in subset if unit.get("attemptedAt")]
+        diagnostics.append({
+            "id": source, "name": name, "kind": kind, "url": url, "note": note, "count": len(selected_rows),
+            "status": ("unsupported" if not subset else "partial" if has_error and succeeded else
+                       "failed" if has_error else "ok" if selected_rows else "empty"),
+            "lastAttempt": max(attempts, default=None), "lastSuccess": max(succeeded, default=None),
+            "checks": {day: ("partial" if counts["failed"] and counts["ok"] else "failed" if counts["failed"] else "ok")
+                       for day, counts in sorted(checks.items()) if start.isoformat() <= day <= end.isoformat()},
+            "errors": sorted({unit["error"] for unit in subset if unit.get("error")}),
+            "range": [min(dates), max(dates)] if dates else None,
+            "channels": sorted({item["outlet"] for item in selected_rows if item["channel"]}),
+            "competitions": sorted({item["competition"] for item in selected_rows if item.get("competition")}),
+        })
+
+    listings = reconciled(rows)
+    return {
+        "schemaVersion": 1, "market": "IE", "timezone": DUBLIN.key,
+        "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"]), default=None),
+        "range": [start.isoformat(), end.isoformat()], "listings": listings, "sources": diagnostics,
+        "streamingCoverage": {"services": RELEASE_SERVICES, "complete": False},
+    }
+
+
+def refresh(output, cache_dir, now, horizon, force):
+    today = now.astimezone(DUBLIN).date()
+    start, end = today - timedelta(days=1), today + timedelta(days=horizon - 1)
+    state_path = cache_dir / "units.json"
+    previous = read_json(state_path, {})
+    cache = Cache(cache_dir, now)
+    plan = list(jobs(cache, start, end, today, force))
+    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+        futures = {pool.submit(run_job, job, previous.get(job.name, {}), now, force): job.name for job in plan}
+        results = {futures[future]: future.result() for future in concurrent.futures.as_completed(futures)}
+    document = published_snapshot(results, now, start, end)
+    write_json(state_path, results)
+    if not document["listings"] and not document["lastSuccessful"]:
+        if output.exists():
+            # A missing CI cache or an outage must never overwrite a previously usable publication.
+            LOG.error("All new feeds failed and no cached rows can be published. Preserving %s.", output.name)
+            return 1
+        LOG.warning("No verified cache exists. Publishing diagnostics with empty, failed coverage.")
+    write_json(output, document)
+    LOG.info("Published %s listings. Window %s to %s.", len(document["listings"]), *document["range"])
+    return 0 if document["lastSuccessful"] else 1
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--output", type=Path, default=DATA / "schedule.json")
+    parser.add_argument("--cache", type=Path, default=ROOT / ".cache")
+    parser.add_argument("--horizon", type=int, default=14, choices=range(1, 15))
+    parser.add_argument("--force", action="store_true", help="Rerun checks while retaining conditional HTTP headers")
+    parser.add_argument("--due", action="store_true", help="Run only around the configured Irish refresh hours")
+    options = parser.parse_args()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+    now = datetime.now(UTC)
+    if options.due and now.astimezone(DUBLIN).hour not in {6, 9, 12, 15, 18, 21}:
+        LOG.info("Outside the scheduled Irish refresh hours")
+        return 0
+    return refresh(options.output, options.cache, now, options.horizon, options.force)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

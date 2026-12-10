@@ -1,0 +1,689 @@
+import {
+  accessAllowed, categories, clashes, displayDate, editorialMatch, followMatch, irelandDate,
+  localTime, makePreferences, monday, normalize, period, shift, stateOf, validDate, zone,
+} from "./logic.js";
+
+const paths = {
+  star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
+  sport: '<circle cx="12" cy="12" r="8"/><path d="m12 8 3.8 2.8-1.5 4.5H9.7l-1.5-4.5L12 8ZM12 4v4m7.6 2.1-3.8.7m1 7.8-2.5-3.3m-7 3.3 2.4-3.3m-5.3-5.2 3.8.7"/>',
+  films: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M7 5v14m10-14v14M3 9h4m-4 6h4m10-6h4m-4 6h4"/>',
+  soaps: '<path d="M6 4h12a3 3 0 0 1 3 3v7a3 3 0 0 1-3 3h-6l-5 4v-4H6a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3Z"/><path d="M8 10h.01m4 0h.01m4 0h.01"/>',
+  news: '<rect x="5" y="4" width="15" height="16" rx="2"/><path d="M5 8H2v10a2 2 0 0 0 2 2h3M9 8h7m-7 4h7m-7 4h4"/>',
+  tv: '<rect x="3" y="7" width="18" height="13" rx="2"/><path d="m8 3 4 4 4-4"/>',
+  streaming: '<circle cx="12" cy="12" r="9"/><path d="m10 8 6 4-6 4V8Z"/>',
+  radio: '<path d="M6 12a6 6 0 0 1 12 0v5a2 2 0 0 1-2 2h-1v-6h3m-12 0h3v6H8a2 2 0 0 1-2-2v-5Z"/>',
+  grid: '<rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="14" y="14" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/>',
+  bookmark: '<path d="M7 4h10a1 1 0 0 1 1 1v15l-6-4-6 4V5a1 1 0 0 1 1-1Z"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="m10 3-.8 2.4-2 .9-2.3-.9-1.7 2.9L4.9 10v2.2l-1.7 1.7 1.7 2.9 2.3-.8 2 .9.8 2.4h3.5l.8-2.4 2-.9 2.3.8 1.7-2.9-1.7-1.7V10l1.7-1.7-1.7-2.9-2.3.9-2-.9L13.5 3Z" transform="translate(.25 .8)"/>',
+  search: '<circle cx="10.8" cy="10.8" r="5.8"/><path d="m15 15 4 4"/>',
+  chevron: '<path d="m9 6 6 6-6 6"/>',
+  left: '<path d="m15 6-6 6 6 6"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  calendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4m8-4v4M4 10h16"/>',
+  clock: '<circle cx="12" cy="12" r="8"/><path d="M12 7v5l3 2"/>',
+  external: '<path d="M12 5h7v7m0-7-8 8m5 1v4a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1h4"/>',
+  info: '<circle cx="12" cy="12" r="8"/><path d="M12 11v5m0-8h.01"/>',
+  pulse: '<path d="M2 12h5l2-6 4 12 2-6h7"/>',
+  check: '<path d="m5 12 4 4L19 6"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>',
+};
+
+function icon(name, size = 18) {
+  return `<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths[name] ?? paths.tv}</svg>`;
+}
+
+const views = {"For You": "star", Sport: "sport", Films: "films", Soaps: "soaps", News: "news",
+  TV: "tv", Streaming: "streaming", Radio: "radio", "All Listings": "grid"};
+const tonal = {Sport: "sky", Films: "amber", Soaps: "rose", News: "blue", TV: "mint", Streaming: "violet", Radio: "sky"};
+const sections = ["Overnight", "Morning", "Afternoon", "Early evening", "Prime time", "Late night", "Time to be confirmed"];
+const viewTitles = {"For You": "Today’s Personal Viewing Guide", Sport: "Sport on TV", Films: "Films on TV",
+  Soaps: "Soaps", News: "News & Current Affairs", TV: "Television & Documentaries", Streaming: "New on Streaming",
+  Radio: "Radio & Audio", "All Listings": "All Listings", Settings: "Settings", Watchlist: "Your Watchlist",
+  "Source health": "Source Health"};
+const utilityViews = ["Settings", "Watchlist", "Source health"];
+const sourceNames = {"tvmaze-ie": "TVmaze Ireland", "tvmaze-gb": "TVmaze UK", "tvmaze-web-ie": "TVmaze Irish web",
+  virgin: "Virgin Media Television", sportsdb: "TheSportsDB", jolpica: "Jolpica F1", xmltv: "Licensed EPG", verified: "Verified announcement"};
+const $ = selector => document.querySelector(selector);
+const body = $("#guide-body");
+const controls = $("#day-controls");
+const storageKey = "wot-ie-preferences-v1";
+const weekday = new Intl.DateTimeFormat("en-IE", {weekday: "short", timeZone: zone});
+const shortDate = new Intl.DateTimeFormat("en-IE", {day: "numeric", month: "short", timeZone: zone});
+
+function escape(value) {
+  return String(value ?? "").replace(/[&<>"']/g, character => (
+    {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[character]
+  ));
+}
+
+function safeUrl(value) {
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function link(url, label) {
+  const resolved = safeUrl(url);
+  return resolved ? `<a href="${escape(resolved)}" target="_blank" rel="noopener noreferrer">${escape(label)} ${icon("external", 14)}</a>` : "";
+}
+
+function readPrefs() {
+  try {
+    return makePreferences(JSON.parse(localStorage.getItem(storageKey) ?? "{}"));
+  } catch {
+    return makePreferences();
+  }
+}
+
+function readNavigation() {
+  const params = new URLSearchParams(location.search);
+  const view = [...Object.keys(views), ...utilityViews].find(item => item.toLowerCase().replaceAll(" ", "-") === params.get("view"));
+  return {view: view ?? "For You", date: validDate(params.get("date")) ? params.get("date") : null};
+}
+
+function isSchedule() {
+  return !utilityViews.includes(state.view);
+}
+
+const state = {
+  ...readNavigation(), now: new Date(), range: 1, category: "", query: "", upcoming: false,
+  data: null, profile: null, channels: {}, editorial: {}, preferences: readPrefs(), error: "",
+  openItems: new Set(),
+};
+
+function currentDay() {
+  return irelandDate(state.now);
+}
+function selectedDay() {
+  return state.date ?? currentDay();
+}
+function announce(message) {
+  $("#announcement").textContent = message;
+}
+function savePreferences() {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(state.preferences));
+  } catch {
+    announce("Browser storage is currently unavailable.");
+  }
+}
+
+function navigate(changes, push = true) {
+  Object.assign(state, changes);
+  const url = new URL(location.href);
+  if (state.view === "For You") url.searchParams.delete("view");
+  else url.searchParams.set("view", state.view.toLowerCase().replaceAll(" ", "-"));
+  if (state.date) url.searchParams.set("date", state.date);
+  else url.searchParams.delete("date");
+  if (push) history.pushState({}, "", url);
+  render();
+}
+
+function dataFreshness() {
+  const last = state.data?.lastSuccessful;
+  const old = last && state.now.valueOf() - Date.parse(last) > 12 * 60 * 60 * 1000;
+  if (!last) return {text: "Update unavailable", tone: "amber"};
+  if (!navigator.onLine || old) return {text: `Last checked ${shortDate.format(new Date(last))}, ${localTime(last)}`, tone: "amber"};
+  return {text: `Updated ${localTime(last)}`, tone: "mint"};
+}
+
+function renderHeader() {
+  document.documentElement.dataset.theme = state.preferences.theme;
+  const active = name => name === state.view ? ' aria-current="page"' : "";
+  $("#primary").innerHTML = Object.entries(views).map(([name, glyph]) =>
+    `<button data-view="${name}" type="button"${active(name)}>${icon(glyph, 16)}<span>${name}</span></button>`
+  ).join("");
+  for (const [id, glyph, name] of [["search-shortcut", "search", ""], ["watchlist-shortcut", "bookmark", "Watchlist"], ["settings-shortcut", "settings", "Settings"]]) {
+    const button = $("#" + id);
+    button.innerHTML = icon(glyph, 20);
+    button.classList.toggle("active", state.view === name);
+  }
+  $("#date-label").innerHTML = `${icon("calendar", 16)} <span>${displayDate(selectedDay())}</span>`;
+  $("#page-title").textContent = viewTitles[state.view];
+  $("#clock").innerHTML = `<div class="clock-face">${icon("clock", 19)}<time>${localTime(state.now)}</time></div><span>Irish time</span>`;
+  controls.hidden = !isSchedule();
+  if (!isSchedule()) return;
+  const mondayDate = monday(selectedDay());
+  const week = Array.from({length: 7}, (_, index) => {
+    const day = shift(mondayDate, index);
+    const date = new Date(day + "T12:00:00Z");
+    return `<button type="button" class="date-cell${day === selectedDay() ? " selected" : ""}" data-date="${day}" aria-pressed="${day === selectedDay()}" aria-label="${displayDate(day)}">
+      <span>${day === currentDay() ? "Today" : weekday.format(date)}</span><strong>${shortDate.format(date)}</strong>
+    </button>`;
+  }).join("");
+  const range = n => `<button type="button" data-range="${n}" aria-pressed="${state.range === n}">${n} days</button>`;
+  controls.innerHTML = `<div class="day-panel">
+    <div class="date-strip"><button class="day-step" type="button" data-step="-1" aria-label="Previous day">${icon("left")}</button>
+    <div class="week" aria-label="Week beginning ${displayDate(mondayDate)}">${week}</div>
+    <button class="day-step" type="button" data-step="1" aria-label="Next day">${icon("chevron")}</button></div>
+    <div class="date-actions" aria-label="Schedule range">
+      <button type="button" class="date-today" data-date="today">Today</button><button type="button" data-date="tomorrow">Tomorrow</button>
+      ${state.view === "Streaming" ? "" : `<span class="action-divider"></span>${range(7)}${range(14)}`}
+    </div></div>`;
+}
+
+function decorated() {
+  return (state.data?.listings ?? []).map(item => {
+    const following = followMatch(item, state.profile, state.preferences);
+    const editorial = editorialMatch(item, state.profile, state.preferences, state.editorial);
+    if (item.channel && !accessAllowed(item, state.preferences)) {
+      const alternative = item.alternatives?.find(offer => accessAllowed(offer, state.preferences));
+      if (alternative) return {...item, ...alternative, alternatives: [], following, editorial};
+    }
+    return {...item, following, editorial};
+  });
+}
+
+function selectedWindow(items) {
+  const day = selectedDay();
+  const end = shift(day, state.view === "Streaming" ? 0 : state.range - 1);
+  return items.filter(item => item.date >= day && item.date <= end);
+}
+
+function relevant(item) {
+  if (item.following) return true;
+  return item.editorial && state.preferences.categories.includes(item.category) && !state.preferences.hidden.includes(item.id);
+}
+
+function filterItems(items) {
+  const query = normalize(state.query);
+  return items.filter(item => {
+    if (state.view === "Watchlist") return state.preferences.saved.includes(item.id);
+    if (!accessAllowed(item, state.preferences)) return false;
+    if (state.category && item.category !== state.category) return false;
+    if (state.upcoming && (["cancelled", "rescheduled"].includes(item.status) ||
+        item.start && Date.parse(item.end ?? item.start) <= state.now.valueOf())) return false;
+    if (query && !normalize([item.title, item.outlet, item.competition, ...(item.teams ?? [])].join(" ")).includes(query)) return false;
+    if (state.view === "All Listings") return item.category !== "Streaming";
+    if (state.view === "For You") return (item.category !== "Radio" || state.preferences.radio) && (query || relevant(item));
+    if (item.category !== state.view) return false;
+    return query || relevant(item) || ["Sport", "Soaps", "News"].includes(state.view);
+  });
+}
+
+function chips(item) {
+  const behaviour = stateOf(item, state.now);
+  const label = behaviour || item.broadcast;
+  const active = label === "On now" ? "live" : label === "Starting soon" ? "soon" : ["Cancelled", "Rescheduled", "Time TBC", "Unconfirmed"].includes(label) ? "warning" : "";
+  return `<span class="category-chip ${tonal[item.category]}">${escape(item.category)}</span>`
+    + (label && label !== "Start passed" ? `<span class="status-chip ${active}">${escape(label)}</span>` : "");
+}
+
+function fit(item, showLabel = false) {
+  if (!item.editorial?.fit) return "";
+  return `<span class="fit" title="Personal fit ${item.editorial.fit} out of 5">${icon("star", 14)}<span>${item.editorial.fit.toFixed(1)}${showLabel ? " fit" : ""}</span></span>`;
+}
+
+function duration(item) {
+  return item.start && item.end ? Math.round((Date.parse(item.end) - Date.parse(item.start)) / 60000) : 0;
+}
+
+function details(item) {
+  const fields = [];
+  if (item.status === "confirmed" && item.start) {
+    fields.push([item.timeKind ?? "Starts", localTime(item.start)]);
+    if (item.end) fields.push([item.endConfidence === "estimated" ? "Estimated end" : "Ends", localTime(item.end)]);
+  }
+  if (duration(item)) fields.push([item.endConfidence === "estimated" ? "Estimated duration" : "Duration", `${duration(item)} min`]);
+  fields.push(["Availability", item.market === "unverified" ? "Irish broadcaster or stream unverified" :
+    item.market === "GB" ? `${item.access}; check your Irish provider` : item.access]);
+  const categoryDetails = {
+    Competition: item.competition, "Original event or air date": item.originalDate,
+    "Actual fixture start": item.fixtureStart && localTime(item.fixtureStart),
+    "Preliminary card": item.preliminaryStart && localTime(item.preliminaryStart),
+    "Main card": item.mainCardStart && localTime(item.mainCardStart),
+    "Estimated ring walk": item.ringWalkEstimate && localTime(item.ringWalkEstimate),
+    "Release format": item.releaseFormat, "Programme status": item.broadcast ??
+      (item.category === "Soaps" || item.following ? "New or repeat status unverified" : null),
+    Year: item.editorial?.year, Director: item.editorial?.director, Cast: item.editorial?.cast?.join(", "),
+    "Film runtime": item.editorial?.runtime && `${item.editorial.runtime} min`,
+    "TVmaze audience rating": item.externalRating && `${item.externalRating} / 10`,
+    Host: item.hosts, Guests: item.guests, "Musical guests": item.musicalGuests,
+    Performers: item.performers, Theme: item.theme, "Schedule note": item.changeNote,
+  };
+  fields.push(...Object.entries(categoryDetails).filter(([, value]) => value));
+  const genre = [...new Set([...(item.genres ?? []), ...(item.editorial?.genres ?? [])])];
+  if (genre.length) fields.push(["Genres", genre.join(", ")]);
+  if (item.verifiedAt) fields.push(["Last checked", `${shortDate.format(new Date(item.verifiedAt))}, ${localTime(item.verifiedAt)}`]);
+  return `<div class="row-detail">
+     ${item.editorial?.why ? `<p class="reason">${escape(item.editorial.why)}</p>` : ""}
+     ${item.editorial?.priorViewing ? '<p class="secondary">Prior viewing may help.</p>' : ""}
+     ${item.stale ? "<p class='caution'>Last known listing. This source’s latest check failed.</p>" : ""}
+     <dl>${fields.map(([name, value]) => `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
+     ${item.alternatives?.length ? `<div class="alternatives"><strong>Alternative broadcasts</strong><ul>${item.alternatives.map(offer => `<li>${escape(localTime(offer.start))} · ${link(offer.url, offer.outlet)} · ${escape(offer.access)}</li>`).join("")}</ul></div>` : ""}
+     <div class="details-actions">${link(item.url, sourceNames[item.source] ?? "Listing source")}
+     ${link(item.rightsUrl, "Irish availability")} ${link(item.watchUrl, "Watch or listen")}
+     ${(item.corroboration ?? []).map(source => link(source.url, sourceNames[source.source] ?? "Additional source")).join(" ")}
+     ${item.editorial && !item.following ? `<button class="text-button quiet" data-hide="${item.id}" type="button">Hide recommendation</button>` : ""}
+     </div></div>`;
+}
+
+function row(item) {
+  const selected = state.preferences.saved.includes(item.id);
+  const status = stateOf(item, state.now);
+  const time = item.category === "Streaming" ? "New" : localTime(item.start);
+  const unavailable = item.market === "unverified" ? "Irish viewing unverified" : item.access === "free-to-air" ? "" : item.access;
+  return `<article class="listing${status === "On now" ? " on-air" : ""}" id="item-${item.id}">
+    <details data-item="${item.id}"${state.openItems.has(item.id) ? " open" : ""}>
+      <summary>
+        <div class="row-time"><time${item.start ? ` datetime="${escape(item.start)}"` : ""}>${escape(time)}</time>
+        ${item.end ? `<small>${item.endConfidence === "estimated" ? "≈ " : ""}${localTime(item.end)}</small>` : ""}</div>
+        <div class="row-main"><strong>${escape(item.title)}</strong><span class="row-outlet">${escape(item.outlet ?? item.competition ?? "Irish availability unverified")}${unavailable ? `<span class="access-label"> · ${escape(unavailable)}</span>` : ""}</span></div>
+        <div class="row-tags">${chips(item)}${fit(item)}</div>
+        <span class="row-chevron">${icon("down", 16)}</span>
+      </summary>
+      ${details(item)}
+    </details>
+    <button type="button" class="save-button${selected ? " saved" : ""}" aria-label="${selected ? "Remove from" : "Save to"} watchlist, ${escape(item.title)}" aria-pressed="${selected}" data-save="${item.id}">${icon("bookmark", 18)}</button>
+  </article>`;
+}
+
+function highlights(items) {
+  const day = items.filter(item => item.date === selectedDay());
+  const picked = day.filter(item => ["confirmed", "announced"].includes(item.status) && item.editorial?.fit >= 3.5 &&
+    !state.preferences.hidden.includes(item.id) &&
+    (state.preferences.categories.includes(item.category) || item.following) && accessAllowed(item, state.preferences))
+    .sort((a, b) => scoreHighlight(b) - scoreHighlight(a) || (a.start ?? "").localeCompare(b.start ?? ""))
+    .filter((item, index, list) => list.findIndex(other => normalize(other.title) === normalize(item.title)) === index)
+    .slice(0, 3);
+
+  if (!picked.length) return "";
+  return `<section class="highlights" aria-labelledby="highlight-label">
+    <div class="section-caption"><h2 id="highlight-label">${icon("star", 20)} ${selectedDay() === currentDay() ? "Today’s Highlights" : "Highlights"}</h2></div>
+    <div class="highlight-grid">${picked.map(item => `<button type="button" class="highlight-card ${tonal[item.category]}" data-open="${item.id}">
+      <div class="highlight-top"><span class="highlight-category">${icon(views[item.category], 16)} ${escape(item.category)}</span><span>${item.category === "Streaming" ? "New release" : localTime(item.start)}</span></div>
+      <strong>${escape(item.title)}</strong>
+      <div class="highlight-outlet">${escape(item.outlet ?? "Availability unverified")}${fit(item, true)}</div>
+    </button>`).join("")}</div></section>`;
+}
+function scoreHighlight(item) {
+  const onNow = stateOf(item, state.now);
+  const future = !item.start || Date.parse(item.start) >= state.now.valueOf() ||
+    ["On now", "May be on"].includes(onNow);
+  return (future ? 3 : 0) + (item.market === "IE" ? 1 : 0) + item.editorial.fit + (item.category === "Sport" ? 1 : 0);
+}
+
+function toolbar(count) {
+  const options = [["", "All categories"], ...categories.filter(name => !["Streaming", "Radio"].includes(name)).map(name => [name, name])];
+  return `<div class="tools">
+    <label class="search">${icon("search")}<input type="search" aria-label="Search listings" id="query" placeholder="Search programmes or channels" value="${escape(state.query)}">${!state.query ? "<kbd>/</kbd>" : ""}</label>
+    ${["For You", "All Listings"].includes(state.view) ? `<label class="filter"><span class="visually-hidden">Category</span><select id="category">${options.map(([value, name]) => `<option value="${value}"${state.category === value ? " selected" : ""}>${name}</option>`).join("")}</select>${icon("down", 14)}</label>` : ""}
+    ${state.view !== "Streaming" ? `<button type="button" class="filter filter-button" data-upcoming aria-pressed="${state.upcoming}">${icon("clock", 16)} Now & later</button>` : ""}
+    <span class="counter">${count} ${count === 1 ? "listing" : "listings"}</span>
+  </div>`;
+}
+
+function empty(iconName, heading, message, action = "") {
+  return `<div class="empty-state"><span class="empty-icon">${icon(iconName, 22)}</span><h3>${heading}</h3><p>${message}</p>${action}</div>`;
+}
+
+function scheduleList(items) {
+  if (!items.length) {
+    if (state.query) return empty("search", "No matches", "Try a different title, channel or category.");
+    if (state.upcoming) return empty("clock", "Nothing later in this view", "Turn off Now & later to see the rest of the day.");
+    const availability = state.view === "Radio" ? "Radio schedules have limited verified coverage." : "Check source health for channels and dates covered.";
+    return empty(views[state.view] ?? "calendar", "No verified listings in this view", availability,
+      '<button data-view="Source health" class="text-button" type="button">View source health</button>');
+  }
+  const days = [...new Map(items.map(item => [item.date, 0])).keys()].sort();
+  return days.map(day => {
+    const daily = items.filter(item => item.date === day);
+    return `<section class="listing-day">
+      ${days.length > 1 || state.view === "Watchlist" ? `<h3 class="day-heading">${displayDate(day)}</h3>` : ""}
+      ${sections.map((name, index) => {
+        const part = daily.filter(item => period(item) === index);
+        if (!part.length) return "";
+        return `<div class="period"><h3><span>${name}</span><span aria-hidden="true"></span></h3>${part.map(row).join("")}</div>`;
+      }).join("")}</section>`;
+  }).join("");
+}
+
+function streaming(items, standalone = false) {
+  const list = items.filter(item => item.category === "Streaming" && item.date === selectedDay() &&
+    accessAllowed(item, state.preferences) && (standalone || relevant(item)));
+  const status = state.data?.sources.find(source => source.id === "tvmaze-web-ie")?.checks[selectedDay()];
+  const partial = !state.data?.streamingCoverage?.complete;
+  const checked = status === "ok";
+  const message = checked ? (partial ? "The monitored Irish episode feed was checked. Wider platform coverage is incomplete." :
+    "The supported Irish feeds were checked for this date.") : "The Irish release check for this date is incomplete. See source health for details.";
+  return `<section class="streaming-section">
+      <div class="section-caption"><h2>${icon("streaming", 20)} ${selectedDay() === currentDay() ? "New on Streaming Today" : "New on Streaming"}</h2></div>
+      ${list.length ? `<div class="streaming-list">${list.map(row).join("")}</div>` :
+        empty("streaming", checked ? "No recommendations from the checked feed" : "Streaming check incomplete", message)}
+      ${list.length && partial ? `<p class="secondary">${message}</p>` : ""}
+    </section>`;
+}
+
+function nowNext(items) {
+  const ongoing = items.filter(item => item.category !== "Streaming" && relevant(item) &&
+    accessAllowed(item, state.preferences) && !item.stale && item.market !== "unverified");
+  const now = ongoing.filter(item => stateOf(item, state.now) === "On now")
+    .sort((a, b) => (b.editorial?.fit ?? 0) - (a.editorial?.fit ?? 0))[0];
+  const next = ongoing.find(item => item.start && item.status === "confirmed" && Date.parse(item.start) > state.now.valueOf());
+  const content = (name, item) => item ? `<button class="now-item" type="button" data-open="${item.id}" data-open-date="${item.date}">
+      <span class="now-label ${name === "On now" ? "now-live" : ""}"><span></span>${name}</span>
+      <strong>${escape(item.title)}</strong><span>${item.date !== currentDay() ? shortDate.format(new Date(item.start)) + " · " : ""}${localTime(item.start)} · ${escape(item.outlet)}</span>
+    </button>` : `<div class="now-item inactive"><span class="now-label">${name}</span><span>${name === "On now" ? "No confirmed programme on now" : "No upcoming confirmed listing"}</span></div>`;
+  return `<section class="sidebar-card" aria-label="Now and next"><h2>${icon("pulse", 19)} Now & Next</h2>${content("On now", now)}${content("Up next", next)}</section>`;
+}
+
+function sourceSummary() {
+  const freshness = dataFreshness();
+  const coverage = state.data?.sources
+    .filter(source => ["Linear TV", "Sport"].includes(source.kind) && source.checks[selectedDay()] === "ok" && source.count)
+    .length ?? 0;
+  return `<section class="sidebar-card coverage"><h2>${icon("info", 18)} Guide coverage</h2>
+    <p class="freshness ${freshness.tone}"><span class="dot"></span>${freshness.text}</p>
+    <p>${coverage ? `${coverage} listing feeds checked for this date. Channel and rights coverage varies.` : "Coverage for this date is limited."}</p>
+    <button type="button" data-view="Source health" class="text-button">Source health ${icon("chevron", 14)}</button></section>`;
+}
+
+function clashBox(items) {
+  const important = items.filter(item => item.following || item.editorial?.fit >= 4);
+  const pairs = clashes(important, state.now).slice(0, 3);
+  if (!pairs.length) return "";
+  return `<section class="sidebar-card collision"><h2>${icon("clock", 18)} Viewing clashes</h2>
+    ${pairs.map(({first, second, estimated}) => `<p><strong>${estimated ? "Possible overlap" : localTime(second.start)}</strong><br>${escape(first.title)} and ${escape(second.title)}</p>`).join("")}</section>`;
+}
+
+function coverageReport() {
+  const status = {ok: "Checked", empty: "Checked · no listings", partial: "Partial check", failed: "Failed", unsupported: "Unsupported"};
+  const timeLabel = value => value ? `${shortDate.format(new Date(value))}, ${localTime(value)}` : "—";
+  const checkedAt = state.data?.lastSuccessful;
+  const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
+  return `<section class="diagnostics">
+    <div class="health-summary">
+      <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
+      <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
+      <div><span>Data age</span><strong>${age === null ? "—" : age < 60 ? age + " min" : Math.floor(age / 60) + " hrs"}</strong></div>
+      <div><span>Valid listings</span><strong>${state.data?.listings.length ?? 0}</strong></div>
+    </div>
+    ${(state.data?.sources ?? []).map(source => `<details class="health-row">
+      <summary><span><strong>${escape(source.name)}</strong><small>${escape(source.kind)} · ${source.count} listings</small></span><span class="status-chip ${source.status === "ok" ? "live" : "warning"}">${status[source.status]}</span>${icon("down", 16)}</summary>
+      <div class="row-detail"><p>${escape(source.note)}</p><dl>
+        <div><dt>Latest attempt</dt><dd>${timeLabel(source.lastAttempt)}</dd></div>
+        <div><dt>Last successful check</dt><dd>${timeLabel(source.lastSuccess)}</dd></div>
+        <div><dt>Dates checked</dt><dd>${escape(source.range?.join(" to ") ?? "—")}</dd></div>
+        ${source.errors.length ? `<div><dt>Failures</dt><dd>${escape(source.errors.join(", "))}. Previous valid data may be retained.</dd></div>` : ""}
+        <div><dt>Channels</dt><dd>${escape(source.channels.join(", ") || "—")}</dd></div>
+        <div><dt>Competitions</dt><dd>${escape(source.competitions.join(", ") || "—")}</dd></div>
+      </dl>${link(source.url, "Source information")}</div></details>`).join("")}
+    <details class="health-row"><summary><span><strong>Known coverage gaps</strong><small>See the relevant broadcasters for a complete schedule.</small></span>${icon("down", 16)}</summary>
+      <div class="row-detail"><p>RTÉ flagship news, TG4, UK channels, Irish match rights, streaming release dates and radio coverage are incomplete. UK linear schedules are provider-dependent. Irish rights and subscriptions must be checked separately.</p>
+         ${link("https://www.rte.ie/entertainment/tv-listings/", "RTÉ listings")}
+         ${link("https://www.tg4.ie/en/", "TG4")}
+         ${link("https://www.bbc.co.uk/iplayer/guide", "BBC schedule")}
+      </div></details>
+    <p class="secondary">Episode data from ${link("https://www.tvmaze.com/", "TVmaze")} under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}.</p>
+  </section>`;
+}
+
+function check(label, key, value, checked) {
+  return `<label class="check-row"><input type="checkbox" data-pref="${key}" value="${escape(value)}"${checked ? " checked" : ""}><span>${escape(label)}</span></label>`;
+}
+function settings() {
+  const prefs = state.preferences;
+  const section = (title, inner) => `<details class="settings-section"><summary><strong>${title}</strong>${icon("down", 16)}</summary><div class="settings-inner">${inner}</div></details>`;
+  const followSections = Object.entries(state.profile.follow).map(([title, groups]) =>
+    section(title, `<div class="settings-options">${groups.map(([name]) => check(name, "follows", name, !prefs.unfollowed.includes(name))).join("")}</div>`)
+  ).join("");
+  return `<div class="settings">
+    <section class="settings-section display-settings">
+      <h2>Display & access</h2>
+      <label class="theme-label">Appearance <select id="theme"><option value="dark"${prefs.theme === "dark" ? " selected" : ""}>Dark</option><option value="light"${prefs.theme === "light" ? " selected" : ""}>Light</option></select></label>
+      ${check("Show only channels and platforms I can access", "toggle", "accessOnly", prefs.accessOnly)}
+      ${check("Include radio in For You", "toggle", "radio", prefs.radio)}
+    </section>
+    <h2>Followed programmes, teams & competitions</h2>
+    ${followSections}
+    ${section("Add a follow", `<form id="follow-form"><label for="follow-name">Programme, team or competition name</label><div class="add-follow"><input id="follow-name" maxlength="160" required><button type="submit" class="action">Follow</button></div></form>
+      <div class="extra-follows">${prefs.extraFollows.map(name => `<button type="button" data-unfollow="${escape(name)}" class="filter-button">${escape(name)} ${icon("close", 13)}</button>`).join("")}</div>`)}
+    <h2>Personalisation</h2>
+    ${section("Preferred categories", `<div class="settings-options">${categories.map(name => check(name, "categories", name, prefs.categories.includes(name))).join("")}</div>`)}
+    ${section("Preferred genres", `<div class="settings-options">${state.profile.genres.map(name => check(name, "genres", name, (prefs.genres ?? state.profile.genres).includes(name))).join("")}</div>`)}
+    ${section("Accessible channels", `<div class="settings-options">${Object.entries(state.channels).map(([id, [name, access]]) => check(name, access === "free-to-air" ? "includedChannels" : "availableChannels", id,
+      access === "free-to-air" ? !prefs.excludedChannels.includes(id) : prefs.availableChannels.includes(id))).join("")}</div>`)}
+    ${section("Subscriptions", `<div class="settings-options">${state.profile.services.map(name => check(name, "subscriptions", name, prefs.subscriptions.includes(name))).join("")}</div>`)}
+    <section class="settings-section display-settings">
+      <h2>Preference backup</h2><p class="secondary">Settings and saves stay in this browser.</p>
+      <div class="backup-actions"><button type="button" class="action" data-export>Export preferences</button>
+      <label class="action file-label">Import preferences <input type="file" accept=".json,application/json" id="import"></label>
+      ${prefs.hidden.length ? '<button data-restore-hidden type="button" class="text-button">Restore hidden recommendations</button>' : ""}</div>
+    </section>
+  </div>`;
+}
+
+function render() {
+  for (const details of body.querySelectorAll("details[data-item]")) {
+    if (details.open) state.openItems.add(details.dataset.item);
+    else state.openItems.delete(details.dataset.item);
+  }
+  const openSettings = [...body.querySelectorAll(".settings-section[open] > summary")].map(summary => summary.textContent.trim());
+  renderHeader();
+  if (!state.profile) return;
+  if (state.view === "Settings") {
+    body.innerHTML = settings();
+    for (const details of body.querySelectorAll(".settings-section")) {
+      if (openSettings.includes(details.querySelector("summary")?.textContent.trim())) details.open = true;
+    }
+  } else if (state.view === "Source health") {
+    body.innerHTML = coverageReport();
+  } else {
+    const all = decorated();
+    const windowed = selectedWindow(all);
+    const items = filterItems(state.view === "Watchlist" ? all : windowed);
+    const warning = state.error ? `<div class="data-alert">${icon("info")} ${escape(state.error)}</div>` :
+      !navigator.onLine ? '<div class="data-alert">Offline · showing the last snapshot on this device.</div>' : "";
+    if (state.view === "Watchlist") {
+      body.innerHTML = items.length ? scheduleList(items) : empty("bookmark", "Your watchlist is empty", "Save programmes from the schedule to find them here.");
+    } else if (state.view === "Streaming") {
+      body.innerHTML = warning + toolbar(items.length) + streaming(items, true);
+    } else if (state.view === "For You") {
+      const timed = items.filter(item => item.category !== "Streaming");
+      body.innerHTML = `${warning}${!state.query && !state.category && state.range === 1 ? highlights(windowed) : ""}
+        <div class="guide-grid">
+          <div class="timeline" id="timeline">
+            <div class="section-caption schedule-caption"><h2>${icon("calendar", 20)} ${state.range > 1 ? `${state.range}-Day Schedule` : "Daily Schedule"}</h2></div>
+            ${toolbar(timed.length)}${scheduleList(timed)}
+            ${!state.query && !state.category && state.range === 1 ? streaming(windowed) : ""}
+          </div>
+          <aside class="guide-side">${nowNext(all)}${clashBox(timed)}${sourceSummary()}</aside>
+        </div>`;
+    } else {
+      body.innerHTML = warning + toolbar(items.length) + scheduleList(items);
+    }
+  }
+  body.setAttribute("aria-busy", "false");
+}
+
+function modifyList(name, entry, included) {
+  const current = state.preferences[name];
+  state.preferences[name] = included ? [...new Set([...current, entry])] : current.filter(value => value !== entry);
+}
+
+function expandItem(id, day) {
+  const item = state.data?.listings.find(entry => entry.id === id);
+  if (!item) return;
+  let element = $("#item-" + id);
+  if (!element) {
+    navigate({date: (day ?? item.date) === currentDay() ? null : item.date, view: item.category === "Streaming" ? "Streaming" : "All Listings",
+      range: 1, category: "", query: "", upcoming: false});
+    element = $("#item-" + id);
+  }
+  if (!element) return;
+  element.querySelector("details").open = true;
+  element.querySelector("summary").focus({preventScroll: true});
+  element.scrollIntoView({block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});
+}
+
+document.addEventListener("click", event => {
+  const target = event.target.closest("button");
+  if (!target) return;
+  const data = target.dataset;
+  if (target.id === "search-shortcut") {
+    if (!isSchedule()) navigate({view: "For You", query: "", category: ""});
+    $("#query")?.focus();
+  } else if (data.view) {
+    navigate({view: data.view, category: "", query: "", upcoming: false, range: 1});
+    if (target.closest("footer")) $("#page-title").scrollIntoView();
+  } else if (data.date) {
+    const date = data.date === "today" ? null : data.date === "tomorrow" ? shift(currentDay(), 1) : data.date;
+    navigate({date: date === currentDay() ? null : date, range: 1});
+  } else if (data.step) {
+    const day = shift(selectedDay(), Number(data.step));
+    navigate({date: day === currentDay() ? null : day, range: 1});
+  } else if (data.range) {
+    state.range = state.range === Number(data.range) ? 1 : Number(data.range);
+    render();
+  } else if (Object.hasOwn(data, "upcoming")) {
+    state.upcoming = !state.upcoming;
+    render();
+    $("[data-upcoming]")?.focus();
+  } else if (data.open) {
+    expandItem(data.open, data.openDate);
+  } else if (data.save) {
+    const saved = state.preferences.saved.includes(data.save);
+    modifyList("saved", data.save, !saved);
+    savePreferences();
+    announce(saved ? "Removed from watchlist" : "Saved to watchlist");
+    render();
+    document.querySelector(`[data-save="${data.save}"]`)?.focus({preventScroll: true});
+  } else if (data.hide) {
+    modifyList("hidden", data.hide, true);
+    savePreferences();
+    announce("Recommendation hidden");
+    render();
+  } else if (data.unfollow) {
+    modifyList("extraFollows", data.unfollow, false);
+    savePreferences();
+    render();
+  } else if (Object.hasOwn(data, "restoreHidden")) {
+    state.preferences.hidden = [];
+    savePreferences();
+    render();
+  } else if (Object.hasOwn(data, "export")) {
+    const blob = new Blob([JSON.stringify(state.preferences, null, 2)], {type: "application/json"});
+    const url = URL.createObjectURL(blob);
+    const anchor = Object.assign(document.createElement("a"), {href: url, download: "whats-on-today-preferences.json"});
+    anchor.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+});
+
+document.addEventListener("input", event => {
+  if (event.target.id !== "query") return;
+  const cursor = event.target.selectionStart;
+  state.query = event.target.value;
+  render();
+  const search = $("#query");
+  search?.focus({preventScroll: true});
+  if (cursor !== null) search?.setSelectionRange(cursor, cursor);
+});
+
+document.addEventListener("change", async event => {
+  const target = event.target;
+  const {pref} = target.dataset;
+  if (target.id === "category") {
+    state.category = target.value;
+    render();
+    $("#category")?.focus();
+  } else if (target.id === "theme") {
+    state.preferences.theme = target.value;
+    savePreferences();
+    document.documentElement.dataset.theme = target.value;
+  } else if (pref) {
+    const {value, checked} = target;
+    if (pref === "toggle") state.preferences[value] = checked;
+    else if (pref === "follows") modifyList("unfollowed", value, !checked);
+    else if (pref === "includedChannels") modifyList("excludedChannels", value, !checked);
+    else {
+      if (pref === "genres" && !state.preferences.genres) state.preferences.genres = [...state.profile.genres];
+      modifyList(pref, value, checked);
+    }
+    savePreferences();
+  } else if (target.id === "import") {
+    try {
+      const file = target.files[0];
+      if (!file || file.size > 200000) throw new Error();
+      const raw = JSON.parse(await file.text());
+      if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error();
+      state.preferences = makePreferences(raw);
+      savePreferences();
+      render();
+      announce("Preferences restored");
+    } catch {
+      announce("Could not import that preferences file.");
+    }
+  }
+});
+
+document.addEventListener("submit", event => {
+  if (event.target.id !== "follow-form") return;
+  event.preventDefault();
+  const name = $("#follow-name").value.trim();
+  if (!name) return;
+  modifyList("extraFollows", name, true);
+  savePreferences();
+  render();
+});
+
+window.addEventListener("popstate", () => navigate({...readNavigation(), range: 1, query: "", category: ""}, false));
+document.addEventListener("keydown", event => {
+  if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.matches("input,textarea,select,[contenteditable]")) {
+    event.preventDefault();
+    $("#search-shortcut").click();
+  }
+});
+
+async function fetchJSON(name) {
+  const response = await fetch(`./data/${name}.json`, {cache: "no-cache"});
+  if (!response.ok) throw new Error(`Could not load ${name}`);
+  return response.json();
+}
+
+async function refreshSchedule() {
+  try {
+    const data = await fetchJSON("schedule");
+    if (data.schemaVersion !== 1 || !Array.isArray(data.listings) || !Array.isArray(data.sources)) throw new Error();
+    state.data = data;
+    state.error = "";
+  } catch {
+    state.error = state.data ? "Guide refresh failed. Showing the last loaded listings." : "No verified snapshot could be loaded. Source coverage is unavailable.";
+  }
+}
+
+async function start() {
+  try {
+    const [profile, channels, editorial] = await Promise.all([
+      fetchJSON("profile"), fetchJSON("channels"), fetchJSON("editorial"), refreshSchedule(),
+    ]);
+    state.profile = profile;
+    state.channels = channels;
+    state.editorial = Object.fromEntries(Object.entries(editorial).map(([title, entry]) => [normalize(title), entry]));
+    render();
+  } catch {
+    body.innerHTML = empty("info", "Guide files are unavailable", "Reload the page to try again.");
+    body.setAttribute("aria-busy", "false");
+  }
+}
+
+function tick() {
+  const previous = currentDay();
+  state.now = new Date();
+  const changedDay = previous !== currentDay();
+  if (changedDay || isSchedule() && !document.activeElement?.matches("input, select, summary, button")) render();
+  else $("#clock time").textContent = localTime(state.now);
+  if (changedDay) refreshSchedule().then(render);
+}
+
+renderHeader();
+start();
+setInterval(tick, 30000);
+setInterval(() => refreshSchedule().then(render), 300000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+window.addEventListener("online", () => refreshSchedule().then(render));
+window.addEventListener("offline", render);
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});

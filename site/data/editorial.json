@@ -1,0 +1,235 @@
+{
+  "An Post Irish Book of the Year": {
+    "category": "TV",
+    "genres": [
+      "Irish culture"
+    ],
+    "reputation": 3,
+    "why": "An annual showcase for Irish publishing, with shortlisted writers and a look at the books shaping the national conversation."
+  },
+  "Classic Movies: Iconic Scenes": {
+    "category": "TV",
+    "genres": [
+      "Film history"
+    ],
+    "reputation": 3,
+    "why": "A focused look at film craft, built around memorable scenes and how they work."
+  },
+  "Shetland": {
+    "category": "TV",
+    "genres": [
+      "Crime",
+      "Mystery"
+    ],
+    "reputation": 3,
+    "priorViewing": true,
+    "why": "Atmospheric crime drama with a strong sense of place. Start at the beginning of the current case if you are catching up."
+  },
+  "Forensics: Catching the Killer": {
+    "category": "TV",
+    "genres": [
+      "Crime",
+      "Documentary"
+    ],
+    "reputation": 2,
+    "why": "A case-led documentary that focuses on how forensic evidence shapes an investigation."
+  },
+  "Steam Train Diaries": {
+    "category": "TV",
+    "genres": [
+      "History",
+      "Documentary"
+    ],
+    "reputation": 2,
+    "why": "A nostalgic look at railway history and the craftsmanship behind preserved engines."
+  },
+  "Question Time": {
+    "category": "News",
+    "genres": [
+      "Politics"
+    ],
+    "reputation": 2,
+    "why": "A nationally focused current affairs panel driven by questions from the audience."
+  },
+  "Dispatches": {
+    "category": "News",
+    "genres": [
+      "Documentary",
+      "Politics"
+    ],
+    "reputation": 3,
+    "why": "Investigative reporting on a public-interest issue."
+  },
+  "Tonight": {
+    "category": "News",
+    "genres": [
+      "Documentary"
+    ],
+    "reputation": 2,
+    "why": "A standalone report from ITV’s flagship current affairs strand."
+  },
+  "Prime Time": {
+    "category": "News",
+    "genres": [
+      "Politics",
+      "Documentary"
+    ],
+    "reputation": 3,
+    "why": "Irish current affairs and public-interest reporting."
+  },
+  "Upfront": {
+    "category": "News",
+    "genres": [
+      "Politics"
+    ],
+    "reputation": 2,
+    "why": "Irish current affairs with live discussion and interviews."
+  },
+  "The Week in Politics": {
+    "category": "News",
+    "genres": [
+      "Politics"
+    ],
+    "reputation": 2,
+    "why": "A weekly look at the Irish political agenda with interviews and discussion."
+  },
+  "Newsnight": {
+    "category": "News",
+    "genres": [
+      "Politics"
+    ],
+    "reputation": 2,
+    "why": "Late-evening political analysis and interviews."
+  },
+  "Panorama": {
+    "category": "News",
+    "genres": [
+      "Politics",
+      "Documentary"
+    ],
+    "reputation": 3,
+    "why": "An established investigative documentary strand."
+  },
+  "The Mark of Zorro": {
+    "year": 1940,
+    "director": "Rouben Mamoulian",
+    "cast": [
+      "Tyrone Power",
+      "Linda Darnell",
+      "Basil Rathbone"
+    ],
+    "runtime": 94,
+    "category": "Films",
+    "genres": [
+      "Classic Hollywood",
+      "Adventure"
+    ],
+    "reputation": 3,
+    "why": "Golden-age adventure with elegant staging and one of classical Hollywood’s great sword fights."
+  },
+  "The Poseidon Adventure": {
+    "year": 1972,
+    "director": "Ronald Neame",
+    "cast": [
+      "Gene Hackman",
+      "Ernest Borgnine",
+      "Shelley Winters"
+    ],
+    "runtime": 117,
+    "category": "Films",
+    "genres": [
+      "Thriller",
+      "Adventure"
+    ],
+    "reputation": 3,
+    "why": "An influential disaster film with practical sets, a memorable ensemble and large-scale staging."
+  },
+  "The Great Escape": {
+    "year": 1963,
+    "director": "John Sturges",
+    "cast": [
+      "Steve McQueen",
+      "James Garner",
+      "Richard Attenborough"
+    ],
+    "runtime": 172,
+    "category": "Films",
+    "genres": [
+      "Classic Hollywood",
+      "History"
+    ],
+    "reputation": 3,
+    "why": "An ensemble war adventure built on precise staging, period detail and Elmer Bernstein’s distinctive score."
+  },
+  "In Her Shoes": {
+    "year": 2005,
+    "director": "Curtis Hanson",
+    "cast": [
+      "Cameron Diaz",
+      "Toni Collette",
+      "Shirley MacLaine"
+    ],
+    "runtime": 130,
+    "category": "Films",
+    "genres": [
+      "Drama"
+    ],
+    "reputation": 2,
+    "why": "Curtis Hanson directs a character study of two estranged sisters, with strong performances from Toni Collette and Shirley MacLaine."
+  },
+  "Vigil": {
+    "category": "TV",
+    "genres": [
+      "Crime",
+      "Mystery"
+    ],
+    "reputation": 3,
+    "priorViewing": true,
+    "why": "A claustrophobic investigative thriller. Start at the beginning of the case for the full story."
+  },
+  "The Hunt For Raoul Moat": {
+    "category": "TV",
+    "genres": [
+      "Crime",
+      "Drama"
+    ],
+    "reputation": 2,
+    "priorViewing": true,
+    "why": "A three-part dramatisation examining the effects of a major manhunt on the people caught up in it."
+  },
+  "Sport Stories: Joe Brolly": {
+    "category": "TV",
+    "genres": [
+      "Irish culture",
+      "Documentary"
+    ],
+    "reputation": 2,
+    "why": "An Irish sporting profile with a focus on the person behind the public commentary."
+  },
+  "The Tonight Show": {
+    "category": "News",
+    "genres": [
+      "Politics"
+    ],
+    "reputation": 2,
+    "why": "Virgin Media’s late-evening discussion of Irish current affairs."
+  },
+  "Poirot": {
+    "category": "TV",
+    "genres": [
+      "Crime",
+      "Mystery"
+    ],
+    "reputation": 3,
+    "why": "David Suchet’s meticulous performance anchors an atmospheric period mystery."
+  },
+  "The Adventures of Sherlock Holmes": {
+    "category": "TV",
+    "genres": [
+      "Crime",
+      "Mystery"
+    ],
+    "reputation": 3,
+    "why": "Jeremy Brett’s sharply observed Holmes and the Granada series’ detailed Victorian settings suit a classic mystery night."
+  }
+}
