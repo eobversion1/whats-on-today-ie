@@ -2,9 +2,9 @@
 
 ## Release status
 
-The independent application runs from a static release directory. Its first standalone scheduler execution completed at 22:54 Irish time, with 887 genuine listings for the rolling window from 9 to 23 December. The scheduler caught up the 21:00 slot on startup. A future timed execution and a GitHub-hosted run are still unobserved. The private Cloud preview is temporary.
+The independent application runs from a static release directory. Its first standalone scheduler execution completed at 22:54 Irish time, with 887 genuine listings for the rolling window from 9 to 23 December. The scheduler caught up the 21:00 slot on startup. The first execution triggered by the six-slot GitHub timer is still unobserved. The private Cloud preview is temporary.
 
-The existing Sites project remains active on its previous published version. Its permanent pilot address is https://whats-on-today-ie.eobversion1.chatgpt.site. GitHub’s connected account returned “Resource not accessible by integration” to repository creation, and repository search found no accessible copy. A repository URL, independently hosted permanent URL and Actions deployment record are outstanding.
+The existing Sites project remains active on its previous published version. Its permanent pilot address is https://whats-on-today-ie.eobversion1.chatgpt.site. The private [GitHub repository](https://github.com/eobversion1/whats-on-today-ie) now contains the migration history on main. The push triggered the [test suite](https://github.com/eobversion1/whats-on-today-ie/actions/runs/48669790743) and [source refresh](https://github.com/eobversion1/whats-on-today-ie/actions/runs/48669790290). Both succeeded. The GitHub runner built 207 listings with the private Virgin Media feed disabled. One TheSportsDB team request was rate-limited. Publication steps were skipped because a private hosting target has yet to be configured. A permanent independent website URL remains outstanding.
 
 ## What was confirmed
 
