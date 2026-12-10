@@ -28,13 +28,11 @@ node tests/logic.test.mjs
 
 The optional Chromium smoke test uses Playwright and a running server. It exercises the real soaps and films present in the launch snapshot. Fixtures under tests/fixtures are synthetic and never staged into a deployment.
 
-## Deploy privately
+## Deploy independently
 
-The application can serve static files or use an owner-private ChatGPT Site with durable R2 storage. Obtain the proper Site project ID and keep its access owner-only. Generate a private snapshot, run `python scripts/build.py --archive guide-site.tar.gz`, and deploy the archive from a matching source commit with Sites. The Site accepts a validated updated snapshot at its owner-protected endpoint. The buildless static option uses `python scripts/build.py` and writes dist/.
+The source includes a private-host deployment workflow, a private Pages option for eligible GitHub organisations and a standalone Irish-time scheduler. The original Sites worker is preserved as the earlier pilot implementation. The independent build requires only `site/`, the standard-library Python updater and its data sources. See the [deployment instructions](deploy/README.md).
 
-The GitHub Actions refresh targets 06:00, 09:00, 12:00, 15:00, 18:00 and 21:00 Irish time. The seven-minute offset avoids the busiest minute of the hour. The workflow evaluates summer and winter schedules in Europe/Dublin and supports manual dispatch. Set repository variable GUIDE_SITE_URL and repository secret GUIDE_SITE_TOKEN to enable private upload. Run one manual dispatch and check /api/health on the owner-private host. Use one refresh scheduler per target.
-
-Keep the bundled personal profile and Virgin Media data owner-private. GitHub Pages visibility is separate from repository visibility. The deployment workflow prepares an owner-private artifact and requires the Sites publishing connection for the final deployment.
+The selected source refresh intervals range from 2.8 to 24 hours. The workflow retains successful source units across runs. Its health summary reports checked, partial, failed and unsupported feeds. Use the manual Actions trigger to force new source checks.
 
 ## Troubleshooting
 

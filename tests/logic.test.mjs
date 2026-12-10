@@ -77,3 +77,13 @@ test("private hosted writer rejects cross-origin and invalid snapshots", async (
   });
   assert.equal((await host.fetch(invalid, {BUCKET: {}})).status, 422);
 });
+
+test("uses the exact Irish sports package and selected radio interest", () => {
+  const match = {channel: "premier-sports-1", market: "IE", access: "additional subscription",
+    irishOptions: ["NOW Sports Extra Membership"]};
+  assert.equal(accessAllowed(match, makePreferences({accessOnly: true, subscriptions: ["NOW"]})), false);
+  assert.equal(accessAllowed(match, makePreferences({accessOnly: true, subscriptions: ["NOW Sports Extra Membership"]})), true);
+  const radio = {category: "Radio", title: "Cinematic Soundtracks", channel: "bbc-radio-3-unwind"};
+  assert.match(editorialMatch(radio, profile, preferences, {}).why, /film/i);
+  assert.equal(editorialMatch(radio, profile, makePreferences({genres: ["Crime"]}), {}), null);
+});

@@ -10,7 +10,7 @@ DUBLIN = ZoneInfo("Europe/Dublin")
 
 
 def key(value):
-    ascii_value = unicodedata.normalize("NFKD", value).encode("ascii", "ignore").decode()
+    ascii_value = unicodedata.normalize("NFKD", value.replace("’", "'")).encode("ascii", "ignore").decode()
     return re.sub(r"[^a-z0-9]+", " ", ascii_value.lower()).strip()
 
 

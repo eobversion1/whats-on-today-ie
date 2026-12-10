@@ -33,7 +33,7 @@ export function monday(day) {
   return shift(day, -((new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7));
 }
 export function normalize(value = "") {
-  return String(value).normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
+  return String(value).replaceAll("’", "'").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, " ").trim();
 }
 
@@ -65,7 +65,17 @@ export function editorialMatch(item, profile, preferences, editorial) {
     return item.significance >= 3 && item.market === "IE"
       ? {fit: 4.5, why: "A major event with an Irish viewing option."} : null;
   }
-  if (["Soaps", "Radio"].includes(item.category) && !known) return null;
+  if (item.category === "Radio") {
+    const pick = Object.entries(profile.radioPicks ?? {}).find(([name]) => normalize(name) === title);
+    const genres = preferences.genres ?? profile.genres;
+    if (pick && genres.includes(pick[1][0])) return {why: pick[1][1]};
+    if (profile.priorityRadioStations?.includes(item.channel)) {
+      const match = (item.genres ?? []).find(genre => genres.some(name => normalize(name) === normalize(genre)));
+      if (match) return {why: `Matches your interest in ${match} on a priority station.`};
+    }
+    return null;
+  }
+  if (item.category === "Soaps" && !known) return null;
   const genres = [...new Set([...(item.genres ?? []), ...(known?.genres ?? [])].map(normalize))];
   const wanted = preferences.genres ?? profile.genres;
   const matches = genres.filter(genre => wanted.some(name => normalize(name) === genre));
@@ -83,8 +93,9 @@ export function editorialMatch(item, profile, preferences, editorial) {
 
 export function accessAllowed(item, preferences) {
   if (!preferences.accessOnly) return true;
-  if (item.market === "unverified" || item.access === "UK-only" || item.access === "PPV") return false;
+  if (item.access === "Irish online access unverified" || item.market === "unverified" || item.access === "UK-only" || item.access === "PPV") return false;
   if (item.channel && preferences.excludedChannels.includes(item.channel)) return false;
+  if (item.irishOptions?.some(option => preferences.subscriptions.includes(option))) return true;
   if (item.platform) return preferences.subscriptions.includes(item.platform) ||
     item.platform === "Sky Sports F1 / NOW" && preferences.subscriptions.includes("NOW");
   if (item.access === "provider-dependent") return preferences.availableChannels.includes(item.channel);

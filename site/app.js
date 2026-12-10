@@ -42,7 +42,7 @@ const viewTitles = {"For You": "Today’s Personal Viewing Guide", Sport: "Sport
   "Source health": "Source Health"};
 const utilityViews = ["Settings", "Watchlist", "Source health"];
 const sourceNames = {"tvmaze-ie": "TVmaze Ireland", "tvmaze-gb": "TVmaze UK", "tvmaze-web-ie": "TVmaze Irish web",
-  virgin: "Virgin Media Television", sportsdb: "TheSportsDB", jolpica: "Jolpica F1", xmltv: "Licensed EPG", verified: "Verified announcement"};
+  rnz: "Radio New Zealand Limited", virgin: "Virgin Media Television", sportsdb: "TheSportsDB", jolpica: "Jolpica F1", xmltv: "Licensed EPG", verified: "Verified announcement"};
 const $ = selector => document.querySelector(selector);
 const body = $("#guide-body");
 const controls = $("#day-controls");
@@ -231,6 +231,7 @@ function details(item) {
   fields.push(["Availability", item.market === "unverified" ? "Irish broadcaster or stream unverified" :
     item.market === "GB" ? `${item.access}; check your Irish provider` : item.access]);
   const categoryDetails = {
+    "Source time (UTC offset)": item.originalStart,
     Competition: item.competition, "Original event or air date": item.originalDate,
     "Actual fixture start": item.fixtureStart && localTime(item.fixtureStart),
     "Preliminary card": item.preliminaryStart && localTime(item.preliminaryStart),
@@ -241,6 +242,7 @@ function details(item) {
     Year: item.editorial?.year, Director: item.editorial?.director, Cast: item.editorial?.cast?.join(", "),
     "Film runtime": item.editorial?.runtime && `${item.editorial.runtime} min`,
     "TVmaze audience rating": item.externalRating && `${item.externalRating} / 10`,
+    "Irish TV and streaming options": item.irishOptions?.join(" · "),
     Host: item.hosts, Guests: item.guests, "Musical guests": item.musicalGuests,
     Performers: item.performers, Theme: item.theme, "Schedule note": item.changeNote,
   };
@@ -389,6 +391,23 @@ function clashBox(items) {
     ${pairs.map(({first, second, estimated}) => `<p><strong>${estimated ? "Possible overlap" : localTime(second.start)}</strong><br>${escape(first.title)} and ${escape(second.title)}</p>`).join("")}</section>`;
 }
 
+function channelCoverage() {
+  const counts = new Map();
+  for (const item of state.data?.listings ?? []) {
+    if (item.date !== selectedDay()) continue;
+    for (const offer of [item, ...(item.alternatives ?? [])]) {
+      if (offer.channel) counts.set(offer.channel, (counts.get(offer.channel) ?? 0) + 1);
+    }
+  }
+  const channels = Object.entries(state.channels);
+  const rows = [...counts].sort((a, b) => b[1] - a[1]).map(([id, count]) =>
+    `<div><dt>${escape(state.channels[id]?.[0] ?? id)}</dt><dd>${count}</dd></div>`).join("");
+  const missing = channels.filter(([id]) => !counts.has(id)).map(([, info]) => info[0]);
+  return `<details class="health-row"><summary><span><strong>Channels on this date</strong>
+    <small>${escape(displayDate(selectedDay()))} · ${counts.size} channels with listings</small></span>${icon("down", 16)}</summary>
+    <div class="row-detail"><dl>${rows}</dl>${missing.length ? `<p>Registered channels without verified rows on this date: ${escape(missing.join(", "))}.</p>` : ""}</div></details>`;
+}
+
 function coverageReport() {
   const status = {ok: "Checked", empty: "Checked · no listings", partial: "Partial check", failed: "Failed", unsupported: "Unsupported"};
   const timeLabel = value => value ? `${shortDate.format(new Date(value))}, ${localTime(value)}` : "—";
@@ -401,6 +420,7 @@ function coverageReport() {
       <div><span>Data age</span><strong>${age === null ? "—" : age < 60 ? age + " min" : Math.floor(age / 60) + " hrs"}</strong></div>
       <div><span>Valid listings</span><strong>${state.data?.listings.length ?? 0}</strong></div>
     </div>
+    ${channelCoverage()}
     ${(state.data?.sources ?? []).map(source => `<details class="health-row">
       <summary><span><strong>${escape(source.name)}</strong><small>${escape(source.kind)} · ${source.count} listings</small></span><span class="status-chip ${source.status === "ok" ? "live" : "warning"}">${status[source.status]}</span>${icon("down", 16)}</summary>
       <div class="row-detail"><p>${escape(source.note)}</p><dl>
@@ -417,6 +437,8 @@ function coverageReport() {
          ${link("https://www.tg4.ie/en/", "TG4")}
          ${link("https://www.bbc.co.uk/iplayer/guide", "BBC schedule")}
       </div></details>
+    <p class="secondary">${link("https://www.bbc.co.uk/sounds/schedules/bbc_radio_three_unwind/" + selectedDay(), "BBC Radio 3 Unwind schedule for this date")}</p>
+    <p class="secondary">RNZ Concert schedules from ${link("https://www.rnz.co.nz/", "Radio New Zealand Limited")} under ${link("https://creativecommons.org/licenses/by-nd/3.0/nz/", "CC BY-ND 3.0 NZ")} and its ${link("https://www.rnz.co.nz/about/legal", "schedule adaptation terms")}.</p>
     <p class="secondary">Episode data from ${link("https://www.tvmaze.com/", "TVmaze")} under ${link("https://creativecommons.org/licenses/by-sa/4.0/", "CC BY-SA 4.0")}.</p>
   </section>`;
 }

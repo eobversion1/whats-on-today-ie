@@ -185,7 +185,10 @@ def xmltv(path, *, provenance):
         broadcast = ("Repeat" if entry.find("previously-shown") is not None else
                      "Premiere" if entry.find("premiere") is not None else
                      "New" if entry.find("new") is not None else None)
-        yield listing(title, category_for(title, default), "xmltv", provenance, start=iso(start),
+        radio_channel = channel.startswith(("bbc-radio-", "rte-radio-")) or channel in {
+            "rte-lyric", "rte-gold", "gold", "christmas-fm", "christmas-fm-classics", "rnz-concert"}
+        category = "Radio" if radio_channel else category_for(title, default)
+        yield listing(title, category, "xmltv", provenance, start=iso(start),
                       end=iso(end) if end else None, channel=channel, sourceTimezone=start.strftime("%z"),
                       genres=genres, episodeId=f"xmltv:{raw_id}" if raw_id else None,
                       broadcast=broadcast, endConfidence="confirmed" if end else None)
@@ -199,7 +202,7 @@ def verified_entries(path):
                 "broadcast", "genres", "episodeId", "eventId", "competition", "teams", "timeKind",
                 "originalDate", "sourceTimezone", "rightsUrl", "watchUrl", "hosts", "guests",
                 "musicalGuests", "performers", "theme", "releaseFormat", "endConfidence", "significance",
-                "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt"}
+                "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt"}
     for entry in payload:
         extras = {name: value for name, value in entry.items() if name in accepted}
         for field in ("rightsUrl", "watchUrl"):

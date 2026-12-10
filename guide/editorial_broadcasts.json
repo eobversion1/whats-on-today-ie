@@ -1,0 +1,168 @@
+[
+  {
+    "title": "RTÉ News: One O'Clock",
+    "category": "News",
+    "channel": "rte-one",
+    "start": "2026-12-11T13:00:00.000Z",
+    "end": "2026-12-11T13:30:00.000Z",
+    "endConfidence": "confirmed",
+    "url": "https://whatsontvnow.ie/rte-one",
+    "verifiedAt": "2026-12-10T22:42:00Z"
+  },
+  {
+    "title": "EastEnders",
+    "category": "Soaps",
+    "channel": "rte-one",
+    "start": "2026-12-11T15:00:00.000Z",
+    "end": "2026-12-11T15:30:00.000Z",
+    "endConfidence": "confirmed",
+    "url": "https://whatsontvnow.ie/rte-one",
+    "verifiedAt": "2026-12-10T22:42:00Z"
+  },
+  {
+    "title": "RTÉ News: Six One",
+    "category": "News",
+    "channel": "rte-one",
+    "start": "2026-12-11T18:01:00.000Z",
+    "end": "2026-12-11T19:00:00.000Z",
+    "endConfidence": "confirmed",
+    "url": "https://whatsontvnow.ie/rte-one",
+    "verifiedAt": "2026-12-10T22:42:00Z"
+  },
+  {
+    "title": "RTÉ News: Nine O'Clock",
+    "category": "News",
+    "channel": "rte-one",
+    "start": "2026-12-11T21:00:00.000Z",
+    "end": "2026-12-11T21:35:00.000Z",
+    "endConfidence": "confirmed",
+    "url": "https://whatsontvnow.ie/rte-one",
+    "verifiedAt": "2026-12-10T22:42:00Z"
+  },
+  {
+    "title": "Emmerdale",
+    "category": "Soaps",
+    "channel": "utv",
+    "start": "2026-12-11T20:00:00.000Z",
+    "end": "2026-12-11T20:30:00.000Z",
+    "endConfidence": "confirmed",
+    "url": "https://whatsontvnow.ie/utv",
+    "verifiedAt": "2026-12-10T22:42:00Z"
+  },
+  {
+    "title": "Coronation Street",
+    "category": "Soaps",
+    "channel": "utv",
+    "start": "2026-12-11T20:30:00.000Z",
+    "end": "2026-12-11T21:00:00.000Z",
+    "endConfidence": "confirmed",
+    "url": "https://whatsontvnow.ie/utv",
+    "verifiedAt": "2026-12-10T22:42:00Z"
+  },
+  {
+    "title": "ITV News at Ten",
+    "category": "News",
+    "channel": "utv",
+    "start": "2026-12-11T22:00:00.000Z",
+    "end": "2026-12-11T22:30:00.000Z",
+    "endConfidence": "confirmed",
+    "url": "https://whatsontvnow.ie/utv",
+    "verifiedAt": "2026-12-10T22:42:00Z"
+  },
+  {
+    "title": "BBC News at One including BBC Newsline",
+    "category": "News",
+    "channel": "bbc-one-ni",
+    "start": "2026-12-11T13:00:00.000Z",
+    "end": "2026-12-11T14:00:00.000Z",
+    "endConfidence": "confirmed",
+    "url": "https://whatsontvnow.ie/bbc-one",
+    "verifiedAt": "2026-12-10T22:42:00Z"
+  },
+  {
+    "title": "Cinematic Soundtracks",
+    "category": "Radio",
+    "start": "2026-12-11T20:00:00Z",
+    "channel": "bbc-radio-3-unwind",
+    "url": "https://www.radio-lists.org.uk/3u/3u_2026-12-05.html",
+    "watchUrl": "https://www.bbc.co.uk/programmes/m002nfz7",
+    "verifiedAt": "2026-12-10T22:42:00Z"
+  },
+  {
+    "title": "Night Tracks",
+    "category": "Radio",
+    "start": "2026-12-11T22:00:00Z",
+    "channel": "bbc-radio-3-unwind",
+    "url": "https://www.radio-lists.org.uk/3u/3u_2026-12-05.html",
+    "watchUrl": "https://www.bbc.co.uk/programmes/m00320xg",
+    "verifiedAt": "2026-12-10T22:42:00Z"
+  },
+  {
+    "title": "Pittsburgh Steelers at Jacksonville Jaguars",
+    "category": "Sport",
+    "channel": "sky-sports-nfl",
+    "teams": [
+      "Pittsburgh Steelers",
+      "Jacksonville Jaguars"
+    ],
+    "start": "2026-12-15T01:10:00Z",
+    "eventId": "sportsdb:2475581",
+    "timeKind": "Coverage starts",
+    "competition": "NFL",
+    "originalDate": "2026-12-14",
+    "sourceTimezone": "Europe/London",
+    "broadcast": "Live",
+    "url": "https://www.skysports.com/watch/nfl-on-sky",
+    "rightsUrl": "https://www.sky.com/ie/tv/sports",
+    "irishOptions": [
+      "Sky Ireland Sports subscription"
+    ],
+    "verifiedAt": "2026-12-10T22:52:00Z",
+    "fixtureStart": "2026-12-15T01:15:00Z"
+  },
+  {
+    "title": "Pittsburgh Steelers at Jacksonville Jaguars",
+    "category": "Sport",
+    "channel": "sky-sports-main-event",
+    "teams": [
+      "Pittsburgh Steelers",
+      "Jacksonville Jaguars"
+    ],
+    "start": "2026-12-15T01:10:00Z",
+    "eventId": "sportsdb:2475581",
+    "timeKind": "Coverage starts",
+    "competition": "NFL",
+    "originalDate": "2026-12-14",
+    "sourceTimezone": "Europe/London",
+    "broadcast": "Live",
+    "url": "https://www.skysports.com/watch/nfl-on-sky",
+    "rightsUrl": "https://www.sky.com/ie/tv/sports",
+    "irishOptions": [
+      "Sky Ireland Sports subscription"
+    ],
+    "verifiedAt": "2026-12-10T22:52:00Z",
+    "fixtureStart": "2026-12-15T01:15:00Z"
+  },
+  {
+    "title": "San Francisco 49ers at Los Angeles Chargers",
+    "category": "Sport",
+    "channel": "sky-sports-nfl",
+    "teams": [
+      "San Francisco 49ers",
+      "Los Angeles Chargers"
+    ],
+    "start": "2026-12-18T01:10:00Z",
+    "eventId": "sky:nfl:20261218:sf-lac",
+    "timeKind": "Coverage starts",
+    "competition": "NFL",
+    "originalDate": "2026-12-17",
+    "sourceTimezone": "Europe/London",
+    "broadcast": "Live",
+    "url": "https://www.skysports.com/watch/nfl-on-sky",
+    "rightsUrl": "https://www.sky.com/ie/tv/sports",
+    "irishOptions": [
+      "Sky Ireland Sports subscription"
+    ],
+    "verifiedAt": "2026-12-10T22:52:00Z"
+  }
+]

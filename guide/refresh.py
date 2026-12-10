@@ -5,6 +5,7 @@ import json
 import logging
 import os
 import tempfile
+import threading
 import time
 from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
@@ -15,7 +16,8 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from urllib.robotparser import RobotFileParser
 
-from . import sources
+from . import sources, radio, licensed_feed
+from xml.etree.ElementTree import ParseError
 from .config import DATA, DUBLIN, ROOT
 from .model import iso, reconciled, source_url, utc
 
@@ -31,8 +33,9 @@ SOURCES = {
     "tvmaze-web-ie": ("TVmaze Irish web", "Streaming", "https://www.tvmaze.com/api", "Ireland-tagged episodes only"),
     "sportsdb": ("TheSportsDB", "Sport", "https://www.thesportsdb.com/documentation", "Partial fixtures. An event time and Irish rights are checked independently."),
     "jolpica": ("Jolpica F1", "Sport", "https://github.com/jolpica/jolpica-f1", "Race schedules only"),
-    "xmltv": ("Authorised XMLTV", "Linear TV", "https://wiki.xmltv.org/", "An authorised feed has not been supplied."),
-    "verified": ("Verified announcements", "Cross-category", "https://premiersportsireland.com/", "Selected match broadcasts checked individually. Other entries require an attributed announcement."),
+    "rnz": ("Radio New Zealand Limited", "Radio", "https://www.rnz.co.nz/about/legal", "Selected RNZ Concert broadcasts from licensed dated XML schedules."),
+    "xmltv": ("Authorised XMLTV", "Linear TV", "https://wiki.xmltv.org/", "Coverage depends on the channels supplied by your licensed provider."),
+    "verified": ("Verified announcements", "Cross-category", "https://premiersportsireland.com/", "Individually checked broadcasts. The date on each record shows when its source was last verified."),
 }
 
 
@@ -73,9 +76,9 @@ class Cache:
         self.path = path
         self.now = now
 
-    def request(self, url, ttl, force=False):
+    def request(self, url, ttl, force=False, retain_body=True):
         cache_file = self.path / "http" / (sha256(url.encode()).hexdigest() + ".json")
-        cached = read_json(cache_file, {})
+        cached = read_json(cache_file, {}) if retain_body else {}
         cached_at = cached.get("checkedAt")
         if cached_at and not force and self.now - utc(cached_at) < timedelta(hours=ttl):
             return cached["body"]
@@ -95,7 +98,8 @@ class Cache:
                     cache = {"body": body.decode(response.headers.get_content_charset() or "utf-8"),
                              "checkedAt": iso(self.now), "ETag": response.headers.get("ETag"),
                              "Last-Modified": response.headers.get("Last-Modified")}
-                    write_json(cache_file, cache)
+                    if retain_body:
+                        write_json(cache_file, cache)
                     return cache["body"]
             except HTTPError as error:
                 if error.code == 304 and cached:
@@ -146,6 +150,22 @@ def jobs(cache, start, end, today, force):
             yield Job(f"sportsdb:{day}:Rugby", "sportsdb", day, 12,
                       lambda url=url, day=day: sources.sportsdb(get_json(url), queried_date=day))
 
+    # New Zealand's calendar leads Ireland. Fetch an extra NZ day for Irish evenings.
+    radio_lock = threading.Lock()
+    last_request = [0.0]
+
+    def get_concert(nz_day):
+        with radio_lock:
+            time.sleep(max(0, 7 - (time.monotonic() - last_request[0])))
+            last_request[0] = time.monotonic()
+            url = radio.ROOT + nz_day.strftime("%Y%m%d") + ".xml"
+            doc = cache.request(url, 0, force=force, retain_body=False)
+        return list(radio.concert(doc, nz_day.isoformat()))
+
+    for offset in range(5):
+        nz_day = today + timedelta(days=offset)
+        yield Job(f"rnz:{nz_day}", "rnz", None, 12, lambda nz_day=nz_day: get_concert(nz_day))
+
     team_ids = ("134860", "134870", "134925", "134948", "135597", "135600", "135601", "135605")
     for team_id in team_ids:
         url = f"{SPORTDB}/eventsnext.php?id={team_id}"
@@ -158,7 +178,7 @@ def jobs(cache, start, end, today, force):
         robots.parse(cache.request(robots_url, 24).splitlines())
         if not robots.can_fetch(AGENT, sources.VIRGIN_GUIDE):
             raise ValueError("Virgin Media's robots policy excludes the schedule")
-        rows = sources.virgin(cache.request(sources.VIRGIN_GUIDE, 0, force=force))
+        rows = sources.virgin(cache.request(sources.VIRGIN_GUIDE, 0, force=force, retain_body=False))
         if not any(row["date"] == today.isoformat() for row in rows):
             raise ValueError("Virgin Media returned a guide without today's date")
         return rows
@@ -171,11 +191,17 @@ def jobs(cache, start, end, today, force):
 
     if path := os.environ.get("GUIDE_XMLTV_PATH"):
         provenance = os.environ.get("GUIDE_XMLTV_PROVENANCE")
-        yield Job("xmltv", "xmltv", None, 0, lambda: sources.xmltv(path, provenance=provenance), allow_empty=False)
+        yield Job("xmltv", "xmltv", None, 0, lambda path=path, provenance=provenance: sources.xmltv(path, provenance=provenance), allow_empty=False)
+    elif feed_url := os.environ.get("GUIDE_XMLTV_URL"):
+        provenance = os.environ.get("GUIDE_XMLTV_PROVENANCE")
+        yield Job("xmltv", "xmltv", None, 3,
+                  lambda: licensed_feed.read_feed(feed_url, provenance), allow_empty=False)
     launch_announcements = ROOT / "guide" / "launch_announcements.json"
     yield Job("verified:launch", "verified", None, 0, lambda: sources.verified_entries(launch_announcements))
+    yield Job("verified:editorial", "verified", None, 0,
+              lambda: sources.verified_entries(ROOT / "guide" / "editorial_broadcasts.json"))
     if path := os.environ.get("GUIDE_VERIFIED_PATH"):
-        yield Job("verified:extra", "verified", None, 0, lambda: sources.verified_entries(path))
+        yield Job("verified:extra", "verified", None, 0, lambda path=path: sources.verified_entries(path))
 
 
 def run_job(job, previous, now, force):
@@ -189,7 +215,7 @@ def run_job(job, previous, now, force):
             raise ValueError("No programme rows found")
         LOG.info("%s: %s usable rows", job.name, len(rows))
         return {"source": job.source, "day": job.day, "rows": rows, "attemptedAt": attempted, "succeededAt": attempted}
-    except (OSError, ValueError, KeyError, TypeError, ArithmeticError, AttributeError) as error:
+    except (OSError, ParseError, ValueError, KeyError, TypeError, ArithmeticError, AttributeError) as error:
         # Keep network error text short and avoid including credentials or local paths.
         explanation = f"HTTP {error.code}" if isinstance(error, HTTPError) else type(error).__name__
         LOG.warning("%s: %s", job.name, explanation)
@@ -221,7 +247,8 @@ def published_snapshot(units, now, start, end):
                     selected_rows.append({**item, "retrievedAt": old, "verifiedAt": verified, "stale": stale})
         rows.extend(selected_rows)
         has_error = any(unit.get("error") for unit in subset)
-        succeeded = [unit["succeededAt"] for unit in subset if unit.get("succeededAt")]
+        succeeded = ([item["verifiedAt"] for item in selected_rows if item.get("verifiedAt")] if source == "verified" else
+                     [unit["succeededAt"] for unit in subset if unit.get("succeededAt")])
         attempts = [unit["attemptedAt"] for unit in subset if unit.get("attemptedAt")]
         diagnostics.append({
             "id": source, "name": name, "kind": kind, "url": url, "note": note, "count": len(selected_rows),
@@ -256,14 +283,18 @@ def refresh(output, cache_dir, now, horizon, force):
         futures = {pool.submit(run_job, job, previous.get(job.name, {}), now, force): job.name for job in plan}
         results = {futures[future]: future.result() for future in concurrent.futures.as_completed(futures)}
     document = published_snapshot(results, now, start, end)
-    write_json(state_path, results)
-    if not document["listings"] and not document["lastSuccessful"]:
+    if not document["listings"]:
         if output.exists():
             # A missing CI cache or an outage must never overwrite a previously usable publication.
             LOG.error("All new feeds failed and no cached rows can be published. Preserving %s.", output.name)
             return 1
         LOG.warning("No verified cache exists. Publishing diagnostics with empty, failed coverage.")
+    write_json(state_path, results)
     write_json(output, document)
+    cutoff = now.timestamp() - 3 * 86400
+    for cached_path in (cache_dir / "http").glob("*.json"):
+        if cached_path.stat().st_mtime < cutoff:
+            cached_path.unlink(missing_ok=True)
     LOG.info("Published %s listings. Window %s to %s.", len(document["listings"]), *document["range"])
     return 0 if document["lastSuccessful"] else 1
 

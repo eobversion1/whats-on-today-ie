@@ -60,7 +60,8 @@
         "5 News Tonight"
       ],
       [
-        "BBC News at One"
+        "BBC News at One",
+        "BBC News at One including BBC Newsline"
       ],
       [
         "BBC News at Six"
@@ -237,7 +238,9 @@
     "Irish culture",
     "Politics",
     "Motorsport",
-    "Classical music"
+    "Classical music",
+    "Film music",
+    "Ambient music"
   ],
   "directors": [
     "Billy Wilder",
@@ -266,6 +269,43 @@
     "Virgin Media Play",
     "TG4 Player",
     "NBA League Pass",
-    "DAZN"
+    "DAZN",
+    "NOW Sports Extra Membership",
+    "Sky Ireland Sports Extra",
+    "Sky Ireland Sports subscription"
+  ],
+  "radioPicks": {
+    "Cinematic Soundtracks": [
+      "Film music",
+      "A film-score programme for your interest in cinema music."
+    ],
+    "Night Tracks": [
+      "Ambient music",
+      "An after-dark selection for your interest in ambient listening."
+    ],
+    "Movies and Musicals with Aedín Gormley": [
+      "Film music",
+      "A programme devoted to music from stage and screen."
+    ],
+    "Music Alive": [
+      "Classical music",
+      "A concert programme for your interest in classical performance."
+    ],
+    "Chamber Music New Zealand": [
+      "Classical music",
+      "A chamber performance from New Zealand."
+    ],
+    "Opera on Sunday": [
+      "Classical music",
+      "A scheduled opera performance."
+    ],
+    "Ultimate Calm": [
+      "Ambient music",
+      "An evening programme of atmospheric music."
+    ]
+  },
+  "priorityRadioStations": [
+    "bbc-radio-3-unwind",
+    "rte-lyric"
   ]
 }

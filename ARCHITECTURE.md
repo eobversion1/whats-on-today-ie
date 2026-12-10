@@ -8,4 +8,4 @@ The channel registry carries canonical identifiers, aliases and base availabilit
 
 The owner-private Site deploys a single Worker, bundling static browser assets and a seed snapshot. An authenticated writer replaces one R2 document containing the validated schedule and last-known-good unit state. Conditional writes prevent races. Deployment synchronises code. Normal schedule refreshes update data independently of deploying code.
 
-GitHub Actions uses standard Python and Node runners. The optional GitHub path and the linked Site automation are alternative schedulers. Only one should write the same Site. The initial workflow targets six daily checks, with request TTLs limiting which feeds need refreshing at each run.
+The independent deployment uses a static release directory, persistent per-source state, a pre-publication check and an atomic symlink switch. The self-hosted workflow and standalone scheduler both use the same ingestion, build and deployment scripts. Private Pages uses the official GitHub deploy action after a site visibility check. [Deployment](deploy/README.md)

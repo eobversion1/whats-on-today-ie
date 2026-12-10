@@ -1,57 +1,110 @@
-name: Refresh Irish schedules
+name: Refresh and deploy Irish guide
 on:
   schedule:
     - cron: "7 5,8,11,14,17,20 * * *"
     - cron: "7 6,9,12,15,18,21 * * *"
   workflow_dispatch:
+  push:
+    branches: [main]
 permissions:
   contents: read
 concurrency:
-  group: ireland-listings-refresh
+  group: independent-guide
   cancel-in-progress: false
+
 jobs:
-  refresh:
+  select:
+    if: github.event.repository.private && github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
-    timeout-minutes: 12
-    env:
-      GUIDE_SITE_URL: ${{ vars.GUIDE_SITE_URL }}
-      GUIDE_SITE_TOKEN: ${{ secrets.GUIDE_SITE_TOKEN }}
+    outputs:
+      due: ${{ steps.slot.outputs.due }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - id: timing
-        name: Select the Irish daylight-saving schedule
+      - id: slot
         env:
-          TRIGGER_SCHEDULE: ${{ github.event.schedule }}
+          CRON_SLOT: ${{ github.event.schedule }}
         run: |
           python - <<'PY'
           import os
           from datetime import datetime
           from zoneinfo import ZoneInfo
-          schedule = os.environ.get("TRIGGER_SCHEDULE", "")
           summer = bool(datetime.now(ZoneInfo("Europe/Dublin")).utcoffset().total_seconds())
-          should_run = not schedule or summer == schedule.startswith("7 5,")
-          with open(os.environ["GITHUB_OUTPUT"], "a") as output:
-              output.write(f"run={str(should_run).lower()}\n")
+          cron = os.environ.get("CRON_SLOT")
+          due = not cron or summer == cron.startswith("7 5,")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"due={str(due).lower()}", file=out)
           PY
-      - name: Restore source cache
-        if: steps.timing.outputs.run == 'true'
-        uses: actions/cache@v4
+
+  refresh:
+    needs: select
+    if: needs.select.outputs.due == 'true'
+    runs-on: ${{ vars.GUIDE_HOST == 'self-hosted' && 'guide-private' || 'ubuntu-latest' }}
+    timeout-minutes: 18
+    permissions:
+      contents: read
+      pages: read
+    steps:
+      - uses: actions/checkout@v4
         with:
-          path: .cache
-          key: guide-${{ runner.os }}-${{ github.run_id }}
-          restore-keys: guide-${{ runner.os }}-
-      - name: Validate ingestion
-        if: steps.timing.outputs.run == 'true'
-        run: python -m unittest discover -s tests -v
-      - name: Refresh and verify publication
-        if: steps.timing.outputs.run == 'true'
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Verify the deployment boundary
+        env:
+          HOST: ${{ vars.GUIDE_HOST }}
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if [ -n "$GUIDE_SITE_URL" ] && [ -n "$GUIDE_SITE_TOKEN" ]; then
-            python -m guide.site_sync
-          else
-            python -m guide.refresh
-            echo "Guide generated on the runner. Private publication requires the Site URL and credential." >> "$GITHUB_STEP_SUMMARY"
-          fi
+          case "$HOST" in
+            self-hosted) test -n "$GUIDE_DEPLOY_ROOT" && test -w "$GUIDE_DEPLOY_ROOT" ;;
+            pages) gh api "repos/$GITHUB_REPOSITORY/pages" | jq -e '.public == false and .build_type == "workflow"' ;;
+            "") echo "Running ingestion checks until a private hosting target is configured." ;;
+            *) echo "Unknown GUIDE_HOST"; exit 1 ;;
+          esac
+      - uses: actions/cache@v4
+        if: vars.GUIDE_HOST != 'self-hosted'
+        with:
+          path: .cache/units.json
+          key: guide-units-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: guide-units-v2-
+      - run: python -m unittest discover -s tests -q
+      - name: Run source-specific checks
+        env:
+          HOST: ${{ vars.GUIDE_HOST }}
+          GUIDE_PRIVATE_VIRGIN: ${{ vars.GUIDE_HOST == 'self-hosted' && vars.GUIDE_PRIVATE_VIRGIN || '0' }}
+          GUIDE_XMLTV_URL: ${{ vars.GUIDE_HOST == 'self-hosted' && secrets.GUIDE_XMLTV_URL || '' }}
+          GUIDE_XMLTV_PROVENANCE: ${{ vars.GUIDE_XMLTV_PROVENANCE }}
+          MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+        run: |
+          set -eu
+          args=()
+          if [ "$HOST" = self-hosted ]; then args+=(--cache "$GUIDE_DEPLOY_ROOT/state"); fi
+          if [ "$MANUAL" = true ]; then args+=(--force); fi
+          python -m guide.refresh "${args[@]}"
+          python scripts/check_publication.py site/data/schedule.json >> "$GITHUB_STEP_SUMMARY"
+          python scripts/build.py
+      - name: Publish to the owner-authenticated web server
+        if: vars.GUIDE_HOST == 'self-hosted'
+        run: python scripts/publish_private.py dist "$GUIDE_DEPLOY_ROOT"
+      - uses: actions/upload-pages-artifact@v3
+        if: vars.GUIDE_HOST == 'pages'
+        with:
+          path: dist
+          retention-days: 1
+
+  pages:
+    needs: refresh
+    if: vars.GUIDE_HOST == 'pages'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.rollout.outputs.page_url }}
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Confirm restricted Pages visibility immediately before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api "repos/$GITHUB_REPOSITORY/pages" | jq -e '.public == false and .build_type == "workflow"'
+      - id: rollout
+        uses: actions/deploy-pages@v4
