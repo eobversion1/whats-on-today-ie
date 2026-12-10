@@ -32,7 +32,7 @@ SOURCES = {
     "sportsdb": ("TheSportsDB", "Sport", "https://www.thesportsdb.com/documentation", "Partial fixtures. An event time and Irish rights are checked independently."),
     "jolpica": ("Jolpica F1", "Sport", "https://github.com/jolpica/jolpica-f1", "Race schedules only"),
     "xmltv": ("Authorised XMLTV", "Linear TV", "https://wiki.xmltv.org/", "An authorised feed has not been supplied."),
-    "verified": ("Verified announcements", "Cross-category", "https://www.tvmaze.com/api", "Optional source-backed releases and corrections."),
+    "verified": ("Verified announcements", "Cross-category", "https://premiersportsireland.com/", "Selected match broadcasts checked individually. Other entries require an attributed announcement."),
 }
 
 
@@ -172,8 +172,10 @@ def jobs(cache, start, end, today, force):
     if path := os.environ.get("GUIDE_XMLTV_PATH"):
         provenance = os.environ.get("GUIDE_XMLTV_PROVENANCE")
         yield Job("xmltv", "xmltv", None, 0, lambda: sources.xmltv(path, provenance=provenance), allow_empty=False)
+    launch_announcements = ROOT / "guide" / "launch_announcements.json"
+    yield Job("verified:launch", "verified", None, 0, lambda: sources.verified_entries(launch_announcements))
     if path := os.environ.get("GUIDE_VERIFIED_PATH"):
-        yield Job("verified", "verified", None, 0, lambda: sources.verified_entries(path))
+        yield Job("verified:extra", "verified", None, 0, lambda: sources.verified_entries(path))
 
 
 def run_job(job, previous, now, force):
@@ -214,7 +216,9 @@ def published_snapshot(units, now, start, end):
                 dates.update({day} if day else (item["date"] for item in records))
             for item in records:
                 if start.isoformat() <= item["date"] <= end.isoformat():
-                    selected_rows.append({**item, "retrievedAt": old, "verifiedAt": old, "stale": bool(error)})
+                    verified = item.get("verifiedAt") or old
+                    stale = bool(error) or bool(item.get("verifiedAt") and now - utc(verified) > timedelta(hours=36))
+                    selected_rows.append({**item, "retrievedAt": old, "verifiedAt": verified, "stale": stale})
         rows.extend(selected_rows)
         has_error = any(unit.get("error") for unit in subset)
         succeeded = [unit["succeededAt"] for unit in subset if unit.get("succeededAt")]

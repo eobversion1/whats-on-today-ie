@@ -51,6 +51,19 @@ class ScheduleTests(TestCase):
                           status="rescheduled")
         self.assertEqual(reconciled([original, changed]), [changed])
 
+    def test_coverage_start_reconciles_with_fixture_and_cancellation(self):
+        fixture = listing("Synthetic fixture", "Sport", "sportsdb", SOURCE,
+                          start="2026-12-10T20:00:00Z", eventId="fixture")
+        broadcast = listing("Synthetic fixture", "Sport", "verified", SOURCE,
+                            start="2026-12-10T19:45:00Z", channel="premier-sports-1", eventId="fixture",
+                            timeKind="Coverage starts", fixtureStart=fixture["start"])
+        entries = reconciled([fixture, broadcast])
+        self.assertEqual(len(entries), 1)
+        self.assertEqual(entries[0]["start"], "2026-12-10T19:45:00Z")
+        self.assertEqual(entries[0]["fixtureStart"], "2026-12-10T20:00:00Z")
+        cancelled = {**fixture, "status": "cancelled"}
+        self.assertEqual(reconciled([cancelled, broadcast]), [cancelled])
+
     def test_duplicate_and_simulcast(self):
         alternative = listing("Fair City", "Soaps", "xmltv", SOURCE, start="2026-12-10T21:15:00Z",
                               episodeId=self.soap["episodeId"], channel="rte-one-plus-1")

@@ -27,6 +27,12 @@ test("followed soaps bypass artistic thresholds and can be individually disabled
   assert.equal(followMatch(soap, profile, makePreferences({unfollowed: ["Coronation Street"]})), undefined);
 });
 
+test("a favourite season does not promote unrelated seasons", () => {
+  const title = {title: "True Detective", category: "TV"};
+  assert.equal(editorialMatch({...title, season: 1}, profile, preferences, {}).fit, 5);
+  assert.equal(editorialMatch({...title, season: 2}, profile, preferences, {}), null);
+});
+
 test("Irish subscriptions and UK provider-dependent stations are filtered explicitly", () => {
   const restricted = makePreferences({accessOnly: true, availableChannels: ["film4"], subscriptions: ["NBA League Pass"]});
   assert.equal(accessAllowed({channel: "film4", market: "GB", access: "provider-dependent"}, restricted), true);

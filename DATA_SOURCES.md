@@ -24,3 +24,7 @@ Probes on 10 December 2026 used public programme guides or documented developer 
 | User-authorised XMLTV | Pilot accepts an attributable XMLTV file supplied under permission. | Rights belong to the provider. No unlicensed aggregated XMLTV or IPTV EPG is bundled. |
 
 Use [TVmaze](https://www.tvmaze.com/) linked attribution for its listings. Any reused TVmaze data remains under [CC BY-SA](https://creativecommons.org/licenses/by-sa/4.0/). The separate software licence covers application code.
+
+[Premier Sports Ireland](https://premiersportsireland.com/) published specific Irish live coverage slots for selected December rugby fixtures, including Bristol Bears v Munster at 19:45 on 12 December. The fixture feed establishes the 20:00 kickoff separately. The guide stores six individually checked broadcast facts with a verification timestamp. It does not import the broadcaster's schedule catalogue. Follow-up subscription information comes from [Premier Sports Ireland](https://premiersportsireland.com/how-to-watch/) and territory corroboration from [EPCR](https://www.epcrugby.com/where-to-watch-full-list).
+
+Schedules Direct explicitly includes Ireland in its [SD-JSON regions](https://www.schedulesdirect.org/regions). Membership is advertised at US$35 per year or US$9 for two months with a seven-day free trial. Verify the actual channel lineup and eligibility for this private Site before committing to a service. [Schedules Direct](https://www.schedulesdirect.org/)

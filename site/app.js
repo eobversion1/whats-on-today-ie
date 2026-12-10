@@ -251,7 +251,7 @@ function details(item) {
   return `<div class="row-detail">
      ${item.editorial?.why ? `<p class="reason">${escape(item.editorial.why)}</p>` : ""}
      ${item.editorial?.priorViewing ? '<p class="secondary">Prior viewing may help.</p>' : ""}
-     ${item.stale ? "<p class='caution'>Last known listing. This source’s latest check failed.</p>" : ""}
+     ${item.stale ? "<p class='caution'>Older verification. Check the source for any schedule changes.</p>" : ""}
      <dl>${fields.map(([name, value]) => `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
      ${item.alternatives?.length ? `<div class="alternatives"><strong>Alternative broadcasts</strong><ul>${item.alternatives.map(offer => `<li>${escape(localTime(offer.start))} · ${link(offer.url, offer.outlet)} · ${escape(offer.access)}</li>`).join("")}</ul></div>` : ""}
      <div class="details-actions">${link(item.url, sourceNames[item.source] ?? "Listing source")}

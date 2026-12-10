@@ -56,7 +56,10 @@ export function editorialMatch(item, profile, preferences, editorial) {
   const title = normalize(item.title);
   const known = editorial[title];
   const favourite = [...profile.favouriteFilms, ...profile.favouriteTV]
-    .some(name => normalize(name.split(" — ")[0]) === title);
+    .some(name => {
+      const [series, season] = name.split(" — Season ");
+      return normalize(series) === title && (!season || Number(season) === item.season);
+    });
   if (favourite) return {fit: 5, why: "One of your selected favourites.", ...known};
   if (item.category === "Sport") {
     return item.significance >= 3 && item.market === "IE"

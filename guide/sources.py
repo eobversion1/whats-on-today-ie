@@ -49,7 +49,7 @@ def tvmaze(payload, *, market, day, web=False):
         end = iso(utc(start) + timedelta(minutes=episode["runtime"])) if episode.get("runtime") else None
         rows.append(listing(title, category_for(title), source, source_link, start=start, end=end,
                             channel=channel, episodeId=episode_id, genres=genres, externalRating=rating,
-                            originalDate=episode.get("airdate"), sourceTimezone="Europe/Dublin" if market == "IE" else "Europe/London",
+                            season=episode.get("season"), originalDate=episode.get("airdate"), sourceTimezone="Europe/Dublin" if market == "IE" else "Europe/London",
                             broadcast="New", endConfidence="estimated" if end else None))
     return rows
 
@@ -199,12 +199,14 @@ def verified_entries(path):
                 "broadcast", "genres", "episodeId", "eventId", "competition", "teams", "timeKind",
                 "originalDate", "sourceTimezone", "rightsUrl", "watchUrl", "hosts", "guests",
                 "musicalGuests", "performers", "theme", "releaseFormat", "endConfidence", "significance",
-                "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote"}
+                "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt"}
     for entry in payload:
         extras = {name: value for name, value in entry.items() if name in accepted}
         for field in ("rightsUrl", "watchUrl"):
             if field in extras and not source_url(extras[field]):
                 raise ValueError(f"{field} must be public HTTPS")
+        if extras.get("verifiedAt"):
+            extras["verifiedAt"] = iso(utc(extras["verifiedAt"]))
         if extras.get("market") == "IE" and extras.get("platform") and not extras.get("rightsUrl"):
             raise ValueError("Verified Irish platform access requires an Irish rights source")
         yield listing(entry["title"], entry["category"], "verified", entry["url"], **extras)

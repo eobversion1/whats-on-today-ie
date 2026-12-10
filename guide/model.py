@@ -92,13 +92,25 @@ def reconciled(entries):
         reference = item.get("eventId") or item.get("episodeId")
         if reference and item["source"] == "verified":
             corrections[(reference, item["channel"], item["platform"])] = item
+    coverage = {item["eventId"]: item for item in corrections.values()
+                if item.get("eventId") and item.get("timeKind") == "Coverage starts"}
     items = []
+    removed = set()
     for item in selected.values():
         reference = item.get("eventId") or item.get("episodeId")
         correction = corrections.get((reference, item["channel"], item["platform"]))
         if correction and correction["id"] != item["id"]:
             continue
+        if reference in coverage and item["source"] == "sportsdb" and item["market"] == "unverified":
+            broadcast = coverage[reference]
+            if item["status"] in {"cancelled", "rescheduled"} or (item["start"] and
+                broadcast.get("fixtureStart") and item["start"] != broadcast["fixtureStart"]):
+                removed.add(broadcast["id"])
+            else:
+                broadcast.setdefault("corroboration", []).append({"source": item["source"], "url": item["url"]})
+                continue
         items.append(item)
+    items = [item for item in items if item["id"] not in removed]
     sorted_items = sorted(items, key=lambda item: (item["date"], item["start"] or "", item["title"]))
     result = []
     for item in sorted_items:

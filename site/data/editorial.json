@@ -231,5 +231,14 @@
     ],
     "reputation": 3,
     "why": "Jeremy Brett’s sharply observed Holmes and the Granada series’ detailed Victorian settings suit a classic mystery night."
+  },
+  "7 Lá": {
+    "category": "News",
+    "genres": [
+      "Irish culture",
+      "Politics"
+    ],
+    "reputation": 2,
+    "why": "Irish-language current affairs from TG4, covering national and regional perspectives."
   }
 }
