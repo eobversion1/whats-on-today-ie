@@ -846,3 +846,25 @@ test("compact guide hides access caveats without changing package labels or avai
   assert.equal(compactAccessLabel({market:"IE",access:"PPV"}),"Pay-per-view");
   assert.equal(accessAllowed({market:"GB",access:"Irish online access unverified"},makePreferences({accessOnly:true})),false);
 });
+
+test("soap repeats, omnibus and unmarked daytime airings stay out of personal editorial views",()=>{
+  const base=pickRow("soap",{category:"Soaps",title:"Fair City",channel:"rte-one",following:"Fair City",editorial:null});
+  const prefs=makePreferences();
+  const cases=[
+    {...base,broadcast:"Repeat"},
+    {...base,providerNewFlag:false},
+    {...base,originalDate:"2026-12-10"},
+    {...base,title:"Fair City Omnibus"},
+    {...base,channel:"rte-one-plus-1"},
+    {...base,start:"2026-12-11T13:00:00Z",end:"2026-12-11T13:30:00Z"},
+  ];
+  for (const row of cases) {
+    assert.equal(editorialReplay(row),true);
+    assert.equal(personalRelevant(row,prefs),false);
+    assert.equal(flattened(editorialEdition([row],editionDay,editionNow,prefs,true)).length,0);
+  }
+  assert.equal(editorialReplay(base),false);
+  assert.equal(editorialReplay({...cases[5],broadcast:"New"}),false);
+  assert.equal(editorialReplay({...base,originalDate:"2026-12-10",providerNewFlag:true}),false);
+  assert.equal(personalRelevant(base,prefs),true);
+});

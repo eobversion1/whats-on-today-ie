@@ -553,6 +553,21 @@ export function editorialReplay(item) {
   const title = String(item.title ?? "");
   if (/^\s*(?:repeat|replay|rerun|rebroadcast)\s*[:–—-]/i.test(title) ||
       /[([]\s*(?:repeat|replay|rerun|rebroadcast)\s*[)\]]\s*$/i.test(title)) return true;
+  // Soap repeats can lack a textual repeat label. Respect explicit provider
+  // flags, earlier episode dates and omnibus/timeshift evidence. Unmarked
+  // daytime airings of the regular evening soaps are not personal highlights.
+  const soapTitle = programmeTitle(item).replace(/^(?:premiere|repeat|replay|rerun) /,"")
+    .replace(/ (?:repeat|replay|rerun|omnibus|encore)$/,"");
+  const knownSoap = soapOutlets.has(soapTitle) || soapTitle === "hollyoaks";
+  if (item.category === "Soaps" || (item.category === "TV" && knownSoap)) {
+    if (item.providerNewFlag === false || /\b(?:omnibus|repeat|replay|rerun|encore|catch up)\b/.test(normalize(title)) ||
+        /(?:plus-?1|\+1)$/.test(item.channel ?? "") || /\+\s*1\s*(?:hd)?$/i.test(item.outlet ?? "")) return true;
+    const explicitlyNew = item.providerNewFlag === true || item.providerNewLabel === true ||
+      /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(broadcast) || /^\s*(?:new|premiere)\s*:/i.test(title);
+    const day = item.start ? irelandDate(item.start) : item.date;
+    if (!explicitlyNew && day && validDate(day) && item.originalDate && validDate(item.originalDate) && item.originalDate < day) return true;
+    if (!explicitlyNew && knownSoap && item.start && localTime(item.start) < "17:00") return true;
+  }
   // The regular Late Late Show premieres on Friday. An unmarked airing
   // on another day is not promoted unless its source explicitly says new/live.
   // Named specials retain their existing eligibility on exceptional dates.
