@@ -119,3 +119,24 @@ def candidate_report(units, start, end, confirmed=()):
         group["episodeCount"] = len(group["episodes"])
         result.append(group)
     return sorted(result, key=lambda group: (group["date"], group["platform"], group["title"]))
+
+
+def coverage_by_platform(units, start, end, confirmed, services):
+    """Public aggregate counts only; no unverified titles, URLs or identifiers."""
+    result = {}
+    for row in confirmed:
+        if (row.get("category") != "Streaming" or row.get("market") != "IE"
+                or row.get("status") != "confirmed" or row.get("stale")):
+            continue
+        platform = PLATFORMS.get(key(row.get("platform") or ""))
+        if platform not in services or not start.isoformat() <= row["date"] <= end.isoformat():
+            continue
+        cell = result.setdefault(row["date"], {}).setdefault(platform, {"confirmed": 0, "unverifiedEpisodes": 0})
+        cell["confirmed"] += 1
+    for group in candidate_report(units, start, end, confirmed):
+        platform = group["platform"]
+        if platform not in services:
+            continue
+        cell = result.setdefault(group["date"], {}).setdefault(platform, {"confirmed": 0, "unverifiedEpisodes": 0})
+        cell["unverifiedEpisodes"] += group["episodeCount"]
+    return result

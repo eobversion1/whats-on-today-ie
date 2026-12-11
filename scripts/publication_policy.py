@@ -36,6 +36,18 @@ def check_public(data):
         raise ValueError('Private provider input present. Discovery candidates must never enter public listings')
     if not all(_eligible(item) for item in data['listings']):
         raise ValueError('Private provider input present or missing listing provenance')
+    # Streaming discovery may cross the publication boundary only as counts.
+    from guide.refresh import RELEASE_SERVICES
+    coverage = data.get("streamingCoverage", {})
+    if "byDate" in coverage:
+        for day, platforms in coverage["byDate"].items():
+            date.fromisoformat(day)
+            if not isinstance(platforms, dict) or not set(platforms) <= set(RELEASE_SERVICES):
+                raise ValueError("Unexpected streaming platform diagnostics")
+            for counts in platforms.values():
+                if (not isinstance(counts, dict) or set(counts) != {"confirmed", "unverifiedEpisodes"}
+                        or any(type(n) is not int or n < 0 for n in counts.values())):
+                    raise ValueError("Streaming platform diagnostics must contain counts only")
     # Even disabled providers have an entry in Source Health. Only static
     # registry information and empty diagnostics may cross that boundary.
     from guide.refresh import SOURCES

@@ -301,7 +301,8 @@ def published_snapshot(units, now, start, end):
         "schemaVersion": 1, "market": "IE", "timezone": DUBLIN.key,
         "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"] and row["id"] not in PUBLIC_DISCOVERY), default=None),
         "range": [start.isoformat(), end.isoformat()], "listings": listings, "sources": diagnostics,
-        "streamingCoverage": {"services": RELEASE_SERVICES, "complete": False},
+        "streamingCoverage": {"services": RELEASE_SERVICES, "complete": False,
+                              "byDate": streaming.coverage_by_platform(units, start, end, listings, RELEASE_SERVICES)},
     }
 
 

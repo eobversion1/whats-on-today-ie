@@ -754,3 +754,14 @@ test("completed picks remain visible but never lead; relevant new releases get a
   assert.equal(ranked.lead.id,"sport");
   assert.equal(ranked.sections[0].view,"Streaming");
 });
+
+test("significant confirmed new Irish streaming releases can qualify before ratings arrive", () => {
+  const prefs=makePreferences({genres:["Documentary"]});
+  const base=pickRow("release",{category:"Streaming",platform:"Netflix",channel:null,start:null,end:null,source:"verified",
+    rightsUrl:"https://example.test/irish-release",broadcast:"New",significance:4,genres:["Documentary"],editorial:null});
+  const fit=editorialMatch(base,profile,prefs,{});
+  assert.equal(fit.fit,4.7);
+  for (const changes of [{market:"US"},{significance:2},{broadcast:"Repeat"},{rightsUrl:null},{source:"tvmaze-web-global"},{genres:["Horror"]}]) {
+    assert.equal(editorialMatch({...base,...changes},profile,prefs,{}),null);
+  }
+});

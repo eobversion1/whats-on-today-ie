@@ -408,7 +408,7 @@ function streaming(items, standalone = false) {
   return `<section class="streaming-section" id="streaming-releases">
       <div class="section-caption"><h2>${icon("streaming", 20)} ${selectedDay() === currentDay() ? "New on Streaming Today" : "New on Streaming"}</h2></div>
       ${list.length ? `<div class="streaming-list">${list.map(row).join("")}</div>` :
-        empty("streaming", checked ? "No recommendations from the checked feed" : "Streaming check incomplete", message)}
+        empty("streaming", checked ? "No verified personal releases from the checked feed" : "Streaming check incomplete", message)}
       ${list.length && partial ? `<p class="secondary">${message}</p>` : ""}
     </section>`;
 }
@@ -466,6 +466,16 @@ function channelCoverage() {
     <div class="row-detail"><p>${complete}/${Object.keys(checks).length} planned EPG channel checks complete for this date. A listing count is not proof of full-day coverage.</p><dl>${checkRows}</dl><h3>Listings by channel</h3><dl>${rows}</dl>${missing.length ? `<p>Registered channels without verified rows on this date: ${escape(missing.join(", "))}.</p>` : ""}</div></details>`;
 }
 
+function streamingCoverageReport() {
+  const coverage = state.data?.streamingCoverage;
+  if (!coverage?.services?.length) return "";
+  const day = selectedDay();
+  const counts = coverage.byDate?.[day] ?? {};
+  const pending = Object.values(counts).reduce((sum,c)=>sum+(c.unverifiedEpisodes??0),0);
+  return `<details class="health-row"><summary><span><strong>Irish streaming release coverage</strong><small>${escape(displayDate(day))} · ${pending} discovered episodes awaiting Irish confirmation</small></span>${icon("down",16)}</summary>
+    <div class="row-detail"><p>Counts are evidence found, not complete platform schedules. Zero does not establish that a service has no releases. Unverified discoveries are never personal recommendations.</p>
+    <dl>${coverage.services.map(service=>`<div><dt>${escape(service)}</dt><dd>${counts[service]?.confirmed??0} confirmed release records · ${counts[service]?.unverifiedEpisodes??0} unverified episodes</dd></div>`).join("")}</dl></div></details>`;
+}
 function coverageReport() {
   const status = {ok: "Checked", empty: "Checked · no listings", partial: "Partial check", failed: "Failed", unsupported: "Unsupported"};
   const timeLabel = value => value ? `${shortDate.format(new Date(value))}, ${localTime(value)}` : "—";
@@ -481,6 +491,7 @@ function coverageReport() {
     ${state.data?.quality ? `<p class="secondary">Release quality: ${escape(state.data.quality.status)} · ${state.data.quality.freshNetworkRows ?? 0} fresh network-backed listings at build time. ${escape((state.data.quality.warnings ?? []).join(" "))}</p>` : ""}
     ${state.data?.metadata?.tmdb ? `<p class="secondary">TMDB metadata: ${escape(state.data.metadata.tmdb.status)} · ${state.data.metadata.tmdb.enrichedListings ?? 0} enriched listings${state.data.metadata.tmdb.reason ? ` · ${escape(state.data.metadata.tmdb.reason)}` : ""}. Schedule coverage is independent of metadata.</p>` : ""}
     ${channelCoverage()}
+    ${streamingCoverageReport()}
     ${(state.data?.sources ?? []).map(source => `<details class="health-row">
       <summary><span><strong>${escape(source.name)}</strong><small>${escape(source.kind)} · ${source.candidateCount != null ? `${source.candidateCount} discovery records · Irish access requires verification` : `${source.count} listings`}</small></span><span class="status-chip ${source.status === "ok" ? "live" : "warning"}">${status[source.status]}</span>${icon("down", 16)}</summary>
       <div class="row-detail"><p>${escape(source.note)}</p><dl>

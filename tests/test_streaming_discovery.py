@@ -8,7 +8,7 @@ import json
 from guide import refresh
 from guide.model import listing, reconciled
 from guide.sources import tvmaze
-from guide.streaming import candidate_report, discover
+from guide.streaming import candidate_report, coverage_by_platform, discover
 
 DAY = "2026-12-11"
 NOW = datetime(2026, 12, 11, 12, tzinfo=UTC)
@@ -139,3 +139,16 @@ class StreamingDiscoveryTests(TestCase):
             self.assertEqual(len(snapshot["listings"]), 1)
             self.assertEqual(queue[0]["episodes"][0]["episodeId"], "tvmaze:1002")
             self.assertNotIn("tvmaze:1002", json.dumps(snapshot))
+
+
+class StreamingCoverageTests(TestCase):
+    def test_platform_counts_deduplicate_candidates_and_keep_titles_private(self):
+        rows = discover([episode(), episode(2), episode(3, platform="Disney+")], day=DAY)
+        ie, = tvmaze([episode(country={"code": "IE"})], market="IE", day=DAY, web=True)
+        gb = discover([episode(2, {"code": "GB"})], day=DAY, market="GB")
+        units = {"global": unit(rows), "gb": unit(gb, "tvmaze-web-gb")}
+        counts = coverage_by_platform(units, DATE, DATE, [ie], ["Netflix", "Disney+"])
+        self.assertEqual(counts[DAY]["Netflix"], {"confirmed": 1, "unverifiedEpisodes": 1})
+        self.assertEqual(counts[DAY]["Disney+"], {"confirmed": 0, "unverifiedEpisodes": 1})
+        self.assertNotIn("Synthetic Series", json.dumps(counts))
+        self.assertNotIn("tvmaze:", json.dumps(counts))

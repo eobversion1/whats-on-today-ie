@@ -213,6 +213,13 @@ export function editorialMatch(item, profile, preferences, editorial) {
       why:curated?.why ?? "A strong film recommendation based on available audience metadata."};
     return null;
   }
+  // New Irish streaming releases with explicit editorial significance can
+  // qualify before audience ratings accumulate. Never infer significance.
+  if (item.category === "Streaming" && item.market === "IE" && item.status === "confirmed" &&
+      item.source === "verified" && item.rightsUrl && Number(item.significance) >= 4 &&
+      matches.length && /\b(?:new|premiere|first run)\b/.test(normalize(item.broadcast))) {
+    return {...known,fit:4.7,why:"A confirmed significant new Irish streaming release matching your interests."};
+  }
   const benefit = matches.length > 0 && (known?.reputation || acclaimed || director || actor);
   if (!benefit && !director && !actor) return null;
 
