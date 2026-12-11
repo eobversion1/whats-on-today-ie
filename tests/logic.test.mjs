@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
-  makePreferences, importPreferences, isRadioChannel, liveSportEligible, monday, personalRelevant, stateOf, validDate,
+  accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
+  makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, stateOf, validDate,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
@@ -231,7 +231,7 @@ test("selected radio stations make routine schedules browsable without making th
   const station = "rte-gold";
   const item = {category: "Radio", title: "Synthetic overnight music", channel: station};
   const prefs = makePreferences({priorityRadioStations: [station], radio: true, genres: ["Film music"]});
-  assert.equal(editorialMatch(item, profile, prefs, {}).fit, 3);
+  assert.equal(editorialMatch(item, profile, prefs, {}), null);
   assert.equal(editorialMatch({...item, genres: ["Film music"]}, profile, prefs, {}).fit, 4);
   assert.equal(editorialMatch(item, profile, makePreferences({priorityRadioStations: []}), {}), null);
   const pick = {category: "Radio", title: "Cinematic Soundtracks", channel: "bbc-radio-3-unwind"};
@@ -366,8 +366,8 @@ test("radio defaults on, but explicit saved opt-out remains respected", () => {
   assert.equal(flattened(editorialEdition([item],editionDay,editionNow,makePreferences({...prefs,accessOnly:true}))).length,0);
   assert.equal(flattened(editorialEdition([item],editionDay,editionNow,makePreferences({...prefs,radio:false}))).length,0);
   const routine={...base,title:"Synthetic overnight"};
-  assert.equal(editorialMatch(routine,profile,prefs,{}).fit,3);
-  assert.equal(editorialEdition([{...routine,editorial:{fit:3}}],editionDay,editionNow,prefs).sections[0].view,"Radio");
+  assert.equal(editorialMatch(routine,profile,prefs,{}),null);
+  assert.equal(flattened(editorialEdition([{...routine,editorial:{fit:3}}],editionDay,editionNow,prefs)).length,0);
 });
 test("cinema discovery has both outlets without fictional rating or personal fit", () => {
   const film=pickRow("film4",{channel:"film4",editorial:null});
@@ -430,7 +430,7 @@ test("personal timeline suppresses secondary generic sports coverage but retains
   assert.equal(personalRelevant({...base,source:"verified",competition:"AEW",sportKind:"replay"},prefs),false);
 });
 test("personal timeline respects explicit hidden and radio preferences and Irish streaming confirmation", () => {
-  const radio=pickRow("radio",{category:"Radio",editorial:{fit:3}});
+  const radio=pickRow("radio",{category:"Radio",editorial:{fit:4}});
   assert.equal(personalRelevant(radio,makePreferences()),true);
   assert.equal(personalRelevant(radio,makePreferences({radio:false})),false);
   assert.equal(personalRelevant(radio,makePreferences({hidden:["radio"]})),false);
@@ -457,4 +457,30 @@ test("live sports simulcasts prefer a verified broadcast without removing separa
     pickRow("separate",{...b,start:"2026-12-11T23:00:00Z"})];
   assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id),["verified","separate"]);
   assert.equal(liveSportEligible({...rows[0],broadcast:"Delayed coverage"}),false);
+});
+
+test("live sports excludes finished games, delayed wrestling and archive-labelled broadcasts", () => {
+  const base=pickRow("game",{category:"Sport",sportKind:"live-event",source:"verified",competition:"NFL"});
+  assert.equal(liveSportRemaining(base,editionNow),true);
+  assert.equal(liveSportRemaining({...base,start:"2026-12-11T10:00:00Z",end:"2026-12-11T12:00:00Z"},editionNow),false);
+  assert.equal(liveSportRemaining({...base,start:"2026-12-11T16:00:00Z",end:"2026-12-11T22:00:00Z",endConfidence:"confirmed"},editionNow),true);
+  assert.equal(liveSportEligible({...base,competition:"AEW",sportKind:"live-labelled-event",source:"sky-epg-authorised",channel:"itv4"}),false);
+  assert.equal(liveSportEligible({...base,competition:"WWE",sportKind:"live-event",source:"verified",platform:"Netflix"}),true);
+  assert.equal(liveSportEligible({...base,competition:"AEW",sportKind:"live-event",source:"verified",platform:"MyAEW",broadcast:"Delayed coverage"}),false);
+});
+test("radio choices are programme-led, capped and diverse, not station dumps", () => {
+  const pref=makePreferences();
+  const base={category:"Radio",channel:"rte-gold"};
+  assert.equal(editorialMatch({...base,title:"Generic Morning Show"},profile,pref,{}),null);
+  assert.equal(editorialMatch({...base,title:"The Classic Countdown - December 1994"},profile,pref,{}).radioTheme,"Oldies");
+  assert.equal(editorialMatch({...base,title:"Sound of Cinema"},profile,pref,{}),null);
+  const radio=(id,channel,theme,fit=4.3,title=id)=>pickRow(id,{category:"Radio",title,channel,editorial:{fit,radioTheme:theme}});
+  const rows=[radio("a","rte-gold","Oldies"),radio("b","rte-gold","Oldies"),radio("c","rte-gold","Oldies"),
+    radio("d","bbc-radio-3","Film music"),radio("e","bbc-radio-3-unwind","Ambient music"),
+    radio("f","gold","Oldies"),radio("g","gold","Other",3)];
+  const picks=curatedRadioPicks(rows,pref,editionNow);
+  assert.equal(picks.length,4);
+  assert.equal(picks.filter(x=>x.channel==="rte-gold").length,2);
+  assert.ok(picks.some(x=>x.id==="d") && picks.some(x=>x.id==="e"));
+  assert.deepEqual(curatedRadioPicks(rows,makePreferences({radio:false}),editionNow),[]);
 });

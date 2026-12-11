@@ -63,8 +63,18 @@ export function liveSportEligible(item) {
   if (item.category !== "Sport" || item.status !== "confirmed" || item.stale ||
       item.publicationEligible === false ||
       /\b(?:replay|repeat|delayed|highlights?|preview)\b/.test(normalize(item.broadcast ?? ""))) return false;
+  // "Live" is not sufficient for an archive channel or a delayed UK
+  // wrestling premiere. Require an actual live event source for wrestling.
+  if (/\b(?:wwe|aew|wrestlepalooza|smackdown|all elite wrestling)\b/.test(normalize([item.competition,item.title].join(" ")))) {
+    return item.sportKind === "live-event" && item.source === "verified";
+  }
   return item.sportKind === "live-event" ||
     item.sportKind === "live-labelled-event" && item.source === "sky-epg-authorised";
+}
+export function liveSportRemaining(item, now) {
+  return liveSportEligible(item) && !isStale(item, now) && !!item.start &&
+    (Date.parse(item.start) >= now.valueOf() ||
+      item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf());
 }
 
 export function editorialMatch(item, profile, preferences, editorial) {
@@ -104,16 +114,21 @@ export function editorialMatch(item, profile, preferences, editorial) {
       ? {fit: 4.5, why: "A major event with an Irish viewing option."} : null;
   }
   if (item.category === "Radio") {
-    const pick = Object.entries(profile.radioPicks ?? {}).find(([name]) => normalize(name) === title);
     const genres = preferences.genres ?? profile.genres;
-    if (pick && genres.some(name => normalize(name) === normalize(pick[1][0]))) return {fit: 4.3, why: pick[1][1]};
+    const wants = genre => genres.some(name => normalize(name) === normalize(genre)) ||
+      genre === "Oldies" && genres.some(name => /^(?:classic hits|oldies|classic rock|60s|70s|80s|90s)$/.test(normalize(name)));
+    const pick = Object.entries(profile.radioPicks ?? {}).find(([name, value]) => {
+      const match = normalize(name) === title || value[3] === "prefix" && title.startsWith(normalize(name) + " ");
+      return match && (!Array.isArray(value[2]) || value[2].includes(item.channel));
+    });
+    if (pick && wants(pick[1][0])) return {fit: 4.3, why: pick[1][1], radioTheme: pick[1][0]};
     const priority = preferences.priorityRadioStations ?? profile.priorityRadioStations ?? [];
-    if (priority.includes(item.channel)) {
-      const match = (item.genres ?? []).find(genre => genres.some(name => normalize(name) === normalize(genre)));
-      if (match) return {fit: 4, why: `Matches your interest in ${match} on a priority station.`};
-      // Explicitly followed stations remain browsable, but routine schedules do not become headline picks.
-      if (!pick) return {fit: 3, why: "Scheduled programme on a priority radio station."};
-    }
+    const match = (item.genres ?? []).find(genre => wants(genre));
+    if (priority.includes(item.channel) && match) return {fit: 4, why: `Matches your interest in ${match} on a priority station.`, radioTheme: match};
+    // A station preference is not a recommendation for its entire schedule.
+    // Generic breakfast, continuous music and unclassified DJ slots belong
+    // in the complete Radio view unless the listener explicitly follows them.
+    if (followMatch(item, profile, preferences)) return {fit: 4, why: "A radio programme you follow.", radioTheme: "Followed programme"};
     return null;
   }
   if (item.category === "Soaps" && !known) return null;
@@ -144,7 +159,41 @@ export function personalRelevant(item, preferences) {
       item.publicationEligible === false || item.status !== "confirmed" || item.stale) return false;
   if (item.category === "Streaming" && (item.market !== "IE" || !item.platform)) return false;
   if (item.category === "Sport") return liveSportEligible(item) && Number(item.editorial?.fit) >= 3.5;
+  if (item.category === "Radio") return Number(item.editorial?.fit) >= 3.5;
   return !!(item.following || item.editorial);
+}
+
+// Small, diverse daily listening selections. Use only actual dated rows,
+// never invent a programme from a station's name or a generic schedule.
+export function curatedRadioPicks(items, preferences, now) {
+  const others = items.filter(item => item.category !== "Radio");
+  if (!preferences.radio) return others;
+  const eligible = items.filter(item => item.category === "Radio" &&
+    personalRelevant(item, preferences) && accessAllowed(item, preferences) && !isStale(item, now) &&
+    item.start && (Date.parse(item.start) >= now.valueOf() ||
+      item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf()));
+  const dates = [...new Set(eligible.map(item => item.date))];
+  const picks = [];
+  for (const date of dates) {
+    const ranked = eligible.filter(item => item.date === date).sort((a,b) => {
+      const score = item => Number(item.editorial?.fit) + (item.editorial?.radioTheme === "Film music" ? .35 : 0) +
+        (item.editorial?.radioTheme === "Ambient music" && /night|sleep|calm/i.test(item.title) ? .15 : 0);
+      return score(b)-score(a) || a.start.localeCompare(b.start) || a.id.localeCompare(b.id);
+    });
+    const stations = new Map(), themes = new Map(), seen = new Set();
+    let count=0;
+    for (const item of ranked) {
+      const title=programmeTitle(item), theme=item.editorial?.radioTheme ?? "Other";
+      if (seen.has(title) || (stations.get(item.channel) ?? 0) >= 2 ||
+          (themes.get(theme) ?? 0) >= 2) continue;
+      seen.add(title);
+      stations.set(item.channel,(stations.get(item.channel) ?? 0)+1);
+      themes.set(theme,(themes.get(theme) ?? 0)+1);
+      picks.push(item);
+      if (++count === 4) break;
+    }
+  }
+  return [...others,...picks].sort((a,b)=>(a.start ?? a.date).localeCompare(b.start ?? b.date) || a.id.localeCompare(b.id));
 }
 
 export function accessAllowed(item, preferences) {
@@ -470,7 +519,7 @@ export function editorialEdition(items, day, now, preferences) {
     item.source === "bbc-rms-authorised" && item.access === "Irish online access unverified" &&
     !preferences.accessOnly && (Number(item.editorial?.fit) || 0) >= 3;
   const eligible = item => item.publicationEligible !== false && item.status === "confirmed" &&
-    (item.category !== "Sport" || liveSportEligible(item)) &&
+    (item.category !== "Sport" || liveSportRemaining(item, now)) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
     (preferences.categories.includes(item.category) || item.following) &&
     (item.category !== "Radio" || preferences.radio) &&
@@ -485,7 +534,7 @@ export function editorialEdition(items, day, now, preferences) {
     item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
   const score = item => fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
-  const ranked = groupStreamingReleases(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now)).sort((a,b) => score(b)-score(a) ||
+  const ranked = groupStreamingReleases(curatedRadioPicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = ranked.filter(item => item.date === day || (day === irelandDate(now) && item.category !== "Streaming" &&
     item.start && Date.parse(item.start) < clock && item.endConfidence === "confirmed" && Date.parse(item.end) > clock));
@@ -525,7 +574,7 @@ export function editorialEdition(items, day, now, preferences) {
     ["Films", "Films worth watching", item => item.category === "Films" && recommended(item), 3],
     ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],
     ["Streaming", "New on streaming", item => item.category === "Streaming" && recommended(item), 3],
-    ["Radio", "Radio picks", item => item.category === "Radio" && fit(item) >= 3, 5],
+    ["Radio", "Selected listening", item => item.category === "Radio" && fit(item) >= 3.5, 4],
     ["News", "News & current affairs", item => item.category === "News" && item.following, 3],
     ["Soaps", "Soaps you follow", item => item.category === "Soaps" && item.following, 3],
   ];

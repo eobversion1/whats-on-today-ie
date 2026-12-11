@@ -1,5 +1,5 @@
 import {
-  accessAllowed, canonicalEditorialItem, categories, clashes, curatedBroadcasts, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportEligible,
+  accessAllowed, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, zone,
 } from "./logic.js";
 
@@ -207,8 +207,8 @@ function filterItems(items) {
         item.start && Date.parse(item.end ?? item.start) <= state.now.valueOf())) return false;
     if (query && !normalize([item.title, item.outlet, item.competition, ...(item.teams ?? []), ...(item.sportAliases ?? [])].join(" ")).includes(query)) return false;
     if (state.view === "All Listings") return item.category !== "Streaming";
-    if (state.view === "For You") return (item.category !== "Sport" || liveSportEligible(item) && !isStale(item,state.now)) &&
-      (item.category !== "Radio" || state.preferences.radio || state.category === "Radio") && (query || state.category || relevant(item));
+    if (state.view === "For You") return (item.category !== "Sport" || liveSportRemaining(item,state.now)) &&
+      (item.category !== "Radio" || state.preferences.radio && relevant(item)) && (query || state.category || relevant(item));
     if (item.category !== state.view) return false;
     if (item.category === "Streaming") return item.status === "confirmed" && item.market === "IE";
     return true; // Category tabs browse the complete eligible schedule; For You remains curated.
@@ -397,7 +397,7 @@ function streaming(items, standalone = false) {
 }
 
 function nowNext(items) {
-  const ongoing = items.filter(item => item.category !== "Streaming" && (item.category !== "Radio" || state.preferences.radio) && relevant(item) &&
+  const ongoing = curatedRadioPicks(items,state.preferences,state.now).filter(item => item.category !== "Streaming" && (item.category !== "Sport" || liveSportRemaining(item,state.now)) && relevant(item) &&
     accessAllowed(item, state.preferences) && !item.stale && item.market !== "unverified");
   const now = ongoing.filter(item => stateOf(item, state.now) === "On now")
     .sort((a, b) => (b.editorial?.fit ?? 0) - (a.editorial?.fit ?? 0))[0];
@@ -564,7 +564,8 @@ function render() {
     const candidates = curatedView ? curatedBroadcasts(windowed, state.preferences, state.now) :
       state.view === "Watchlist" ? all : windowed;
     const filtered = filterItems(candidates);
-    const items = ["Sport","Films","TV"].includes(state.view) && !state.query
+    const items = state.view === "For You" ? curatedRadioPicks(filtered, state.preferences,state.now) :
+      ["Sport","Films","TV"].includes(state.view) && !state.query
       ? curatedBroadcasts(filtered, state.preferences, state.now) : filtered;
     const warning = state.error ? `<div class="data-alert">${icon("info")} ${escape(state.error)}</div>` :
       !navigator.onLine ? '<div class="data-alert">Offline · showing the last snapshot on this device.</div>' : "";
@@ -587,7 +588,8 @@ function render() {
           <aside class="guide-side">${nowNext(curatedBroadcasts(all, state.preferences, state.now))}${clashBox(timed)}${sourceSummary()}</aside>
         </div>`;
     } else {
-      body.innerHTML = warning + toolbar(items.length) + scheduleList(items) + (state.view === "Radio" ? radioReferences() : "");
+      body.innerHTML = warning + toolbar(items.length) + scheduleList(items) + (state.view === "Radio" ? radioReferences() :
+        state.view === "Sport" ? `<section class="radio-references"><div class="section-caption"><h2>Official live wrestling schedules</h2></div><p class="secondary">Weekly live broadcasts, special events and Irish viewing options. The archive and delayed broadcasts are not live recommendations.</p><div class="radio-reference-grid"><div><strong>WWE Raw, SmackDown and NXT</strong><span>${link("https://www.wwe.com/article/wwe-upcoming-events","WWE upcoming schedule")} ${link("https://www.netflix.com/ie/title/81788927","Netflix Ireland")}</span></div><div><strong>AEW Dynamite and Collision</strong><span>${link("https://myaew.com/","MyAEW live events")} ${link("https://www.allelitewrestling.com/aew-dynamite","Dynamite schedule")} ${link("https://www.allelitewrestling.com/aew-collision","Collision schedule")}</span></div></div></section>` : "");
     }
   }
   body.setAttribute("aria-busy", "false");

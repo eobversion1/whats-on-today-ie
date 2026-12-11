@@ -106,7 +106,8 @@
     "Film music",
     "Classical music",
     "Ambient music",
-    "Sport"
+    "Sport",
+    "Oldies"
   ],
   "services": [
     "RTÉ Player",
@@ -144,15 +145,156 @@
     ],
     "Cinematic Soundtracks": [
       "Film music",
-      "Music written for film."
+      "A programme of music written for the screen.",
+      [
+        "bbc-radio-3-unwind"
+      ]
     ],
     "Night Tracks": [
       "Ambient music",
-      "An evening music programme."
+      "Atmospheric music for evening listening.",
+      [
+        "bbc-radio-3",
+        "bbc-radio-3-unwind"
+      ]
     ],
     "Opera on Sunday": [
       "Classical music",
       "A scheduled opera performance."
+    ],
+    "Sound of Cinema": [
+      "Film music",
+      "A dedicated film-music programme.",
+      [
+        "bbc-radio-3"
+      ]
+    ],
+    "Friday Night is Music Night": [
+      "Classical music",
+      "A scheduled evening music concert programme.",
+      [
+        "bbc-radio-3"
+      ]
+    ],
+    "Classical Live": [
+      "Classical music",
+      "Classical performance programming.",
+      [
+        "bbc-radio-3"
+      ]
+    ],
+    "Opera on 3": [
+      "Classical music",
+      "A scheduled opera programme.",
+      [
+        "bbc-radio-3"
+      ]
+    ],
+    "Sleep Tracks": [
+      "Ambient music",
+      "A calmer overnight listening option.",
+      [
+        "bbc-radio-3-unwind"
+      ]
+    ],
+    "Ultimate Calm": [
+      "Ambient music",
+      "A calm listening programme.",
+      [
+        "bbc-radio-3-unwind"
+      ]
+    ],
+    "The Sleeping Forecast": [
+      "Ambient music",
+      "An overnight wind-down programme.",
+      [
+        "bbc-radio-3-unwind"
+      ]
+    ],
+    "Gold Nightcap": [
+      "Oldies",
+      "Late-night music from RTÉ Gold.",
+      [
+        "rte-gold"
+      ]
+    ],
+    "The Classic Countdown": [
+      "Oldies",
+      "A themed chart countdown rather than an ordinary music block.",
+      [
+        "rte-gold"
+      ],
+      "prefix"
+    ],
+    "Living in the 70s": [
+      "Oldies",
+      "A themed seventies music programme.",
+      [
+        "rte-gold"
+      ]
+    ],
+    "All 80s Saturday": [
+      "Oldies",
+      "A themed eighties music programme.",
+      [
+        "rte-gold"
+      ]
+    ],
+    "Gold Radio's Hall of Fame": [
+      "Oldies",
+      "A curated classic-hits programme.",
+      [
+        "gold"
+      ]
+    ],
+    "60s at 6": [
+      "Oldies",
+      "A dedicated sixties music hour.",
+      [
+        "gold"
+      ]
+    ],
+    "70s at 7": [
+      "Oldies",
+      "A dedicated seventies music hour.",
+      [
+        "gold"
+      ]
+    ],
+    "80s at 8": [
+      "Oldies",
+      "A dedicated eighties music hour.",
+      [
+        "gold"
+      ]
+    ],
+    "Late Night Gold Radio": [
+      "Oldies",
+      "An evening classic-hits listening option.",
+      [
+        "gold"
+      ]
+    ],
+    "20th Century Gold": [
+      "Oldies",
+      "A scheduled twentieth-century music selection.",
+      [
+        "rte-gold"
+      ]
+    ],
+    "Golden Years": [
+      "Oldies",
+      "A themed retrospective music programme.",
+      [
+        "rte-gold"
+      ]
+    ],
+    "ABC to XTC": [
+      "Oldies",
+      "A themed music programme.",
+      [
+        "rte-gold"
+      ]
     ]
   }
 }
