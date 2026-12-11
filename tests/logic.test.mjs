@@ -391,3 +391,29 @@ test("wrestling is a dedicated personal pick, not a fictional live event", () =>
   assert.equal(editorialEdition([item],editionDay,editionNow,prefs).sections[0].title,"WWE & AEW");
   assert.equal(editorialMatch({...item,originalDate:null},profile,prefs,{}),null);
 });
+
+test("daily news selects the principal channel across simulcasts and aliases", () => {
+  const b={category:"News",following:"RTÉ News",editorial:null};
+  const rows=[
+    pickRow("six-channel",{...b,title:"RTÉ News: Six One",channel:"rte-news",source:"sky-epg-authorised"}),
+    pickRow("six-main",{...b,title:"Six One News",channel:"rte-one",source:"tvmaze-ie"}),
+    pickRow("six-other-source",{...b,title:"RTÉ News: Six One and Weather",channel:"rte-one",source:"sky-epg-authorised"}),
+    pickRow("nine",{...b,title:"RTÉ News: Nine O’Clock",channel:"rte-one",start:"2026-12-11T21:00:00Z"}),
+    pickRow("tomorrow-six",{...b,title:"RTÉ News: Six One",channel:"rte-one",date:"2026-12-12",start:"2026-12-12T18:01:00Z",end:"2026-12-12T19:00:00Z"}),
+    pickRow("regional",{...b,title:"BBC Newsline",channel:"bbc-one-ni"}),
+    pickRow("rolling-a",{...b,title:"RTÉ News Now",channel:"rte-news",start:"2026-12-11T19:00:00Z"}),
+    pickRow("rolling-b",{...b,title:"RTÉ News Now",channel:"rte-news",start:"2026-12-11T20:00:00Z"})
+  ];
+  const picks=curatedBroadcasts(rows,makePreferences(),editionNow);
+  assert.deepEqual(picks.map(r=>r.id).sort(),["nine","regional","rolling-a","rolling-b","six-other-source","tomorrow-six"].sort());
+  assert.equal(curatedBroadcasts(rows.slice(0,1),makePreferences(),editionNow)[0].channel,"rte-news");
+  const fresh=curatedBroadcasts([rows[0],{...rows[1],stale:true}],makePreferences(),editionNow);
+  assert.equal(fresh[0].channel,"rte-news");
+});
+test("same daily bulletin with conflicting source times uses the better source", () => {
+  const b={category:"News",title:"5 News at Lunchtime",channel:"5"};
+  const rows=[pickRow("secondary",{...b,source:"tvmaze-gb",start:"2026-12-11T12:45:00Z"}),
+              pickRow("schedule",{...b,source:"sky-epg-authorised",start:"2026-12-11T12:30:00Z"}),
+              pickRow("evening",{...b,title:"5 News at 5",start:"2026-12-11T17:00:00Z"})];
+  assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id),["schedule","evening"]);
+});

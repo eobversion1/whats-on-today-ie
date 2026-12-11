@@ -559,7 +559,7 @@ function render() {
     const all = decorated();
     const windowed = selectedWindow(all);
     const filtered = filterItems(state.view === "Watchlist" ? all : windowed);
-    const items = ["For You","Soaps","Sport","Films","TV"].includes(state.view) && !state.query
+    const items = ["For You","Soaps","Sport","Films","TV","News"].includes(state.view) && !state.query
       ? curatedBroadcasts(filtered, state.preferences, state.now) : filtered;
     const warning = state.error ? `<div class="data-alert">${icon("info")} ${escape(state.error)}</div>` :
       !navigator.onLine ? '<div class="data-alert">Offline · showing the last snapshot on this device.</div>' : "";
