@@ -1,7 +1,7 @@
 import {
-  accessAllowed, accessLabel, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
+  accessAllowed, accessLabel, compactAccessLabel, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=27";
+} from "./logic.js?v=28";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -288,13 +288,13 @@ function row(item) {
   const selected = state.preferences.saved.includes(item.id);
   const status = stateOf(item, state.now);
   const time = item.category === "Streaming" ? (item.stale ? "Release" : "New") : localTime(item.start);
-  const unavailable = item.access === "free-to-air" && item.market!=="unverified" ? "" : accessLabel(item);
+  const unavailable = compactAccessLabel(item);
   return `<article class="listing${status === "On now" ? " on-air" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" id="item-${item.id}"${liveTiming(item)}>
     <details data-item="${item.id}"${state.openItems.has(item.id) ? " open" : ""}>
       <summary>
         <div class="row-time"><time${item.start ? ` datetime="${escape(item.start)}"` : ""}>${escape(time)}</time>
         ${item.end ? `<small>${item.endConfidence === "estimated" ? "≈ " : ""}${localTime(item.end)}</small>` : item.releaseEpisodes ? `<small>${item.releaseEpisodes.length} episodes</small>` : ""}</div>
-        <div class="row-main"><strong>${escape(item.title)}</strong><span class="row-outlet">${escape(item.platform ?? item.outlet ?? item.competition ?? "Irish availability unverified")}${item.category === "Sport" && sportCoverageLabel(item) ? `<span class="access-label"> · ${escape(sportCoverageLabel(item))}</span>` : ""}${unavailable ? `<span class="access-label"> · ${escape(unavailable)}</span>` : ""}</span></div>
+        <div class="row-main"><strong>${escape(item.title)}</strong><span class="row-outlet">${escape(item.platform ?? item.outlet ?? item.competition ?? "")}${item.category === "Sport" && sportCoverageLabel(item) ? `<span class="access-label"> · ${escape(sportCoverageLabel(item))}</span>` : ""}${unavailable ? `<span class="access-label"> · ${escape(unavailable)}</span>` : ""}</span></div>
         <div class="row-tags">${chips(item)}${fit(item)}</div>
         <span class="row-chevron">${icon("down", 16)}</span>
       </summary>
@@ -310,8 +310,7 @@ function editorialCard(item, lead = false) {
   const timing = item.date !== selectedDay() && item.start ? `${shortDate.format(new Date(item.start))} · ${time}` : time;
   const context = [item.platform ?? item.outlet, item.category === "Films" && year ? year : null,
     item.category === "Sport" ? item.competition : null, item.releaseFormat ?? (item.category === "Streaming" ? (item.mediaType === "movie" ? "Film" : item.season != null && item.episodeNumber != null ? `S${item.season} E${item.episodeNumber}` : null) : null),
-    item.market === "GB" ? "Check Irish provider" : null,
-    item.irishOptions?.length ? item.irishOptions.join(" / ") : item.access && item.access !== "free-to-air" ? accessLabel(item) : null].filter(Boolean).join(" · ");
+    item.irishOptions?.length ? item.irishOptions.join(" / ") : compactAccessLabel(item)].filter(Boolean).join(" · ");
   const coverage = item.category === "Sport" && item.fixtureStart && item.fixtureStart !== item.start
     ? `${item.timeKind ?? "Coverage"} ${localTime(item.start)} · Event ${localTime(item.fixtureStart)}` : "";
   const reason = item.editorial?.why ?? (item.following ? "A programme you follow." : "");
@@ -348,7 +347,7 @@ function tonightAtAGlance(items) {
   if (!viewing.length && !listening.length) return "";
   const next = shift(day,1);
   const label = item => localTime(item.start)+(item.end?"–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end):"")+(item.date===next?" · "+shortDate.format(new Date(item.start)):"");
-  const line = item => `<button type="button" class="tonight-item" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${stateOf(item,state.now)==="On now"?"On now":""}</small></span><span class="tonight-title"><strong>${escape(item.title)}</strong><small>${escape(item.platform??item.outlet??"")}${item.access==="Irish online access unverified"?" · Access unverified":""}</small></span>${icon("chevron",14)}</button>`;
+  const line = item => `<button type="button" class="tonight-item" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${stateOf(item,state.now)==="On now"?"On now":""}</small></span><span class="tonight-title"><strong>${escape(item.title)}</strong><small>${escape(item.platform??item.outlet??"")}</small></span>${icon("chevron",14)}</button>`;
   const panel = (title,rows) => rows.length ? `<div class="tonight-panel"><h3>${escape(title)}</h3>${rows.map(line).join("")}</div>` : "";
   return `<section class="tonight-overview" aria-label="Evening and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Tonight at a glance":"Evening at a glance"}</h2><span class="secondary">18:00 – 06:00 · Irish time</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
 }

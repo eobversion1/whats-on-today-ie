@@ -337,6 +337,12 @@ export function accessLabel(item) {
   if (item.access==="provider-dependent") return "Check TV provider";
   return item.access??"Access not established";
 }
+// Main-guide labels communicate actual package requirements; uncertainty
+// remains in expanded details and never changes the access eligibility gate.
+export function compactAccessLabel(item) {
+  if (item.market === "unverified") return "";
+  return ["subscription","additional subscription","PPV"].includes(item.access) ? accessLabel(item) : "";
+}
 export function accessAllowed(item, preferences) {
   if (!preferences.accessOnly) return true;
   if (item.access === "Irish online access unverified" || item.market === "unverified" || item.access === "UK-only" || item.access === "PPV") return false;

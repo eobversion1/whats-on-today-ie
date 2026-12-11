@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, accessLabel, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  accessAllowed, accessLabel, compactAccessLabel, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -836,4 +836,13 @@ test("modern classics require established age and strong audience evidence",()=>
   assert.equal(editorialMatch(base,profile,prefs,{}).modernClassic,true);
   assert.notEqual(editorialMatch({...base,tmdb:{...base.tmdb,year:2025}},profile,prefs,{}).modernClassic,true);
   assert.equal(editorialMatch({...base,tmdb:{...base.tmdb,voteCount:5}},profile,prefs,{}),null);
+});
+
+test("compact guide hides access caveats without changing package labels or availability checks",()=>{
+  for (const item of [{market:"GB",access:"provider-dependent"},{market:"GB",access:"Irish online access unverified"},{market:"unverified",access:"subscription"},{market:"IE",access:"free-to-air"},{market:"IE",access:"online radio"}]) {
+    assert.equal(compactAccessLabel(item),"");
+  }
+  assert.equal(compactAccessLabel({market:"IE",channel:"sky-sports-f1",access:"additional subscription"}),"Sports subscription / add-on");
+  assert.equal(compactAccessLabel({market:"IE",access:"PPV"}),"Pay-per-view");
+  assert.equal(accessAllowed({market:"GB",access:"Irish online access unverified"},makePreferences({accessOnly:true})),false);
 });
