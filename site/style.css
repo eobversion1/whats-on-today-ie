@@ -390,3 +390,11 @@ button.now-item:hover strong { color: var(--accent); }
 .date-coverage {font-size:.62rem;color:var(--muted);white-space:nowrap;line-height:1.2;}
 @media (max-width:780px) {.edition-columns{grid-template-columns:minmax(0,1fr);gap:12px;}.edition-mast {align-items:flex-start;flex-wrap:wrap;}}
 @media (max-width:480px) {.edition-columns .edition-grid{grid-template-columns:minmax(0,1fr)}.date-coverage{font-size:.58rem}.edition-columns .edition-section{padding:9px}}
+
+.week-planner {display:grid;gap:14px;margin-bottom:20px;}
+.planner-day {border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);padding:14px;min-width:0;}
+.planner-day .edition-grid {margin-top:10px;}
+.planner-day .section-caption h3 {font-size:1.04rem;}
+.planner-announced {display:grid;gap:8px;margin-top:12px;}
+.coverage-window {margin:8px 0 12px;}
+@media(max-width:480px){.planner-day{padding:10px}.planner-day .edition-grid{grid-template-columns:minmax(0,1fr);}.date-actions{flex-wrap:wrap;}}

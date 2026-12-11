@@ -150,6 +150,13 @@ def main():
                 expect(page.get_by_role("button",name="14 days",exact=True)).to_have_attribute("aria-pressed","true")
                 page.get_by_role("button",name="Now & later").click()
                 expect(page.locator(".listing").filter(has_text="Synthetic Old Film")).to_have_count(0)
+                page.locator("button[data-next-week]").first.click()
+                expect(page.get_by_role("heading",name="Plan your viewing week")).to_be_visible()
+                expect(page.locator(".planner-day")).to_have_count(7)
+                expect(page.locator(".planner-day").first).to_contain_text("Monday 14 December 2026")
+                expect(page.locator(".planner-day").first).to_contain_text("Advance announcements only")
+                page.locator(".planner-day").first.get_by_role("button",name="Open day").click()
+                expect(page.locator(".week-planner")).to_have_count(0)
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
                 assert not errors,errors
                 print(f"PASS: {width}px magazine, grouping, overnight picks, details navigation, full category browsing, radio references, no overflow.")

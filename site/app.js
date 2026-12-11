@@ -1,6 +1,6 @@
 import {
   accessAllowed, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
-  localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, zone,
+  localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, zone,
 } from "./logic.js";
 
 const paths = {
@@ -160,7 +160,7 @@ function renderHeader() {
     const partial = checks.length && complete < checks.length;
     return `<button type="button" class="date-cell${day === selectedDay() ? " selected" : ""}" data-date="${day}" aria-pressed="${day === selectedDay()}" aria-label="${displayDate(day)}">
       <span>${day === currentDay() ? "Today" : weekday.format(date)}</span><strong>${shortDate.format(date)}</strong>
-      <small class="date-coverage">${checks.length ? `${complete}/${checks.length} ${partial ? "partial" : "checked"}` : "—"}</small>
+      <small class="date-coverage">${checks.length ? `${complete}/${checks.length} ${partial ? "partial" : "checked"}` : "Preview only"}</small>
     </button>`;
   }).join("");
   const range = n => `<button type="button" data-range="${n}" aria-pressed="${state.range === n}">${n} days</button>`;
@@ -170,7 +170,7 @@ function renderHeader() {
     <button class="day-step" type="button" data-step="1" aria-label="Next day">${icon("chevron")}</button></div>
     <div class="date-actions" aria-label="Schedule range">
       <button type="button" class="date-today" data-date="today">Today</button><button type="button" data-date="tomorrow">Tomorrow</button>
-      ${state.view === "Streaming" ? "" : `<span class="action-divider"></span>${range(7)}${range(14)}`}
+      ${state.view === "Streaming" ? "" : `<span class="action-divider"></span><button type="button" data-next-week>Next week</button>${range(7)}${range(14)}`}
     </div></div>`;
 }
 
@@ -314,6 +314,24 @@ function editorialCard(item, lead = false) {
     ${reason ? `<span class="edition-reason">${escape(reason)}</span>` : ""}
     <span class="edition-action">Programme details ${icon("chevron", 14)}</span></button>`;
 }
+function planningCoverage(day) {
+  const checks=Object.values(state.data?.channelChecks?.[day] ?? {});
+  const complete=checks.filter(c=>c.status==="complete").length;
+  return checks.length ? `${complete}/${checks.length} planned channel checks complete` :
+    "Advance announcements only — full channel schedule not available.";
+}
+function weekPlanner(items,days=state.range,start=selectedDay()) {
+  const edition=weeklyEditorial(items,start,days,state.now,state.preferences);
+  return `<section class="week-planner"><div class="section-caption"><h2>Plan your viewing week</h2></div>
+    <p class="secondary">The same editorial rules apply on every day. Advance announcements are shown separately from timed schedules.</p>
+    ${edition.map(({date,picks,announced})=>`<section class="planner-day">
+      <div class="section-caption"><h3>${escape(displayDate(date))}</h3><button type="button" data-date="${date}" class="text-button">Open day ${icon("chevron",14)}</button></div>
+      <p class="secondary">${escape(planningCoverage(date))}</p>
+      ${picks.length ? `<div class="edition-grid">${picks.map(i=>editorialCard(i)).join("")}</div>` :
+        '<p class="secondary">No qualifying timed highlights yet.</p>'}
+      ${announced.length ? `<div class="planner-announced"><strong>Announced · time TBC</strong>${announced.map(i=>editorialCard(i)).join("")}</div>` : ""}
+    </section>`).join("")}</section>`;
+}
 function magazine(items) {
   const {lead, sections, upcoming} = editorialEdition(items, selectedDay(), state.now, state.preferences);
   if (!lead && !sections.length && !upcoming.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
@@ -324,6 +342,7 @@ function magazine(items) {
     ${lead ? `<section class="edition-feature"><div class="section-caption"><h2>${icon("star",20)} ${selectedDay() === currentDay() ? "Today's essential pick" : "Essential pick"}</h2></div>${editorialCard(lead, true)}</section>` : ""}
     <div class="edition-columns">${sections.map(section => cards(section.title, section.view, section.items)).join("")}</div>
     ${upcoming.length ? cards("Tomorrow's highlights", null, upcoming) : ""}
+    <div class="edition-schedule-link"><button type="button" class="text-button" data-next-week>Explore next week ${icon("chevron",16)}</button></div>
     <a class="edition-schedule-link" href="#timeline">Full chronological schedule ${icon("down",16)}</a>
   </div>`;
 }
@@ -577,7 +596,9 @@ function render() {
       const showStreaming = state.category === "Streaming" || !!state.query && !state.category || state.range > 1 && !state.category;
       const timed = showStreaming ? groupStreamingReleases(items.filter(item => item.category !== "Streaming" ||
         item.status === "confirmed" && item.market === "IE")) : items.filter(item => item.category !== "Streaming");
-      body.innerHTML = `${warning}${!state.query && !state.category && state.range === 1 && !state.upcoming ? magazine(all) : ""}
+      body.innerHTML = `${warning}${!state.query && !state.category && !state.upcoming ?
+        state.range === 1 ? magazine(all) : weekPlanner(all) : ""}
+        <p class="secondary coverage-window">${escape(planningCoverage(selectedDay()))}${state.range>1 ? " · Later dates may contain advance announcements only." : ""}</p>
         <div class="guide-grid">
           <div class="timeline" id="timeline">
             <div class="section-caption schedule-caption"><h2>${icon("calendar", 20)} ${state.range > 1 ? `${state.range}-Day Schedule` : "Daily Schedule"}</h2></div>
@@ -630,6 +651,8 @@ document.addEventListener("click", event => {
   } else if (data.view) {
     navigate({view: data.view, category: "", query: "", upcoming: false, range: 1});
     if (target.closest("footer")) $("#page-title").scrollIntoView();
+  } else if (Object.hasOwn(data,"nextWeek")) {
+    navigate({date:shift(monday(currentDay()),7),range:7,query:"",category:"",upcoming:false});
   } else if (data.date) {
     const date = data.date === "today" ? null : data.date === "tomorrow" ? shift(currentDay(), 1) : data.date;
     navigate({date: date === currentDay() ? null : date, range: 1});

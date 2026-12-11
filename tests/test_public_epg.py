@@ -106,3 +106,10 @@ class PublicEPGTests(TestCase):
         self.assertEqual(epg.channel_checks(units)[DAY], {
             'rte-one':{'status':'complete','rows':1},
             'bbc-radio-3-unwind':{'status':'deferred','rows':0}})
+
+    def test_core_weekly_channels_precede_low_priority_near_term_channels(self):
+        plan = list(epg.planned_jobs(lambda u: None, NOW.date(), 7, ('sky','bbc','film')))
+        names = [j.name for j in epg.priority_plan(plan, NOW.date())]
+        self.assertLess(names.index('sky:IE:2816:2026-12-17'),names.index('sky:IE:3082:2026-12-12'))
+        self.assertLess(names.index('sky:IE:1264:2026-12-17'),names.index('sky:IE:3082:2026-12-12'))
+        self.assertLess(names.index('sky:IE:4022:2026-12-13'),names.index('sky:IE:2816:2026-12-17'))

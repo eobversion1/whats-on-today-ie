@@ -196,6 +196,17 @@ PRIORITY_MEDIA_JOBS = {
 }
 
 
+PRIORITY_WEEKLY_CHANNELS = {
+    'rte-one','rte2','tg4','vm-one','bbc-one-ni','bbc-two-ni','itv1','channel-4',
+    'film4','rte-lyric','gold','sky-sports-nfl','premier-sports-1','premier-sports-2',
+    'tnt-sports-1','tnt-sports-2','sky-sports-main-event',
+}
+PRIORITY_WEEKLY_JOBS = {
+    (region,sid) for region,seeds in sky_epg.SEEDS.items()
+    for sid,(channel,_,_) in seeds.items() if channel in PRIORITY_WEEKLY_CHANNELS
+}
+
+
 def priority_plan(plan, today):
     today = today.isoformat()
     def rank(job):
@@ -209,7 +220,12 @@ def priority_plan(plan, today):
         offset = (date.fromisoformat(job.day) - date.fromisoformat(today)).days
         media = parts[0] == 'bbc' or (len(parts) == 4 and parts[0] == 'sky' and
                                        tuple(parts[1:3]) in PRIORITY_MEDIA_JOBS)
-        return (2 if sports and offset <= 2 else 3 if media and offset <= 2 else 4, job.day)
+        weekly = parts[0] == 'bbc' or (len(parts) == 4 and parts[0] == 'sky' and
+                                       tuple(parts[1:3]) in PRIORITY_WEEKLY_JOBS)
+        # Fill core TV/radio/sport across the whole supported week before
+        # lower-priority channels consume the remaining request budget.
+        return (2 if sports and offset <= 2 else 3 if media and offset <= 2 else
+                4 if weekly else 5, job.day)
     return sorted(plan, key=rank)
 
 

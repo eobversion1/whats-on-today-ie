@@ -92,6 +92,22 @@
       [
         "NBA"
       ]
+    ],
+    "TV": [
+      [
+        "The Late Late Show",
+        "Late Late Show",
+        "The Late Late Show Christmas Special",
+        "Late Late Show Christmas Special",
+        "The Late Late Toy Show"
+      ],
+      [
+        "RTÉ Sport Awards",
+        "RTÉ Sport Awards 2026",
+        "RTÉ Sports Awards",
+        "RTÉ Sports Awards 2026",
+        "The RTÉ Sport Awards"
+      ]
     ]
   },
   "favouriteTV": [],
@@ -156,7 +172,9 @@
       [
         "bbc-radio-3",
         "bbc-radio-3-unwind"
-      ]
+      ],
+      null,
+      "routine"
     ],
     "Opera on Sunday": [
       "Classical music",
@@ -195,28 +213,36 @@
       "A calmer overnight listening option.",
       [
         "bbc-radio-3-unwind"
-      ]
+      ],
+      null,
+      "routine"
     ],
     "Ultimate Calm": [
       "Ambient music",
       "A calm listening programme.",
       [
         "bbc-radio-3-unwind"
-      ]
+      ],
+      null,
+      "routine"
     ],
     "The Sleeping Forecast": [
       "Ambient music",
       "An overnight wind-down programme.",
       [
         "bbc-radio-3-unwind"
-      ]
+      ],
+      null,
+      "routine"
     ],
     "Gold Nightcap": [
       "Oldies",
       "Late-night music from RTÉ Gold.",
       [
         "rte-gold"
-      ]
+      ],
+      null,
+      "routine"
     ],
     "The Classic Countdown": [
       "Oldies",
@@ -273,14 +299,18 @@
       "An evening classic-hits listening option.",
       [
         "gold"
-      ]
+      ],
+      null,
+      "routine"
     ],
     "20th Century Gold": [
       "Oldies",
       "A scheduled twentieth-century music selection.",
       [
         "rte-gold"
-      ]
+      ],
+      null,
+      "routine"
     ],
     "Golden Years": [
       "Oldies",
@@ -294,6 +324,44 @@
       "A themed music programme.",
       [
         "rte-gold"
+      ]
+    ],
+    "Movies and Musicals": [
+      "Film music",
+      "Film and stage scores with Aedín Gormley on RTÉ Lyric FM.",
+      [
+        "rte-lyric"
+      ],
+      "prefix"
+    ],
+    "RTÉ lyric Live": [
+      "Classical music",
+      "A named concert slot from Lyric FM; check the episode details.",
+      [
+        "rte-lyric"
+      ],
+      "prefix"
+    ],
+    "Opera Night": [
+      "Classical music",
+      "An evening of opera on Lyric FM.",
+      [
+        "rte-lyric"
+      ],
+      "prefix"
+    ],
+    "RTÉ lyric Live: Handel's Messiah": [
+      "Classical music",
+      "Irish Baroque Orchestra's seasonal performance of Handel's Messiah.",
+      [
+        "rte-lyric"
+      ]
+    ],
+    "The Lyric Feature": [
+      "Classical music",
+      "A dedicated music and culture feature.",
+      [
+        "rte-lyric"
       ]
     ]
   }
