@@ -73,6 +73,14 @@ export function editorialMatch(item, profile, preferences, editorial) {
     const secondary = ["highlights", "replay", "studio", "preview", "documentary"].includes(item.sportKind);
     if (item.stale || item.status === "unverified") return null;
     const followed = followMatch(item, profile, preferences);
+    if (["WWE","AEW"].includes(item.competition) && followed && item.status === "confirmed" &&
+        (item.source === "verified" || item.source === "sky-epg-authorised") &&
+        !["highlights","studio","documentary","preview"].includes(item.sportKind) &&
+        (item.sportKind !== "replay" || item.source === "verified" && item.originalDate)) {
+      return {fit: item.significance >= 4 ? 5 : 4.2,
+        why: item.sportKind === "live-event" ? "A followed wrestling event with a verified viewing time." :
+          item.originalDate ? "Scheduled delayed broadcast; avoid results before watching." : "A followed wrestling programme; live status not independently verified."};
+    }
     if (item.source === "sky-epg-authorised" && followed && item.status === "confirmed") {
       const primary = !!findGroup(item, (preferences.priorityFollows ?? []).map(name => [name]));
       if (item.sportKind === "live-labelled-event")
@@ -372,7 +380,9 @@ export function editorialEdition(items, day, now, preferences) {
   const followedSchedule = item => item.category === "Sport" && item.source === "sky-epg-authorised" &&
     !!item.following && (item.sportKind === "live-labelled-event" ||
       (item.sportKind === "event-unverified" && (item.teams ?? []).length >= 2));
-  const score = item => fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (item.market === "IE" ? .4 : 0) +
+  const wrestling = item => item.category === "Sport" && ["WWE","AEW"].includes(item.competition) &&
+    item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
+  const score = item => fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
   const ranked = groupStreamingReleases(curatedBroadcasts(items.filter(eligible), preferences, now)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
@@ -408,7 +418,8 @@ export function editorialEdition(items, day, now, preferences) {
   ];
   const lead = pick(today.filter(item => recommended(item) && !["News", "Soaps"].includes(item.category)), 1)[0] ?? null;
   const definitions = [
-    ["Sport", "Live sport", item => live(item) && (recommended(item) || item.following), 3],
+    ["Sport", "WWE & AEW", item => wrestling(item), 5],
+    ["Sport", "Live sport", item => live(item) && !wrestling(item) && (recommended(item) || item.following), 4],
     ["Sport", "Provider-labelled live sport", item => followedSchedule(item) && item.sportKind === "live-labelled-event", 4],
     ["Sport", "Other followed fixtures", item => followedSchedule(item) && item.sportKind === "event-unverified", 4],
     ["Films", "Films worth watching", item => item.category === "Films" && recommended(item), 3],
@@ -429,6 +440,6 @@ export function editorialEdition(items, day, now, preferences) {
     sections.splice(Math.max(afterFilms, afterSport) + 1, 0,
       {view:"Films", title:"More films on Film4 and Sky Cinema", items:cinema});
   }
-  const upcoming = pick(ranked.filter(item => item.date === tomorrow && (recommended(item) || followedSchedule(item))), 5);
+  const upcoming = pick(ranked.filter(item => item.date === tomorrow && (recommended(item) || followedSchedule(item) || wrestling(item))), 5);
   return {lead, sections, upcoming};
 }

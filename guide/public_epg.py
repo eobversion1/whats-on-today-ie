@@ -271,3 +271,25 @@ def deduplicate(rows):
         elif rank(row) == rank(old) and row['id'] != old['id']:
             raise ValueError('Conflicting adjacent EPG schedule records')
     return other + list(chosen.values())
+
+def channel_checks(units):
+    """Public schedule coverage facts, independent of title or recommendation count."""
+    checks = {}
+    for name, unit in units.items():
+        parts = name.split(':')
+        day = unit.get('day')
+        if not day:
+            continue
+        if unit.get('source') == SKY and len(parts) == 4:
+            seed = sky_epg.SEEDS.get(parts[1], {}).get(parts[2])
+            channel = seed[0] if seed else None
+        elif unit.get('source') == BBC and len(parts) == 3:
+            channel = bbc_rms.SERVICES.get(parts[1])
+        else:
+            continue
+        if not channel:
+            continue
+        state = ('deferred' if unit.get('error') == 'DeferredError' else
+                 'failed' if unit.get('error') or not unit.get('succeededAt') else 'complete')
+        checks.setdefault(day, {})[channel] = {'status':state, 'rows':len(unit.get('rows', []))}
+    return checks

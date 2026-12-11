@@ -99,3 +99,10 @@ class PublicEPGTests(TestCase):
                             names.index('sky:IE:3082:2026-12-12'))
         self.assertLess(names.index('sky:IE:4022:2026-12-13'),
                         names.index('sky:IE:4062:2026-12-13'))
+
+    def test_channel_checks_disclose_deferred_and_complete(self):
+        units = {'sky:IE:2816:'+DAY: {'source':epg.SKY,'day':DAY,'succeededAt':iso(NOW),'rows':[{}]},
+                 'bbc:bbc_radio_three_unwind:'+DAY: {'source':epg.BBC,'day':DAY,'error':'DeferredError'}}
+        self.assertEqual(epg.channel_checks(units)[DAY], {
+            'rte-one':{'status':'complete','rows':1},
+            'bbc-radio-3-unwind':{'status':'deferred','rows':0}})

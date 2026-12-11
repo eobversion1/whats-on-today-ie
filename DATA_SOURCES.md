@@ -81,3 +81,7 @@ The owner confirmed permission for integration into the existing public guide on
 ### Cinema and radio coverage refinement
 
 Seven additional Irish Sky Cinema services use exact identities from the saved ROI directory dated 11 December 2026: Christmas, Animation, Family, Comedy, Thriller, Drama and Sci-Fi/Horror. Service identity and day coverage still require validation at retrieval. Weekend sports take precedence, followed by cinema and selected radio service checks for the next two days, within the existing request budget. The browser enables radio for new preferences and honours existing explicit opt-outs. Unverified Irish BBC radio playback remains labelled, and access-only filtering excludes it. The cinema discovery shelf is schedule-based; it does not invent a rating, genre or personal fit.
+
+### Editorial coverage pass (11 December 2026)
+
+Wrestlepalooza: Perth is sourced from WWE's 2026 event page and Netflix's Irish title page; AEW Dynamite on ITV4 is a delayed UK broadcast, provider-dependent in Ireland. AEW Worlds End has an announced US date only. No results or invented live times. RTÉ Gold has dated verified programme entries for 11–13 December from IrishRadioLive; these are a short-lived manual supplement and not an automated station feed. Christmas FM variants have station links only pending current dated programme evidence. The new channelChecks map reports complete, failed and deferred service-day checks, not just row counts. Registered channels with no feed are not claimed covered.

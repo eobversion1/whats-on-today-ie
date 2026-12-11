@@ -381,3 +381,12 @@ test("cinema discovery has both outlets without fictional rating or personal fit
   assert.ok(result.sections[0].items.every(r=>!r.editorial.fit));
   assert.equal(edition([sky],{accessOnly:true}).sections.length,0);
 });
+
+test("wrestling is a dedicated personal pick, not a fictional live event", () => {
+  const match=pickRow("aew",{category:"Sport",competition:"AEW",source:"verified",sportKind:"replay",originalDate:"2026-12-09",market:"GB",channel:"itv4",following:"AEW"});
+  const prefs=makePreferences({extraFollows:["AEW"]});
+  const item={...match,editorial:editorialMatch(match,profile,prefs,{})};
+  assert.equal(item.editorial.fit,4.2);
+  assert.equal(editorialEdition([item],editionDay,editionNow,prefs).sections[0].title,"WWE & AEW");
+  assert.equal(editorialMatch({...item,originalDate:null},profile,prefs,{}),null);
+});

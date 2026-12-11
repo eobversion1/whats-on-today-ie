@@ -325,6 +325,7 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
     document = published_snapshot(results, now, start, end)
     if public:
         document["distribution"] = "public"
+        document["channelChecks"] = public_epg.channel_checks(results)
     reference_path = cache_dir / "quality-reference.json"
     previous_reference = read_json(reference_path, None)
     if previous_reference is None and previous:
