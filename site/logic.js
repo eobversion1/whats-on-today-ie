@@ -104,7 +104,7 @@ export function filmOutletTier(item) {
 }
 
 export function editorialMatch(item, profile, preferences, editorial) {
-  if (["cancelled", "rescheduled"].includes(item.status) || editorialReplay(item)) return null;
+  if (["cancelled", "rescheduled"].includes(item.status) || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return null;
   const title = programmeTitle(item);
   const catalogueEntry = editorial[title];
   const metadata = item.tmdb;
@@ -230,7 +230,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
 export function personalRelevant(item, preferences) {
   if (preferences.hidden.includes(item.id) || !preferences.categories.includes(item.category) ||
       item.category === "Radio" && !preferences.radio ||
-      item.publicationEligible === false || item.status !== "confirmed" || item.stale || editorialReplay(item)) return false;
+      item.publicationEligible === false || item.status !== "confirmed" || item.stale || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return false;
   if (item.category === "Streaming" && (item.market !== "IE" || !item.platform)) return false;
   if (item.category === "Sport") return liveSportEligible(item) && Number(item.editorial?.fit) >= 3.5;
   if (item.category === "Radio" || item.category === "Films") return Number(item.editorial?.fit) >= 3.5;
@@ -452,6 +452,32 @@ const dailyBulletins = [
 ];
 function programmeTitle(item) {
   return normalize(item.title).replace(/^(?:(?:new|live) )+/, "");
+}
+// Require positive first-run evidence for the five late-night favourites.
+const firstRunComedyTitles = new Set([
+  "real time with bill maher","real time with bill maher us",
+  "the daily show","the daily show with jon stewart","the daily show with trevor noah",
+  "last week tonight with john oliver","last week tonight",
+  "saturday night live","saturday night live us","saturday night live usa","snl","snl us",
+  "saturday night live uk","snl uk","saturday night live united kingdom"
+]);
+export function lateNightFirstRunAllowed(item) {
+  if (!["TV","Streaming"].includes(item.category)) return true;
+  const title = programmeTitle(item).replace(/^(?:repeat|replay|rerun|premiere) /,"")
+    .replace(/ (?:repeat|replay|rerun|encore)$/,"");
+  if (!firstRunComedyTitles.has(title)) return true;
+  const label = normalize(item.broadcast ?? "");
+  if (/\b(?:repeat|repeated|replay|rerun|re run|encore|rebroadcast|re broadcast)\b/.test(label) ||
+      /\b(?:repeat|replay|rerun|encore)\b/.test(normalize(item.title)) ||
+      /(?:plus-?1|\+1)$/.test(item.channel ?? "") ||
+      /\+\s*1\s*(?:hd)?$/i.test(item.outlet ?? "")) return false;
+  if (item.providerNewFlag === false) return false;
+  const newLabel = /\b(?:new|premiere|first run|first airing|first broadcast|new episode)\b/.test(label) ||
+    item.providerNewFlag === true || item.providerNewLabel === true ||
+    /^\s*(?:new|premiere)\s*:/i.test(item.title ?? "");
+  // A US premiere date can precede the first Irish/UK airing.
+  // Never infer a repeat from originalDate alone, or a premiere from a weekday.
+  return newLabel && (item.category !== "Streaming" || item.market === "IE");
 }
 // A repeat broadcast is not a new editorial opportunity. Do not infer this
 // merely from the age of a film or the original release year.
@@ -678,7 +704,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const radioScheduleOnly = item => item.category === "Radio" &&
     item.source === "bbc-rms-authorised" && item.access === "Irish online access unverified" &&
     !preferences.accessOnly && (Number(item.editorial?.fit) || 0) >= 3;
-  const eligible = item => item.date === day && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) &&
+  const eligible = item => item.date === day && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
     (item.category !== "Sport" || (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now))) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
     (preferences.categories.includes(item.category) || item.following) &&
@@ -755,7 +781,7 @@ export function weeklyEditorial(items, start, days, now, preferences) {
     // Official dated announcements are separate and do not pretend to have
     // confirmed airtimes or qualify as live sport.
     const announced=items.filter(i=>i.date===date && i.source==="verified" && i.status==="announced" &&
-      ["TV","Radio","Films"].includes(i.category) && !editorialReplay(i) && !preferences.hidden.includes(i.id) &&
+      ["TV","Radio","Films"].includes(i.category) && !editorialReplay(i) && lateNightFirstRunAllowed(i) && !preferences.hidden.includes(i.id) &&
       preferences.categories.includes(i.category) && (i.category!=="Radio"||preferences.radio) &&
       accessAllowed(i,preferences) && !isStale(i,now) && (i.following || Number(i.editorial?.fit)>=3.5))
       .slice(0,2);

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, localTime,
+  accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -691,7 +691,7 @@ test("Gold Nightcap and Late Night Gold Radio are regular station-specific favou
 test("late-night comedy favourites qualify without metadata and SNL UK receives priority", () => {
   const prefs=makePreferences({genres:["Crime"]});
   const titles=["Real Time with Bill Maher","The Daily Show","Last Week Tonight","Saturday Night Live","SNL UK"];
-  const rows=titles.map((title,i)=>pickRow("comedy-"+i,{title,category:"TV",channel:"sky-one",market:"GB",access:"subscription"}))
+  const rows=titles.map((title,i)=>pickRow("comedy-"+i,{title,category:"TV",channel:"sky-one",market:"GB",access:"subscription",broadcast:"New"}))
     .map(i=>({...i,following:followMatch(i,profile,prefs),editorial:editorialMatch(i,profile,prefs,{})}));
   for (const row of rows) {
     assert.ok(row.following);
@@ -714,4 +714,28 @@ test("late-night comedy favourites qualify without metadata and SNL UK receives 
   assert.equal(decorated.editorial.prioritySNLUK,true);
   assert.equal(editorialEdition([decorated],editionDay,editionNow,prefs).lead.id,"snl-stream");
   assert.equal(editorialEdition([{...decorated,market:"US"}],editionDay,editionNow,prefs).lead,null);
+});
+
+test("late-night favourites require positive evidence of a first-run local airing", () => {
+  const prefs=makePreferences();
+  for (const title of ["Real Time with Bill Maher","The Daily Show","Last Week Tonight","Saturday Night Live","Saturday Night Live UK"]) {
+    const row=pickRow("first",{title,category:"TV",market:"GB",channel:"sky-one",following:title,editorial:{fit:5,lateNightFavourite:title}});
+    for (const changes of [{},{broadcast:"Live"},{broadcast:"Repeat",providerNewFlag:true},{providerNewFlag:false,broadcast:"New"},{channel:"sky-one-plus-1",broadcast:"New"},{title:title+" (Repeat)",broadcast:"New"}]) {
+      const candidate={...row,...changes};
+      assert.equal(lateNightFirstRunAllowed(candidate),false);
+      assert.equal(personalRelevant(candidate,prefs),false);
+      assert.equal(editorialMatch(candidate,profile,prefs,{}),null);
+      assert.equal(flattened(editorialEdition([candidate],editionDay,editionNow,prefs,true)).length,0);
+    }
+    for (const changes of [{broadcast:"New"},{broadcast:"Premiere"},{providerNewFlag:true},{providerNewLabel:true},{title:"New: "+title},{broadcast:"New",originalDate:"2026-12-10"}]) {
+      const candidate={...row,...changes};
+      assert.equal(lateNightFirstRunAllowed(candidate),true);
+      assert.equal(personalRelevant(candidate,prefs),true);
+    }
+  }
+  const stream=pickRow("stream",{title:"SNL UK",category:"Streaming",market:"IE",platform:"NOW",start:null,end:null,broadcast:"New"});
+  assert.equal(lateNightFirstRunAllowed(stream),true);
+  assert.equal(lateNightFirstRunAllowed({...stream,broadcast:undefined}),false);
+  assert.equal(lateNightFirstRunAllowed({...stream,market:"US"}),false);
+  assert.equal(lateNightFirstRunAllowed(pickRow("ordinary",{category:"TV",title:"Unrelated programme"})),true);
 });
