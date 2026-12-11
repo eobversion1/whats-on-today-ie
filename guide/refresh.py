@@ -248,10 +248,12 @@ def run_job(job, previous, now, force):
         return {**previous, "source": job.source, "day": job.day, "attemptedAt": attempted, "error": explanation, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
 
 
-def published_snapshot(units, now, start, end):
+def published_snapshot(units, now, start, end, *, catalog=None, private=False, discovery_sources=None):
     rows = []
     diagnostics = []
-    for source, (name, kind, url, note) in SOURCES.items():
+    catalog = SOURCES if catalog is None else catalog
+    discovery_sources = streaming.DISCOVERY_SOURCES if discovery_sources is None else discovery_sources
+    for source, (name, kind, url, note) in catalog.items():
         subset = [unit for unit in units.values() if unit["source"] == source]
         checks = {}
         selected_rows = []
@@ -271,9 +273,9 @@ def published_snapshot(units, now, start, end):
                     verified = item.get("verifiedAt") if source == "verified" else item.get("verifiedAt") or old
                     age_limit = 36 if source == "verified" else unit.get("maxAgeHours", 36)
                     enriched = {**item, "retrievedAt": old, "verifiedAt": verified, "maxAgeHours": age_limit}
-                    stale = bool(error) or (source == "verified" and not verified) or not quality.fresh(enriched, now)
+                    stale = bool(error) or (source == "verified" and not verified) or not quality.fresh(enriched, now, private=private)
                     selected_rows.append({**enriched, "stale": stale})
-        discovery = source in streaming.DISCOVERY_SOURCES
+        discovery = source in discovery_sources
         if not discovery:
             rows.extend(selected_rows)
         has_error = any(unit.get("error") for unit in subset)
@@ -294,10 +296,26 @@ def published_snapshot(units, now, start, end):
             "competitions": sorted({item["competition"] for item in selected_rows if item.get("competition")}),
         })
 
+    if private:
+        # Adjacent daily provider schedules can repeat a boundary programme.
+        # Prefer the freshest copy; a stale history row must not shadow a fresh check.
+        private_slots, ordinary = {}, []
+        for row in rows:
+            if not row.get("privateSchedule"):
+                ordinary.append(row)
+                continue
+            slot = (row["source"], row["channel"], row["start"])
+            before = private_slots.get(slot)
+            rank = lambda r: (not r.get("stale"), r.get("retrievedAt") or "")
+            if before is None or rank(row) > rank(before):
+                private_slots[slot] = row
+            elif rank(row) == rank(before) and row["id"] != before["id"]:
+                raise ValueError("Conflicting adjacent private schedule records")
+        rows = ordinary + list(private_slots.values())
     listings = [sport.classify(row) for row in reconciled(rows)]
     return {
         "schemaVersion": 1, "market": "IE", "timezone": DUBLIN.key,
-        "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"] and row["id"] not in streaming.DISCOVERY_SOURCES), default=None),
+        "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"] and row["id"] not in discovery_sources), default=None),
         "range": [start.isoformat(), end.isoformat()], "listings": listings, "sources": diagnostics,
         "streamingCoverage": {"services": RELEASE_SERVICES, "complete": False},
     }

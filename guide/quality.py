@@ -14,8 +14,8 @@ REFERENCE_HOURS = 36
 LINEAR = {"TV", "Films", "News", "Soaps", "Radio"}
 
 
-def fresh(row, now):
-    if row.get("stale") or row.get("publicationEligible") is False:
+def fresh(row, now, *, private=False):
+    if row.get("stale") or (not private and row.get("publicationEligible") is False):
         return False
     try:
         stamp = utc(row.get("verifiedAt") or row["retrievedAt"])
@@ -43,7 +43,7 @@ def remaining(row, now):
 def reference(document, now):
     return {"version": 1, "at": iso(now), "distribution": document.get("distribution", "private"),
             "rows": [{k: row.get(k) for k in ("source", "category", "date", "start", "end", "channel")}
-                     for row in document["listings"] if network(row) and fresh(row, now) and remaining(row, now)]}
+                     for row in document["listings"] if network(row) and fresh(row, now, private=document.get("distribution") == "private") and remaining(row, now)]}
 
 
 def groups(rows, now):
@@ -57,8 +57,9 @@ def groups(rows, now):
 
 def assess(document, now, previous=None):
     rows = document["listings"]
-    usable = [row for row in rows if network(row) and fresh(row, now) and remaining(row, now)]
-    stale = sum(not fresh(row, now) for row in rows if remaining(row, now))
+    private = document.get("distribution") == "private"
+    usable = [row for row in rows if network(row) and fresh(row, now, private=private) and remaining(row, now)]
+    stale = sum(not fresh(row, now, private=private) for row in rows if remaining(row, now))
     errors, warnings, losses = [], [], []
     if not usable:
         errors.append("No fresh confirmed network-backed current or upcoming listings.")
