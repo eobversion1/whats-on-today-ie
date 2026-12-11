@@ -1,5 +1,5 @@
-const CACHE = "wot-ie-public-v26";
-const SHELL = ["./", "./index.html", "./style.css?v=26", "./app.js?v=26", "./logic.js?v=26", "./icon.svg", "./manifest.webmanifest",
+const CACHE = "wot-ie-public-v27";
+const SHELL = ["./", "./index.html", "./style.css?v=27", "./app.js?v=27", "./logic.js?v=27", "./icon.svg", "./manifest.webmanifest",
   "./data/channels.json", "./data/public-defaults.json", "./data/editorial.json"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(url=>new Request(url,{cache:"reload"})))).then(() => self.skipWaiting()));

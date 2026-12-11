@@ -88,6 +88,21 @@ def reconciled(entries):
             if (item["source"] != previous["source"] or item["url"] != previous["url"]) and item["status"] == previous["status"]:
                 previous["corroboration"].append({"source": item["source"], "url": item["url"], **({"publicationEligible": False} if item.get("publicationEligible") is False else {})})
             if item["status"] == previous["status"]:
+                # Preserve a fresh broadcaster-confirmed end on the same slot,
+                # even when the editorial record wins title/source precedence.
+                # Never borrow timing from a stale or non-publishable record,
+                # a different category, or an incompatible explicit identity.
+                compatible = (item["category"] == previous["category"] and
+                              all(not item.get(f) or not previous.get(f) or
+                                  item[f] == previous[f] for f in ("episodeId", "eventId")))
+                if (compatible and previous["status"] == "confirmed" and previous.get("start")
+                        and item.get("source") in {"xmltv", "sky-epg-authorised", "bbc-rms-authorised", "virgin-authorised"}
+                        and item.get("publicationEligible") is not False and not item.get("stale")
+                        and item.get("endConfidence") == "confirmed" and item.get("end")
+                        and utc(item["end"]) > utc(previous["start"])
+                        and (not previous.get("end") or previous.get("endConfidence") != "confirmed")):
+                    previous["end"] = item["end"]
+                    previous["endConfidence"] = "confirmed"
                 for field in ("episodeId", "genres", "externalRating", "eventId", "seriesId", "season", "episodeNumber"):
                     if not previous.get(field) and item.get(field):
                         previous[field] = item[field]

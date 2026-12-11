@@ -71,6 +71,27 @@ class ScheduleTests(TestCase):
         self.assertEqual(len(result), 1)
         self.assertEqual(result[0]["alternatives"][0]["channel"], "rte-one-plus-1")
 
+    def test_reconciled_editorial_radio_retains_confirmed_broadcaster_end(self):
+        manual = listing("Cinematic Soundtracks", "Radio", "verified", SOURCE,
+                         channel="bbc-radio-3-unwind", start="2026-12-11T20:00:00Z")
+        official = listing("Cinematic Soundtracks", "Radio", "bbc-rms-authorised",
+                           "https://rms.api.bbc.co.uk/v2/broadcasts/schedules/bbc_radio_three_unwind/2026-12-11",
+                           channel="bbc-radio-3-unwind", start=manual["start"],
+                           end="2026-12-11T21:00:00Z", endConfidence="confirmed",
+                           publicationEligible=True, stale=False)
+        for entries in ([manual, official], [official, manual]):
+            row, = reconciled(entries)
+            self.assertEqual(row["source"], "verified")
+            self.assertEqual(row["end"], "2026-12-11T21:00:00Z")
+            self.assertEqual(row["endConfidence"], "confirmed")
+        for changed in ({**official, "stale": True},
+                        {**official, "endConfidence": "estimated"},
+                        {**official, "publicationEligible": False},
+                        {**official, "status": "cancelled"}):
+            self.assertIsNone(reconciled([manual, changed])[0]["end"])
+        explicit = {**manual, "end": "2026-12-11T21:15:00Z", "endConfidence": "confirmed"}
+        self.assertEqual(reconciled([explicit, official])[0]["end"], explicit["end"])
+
     def test_web_release_requires_irish_market_and_no_time(self):
         with self.assertRaises(ValueError):
             listing("Synthetic release", "Streaming", "verified", SOURCE, day="2026-12-10",

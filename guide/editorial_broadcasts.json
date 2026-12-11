@@ -84,18 +84,22 @@
     "category": "Radio",
     "start": "2026-12-11T20:00:00Z",
     "channel": "bbc-radio-3-unwind",
-    "url": "https://www.radio-lists.org.uk/3u/3u_2026-12-05.html",
+    "url": "https://bbcinsight.pages.dev/sounds/schedules/bbc_radio_three_unwind/2026-12-11",
     "watchUrl": "https://www.bbc.co.uk/programmes/m002nfz7",
-    "verifiedAt": "2026-12-10T22:42:00Z"
+    "verifiedAt": "2026-12-11T22:39:00Z",
+    "end": "2026-12-11T21:00:00Z",
+    "endConfidence": "confirmed"
   },
   {
     "title": "Night Tracks",
     "category": "Radio",
     "start": "2026-12-11T22:00:00Z",
     "channel": "bbc-radio-3-unwind",
-    "url": "https://www.radio-lists.org.uk/3u/3u_2026-12-05.html",
+    "url": "https://bbcinsight.pages.dev/sounds/schedules/bbc_radio_three_unwind/2026-12-11",
     "watchUrl": "https://www.bbc.co.uk/programmes/m00320xg",
-    "verifiedAt": "2026-12-10T22:42:00Z"
+    "verifiedAt": "2026-12-11T22:39:00Z",
+    "end": "2026-12-11T23:30:00Z",
+    "endConfidence": "confirmed"
   },
   {
     "title": "Pittsburgh Steelers at Jacksonville Jaguars",

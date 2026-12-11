@@ -1,7 +1,7 @@
 import {
   accessAllowed, accessLabel, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=26";
+} from "./logic.js?v=27";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -223,7 +223,7 @@ function chips(item) {
   const label = behaviour || item.broadcast;
   const active = label === "On now" ? "live" : label === "Starting soon" ? "soon" : ["Cancelled", "Rescheduled", "Time TBC", "Unconfirmed"].includes(label) ? "warning" : "";
   return `<span class="category-chip ${tonal[item.category]}">${escape(item.category)}</span>`
-    + (label && label !== "Start passed" ? `<span class="status-chip ${active}">${escape(label)}</span>` : "");
+    + (label ? `<span class="status-chip ${active}">${escape(label)}</span>` : "");
 }
 
 function fit(item, showLabel = false) {
@@ -317,7 +317,7 @@ function editorialCard(item, lead = false) {
   const reason = item.editorial?.why ?? (item.following ? "A programme you follow." : "");
   const people = [item.hosts && `Host: ${item.hosts}`, item.guests && `Guests: ${item.guests}`, item.musicalGuests && `Music: ${item.musicalGuests}`, item.performers && `Performers: ${item.performers}`].filter(Boolean).join(" · ");
   return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}>
-    <span class="edition-kicker">${item.editorial?.premiumWrestling ? "Must-watch · " : lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}<span class="edition-live-status">${state.view === "For You" && elapsed(item) ? " · Finished" : state.view === "For You" && stateOf(item,state.now) === "On now" ? " · On now" : ""}</span></span></span>
+    <span class="edition-kicker">${item.editorial?.premiumWrestling ? "Must-watch · " : lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}<span class="edition-live-status">${state.view === "For You" && elapsed(item) ? " · Finished" : state.view === "For You" && stateOf(item,state.now) === "On now" ? " · On now" : state.view === "For You" && stateOf(item,state.now) === "Start passed" ? " · End time unknown" : ""}</span></span></span>
     <strong>${escape(item.title)}</strong><span class="edition-context">${escape(context)}</span>
     ${coverage ? `<span class="edition-context">${escape(coverage)}</span>` : ""}
     ${people ? `<span class="edition-context">${escape(people)}</span>` : ""}
@@ -849,18 +849,19 @@ function updateLiveSchedule() {
     const start = Date.parse(el.dataset.liveStart), end = Date.parse(el.dataset.liveEnd);
     const finished = Number.isFinite(end) && end <= now;
     const onNow = start <= now && end > now && el.dataset.liveConfidence === "confirmed";
+    const unknownEnd = start <= now && !Number.isFinite(end);
     el.classList.toggle("elapsed-pick", finished);
     if (el.matches(".listing")) {
       el.classList.toggle("on-air", onNow);
-      if (finished || onNow) {
+      if (finished || onNow || unknownEnd) {
         let chip = el.querySelector(".status-chip");
         if (!chip) { chip = document.createElement("span"); el.querySelector(".category-chip")?.after(chip); }
         chip.className = "status-chip" + (onNow ? " live" : "");
-        chip.textContent = finished ? "Finished" : "On now";
+        chip.textContent = finished ? "Finished" : onNow ? "On now" : "End time unknown";
       }
     } else {
       const status = el.querySelector(".edition-live-status");
-      if (status) status.textContent = finished ? " · Finished" : onNow ? " · On now" : "";
+      if (status) status.textContent = finished ? " · Finished" : onNow ? " · On now" : unknownEnd ? " · End time unknown" : "";
       if (el.matches(".tonight-item")) {
         el.hidden = finished && !el.contains(document.activeElement);
         if (status) status.textContent = finished ? "Finished" : onNow ? "On now" : "";
