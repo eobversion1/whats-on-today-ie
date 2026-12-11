@@ -104,6 +104,10 @@ def schedule_row(row):
               'bbcServiceId', 'bbcBroadcastId', 'programmeId', 'seriesId',
               'season', 'episodeNumber', 'teams', 'competition',
               'sportAliases', 'coverageType') if k in row}
+    # Preserve only explicit boolean new-episode evidence, not provider descriptions.
+    for flag in ('providerNewFlag', 'providerNewLabel'):
+        if type(row.get(flag)) is bool:
+            fields[flag] = row[flag]
     result = listing(row['title'], row['category'], source, row['url'],
                      start=row['start'], end=row['end'], channel=row['channel'],
                      identity=row['id'], status='confirmed', market=market,

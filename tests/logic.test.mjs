@@ -933,3 +933,16 @@ test("official playback entry points are distinct from confirmed catch-up or rig
   assert.equal(playerLinks({...radio,endConfidence:"estimated"},editionNow).length,1);
   assert.equal(playerLinks({...base,category:"Streaming",platform:"Netflix",channel:null,watchUrl:"https://www.netflix.com/ie/title/123"},editionNow)[0].label,"Open title on Netflix");
 });
+
+test("exceptional programme discovery requires positive airing and quality evidence",()=>{
+  const base=pickRow("documentary",{category:"TV",title:"A new history documentary",source:"verified",broadcast:"New",significance:4,genres:["History","Documentary"]});
+  const match=editorialMatch(base,profile,makePreferences(),{});
+  assert.equal(match.exceptionalProgramme,"Noteworthy new documentary");
+  for (const changes of [{broadcast:"Repeat"},{broadcast:null},{providerNewFlag:false},{significance:1},{channel:"rte-one-plus-1"},{title:"Ordinary drama",genres:["Drama"]}]) {
+    assert.ok(!editorialMatch({...base,...changes},profile,makePreferences(),{})?.exceptionalProgramme);
+  }
+  const special={...base,category:"News",title:"Special report: synthetic interview",theme:"A topical interview",genres:[],broadcast:"Live"};
+  assert.equal(editorialMatch(special,profile,makePreferences(),{}).exceptionalProgramme,"Exceptional interview or special");
+  const concert={...base,title:"Orchestra concert",performers:["Synthetic orchestra"],genres:[],broadcast:"Live"};
+  assert.equal(editorialMatch(concert,profile,makePreferences(),{}).exceptionalProgramme,"Special music programme");
+});

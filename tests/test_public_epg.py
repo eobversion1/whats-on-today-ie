@@ -136,3 +136,12 @@ class CoverageBudgetTests(TestCase):
         names=[j.name for j in epg.priority_plan(plan,NOW.date(),{checked:{'succeededAt':iso(NOW)}})]
         self.assertLess(names.index(missing),names.index(checked))
         self.assertLess(names.index('sky:IE:2816:2026-12-12'),names.index(missing))
+
+
+    def test_public_schedule_preserves_boolean_new_evidence(self):
+        service=sky_epg.services(directory(),region='IE')['2816']
+        raw=sky_epg.parse_schedule(schedule(event(duration=86400,title='New: Synthetic documentary',new=True)),service=service,requested_day='20261211')[0]
+        self.assertTrue(epg.schedule_row(raw)['providerNewFlag'])
+        self.assertTrue(epg.schedule_row(raw)['providerNewLabel'])
+        self.assertFalse(epg.schedule_row({**raw,'providerNewFlag':False})['providerNewFlag'])
+        self.assertNotIn('providerNewFlag',epg.schedule_row({**raw,'providerNewFlag':'true'}))
