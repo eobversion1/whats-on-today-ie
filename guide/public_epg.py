@@ -175,12 +175,40 @@ def planned_jobs(fetch, today, horizon, enabled):
                                       lambda r=region,s=sid,d=day: sky_day(r,s,d), False)
 
 
+# Give the next two days of key sport coverage priority over filling every
+# entertainment channel tomorrow. No extra requests or cadence changes.
+PRIORITY_SPORT_CHANNELS = {
+    'sky-sports-nfl', 'sky-sports-main-event', 'sky-sports-plus', 'sky-sports-mix',
+    'sky-sports-darts', 'tnt-sports-1', 'tnt-sports-2', 'tnt-sports-3',
+    'tnt-sports-4', 'premier-sports-1', 'premier-sports-2',
+}
+PRIORITY_SKY_JOBS = {
+    (region, sid) for region, seeds in sky_epg.SEEDS.items()
+    for sid, (channel, _, _) in seeds.items() if channel in PRIORITY_SPORT_CHANNELS
+}
+
+
+def priority_plan(plan, today):
+    today = today.isoformat()
+    def rank(job):
+        if job.day is None:
+            return (0, '')
+        if job.day == today:
+            return (1, '')
+        parts = job.name.split(':')
+        sports = len(parts) == 4 and parts[0] == 'sky' and tuple(parts[1:3]) in PRIORITY_SKY_JOBS
+        from datetime import date
+        offset = (date.fromisoformat(job.day) - date.fromisoformat(today)).days
+        return (2 if sports and offset <= 2 else 3, job.day)
+    return sorted(plan, key=rank)
+
+
 def units(cache, previous, now, today, horizon, force=False, fetch=None):
     """Fair, bounded daily checks; keep accepted historical units, not raw bodies."""
     from . import refresh, sources
     from urllib.robotparser import RobotFileParser
     fetch = fetch if fetch is not None else EPGFetcher(budget=100)
-    plan = list(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film')))
+    plan = priority_plan(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film')), today)
     results = {name: unit for name, unit in previous.items()
                if unit.get('source') in LISTING_SOURCES and unit.get('day') == (today-timedelta(days=1)).isoformat()}
     for job in plan:

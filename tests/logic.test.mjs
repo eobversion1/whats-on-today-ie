@@ -300,3 +300,20 @@ test("magazine deduplicates repeat picks while retaining separate identified fil
   const rows = [pickRow("first",{title:"Synthetic repeat",programmeId:"p1"}),pickRow("repeat",{title:"Synthetic repeat",programmeId:"p1",start:"2026-12-11T22:00:00Z",end:"2026-12-12T00:00:00Z"}),pickRow("distinct",{title:"Synthetic repeat",programmeId:"p2"})];
   assert.deepEqual(flattened(edition(rows)).map(i=>i.id).sort(),["distinct","first"]);
 });
+
+test("followed provider fixtures appear without being asserted independently live", () => {
+  const prefs = makePreferences({priorityFollows:["Synthetic Team"]});
+  const base = pickRow("scheduled", {category:"Sport", source:"sky-epg-authorised",
+    sportKind:"event-unverified", teams:["Synthetic Team","Synthetic Opponent"], sportAliases:["Synthetic Team"]});
+  const item = {...base, following:followMatch(base,profile,prefs), editorial:editorialMatch(base,profile,prefs,{})};
+  assert.equal(item.editorial.fit,4.4);
+  const result = editorialEdition([item],editionDay,editionNow,prefs);
+  assert.equal(result.lead,null);
+  assert.equal(result.sections.find(s=>s.title==="Other followed fixtures").items[0].id,item.id);
+  const tomorrow = {...item,id:"tomorrow",date:"2026-12-12",start:"2026-12-12T20:00:00Z",end:"2026-12-12T22:00:00Z"};
+  assert.equal(editorialEdition([tomorrow],editionDay,editionNow,prefs).upcoming[0].id,"tomorrow");
+  assert.equal(editorialMatch({...item,sportKind:"highlights"},profile,prefs,{}),null);
+  assert.equal(editorialMatch({...item,teams:[]},profile,prefs,{}),null);
+  assert.equal(editorialMatch({...item,stale:true},profile,prefs,{}),null);
+  assert.equal(flattened(editorialEdition([item],editionDay,editionNow,makePreferences({hidden:[item.id]}))).length,0);
+});

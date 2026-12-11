@@ -67,3 +67,25 @@ class PublicEPGTests(TestCase):
         self.assertFalse(doc['listings'])
         self.assertEqual(next(s for s in doc['sources'] if s['id']==epg.FILM)['candidateCount'],1)
         check_public(doc)
+
+    def test_weekend_sports_checks_not_starved_by_tomorrow_entertainment(self):
+        plan = list(epg.planned_jobs(lambda u: None, NOW.date(), 7, ('sky','bbc','film')))
+        ordered = epg.priority_plan(plan, NOW.date())
+        self.assertEqual(len(ordered), len(plan))
+        self.assertEqual({j.name for j in ordered}, {j.name for j in plan})
+        names = [j.name for j in ordered]
+        for sid in ('4022','1633','1635','1120'):
+            self.assertLess(names.index('sky:IE:'+sid+':2026-12-13'),
+                            names.index('sky:IE:3082:2026-12-12'))
+        self.assertLess(names.index('sky:IE:2816:'+DAY), names.index('sky:IE:4022:2026-12-13'))
+
+    def test_nfl_channel_context_does_not_invent_live_status(self):
+        from guide.sport import classify
+        item = {'category':'Sport','title':'Rams @ 49ers','channel':'sky-sports-nfl'}
+        row = classify(item)
+        self.assertEqual(row['competition'],'NFL')
+        self.assertEqual(row['sportKind'],'event-unverified')
+        self.assertIn('San Francisco 49ers', row['teams'])
+        self.assertEqual(classify({**item,'title':'Rams @ 49ers Highlights'})['sportKind'],'highlights')
+        rugby = classify({'category':'Sport','title':'Live: Champions Cup Bristol Bears v Munster'})
+        self.assertIn('Rugby',rugby['sportAliases'])

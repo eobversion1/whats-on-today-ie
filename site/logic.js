@@ -72,8 +72,13 @@ export function editorialMatch(item, profile, preferences, editorial) {
   if (item.category === "Sport") {
     const secondary = ["highlights", "replay", "studio", "preview", "documentary"].includes(item.sportKind);
     if (item.stale || item.status === "unverified") return null;
-    if (item.sportKind === "live-labelled-event" && item.source === "sky-epg-authorised" && followMatch(item, profile, preferences)) {
-      return {fit: 4.2, why: "Followed team or competition on a provider-labelled live schedule; event status not independently verified."};
+    const followed = followMatch(item, profile, preferences);
+    if (item.source === "sky-epg-authorised" && followed && item.status === "confirmed") {
+      const primary = !!findGroup(item, (preferences.priorityFollows ?? []).map(name => [name]));
+      if (item.sportKind === "live-labelled-event")
+        return {fit: primary ? 4.8 : 4.2, why: "Followed team or competition on a provider-labelled live schedule; event status not independently verified."};
+      if (item.sportKind === "event-unverified" && (item.teams ?? []).length >= 2)
+        return {fit: primary ? 4.4 : 3.8, why: "Followed fixture in the provider schedule; live status not independently verified."};
     }
     if (item.sportKind === "live-event" && followMatch(item, profile, preferences)) {
       const top = preferences.priorityFollows ?? [];
@@ -275,7 +280,10 @@ export function editorialEdition(items, day, now, preferences) {
       (Date.parse(item.start) >= clock || (item.endConfidence === "confirmed" && Date.parse(item.end) > clock)));
   const fit = item => Number(item.editorial?.fit) || 0;
   const live = item => item.category === "Sport" && item.sportKind === "live-event" && item.market === "IE" && !!(item.channel || item.platform);
-  const score = item => fit(item) + (live(item) ? 2 : 0) + (item.market === "IE" ? .4 : 0) +
+  const followedSchedule = item => item.category === "Sport" && item.source === "sky-epg-authorised" &&
+    !!item.following && (item.sportKind === "live-labelled-event" ||
+      (item.sportKind === "event-unverified" && (item.teams ?? []).length >= 2));
+  const score = item => fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (item.market === "IE" ? .4 : 0) +
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
   const ranked = groupStreamingReleases(items.filter(eligible)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
@@ -300,7 +308,8 @@ export function editorialEdition(items, day, now, preferences) {
   const lead = pick(today.filter(item => recommended(item) && !["News", "Soaps"].includes(item.category)), 1)[0] ?? null;
   const definitions = [
     ["Sport", "Live sport", item => live(item) && (recommended(item) || item.following), 3],
-    ["Sport", "Provider-labelled live sport", item => item.category === "Sport" && item.source === "sky-epg-authorised" && item.sportKind === "live-labelled-event" && item.following, 4],
+    ["Sport", "Provider-labelled live sport", item => followedSchedule(item) && item.sportKind === "live-labelled-event", 4],
+    ["Sport", "Other followed fixtures", item => followedSchedule(item) && item.sportKind === "event-unverified", 4],
     ["Films", "Films worth watching", item => item.category === "Films" && recommended(item), 3],
     ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],
     ["Streaming", "New on streaming", item => item.category === "Streaming" && recommended(item), 3],
@@ -310,6 +319,6 @@ export function editorialEdition(items, day, now, preferences) {
   ];
   const sections = definitions.map(([view, title, predicate, count]) => ({view, title,
     items: pick(today.filter(predicate), count)})).filter(section => section.items.length);
-  const upcoming = pick(ranked.filter(item => item.date === tomorrow && recommended(item)), 3);
+  const upcoming = pick(ranked.filter(item => item.date === tomorrow && (recommended(item) || followedSchedule(item))), 5);
   return {lead, sections, upcoming};
 }

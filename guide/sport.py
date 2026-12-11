@@ -106,6 +106,11 @@ def classify(item):
     broadcast = key(item.get('broadcast') or '')
     live = text.startswith('live ') or broadcast in {'live', 'live sport'}
     competition = _canonical_competition(text, item.get('competition'))
+    # An NFL-specific outlet is context for an explicit pairing, not proof of
+    # a live match. Negative coverage evidence below still takes precedence.
+    if not competition and item.get('channel') == 'sky-sports-nfl':
+        if _match_teams(title, 'NFL', item.get('synopsis', '')):
+            competition = 'NFL'
     if competition and not item.get('competition'):
         result['competition'] = competition
     # Classify negative evidence before live: live highlights are not live games.
@@ -152,6 +157,8 @@ def classify(item):
     terms = [a for name in (result.get('teams') or []) if isinstance(name, str) for a in team_lookup.get(key(name), (name,))]
     if competition in COMPETITIONS:
         terms.extend((competition, *COMPETITIONS[competition]))
+    if competition in RUGBY_COMPETITIONS:
+        terms.extend(('Rugby', 'Rugby Union'))
     if terms:
         result['sportAliases'] = list(dict.fromkeys(terms))
     return result
