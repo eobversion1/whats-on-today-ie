@@ -105,6 +105,7 @@ def main():
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Favourite Film")).to_be_visible()
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Series")).to_contain_text("2 episodes released")
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_be_visible()
+                expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_contain_text("22:00–23:00")
                 expect(page.locator(".magazine")).not_to_contain_text("Synthetic Overnight Sport")
                 expect(page.locator(".tonight-overview")).to_contain_text("Synthetic Overnight Sport")
                 expect(page.locator(".tonight-overview")).to_contain_text("01:00")

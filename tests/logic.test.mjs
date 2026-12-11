@@ -808,3 +808,15 @@ test("major occasions and seasonal highlights depend on actual qualified listing
   assert.deepEqual(upcomingExceptional([row],editionDay,editionNow,prefs).map(i=>i.id),["bowl"]);
   assert.deepEqual(upcomingExceptional([{...row,sportKind:"replay"}],editionDay,editionNow,prefs),[]);
 });
+
+test("later airing of named radio favourite wins over completed earlier airing", () => {
+  const prefs=makePreferences();
+  const base=pickRow("ended",{category:"Radio",title:"Cinematic Soundtracks",channel:"bbc-radio-3-unwind",
+    start:"2026-12-11T16:00:00Z",end:"2026-12-11T18:00:00Z",editorial:{fit:4.8,radioFavourite:true,radioKey:"cinematic soundtracks"}});
+  const later={...base,id:"later-radio",start:"2026-12-11T21:00:00Z",end:"2026-12-11T22:00:00Z"};
+  assert.deepEqual(curatedRadioPicks([base,later],prefs,editionNow,true).map(i=>i.id),["later-radio"]);
+  assert.deepEqual(curatedRadioPicks([base],prefs,editionNow,true).map(i=>i.id),["ended"]);
+  assert.equal(editorialEdition([base],editionDay,editionNow,prefs,true).lead,null);
+  assert.equal(eveningEditorial([base],editionDay,editionNow,prefs).listening.length,0);
+  assert.equal(editorialEdition([{...base,end:null}],editionDay,editionNow,prefs,true).lead,null);
+});

@@ -420,3 +420,7 @@ button.now-item:hover strong { color: var(--accent); }
 .tonight-title strong {display:block;font-size:.92rem;line-height:1.25;}
 .tonight-item small {display:block;color:var(--muted);font-size:.73rem;}
 @media(max-width:600px){.tonight-overview{padding:10px}.tonight-columns{gap:9px}}
+
+.tonight-item[hidden] {display:none;}
+.tonight-item .edition-live-status:empty {display:none;}
+.tonight-time {max-width:125px;}

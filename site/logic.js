@@ -207,8 +207,8 @@ export function editorialMatch(item, profile, preferences, editorial) {
     if (pick && pick[1][4] === "always" && !preferences.unfollowed.includes(pick[0]))
       return {fit:4.8,why:pick[1][1],radioTheme:pick[1][0],radioFavourite:true,radioKey:normalize(pick[0])};
     if (seasonal) return {fit:4.8,seasonal:true,radioSpecial:true,radioTheme:"Seasonal music",why:"A notable seasonal radio special."};
-    if (item.source === "verified" && item.significance >= 4 && item.theme &&
-        (item.genres ?? []).some(wants)) return {fit:4.9,why:item.theme,radioTheme:(item.genres ?? []).find(wants),radioSpecial:true};
+    if (item.source === "verified" && item.significance >= 4 && (item.theme || item.performers) &&
+        (item.genres ?? []).some(wants)) return {fit:4.9,why:item.theme || "A verified special performance matching your listening interests.",radioTheme:(item.genres ?? []).find(wants),radioSpecial:true};
     if (pick && wants(pick[1][0]) && !preferences.unfollowed.includes(pick[0])) return {fit: pick[1][4] === "routine" ? 3.6 : pick[1][4] === "opera" ? 4.6 : 4.3, why: pick[1][1], radioTheme: pick[1][0], radioRoutine:pick[1][4] === "routine",radioKey:normalize(pick[0])};
     const priority = preferences.priorityRadioStations ?? profile.priorityRadioStations ?? [];
     const match = (item.genres ?? []).find(genre => wants(genre));
@@ -294,7 +294,8 @@ export function curatedRadioPicks(items, preferences, now, retainElapsed = false
       const score = item => Number(item.editorial?.fit) + (item.editorial?.radioSpecial ? .6 : 0) +
         (item.channel === "rte-lyric" ? .2 : 0) +
         (item.editorial?.radioTheme === "Film music" ? .15 : 0);
-      return score(b)-score(a) || a.start.localeCompare(b.start) || a.id.localeCompare(b.id);
+      const remaining = x => Date.parse(x.start) >= now.valueOf() || x.endConfidence === "confirmed" && Date.parse(x.end)>now.valueOf();
+      return Number(remaining(b))-Number(remaining(a)) || score(b)-score(a) || a.start.localeCompare(b.start) || a.id.localeCompare(b.id);
     });
     const stations = new Set(), themes = new Set(), seen = new Set();
     // Select named favourites first, one actual broadcast per programme
@@ -630,7 +631,7 @@ export function curatedBroadcasts(items, preferences, now) {
     item.source === "tvmaze-ie" ? 2 : 3;
   const better = (a,b) => {
     const score = x => [isStale(x, now) ? 1 : 0, x.status === "confirmed" ? 0 : 1,
-      sourceRank(x), x.market === "IE" ? 0 : 1];
+      sourceRank(x), x.market === "IE" ? 0 : 1, x.access === "free-to-air" ? 0 : x.access === "online radio" ? 0 : 1];
     const ar = score(a), br = score(b);
     for (let i=0;i<ar.length;i++) if (ar[i] !== br[i]) return ar[i] < br[i];
     return a.id.localeCompare(b.id) < 0;
@@ -781,7 +782,8 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     return result;
   }
   const recommended = item => fit(item) >= 3.5 && (item.category !== "Sport" || live(item) || priorityDarts(item) || !!item.editorial?.majorEvent);
-  const stillUseful = item => item.category === "Streaming" || !item.end || Date.parse(item.end) > clock;
+  const stillUseful = item => item.category === "Streaming" || Date.parse(item.start) >= clock ||
+    item.endConfidence === "confirmed" && Date.parse(item.end) > clock;
   const lead = pick(today.filter(item => stillUseful(item) && recommended(item) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ??
     pick(today.filter(item => stillUseful(item) && item.category === "Radio" && recommended(item)),1)[0] ?? null;
   const definitions = [

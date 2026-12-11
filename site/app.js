@@ -307,7 +307,7 @@ function row(item) {
 
 function editorialCard(item, lead = false) {
   const year = item.tmdb?.year ?? item.editorial?.year;
-  const time = item.category === "Streaming" ? "New release" : localTime(item.start);
+  const time = item.category === "Streaming" ? "New release" : localTime(item.start) + (item.end ? "–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end) : "");
   const timing = item.date !== selectedDay() && item.start ? `${shortDate.format(new Date(item.start))} · ${time}` : time;
   const context = [item.platform ?? item.outlet, item.category === "Films" && year ? year : null,
     item.category === "Sport" ? item.competition : null, item.releaseFormat ?? (item.category === "Streaming" ? (item.mediaType === "movie" ? "Film" : item.season != null && item.episodeNumber != null ? `S${item.season} E${item.episodeNumber}` : null) : null),
@@ -316,10 +316,12 @@ function editorialCard(item, lead = false) {
   const coverage = item.category === "Sport" && item.fixtureStart && item.fixtureStart !== item.start
     ? `${item.timeKind ?? "Coverage"} ${localTime(item.start)} · Event ${localTime(item.fixtureStart)}` : "";
   const reason = item.editorial?.why ?? (item.following ? "A programme you follow." : "");
+  const people = [item.hosts && `Host: ${item.hosts}`, item.guests && `Guests: ${item.guests}`, item.musicalGuests && `Music: ${item.musicalGuests}`, item.performers && `Performers: ${item.performers}`].filter(Boolean).join(" · ");
   return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}>
     <span class="edition-kicker">${item.editorial?.premiumWrestling ? "Must-watch · " : lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}<span class="edition-live-status">${state.view === "For You" && elapsed(item) ? " · Finished" : state.view === "For You" && stateOf(item,state.now) === "On now" ? " · On now" : ""}</span></span></span>
     <strong>${escape(item.title)}</strong><span class="edition-context">${escape(context)}</span>
     ${coverage ? `<span class="edition-context">${escape(coverage)}</span>` : ""}
+    ${people ? `<span class="edition-context">${escape(people)}</span>` : ""}
     ${reason ? `<span class="edition-reason">${escape(reason)}</span>` : ""}
     <span class="edition-action">Programme details ${icon("chevron", 14)}</span></button>`;
 }
@@ -346,8 +348,8 @@ function tonightAtAGlance(items) {
   const {viewing,listening} = eveningEditorial(items,day,state.now,state.preferences);
   if (!viewing.length && !listening.length) return "";
   const next = shift(day,1);
-  const label = item => item.date === next ? localTime(item.start)+" · "+shortDate.format(new Date(item.start)) : localTime(item.start);
-  const line = item => `<button type="button" class="tonight-item" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"><span class="tonight-time">${escape(label(item))}${stateOf(item,state.now)==="On now"?'<small>On now</small>':""}</span><span class="tonight-title"><strong>${escape(item.title)}</strong><small>${escape(item.platform??item.outlet??"")}${item.access==="Irish online access unverified"?" · Access unverified":""}</small></span>${icon("chevron",14)}</button>`;
+  const label = item => localTime(item.start)+(item.end?"–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end):"")+(item.date===next?" · "+shortDate.format(new Date(item.start)):"");
+  const line = item => `<button type="button" class="tonight-item" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${stateOf(item,state.now)==="On now"?"On now":""}</small></span><span class="tonight-title"><strong>${escape(item.title)}</strong><small>${escape(item.platform??item.outlet??"")}${item.access==="Irish online access unverified"?" · Access unverified":""}</small></span>${icon("chevron",14)}</button>`;
   const panel = (title,rows) => rows.length ? `<div class="tonight-panel"><h3>${escape(title)}</h3>${rows.map(line).join("")}</div>` : "";
   return `<section class="tonight-overview" aria-label="Evening and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Tonight at a glance":"Evening at a glance"}</h2><span class="secondary">18:00 – 06:00 · Irish time</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
 }
@@ -856,10 +858,20 @@ function updateLiveSchedule() {
     } else {
       const status = el.querySelector(".edition-live-status");
       if (status) status.textContent = finished ? " · Finished" : onNow ? " · On now" : "";
+      if (el.matches(".tonight-item")) {
+        el.hidden = finished && !el.contains(document.activeElement);
+        if (status) status.textContent = finished ? "Finished" : onNow ? "On now" : "";
+      }
     }
   }
   const tonight = body.querySelector("#tonight-slot");
-  if (tonight && !tonight.contains(document.activeElement)) tonight.innerHTML = tonightAtAGlance(decorated());
+  const magazineEl = body.querySelector(".magazine");
+  const nowNextEl = body.querySelector("[aria-label=\"Now and next\"]");
+  // Refresh only the editorial panels, without interrupting an active search.
+  const all = tonight || magazineEl || nowNextEl ? decorated() : [];
+  if (tonight && !tonight.contains(document.activeElement)) tonight.innerHTML = tonightAtAGlance(all);
+  if (magazineEl && !magazineEl.contains(document.activeElement) && magazineEl.querySelector(".edition-lead.elapsed-pick")) magazineEl.outerHTML=magazine(selectedWindow(all));
+  if (nowNextEl && !nowNextEl.contains(document.activeElement)) nowNextEl.outerHTML=nowNext(curatedBroadcasts(selectedWindow(all),state.preferences,state.now));
   const marker = body.querySelector(".schedule-now");
   if (marker) {
     marker.querySelector("span").textContent = `NOW · ${localTime(state.now)}`;
