@@ -1,5 +1,5 @@
 import {
-  accessAllowed, categories, clashes, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale,
+  accessAllowed, categories, clashes, curatedBroadcasts, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale,
   localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, period, shift, stateOf, validDate, zone,
 } from "./logic.js";
 
@@ -41,7 +41,7 @@ const viewTitles = {"For You": "Today’s Personal Viewing Guide", Sport: "Sport
   Radio: "Radio & Audio", "All Listings": "All Listings", Settings: "Settings", Watchlist: "Your Watchlist",
   "Source health": "Source Health"};
 const utilityViews = ["Settings", "Watchlist", "Source health"];
-const sourceNames = {"tvmaze-ie": "TVmaze Ireland", "tvmaze-gb": "TVmaze UK", "tvmaze-web-ie": "TVmaze Irish web",
+const sourceNames = {"sky-epg-authorised":"Sky programme schedule","bbc-rms-authorised":"BBC radio schedule","virgin-authorised":"Virgin Media schedule","tvmaze-ie": "TVmaze Ireland", "tvmaze-gb": "TVmaze UK", "tvmaze-web-ie": "TVmaze Irish web",
   rnz: "Radio New Zealand Limited", virgin: "Virgin Media Television", sportsdb: "TheSportsDB", jolpica: "Jolpica F1", xmltv: "Licensed EPG", verified: "Verified announcement"};
 const $ = selector => document.querySelector(selector);
 const body = $("#guide-body");
@@ -155,8 +155,12 @@ function renderHeader() {
   const week = Array.from({length: 7}, (_, index) => {
     const day = shift(mondayDate, index);
     const date = new Date(day + "T12:00:00Z");
+    const checks = Object.values(state.data?.channelChecks?.[day] ?? {});
+    const complete = checks.filter(c => c.status === "complete").length;
+    const partial = checks.length && complete < checks.length;
     return `<button type="button" class="date-cell${day === selectedDay() ? " selected" : ""}" data-date="${day}" aria-pressed="${day === selectedDay()}" aria-label="${displayDate(day)}">
       <span>${day === currentDay() ? "Today" : weekday.format(date)}</span><strong>${shortDate.format(date)}</strong>
+      <small class="date-coverage">${checks.length ? `${complete}/${checks.length} ${partial ? "partial" : "checked"}` : "—"}</small>
     </button>`;
   }).join("");
   const range = n => `<button type="button" data-range="${n}" aria-pressed="${state.range === n}">${n} days</button>`;
@@ -204,7 +208,7 @@ function filterItems(items) {
         item.start && Date.parse(item.end ?? item.start) <= state.now.valueOf())) return false;
     if (query && !normalize([item.title, item.outlet, item.competition, ...(item.teams ?? []), ...(item.sportAliases ?? [])].join(" ")).includes(query)) return false;
     if (state.view === "All Listings") return item.category !== "Streaming";
-    if (state.view === "For You") return (item.category !== "Radio" || state.preferences.radio) && (query || relevant(item));
+    if (state.view === "For You") return (item.category !== "Radio" || state.preferences.radio || state.category === "Radio") && (query || state.category || relevant(item));
     if (item.category !== state.view) return false;
     if (item.category === "Streaming") return item.status === "confirmed" && item.market === "IE";
     return true; // Category tabs browse the complete eligible schedule; For You remains curated.
@@ -315,9 +319,12 @@ function magazine(items) {
   if (!lead && !sections.length && !upcoming.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
   const cards = (name, view, rows) => `<section class="edition-section"><div class="section-caption"><h2>${escape(name)}</h2>${view ? `<button type="button" data-view="${escape(view)}" class="text-button">All ${escape(view === "TV" ? "TV" : view.toLowerCase())} ${icon("chevron", 14)}</button>` : ""}</div><div class="edition-grid">${rows.map(item => editorialCard(item)).join("")}</div></section>`;
   return `<div class="magazine" aria-label="Editorial selection">
+    <div class="edition-mast"><div><span class="eyebrow">The daily edition</span><h2>${escape(displayDate(selectedDay()))}</h2><p>Highlights, films, sport and listening picks — before the full schedule.</p></div><button class="text-button" type="button" data-view="Source health">Coverage &amp; freshness ${icon("chevron",14)}</button></div>
+    ${!state.preferences.radio ? '<p class="secondary">Radio recommendations are disabled. <button type="button" class="text-button" data-view="Settings">Enable in Settings</button></p>' : ""}
     ${lead ? `<section class="edition-feature"><div class="section-caption"><h2>${icon("star",20)} ${selectedDay() === currentDay() ? "Today's essential pick" : "Essential pick"}</h2></div>${editorialCard(lead, true)}</section>` : ""}
-    ${sections.map(section => cards(section.title, section.view, section.items)).join("")}
+    <div class="edition-columns">${sections.map(section => cards(section.title, section.view, section.items)).join("")}</div>
     ${upcoming.length ? cards("Tomorrow's highlights", null, upcoming) : ""}
+    <a class="edition-schedule-link" href="#timeline">Full chronological schedule ${icon("down",16)}</a>
   </div>`;
 }
 
@@ -327,17 +334,23 @@ function radioReferences() {
     ["RTÉ Gold", "https://irishradiolive.com/rte-gold/schedule", "https://www.rte.ie/radio/gold/"],
     ["BBC Radio 3", "https://www.bbc.co.uk/sounds/schedules/bbc_radio_three/" + selectedDay(), null],
     ["BBC Radio 3 Unwind", "https://www.bbc.co.uk/sounds/schedules/bbc_radio_three_unwind/" + selectedDay(), null],
+    ["RTÉ Radio 1", "https://irishradiolive.com/rte-radio-1/schedule", "https://www.rte.ie/radio/radio1/"],
+    ["RTÉ Lyric FM", "https://www.rte.ie/radio/lyricfm/", "https://www.rte.ie/radio/lyricfm/"],
+    ["Gold Radio UK", "https://www.goldradio.com/", "https://www.goldradio.com/"],
     ["Christmas FM", "https://christmasfm.com/about-us/schedule/", "https://play.christmasfm.com/"],
+    ["Christmas FM Classics", "https://christmasfm.com/about-us/schedule/", "https://play.christmasfm.com/classics/"],
+    ["Christmas FM Classical", "https://christmasfm.com/about-us/", "https://play.christmasfm.com/"],
   ];
   return `<section class="radio-references"><div class="section-caption"><h2>Radio station links</h2></div><p class="secondary">External schedules and station pages; Irish playback and coverage may vary. These links do not establish verified listings.</p><div class="radio-reference-grid">${stations.map(([name, schedule, listen]) => `<div><strong>${escape(name)}</strong><span>${link(schedule,name + " schedule")} ${listen ? link(listen,"Station / listen") : ""}</span></div>`).join("")}</div></section>`;
 }
 
 function toolbar(count) {
-  const options = [["", "All categories"], ...categories.filter(name => !["Streaming", "Radio"].includes(name)).map(name => [name, name])];
+  const options = [["", "All categories"], ...categories.filter(name => state.view !== "All Listings" || name !== "Streaming").map(name => [name, name])];
   return `<div class="tools">
     <label class="search">${icon("search")}<input type="search" aria-label="Search listings" id="query" placeholder="Search programmes or channels" value="${escape(state.query)}">${!state.query ? "<kbd>/</kbd>" : ""}</label>
     ${["For You", "All Listings"].includes(state.view) ? `<label class="filter"><span class="visually-hidden">Category</span><select id="category">${options.map(([value, name]) => `<option value="${value}"${state.category === value ? " selected" : ""}>${name}</option>`).join("")}</select>${icon("down", 14)}</label>` : ""}
     ${state.view !== "Streaming" ? `<button type="button" class="filter filter-button" data-upcoming aria-pressed="${state.upcoming}">${icon("clock", 16)} Now & later</button>` : ""}
+    ${state.query || state.category || state.upcoming ? '<button type="button" class="filter filter-button" data-clear-filters>Clear filters</button>' : ""}
     <span class="counter">${count} ${count === 1 ? "listing" : "listings"}</span>
   </div>`;
 }
@@ -426,10 +439,14 @@ function channelCoverage() {
   const channels = Object.entries(state.channels);
   const rows = [...counts].sort((a, b) => b[1] - a[1]).map(([id, count]) =>
     `<div><dt>${escape(state.channels[id]?.[0] ?? id)}</dt><dd>${count}</dd></div>`).join("");
+  const checks = state.data?.channelChecks?.[selectedDay()] ?? {};
+  const complete = Object.values(checks).filter(c => c.status === "complete").length;
   const missing = channels.filter(([id]) => !counts.has(id)).map(([, info]) => info[0]);
+  const checkRows = Object.entries(checks).sort(([a],[b]) => (state.channels[a]?.[0] ?? a).localeCompare(state.channels[b]?.[0] ?? b))
+    .map(([id,c]) => `<div><dt>${escape(state.channels[id]?.[0] ?? id)}</dt><dd>${escape(c.status)} · ${c.rows} programme records</dd></div>`).join("");
   return `<details class="health-row"><summary><span><strong>Channels on this date</strong>
     <small>${escape(displayDate(selectedDay()))} · ${counts.size} channels with listings</small></span>${icon("down", 16)}</summary>
-    <div class="row-detail"><dl>${rows}</dl>${missing.length ? `<p>Registered channels without verified rows on this date: ${escape(missing.join(", "))}.</p>` : ""}</div></details>`;
+    <div class="row-detail"><p>${complete}/${Object.keys(checks).length} planned EPG channel checks complete for this date. A listing count is not proof of full-day coverage.</p><dl>${checkRows}</dl><h3>Listings by channel</h3><dl>${rows}</dl>${missing.length ? `<p>Registered channels without verified rows on this date: ${escape(missing.join(", "))}.</p>` : ""}</div></details>`;
 }
 
 function coverageReport() {
@@ -541,7 +558,9 @@ function render() {
   } else {
     const all = decorated();
     const windowed = selectedWindow(all);
-    const items = filterItems(state.view === "Watchlist" ? all : windowed);
+    const filtered = filterItems(state.view === "Watchlist" ? all : windowed);
+    const items = ["For You","Soaps","Sport","Films","TV"].includes(state.view) && !state.query
+      ? curatedBroadcasts(filtered, state.preferences, state.now) : filtered;
     const warning = state.error ? `<div class="data-alert">${icon("info")} ${escape(state.error)}</div>` :
       !navigator.onLine ? '<div class="data-alert">Offline · showing the last snapshot on this device.</div>' : "";
     if (state.view === "Watchlist") {
@@ -549,7 +568,7 @@ function render() {
     } else if (state.view === "Streaming") {
       body.innerHTML = warning + toolbar(groupStreamingReleases(items).length) + streaming(items, true);
     } else if (state.view === "For You") {
-      const timed = items.filter(item => item.category !== "Streaming");
+      const timed = state.category === "Streaming" ? groupStreamingReleases(items.filter(item => item.category === "Streaming" && item.status === "confirmed" && item.market === "IE")) : items.filter(item => item.category !== "Streaming");
       body.innerHTML = `${warning}${!state.query && !state.category && state.range === 1 && !state.upcoming ? magazine(all) : ""}
         <div class="guide-grid">
           <div class="timeline" id="timeline">
@@ -558,7 +577,7 @@ function render() {
             ${!state.query && !state.category && state.range === 1 ? streaming(windowed) : ""}
             ${!state.query && !state.category && state.range === 1 && state.preferences.radio ? radioReferences() : ""}
           </div>
-          <aside class="guide-side">${nowNext(all)}${clashBox(timed)}${sourceSummary()}</aside>
+          <aside class="guide-side">${nowNext(curatedBroadcasts(all, state.preferences, state.now))}${clashBox(timed)}${sourceSummary()}</aside>
         </div>`;
     } else {
       body.innerHTML = warning + toolbar(items.length) + scheduleList(items) + (state.view === "Radio" ? radioReferences() : "");
@@ -610,6 +629,10 @@ document.addEventListener("click", event => {
   } else if (data.range) {
     state.range = state.range === Number(data.range) ? 1 : Number(data.range);
     render();
+  } else if (Object.hasOwn(data, "clearFilters")) {
+    state.query = ""; state.category = ""; state.upcoming = false;
+    render();
+    $("#query")?.focus({preventScroll:true});
   } else if (Object.hasOwn(data, "upcoming")) {
     state.upcoming = !state.upcoming;
     render();

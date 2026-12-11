@@ -98,5 +98,6 @@
   "talksport": ["talkSPORT", "provider-dependent", "GB", ["talkSPORT"]],
   "lbc": ["LBC", "provider-dependent", "GB", ["LBC"]],
   "times-radio": ["Times Radio", "provider-dependent", "GB", ["Times Radio"]],
-  "christmas-fm-classical": ["Christmas FM Classical", "free-to-air", "IE", ["Christmas FM Classical"]]
+  "christmas-fm-classical": ["Christmas FM Classical", "free-to-air", "IE", ["Christmas FM Classical"]],
+  "sky-cinema-christmas": ["Sky Cinema Christmas", "additional subscription", "IE", ["Sky Christmas HD"]]
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, clashes, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
+  accessAllowed, clashes, curatedBroadcasts, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
   makePreferences, importPreferences, isRadioChannel, monday, stateOf, validDate,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -122,7 +122,8 @@ test("TMDB enrichment improves film recommendations without relabelling its rati
 test("sport aliases support local team follows without substring matching", () => {
   const item = {category: "Sport", title: "NFL Eagles @ Steelers", sportAliases: ["Philadelphia Eagles", "Eagles", "Pittsburgh Steelers", "Steelers", "NFL"]};
   assert.equal(followMatch(item, profile, makePreferences({extraFollows: ["Philadelphia Eagles"]})), "Philadelphia Eagles");
-  assert.equal(followMatch(item, profile, makePreferences({extraFollows: ["Eagle"]})), undefined);
+  assert.equal(followMatch(item, {...profile,follow:{...profile.follow,"Competitions and wrestling":[]}}, makePreferences({extraFollows: ["Eagle"]})), undefined);
+  assert.equal(followMatch(item, profile, makePreferences()), "NFL");
   assert.equal(followMatch({...item, category: "TV"}, profile, makePreferences({extraFollows: ["Eagles"]})), undefined);
 });
 
@@ -277,7 +278,7 @@ test("magazine preserves provider-dependent UK listings without inventing access
 });
 test("magazine respects hidden picks, radio preference and category settings", () => {
   const rows = [pickRow("hidden"),pickRow("radio",{category:"Radio",channel:"rte-gold"}),pickRow("tv",{category:"TV"})];
-  assert.equal(flattened(edition(rows,{hidden:["hidden"],categories:["Films","Radio"]})).length,0);
+  assert.equal(flattened(edition(rows,{hidden:["hidden"],categories:["Films","Radio"],radio:false})).length,0);
   assert.equal(edition(rows,{hidden:["hidden"],categories:["Films","Radio"],radio:true}).lead.id,"radio");
 });
 test("magazine groups simultaneous streaming episodes, not separate platforms or dates", () => {
@@ -299,4 +300,94 @@ test("magazine includes a relevant overnight broadcast and next-day event, not d
 test("magazine deduplicates repeat picks while retaining separate identified films", () => {
   const rows = [pickRow("first",{title:"Synthetic repeat",programmeId:"p1"}),pickRow("repeat",{title:"Synthetic repeat",programmeId:"p1",start:"2026-12-11T22:00:00Z",end:"2026-12-12T00:00:00Z"}),pickRow("distinct",{title:"Synthetic repeat",programmeId:"p2"})];
   assert.deepEqual(flattened(edition(rows)).map(i=>i.id).sort(),["distinct","first"]);
+});
+
+test("followed provider fixtures appear without being asserted independently live", () => {
+  const prefs = makePreferences({priorityFollows:["Synthetic Team"]});
+  const base = pickRow("scheduled", {category:"Sport", source:"sky-epg-authorised",
+    sportKind:"event-unverified", teams:["Synthetic Team","Synthetic Opponent"], sportAliases:["Synthetic Team"]});
+  const item = {...base, following:followMatch(base,profile,prefs), editorial:editorialMatch(base,profile,prefs,{})};
+  assert.equal(item.editorial.fit,4.4);
+  const result = editorialEdition([item],editionDay,editionNow,prefs);
+  assert.equal(result.lead,null);
+  assert.equal(result.sections.find(s=>s.title==="Other followed fixtures").items[0].id,item.id);
+  const tomorrow = {...item,id:"tomorrow",date:"2026-12-12",start:"2026-12-12T20:00:00Z",end:"2026-12-12T22:00:00Z"};
+  assert.equal(editorialEdition([tomorrow],editionDay,editionNow,prefs).upcoming[0].id,"tomorrow");
+  assert.equal(editorialMatch({...item,sportKind:"highlights"},profile,prefs,{}),null);
+  assert.equal(editorialMatch({...item,teams:[]},profile,prefs,{}),null);
+  assert.equal(editorialMatch({...item,stale:true},profile,prefs,{}),null);
+  assert.equal(flattened(editorialEdition([item],editionDay,editionNow,makePreferences({hidden:[item.id]}))).length,0);
+});
+
+test("Coronation Street uses only sourced ITV1 airings in curated views", () => {
+  const soap = {category:"Soaps",title:"Coronation Street",following:"Coronation Street"};
+  const rows = [
+    pickRow("virgin-repeat",{...soap,channel:"vm-one",start:"2026-12-11T16:00:00Z"}),
+    pickRow("utv",{...soap,channel:"utv",start:"2026-12-11T20:30:00Z"}),
+    pickRow("virgin",{...soap,channel:"vm-one",start:"2026-12-11T20:30:00Z"}),
+    pickRow("itv",{...soap,channel:"itv1",market:"GB",start:"2026-12-11T20:30:00Z"}),
+    pickRow("virgin-three",{...soap,channel:"vm-three",start:"2026-12-11T23:00:00Z"})
+  ];
+  const picks=curatedBroadcasts(rows,makePreferences(),editionNow);
+  assert.deepEqual(picks.map(r=>r.id),["itv"]);
+  assert.equal(rows.length,5);
+  assert.equal(flattened(edition(rows)).filter(r=>r.category==="Soaps")[0].channel,"itv1");
+  assert.deepEqual(curatedBroadcasts(rows.filter(r=>r.channel!=="itv1"),makePreferences(),editionNow),[]);
+});
+
+test("curated soaps keep separately timed original-channel episodes and sourced alternatives", () => {
+  const base = {category:"Soaps",title:"Coronation Street",following:"Coronation Street"};
+  const rows = [pickRow("first",{...base,channel:"itv1",start:"2026-12-11T19:00:00Z"}),
+    pickRow("second",{...base,channel:"utv",start:"2026-12-11T20:00:00Z",alternatives:[
+      {channel:"itv1",outlet:"ITV1",market:"GB",access:"provider-dependent",start:"2026-12-11T20:00:00Z",source:"sky-epg-authorised",url:"https://example.test/itv"}]})];
+  assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>[r.id,r.channel]),[["first","itv1"],["second","itv1"]]);
+});
+
+test("curated dedup keeps distinct episodes and separate broadcast times", () => {
+  const title="Synthetic Feature";
+  const rows = [pickRow("one",{title,channel:"film4",source:"sky-epg-authorised"}),
+    pickRow("two",{title,channel:"sky-one",source:"tvmaze-gb"}),
+    pickRow("different",{title,channel:"sky-one",start:"2026-12-11T22:00:00Z"}),
+    pickRow("episode",{title,channel:"sky-one",episodeNumber:2})];
+  assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id).sort(),["different","episode","one"]);
+});
+
+test("same-title simultaneous films with distinct known programme identities survive", () => {
+  const rows = [pickRow("a",{title:"Synthetic Same Title",programmeId:"sky:one"}),
+    pickRow("b",{title:"Synthetic Same Title",programmeId:"sky:two"})];
+  assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id),["a","b"]);
+});
+
+test("radio defaults on, but explicit saved opt-out remains respected", () => {
+  assert.equal(makePreferences().radio,true);
+  assert.equal(makePreferences({radio:false}).radio,false);
+  const base=pickRow("unwind",{category:"Radio",channel:"bbc-radio-3-unwind",
+    title:"Night Tracks",source:"bbc-rms-authorised",market:"GB",access:"Irish online access unverified"});
+  const prefs=makePreferences({priorityRadioStations:["bbc-radio-3-unwind"],genres:["Ambient music"]});
+  const item={...base,editorial:editorialMatch(base,profile,prefs,{})};
+  assert.ok(flattened(editorialEdition([item],editionDay,editionNow,prefs)).some(r=>r.id==="unwind"));
+  assert.equal(flattened(editorialEdition([item],editionDay,editionNow,makePreferences({...prefs,accessOnly:true}))).length,0);
+  assert.equal(flattened(editorialEdition([item],editionDay,editionNow,makePreferences({...prefs,radio:false}))).length,0);
+  const routine={...base,title:"Synthetic overnight"};
+  assert.equal(editorialMatch(routine,profile,prefs,{}).fit,3);
+  assert.equal(editorialEdition([{...routine,editorial:{fit:3}}],editionDay,editionNow,prefs).sections[0].view,"Radio");
+});
+test("cinema discovery has both outlets without fictional rating or personal fit", () => {
+  const film=pickRow("film4",{channel:"film4",editorial:null});
+  const sky=pickRow("sky",{channel:"sky-cinema-thriller",editorial:null,access:"additional subscription"});
+  const short=pickRow("short",{channel:"film4",editorial:null,end:"2026-12-11T20:20:00Z"});
+  const result=edition([film,sky,short]);
+  assert.equal(result.lead,null);
+  assert.deepEqual(result.sections[0].items.map(r=>r.id),["film4","sky"]);
+  assert.ok(result.sections[0].items.every(r=>!r.editorial.fit));
+  assert.equal(edition([sky],{accessOnly:true}).sections.length,0);
+});
+
+test("wrestling is a dedicated personal pick, not a fictional live event", () => {
+  const match=pickRow("aew",{category:"Sport",competition:"AEW",source:"verified",sportKind:"replay",originalDate:"2026-12-09",market:"GB",channel:"itv4",following:"AEW"});
+  const prefs=makePreferences({extraFollows:["AEW"]});
+  const item={...match,editorial:editorialMatch(match,profile,prefs,{})};
+  assert.equal(item.editorial.fit,4.2);
+  assert.equal(editorialEdition([item],editionDay,editionNow,prefs).sections[0].title,"WWE & AEW");
+  assert.equal(editorialMatch({...item,originalDate:null},profile,prefs,{}),null);
 });

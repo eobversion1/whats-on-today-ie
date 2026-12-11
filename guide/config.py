@@ -52,6 +52,6 @@ def category_for(title, default="TV"):
         return "TV" if FOLLOW_CATEGORIES[normalized] == "Comedy" else FOLLOW_CATEGORIES[normalized]
     if normalized in EDITORIAL:
         return EDITORIAL[normalized]["category"]
-    if re.search(r"\b(rugby|wwe|aew|nfl|nba|snooker|motogp|formula 1|football|darts|boxing|gaa)\b", normalized):
+    if re.search(r"\b(rugby|wwe|aew|all elite wrestling|wrestlepalooza|smackdown|wrestlemania|royal rumble|summerslam|nfl|nba|snooker|motogp|formula 1|football|darts|boxing|gaa)\b", normalized):
         return "Sport"
     return default

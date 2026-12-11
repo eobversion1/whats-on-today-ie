@@ -43,7 +43,7 @@ COMPETITIONS = {
     'European Challenge Cup': ('EPCR Challenge Cup', 'European Challenge Cup', 'Challenge Cup'),
     'United Rugby Championship': ('United Rugby Championship', 'URC'),
     'Six Nations': ('Six Nations', 'Six Nations Championship'),
-    'WWE': ('WWE',), 'AEW': ('AEW',), 'Formula 1': ('Formula 1', 'F1'),
+    'WWE': ('WWE', 'Wrestlepalooza', 'SmackDown', 'WrestleMania', 'Royal Rumble', 'SummerSlam', 'NXT TLC'), 'AEW': ('AEW', 'All Elite Wrestling'), 'Formula 1': ('Formula 1', 'F1'),
     'MotoGP': ('MotoGP',), 'Premier League': ('Premier League',),
     'Europa League': ('UEFA Europa League', 'Europa League', 'UEL'),
     'Conference League': ('UEFA Conference League', 'Conference League', 'UCoL'),
@@ -106,6 +106,11 @@ def classify(item):
     broadcast = key(item.get('broadcast') or '')
     live = text.startswith('live ') or broadcast in {'live', 'live sport'}
     competition = _canonical_competition(text, item.get('competition'))
+    # An NFL-specific outlet is context for an explicit pairing, not proof of
+    # a live match. Negative coverage evidence below still takes precedence.
+    if not competition and item.get('channel') == 'sky-sports-nfl':
+        if _match_teams(title, 'NFL', item.get('synopsis', '')):
+            competition = 'NFL'
     if competition and not item.get('competition'):
         result['competition'] = competition
     # Classify negative evidence before live: live highlights are not live games.
@@ -130,7 +135,8 @@ def classify(item):
         pair_marker = pair_marker or bool(known_pair)
         confirmed = (item.get('source') == 'verified' and item.get('status') == 'confirmed'
                      and live and item.get('timeKind') == 'Coverage starts'
-                     and (pair_marker or len(item.get('teams') or []) >= 2 or item.get('fixtureStart')))
+                     and (pair_marker or len(item.get('teams') or []) >= 2 or item.get('fixtureStart')
+                          or (competition in {'WWE','AEW'} and item.get('eventId'))))
         named_session = bool(re.match(r'live\s+(?:world darts championship|snooker|formula 1|f1|motogp|wwe|aew)\b', text))
         if confirmed:
             kind = 'live-event'
@@ -152,6 +158,8 @@ def classify(item):
     terms = [a for name in (result.get('teams') or []) if isinstance(name, str) for a in team_lookup.get(key(name), (name,))]
     if competition in COMPETITIONS:
         terms.extend((competition, *COMPETITIONS[competition]))
+    if competition in RUGBY_COMPETITIONS:
+        terms.extend(('Rugby', 'Rugby Union'))
     if terms:
         result['sportAliases'] = list(dict.fromkeys(terms))
     return result

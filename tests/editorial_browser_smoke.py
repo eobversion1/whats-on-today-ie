@@ -99,6 +99,36 @@ def main():
                 page.get_by_role("button",name="Radio",exact=True).click()
                 expect(page.get_by_role("heading",name="Radio station links")).to_be_visible()
                 expect(page.get_by_role("link",name="RTÉ Gold schedule",exact=True).first).to_be_visible()
+                # Exercise every primary category tab, date and range controls,
+                # category filtering, search, reset and the radio and streaming views.
+                for tab, expected in [("Sport","Synthetic Live Match"),("Films","Synthetic Favourite Film"),
+                                      ("Soaps","Fair City"),("TV","Synthetic Television"),
+                                      ("Streaming","Synthetic Series"),("Radio","Synthetic Concert"),
+                                      ("All Listings","Synthetic Live Match")]:
+                    page.get_by_role("button",name=tab,exact=True).click()
+                    expect(page.locator(".listing").filter(has_text=expected).first).to_be_visible()
+                page.get_by_role("button",name="News",exact=True).click()
+                expect(page.locator(".empty-state").first).to_be_visible()
+                page.get_by_role("button",name="For You",exact=True).click()
+                page.locator("#category").select_option("Radio")
+                expect(page.locator(".listing").filter(has_text="Synthetic Concert")).to_be_visible()
+                expect(page.locator(".listing").filter(has_text="Synthetic Favourite Film")).to_have_count(0)
+                page.locator("#category").select_option("Streaming")
+                expect(page.locator(".listing").filter(has_text="Synthetic Series")).to_be_visible()
+                page.get_by_role("button",name="Clear filters").click()
+                page.locator("#query").fill("Synthetic Favourite Film")
+                expect(page.locator(".listing").filter(has_text="Synthetic Favourite Film")).to_be_visible()
+                expect(page.locator(".listing").filter(has_text="Fair City")).to_have_count(0)
+                page.get_by_role("button",name="Clear filters").click()
+                page.get_by_role("button",name="Tomorrow",exact=True).click()
+                expect(page.locator(".listing").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
+                page.get_by_role("button",name="Today",exact=True).last.click()
+                page.get_by_role("button",name="7 days",exact=True).click()
+                expect(page.locator(".listing").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
+                page.get_by_role("button",name="14 days",exact=True).click()
+                expect(page.get_by_role("button",name="14 days",exact=True)).to_have_attribute("aria-pressed","true")
+                page.get_by_role("button",name="Now & later").click()
+                expect(page.locator(".listing").filter(has_text="Synthetic Old Film")).to_have_count(0)
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
                 assert not errors,errors
                 print(f"PASS: {width}px magazine, grouping, overnight picks, details navigation, full category browsing, radio references, no overflow.")

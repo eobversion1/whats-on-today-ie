@@ -175,12 +175,50 @@ def planned_jobs(fetch, today, horizon, enabled):
                                       lambda r=region,s=sid,d=day: sky_day(r,s,d), False)
 
 
+# Give the next two days of key sport coverage priority over filling every
+# entertainment channel tomorrow. No extra requests or cadence changes.
+PRIORITY_SPORT_CHANNELS = {
+    'sky-sports-nfl', 'sky-sports-main-event', 'sky-sports-plus', 'sky-sports-mix',
+    'sky-sports-darts', 'tnt-sports-1', 'tnt-sports-2', 'tnt-sports-3',
+    'tnt-sports-4', 'premier-sports-1', 'premier-sports-2',
+}
+PRIORITY_SKY_JOBS = {
+    (region, sid) for region, seeds in sky_epg.SEEDS.items()
+    for sid, (channel, _, _) in seeds.items() if channel in PRIORITY_SPORT_CHANNELS
+}
+
+
+PRIORITY_MEDIA_JOBS = {
+    (region, sid) for region, seeds in sky_epg.SEEDS.items()
+    for sid, (channel, _, _) in seeds.items()
+    if channel.startswith('sky-cinema-') or channel in
+       {'film4','talking-pictures','rte-radio-1','rte-lyric','gold'}
+}
+
+
+def priority_plan(plan, today):
+    today = today.isoformat()
+    def rank(job):
+        if job.day is None:
+            return (0, '')
+        if job.day == today:
+            return (1, '')
+        parts = job.name.split(':')
+        sports = len(parts) == 4 and parts[0] == 'sky' and tuple(parts[1:3]) in PRIORITY_SKY_JOBS
+        from datetime import date
+        offset = (date.fromisoformat(job.day) - date.fromisoformat(today)).days
+        media = parts[0] == 'bbc' or (len(parts) == 4 and parts[0] == 'sky' and
+                                       tuple(parts[1:3]) in PRIORITY_MEDIA_JOBS)
+        return (2 if sports and offset <= 2 else 3 if media and offset <= 2 else 4, job.day)
+    return sorted(plan, key=rank)
+
+
 def units(cache, previous, now, today, horizon, force=False, fetch=None):
     """Fair, bounded daily checks; keep accepted historical units, not raw bodies."""
     from . import refresh, sources
     from urllib.robotparser import RobotFileParser
     fetch = fetch if fetch is not None else EPGFetcher(budget=100)
-    plan = list(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film')))
+    plan = priority_plan(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film')), today)
     results = {name: unit for name, unit in previous.items()
                if unit.get('source') in LISTING_SOURCES and unit.get('day') == (today-timedelta(days=1)).isoformat()}
     for job in plan:
@@ -233,3 +271,25 @@ def deduplicate(rows):
         elif rank(row) == rank(old) and row['id'] != old['id']:
             raise ValueError('Conflicting adjacent EPG schedule records')
     return other + list(chosen.values())
+
+def channel_checks(units):
+    """Public schedule coverage facts, independent of title or recommendation count."""
+    checks = {}
+    for name, unit in units.items():
+        parts = name.split(':')
+        day = unit.get('day')
+        if not day:
+            continue
+        if unit.get('source') == SKY and len(parts) == 4:
+            seed = sky_epg.SEEDS.get(parts[1], {}).get(parts[2])
+            channel = seed[0] if seed else None
+        elif unit.get('source') == BBC and len(parts) == 3:
+            channel = bbc_rms.SERVICES.get(parts[1])
+        else:
+            continue
+        if not channel:
+            continue
+        state = ('deferred' if unit.get('error') == 'DeferredError' else
+                 'failed' if unit.get('error') or not unit.get('succeededAt') else 'complete')
+        checks.setdefault(day, {})[channel] = {'status':state, 'rows':len(unit.get('rows', []))}
+    return checks
