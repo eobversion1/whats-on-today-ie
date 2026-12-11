@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
-  makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, stateOf, validDate, weeklyEditorial,
+  makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
@@ -784,4 +784,27 @@ test("evening edition spans Irish midnight without altering daily dates or showi
   const summer={...event,date:"2026-07-11",start:"2026-07-11T04:30:00Z",end:"2026-07-11T05:00:00Z",verifiedAt:summerNow.toISOString()};
   assert.equal(eveningEditorial([summer],summerDay,summerNow,prefs).viewing.length,1);
   assert.equal(eveningEditorial([{...summer,start:"2026-07-11T05:00:00Z",end:"2026-07-11T06:00:00Z"}],summerDay,summerNow,prefs).viewing.length,0);
+});
+
+test("major occasions and seasonal highlights depend on actual qualified listings", () => {
+  const prefs=makePreferences();
+  const match=pickRow("irish",{category:"Sport",sportKind:"live-event",competition:"European Champions Cup",teams:["Munster","Bristol Bears"],title:"Munster vs Bristol Bears"});
+  assert.equal(majorEvent(match),"Irish rugby interest");
+  assert.equal(majorEvent({...match,sportKind:"replay"}),null);
+  const bowl={...match,id:"bowl",competition:"NFL",title:"Super Bowl",teams:[]};
+  assert.equal(majorEvent(bowl),"Major sporting occasion");
+  assert.equal(majorEvent({...bowl,title:"Super Bowl Highlights"}),null);
+  const awards=pickRow("awards",{category:"TV",title:"The Oscars",broadcast:"Live"});
+  assert.equal(majorEvent(awards),"Major cultural occasion");
+  assert.equal(majorEvent({...awards,broadcast:"Repeat"}),null);
+  assert.equal(majorEvent({...awards,broadcast:undefined}),null);
+  const film=pickRow("film",{title:"White Christmas"});
+  assert.equal(seasonalPick(film,{filmTier:"classic"}),true);
+  assert.equal(seasonalPick({...film,date:"2026-07-12"},{filmTier:"classic"}),false);
+  assert.equal(seasonalPick(film),false);
+  const next={...bowl,date:"2026-12-12",start:"2026-12-12T20:00:00Z",end:"2026-12-12T22:00:00Z"};
+  const row={...next,editorial:editorialMatch(next,profile,prefs,{})};
+  assert.equal(row.editorial.fit,5);
+  assert.deepEqual(upcomingExceptional([row],editionDay,editionNow,prefs).map(i=>i.id),["bowl"]);
+  assert.deepEqual(upcomingExceptional([{...row,sportKind:"replay"}],editionDay,editionNow,prefs),[]);
 });

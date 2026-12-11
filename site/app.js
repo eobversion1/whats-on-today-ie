@@ -1,6 +1,6 @@
 import {
   accessAllowed, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
-  liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, zone,
+  liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
 } from "./logic.js";
 
 const paths = {
@@ -351,6 +351,11 @@ function tonightAtAGlance(items) {
   const panel = (title,rows) => rows.length ? `<div class="tonight-panel"><h3>${escape(title)}</h3>${rows.map(line).join("")}</div>` : "";
   return `<section class="tonight-overview" aria-label="Evening and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Tonight at a glance":"Evening at a glance"}</h2><span class="secondary">18:00 – 06:00 · Irish time</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
 }
+function upcomingEvents(items) {
+  const rows=upcomingExceptional(items,selectedDay(),state.now,state.preferences);
+  if (!rows.length) return "";
+  return `<section class="edition-section"><div class="section-caption"><h2>Coming up this week</h2></div><div class="edition-grid">${rows.map(i=>editorialCard(i)).join("")}</div></section>`;
+}
 function magazine(items) {
   const {lead, sections} = editorialEdition(items, selectedDay(), state.now, state.preferences, true);
   if (!lead && !sections.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
@@ -620,7 +625,7 @@ function render() {
       body.innerHTML = `${warning}${!state.query && !state.category && !state.upcoming ?
         `<div id="tonight-slot">${tonightAtAGlance(all)}</div>${magazine(windowed)}` : ""}
         ${planningCoverage(selectedDay()) ? `<p class="secondary coverage-window">${escape(planningCoverage(selectedDay()))}</p>` : ""}
-        ${!state.query && !state.category && !state.upcoming ? streaming(items) : ""}
+        ${!state.query && !state.category && !state.upcoming ? upcomingEvents(all)+streaming(items) : ""}
         <div class="guide-grid">
           <div class="timeline" id="timeline">
             <div class="section-caption schedule-caption"><h2>${icon("calendar", 20)} Daily Schedule</h2></div>
