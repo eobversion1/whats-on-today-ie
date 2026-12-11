@@ -687,3 +687,31 @@ test("Gold Nightcap and Late Night Gold Radio are regular station-specific favou
   assert.equal(editorialMatch({...rows[0],channel:"gold"},profile,prefs,{}),null);
   assert.equal(editorialMatch({...rows[2],channel:"rte-gold"},profile,prefs,{}),null);
 });
+
+test("late-night comedy favourites qualify without metadata and SNL UK receives priority", () => {
+  const prefs=makePreferences({genres:["Crime"]});
+  const titles=["Real Time with Bill Maher","The Daily Show","Last Week Tonight","Saturday Night Live","SNL UK"];
+  const rows=titles.map((title,i)=>pickRow("comedy-"+i,{title,category:"TV",channel:"sky-one",market:"GB",access:"subscription"}))
+    .map(i=>({...i,following:followMatch(i,profile,prefs),editorial:editorialMatch(i,profile,prefs,{})}));
+  for (const row of rows) {
+    assert.ok(row.following);
+    assert.ok(row.editorial.fit>=4.8);
+    assert.equal(personalRelevant(row,prefs),true);
+  }
+  assert.equal(rows[3].editorial.prioritySNLUK,false);
+  assert.equal(rows[4].editorial.prioritySNLUK,true);
+  const ordinary=pickRow("ordinary-film",{editorial:{fit:5}});
+  const replay={...rows[4],id:"snl-repeat",broadcast:"Repeat"};
+  assert.equal(editorialMatch(replay,profile,prefs,{}),null);
+  assert.equal(personalRelevant(replay,prefs),false);
+  const result=editorialEdition([...rows,ordinary,replay],editionDay,editionNow,prefs);
+  assert.equal(result.lead.id,"comedy-4");
+  assert.equal(flattened(result).filter(i=>i.editorial?.lateNightFavourite).length,5);
+  assert.ok(result.sections.find(s=>s.title==="Late-night comedy & satire"));
+  assert.equal(weeklyEditorial([...rows,ordinary],editionDay,1,editionNow,prefs)[0].picks.filter(i=>i.editorial?.lateNightFavourite).length,5);
+  const stream=pickRow("snl-stream",{category:"Streaming",title:"Saturday Night Live (UK)",market:"IE",platform:"NOW",channel:null,start:null,end:null,broadcast:"New"});
+  const decorated={...stream,following:followMatch(stream,profile,prefs),editorial:editorialMatch(stream,profile,prefs,{})};
+  assert.equal(decorated.editorial.prioritySNLUK,true);
+  assert.equal(editorialEdition([decorated],editionDay,editionNow,prefs).lead.id,"snl-stream");
+  assert.equal(editorialEdition([{...decorated,market:"US"}],editionDay,editionNow,prefs).lead,null);
+});

@@ -61,7 +61,36 @@
         "Hollyoaks"
       ]
     ],
-    "Comedy": [],
+    "Comedy": [
+      [
+        "Real Time with Bill Maher",
+        "Real Time with Bill Maher (US)"
+      ],
+      [
+        "The Daily Show",
+        "The Daily Show with Jon Stewart",
+        "The Daily Show with Trevor Noah"
+      ],
+      [
+        "Last Week Tonight with John Oliver",
+        "Last Week Tonight"
+      ],
+      [
+        "Saturday Night Live",
+        "Saturday Night Live US",
+        "Saturday Night Live (US)",
+        "Saturday Night Live USA",
+        "SNL",
+        "SNL US"
+      ],
+      [
+        "Saturday Night Live UK",
+        "Saturday Night Live (UK)",
+        "Saturday Night Live: UK",
+        "SNL UK",
+        "Saturday Night Live United Kingdom"
+      ]
+    ],
     "Teams": [],
     "Competitions and wrestling": [
       [
