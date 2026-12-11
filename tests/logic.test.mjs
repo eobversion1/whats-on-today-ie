@@ -503,3 +503,32 @@ test("weekly planner has one date row per day including confirmed and announced 
   assert.deepEqual(plan[4].picks.map(x=>x.id),["late"]);
   assert.deepEqual(plan[4].announced.map(x=>x.id),["messiah"]);
 });
+
+test("named radio favourites bypass genre and discovery limits, opera remains selective", () => {
+  const prefs=makePreferences({genres:["Crime"]});
+  const base=(id,title,channel,day="2026-12-12",hour="09:00") => pickRow(id,{category:"Radio",title,channel,date:day,start:day+"T"+hour+":00Z",end:day+"T23:59:00Z"});
+  const rows=[
+    base("marty","Marty in the Morning with Marty Whelan","rte-lyric"),
+    base("movies","Movies and Musicals with Aedín Gormley","rte-lyric","2026-12-12","13:00"),
+    base("movies-duplicate","Movies and Musicals","rte-lyric","2026-12-12","13:00"),
+    base("breakfast","Gold Breakfast with Will Leahy","rte-gold"),
+    base("wrong-station","Gold Breakfast","gold"),
+    base("opera","Opera Night with Paul Herriott","rte-lyric","2026-12-12","19:00"),
+  ].map(i=>({...i,editorial:editorialMatch(i,profile,prefs,{})}));
+  const picks=curatedRadioPicks(rows,prefs,editionNow);
+  assert.equal(picks.length,3);
+  assert.equal(picks.filter(x=>x.editorial.radioKey==="movies and musicals").length,1);
+  assert.equal(rows.find(i=>i.id==="wrong-station").editorial,null);
+  assert.equal(rows.find(i=>i.id==="opera").editorial,null);
+  const operaPrefs=makePreferences();
+  const selected=rows.map(i=>({...i,editorial:editorialMatch(i,profile,operaPrefs,{})}));
+  const withOpera=curatedRadioPicks(selected,operaPrefs,editionNow);
+  assert.equal(withOpera.length,4);
+  assert.ok(withOpera.some(i=>i.id==="opera"));
+  const editionResult=editorialEdition(selected,"2026-12-12",editionNow,operaPrefs);
+  const all=flattened(editionResult);
+  assert.equal(all.filter(i=>i.editorial?.radioFavourite).length,3);
+  assert.ok(all.some(i=>i.id==="opera"));
+  assert.equal(weeklyEditorial(selected,"2026-12-12",1,editionNow,operaPrefs)[0].picks.filter(i=>i.editorial?.radioFavourite).length,3);
+  assert.deepEqual(curatedRadioPicks(selected,makePreferences({radio:false}),editionNow),[]);
+});

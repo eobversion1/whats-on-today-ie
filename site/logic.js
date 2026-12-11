@@ -126,9 +126,13 @@ export function editorialMatch(item, profile, preferences, editorial) {
       const match = normalize(name) === title || value[3] === "prefix" && title.startsWith(normalize(name) + " ");
       return match && (!Array.isArray(value[2]) || value[2].includes(item.channel));
     });
+    // Named favourites are an explicit programme preference, independent
+    // of general genre settings or the discretionary discovery quota.
+    if (pick && pick[1][4] === "always" && !preferences.unfollowed.includes(pick[0]))
+      return {fit:4.8,why:pick[1][1],radioTheme:pick[1][0],radioFavourite:true,radioKey:normalize(pick[0])};
     if (item.source === "verified" && item.significance >= 4 && item.theme &&
         (item.genres ?? []).some(wants)) return {fit:4.9,why:item.theme,radioTheme:(item.genres ?? []).find(wants),radioSpecial:true};
-    if (pick && wants(pick[1][0])) return {fit: pick[1][4] === "routine" ? 3.6 : 4.3, why: pick[1][1], radioTheme: pick[1][0], radioRoutine:pick[1][4] === "routine"};
+    if (pick && wants(pick[1][0]) && !preferences.unfollowed.includes(pick[0])) return {fit: pick[1][4] === "routine" ? 3.6 : pick[1][4] === "opera" ? 4.6 : 4.3, why: pick[1][1], radioTheme: pick[1][0], radioRoutine:pick[1][4] === "routine",radioKey:normalize(pick[0])};
     const priority = preferences.priorityRadioStations ?? profile.priorityRadioStations ?? [];
     const match = (item.genres ?? []).find(genre => wants(genre));
     if (priority.includes(item.channel) && match) return {fit: 4, why: `Matches your interest in ${match} on a priority station.`, radioTheme: match};
@@ -189,12 +193,19 @@ export function curatedRadioPicks(items, preferences, now) {
       return score(b)-score(a) || a.start.localeCompare(b.start) || a.id.localeCompare(b.id);
     });
     const stations = new Set(), themes = new Set(), seen = new Set();
+    // Select named favourites first, one actual broadcast per programme
+    // identity per date. A favourite on Lyric FM does not rule out opera
+    // or a special concert on the same station later in the day.
+    const keyOf = item => item.editorial?.radioKey ?? programmeTitle(item);
+    for (const item of ranked.filter(i=>i.editorial?.radioFavourite)) {
+      const key=keyOf(item);
+      if (seen.has(key)) continue;
+      seen.add(key); picks.push(item);
+    }
     let count=0;
     for (const item of ranked) {
-      // Regular nightly/continuous formats are listening options, not
-      // exceptional editorial picks; don't fill a quota with routine shows.
-      if (item.editorial?.radioRoutine) continue;
-      const title=programmeTitle(item), theme=item.editorial?.radioTheme ?? "Other";
+      if (item.editorial?.radioRoutine || item.editorial?.radioFavourite) continue;
+      const title=keyOf(item), theme=item.editorial?.radioTheme ?? "Other";
       if (seen.has(title) || stations.has(item.channel) || themes.has(theme)) continue;
       seen.add(title); stations.add(item.channel); themes.add(theme);
       picks.push(item);
@@ -599,7 +610,8 @@ export function editorialEdition(items, day, now, preferences) {
     ["Films", "Films worth watching", item => item.category === "Films" && recommended(item), 3],
     ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],
     ["Streaming", "New on streaming", item => item.category === "Streaming" && recommended(item), 3],
-    ["Radio", "Listening highlights", item => item.category === "Radio" && fit(item) >= 3.5, 3],
+    ["Radio", "Your regular favourites", item => item.category === "Radio" && item.editorial?.radioFavourite, 3],
+    ["Radio", "Listening highlights", item => item.category === "Radio" && !item.editorial?.radioFavourite && fit(item) >= 3.5, 3],
     ["News", "News & current affairs", item => item.category === "News" && item.following, 3],
     ["Soaps", "Soaps you follow", item => item.category === "Soaps" && item.following, 3],
   ];
@@ -625,7 +637,10 @@ export function weeklyEditorial(items, start, days, now, preferences) {
     const edition=editorialEdition(items.filter(i=>i.date===date),date,now,preferences);
     const rows=[...(edition.lead?[edition.lead]:[]), ...edition.sections.flatMap(s=>s.items.slice(0,1))];
     const seen=new Set();
-    const picks=rows.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id)).slice(0,5);
+    const picks=rows.filter(i=>i.date===date&&!i.editorial?.radioFavourite&&!seen.has(i.id)&&seen.add(i.id)).slice(0,5);
+    const favourites=[...(edition.lead?.editorial?.radioFavourite?[edition.lead]:[]),
+      ...edition.sections.flatMap(s=>s.items.filter(i=>i.editorial?.radioFavourite))];
+    picks.push(...favourites.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id)));
     // Official dated announcements are separate and do not pretend to have
     // confirmed airtimes or qualify as live sport.
     const announced=items.filter(i=>i.date===date && i.source==="verified" && i.status==="announced" &&
