@@ -75,6 +75,16 @@ class Cache:
     def __init__(self, path, now):
         self.path = path
         self.now = now
+        self.sports_lock = threading.Lock()
+        self.next_sports_request = 0.0
+
+    def pace_sports_request(self):
+        # The free fixture API can throttle simultaneous team lookups from a shared runner.
+        with self.sports_lock:
+            delay = self.next_sports_request - time.monotonic()
+            if delay > 0:
+                time.sleep(delay)
+            self.next_sports_request = time.monotonic() + 2.2
 
     def request(self, url, ttl, force=False, retain_body=True):
         cache_file = self.path / "http" / (sha256(url.encode()).hexdigest() + ".json")
@@ -88,6 +98,8 @@ class Cache:
                 headers["If-None-Match" if field == "ETag" else "If-Modified-Since"] = cached[field]
         for attempt in range(3):
             try:
+                if url.startswith(SPORTDB + "/"):
+                    self.pace_sports_request()
                 with urlopen(Request(url, headers=headers), timeout=12) as response:
                     response_url = response.geturl()
                     if not source_url(response_url):
@@ -108,7 +120,7 @@ class Cache:
                     return cached["body"]
                 if error.code not in {429, 500, 502, 503, 504} or attempt == 2:
                     raise
-                delay = retry_after(error.headers.get("Retry-After"), self.now)
+                delay = retry_after(error.headers.get("Retry-After"), datetime.now(UTC))
                 if delay > 15:
                     raise
                 time.sleep(max(delay, 1 + attempt))

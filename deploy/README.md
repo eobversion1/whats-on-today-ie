@@ -11,6 +11,8 @@ The daily guide is a static website. Its Python updater, Actions jobs and standa
 5. The default-branch workflow runs after a main-branch push, six times daily, or via **Actions → Refresh and deploy Irish guide → Run workflow**. The manual trigger forces fresh checks. Tests, ingestion and publication checks precede an atomic switch to the new release. Persistent data lives in `state`. The two latest releases are available for recovery.
 6. Verify anonymous HTTPS requests to both `/` and `/data/schedule.json` return 401. Sign in, inspect **Source health**, and compare its update timestamp after a scheduled run. The Pages and self-hosted branches of the workflow deploy to different targets.
 
+GitHub Actions requests publication at 06:07, 09:07, 12:07, 15:07, 18:07 and 21:07 in Europe/Dublin. GitHub applies daylight-saving changes. The seven-minute offset avoids the busiest minute of each hour. Actions can queue or miss a scheduled event. The release heading gives the actual check time. The Actions **schedule** event filter shows timer-triggered runs separately from pushes and manual refreshes.
+
 ## Run without GitHub scheduling
 
 On an existing always-on private host, use the same Caddy configuration and run the following command as a supervised service with automatic restart. Use a dedicated checkout. Choose this scheduler or the self-hosted Actions publishing job for a given deployment.
