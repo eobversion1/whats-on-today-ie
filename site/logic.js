@@ -740,8 +740,9 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     return result;
   }
   const recommended = item => fit(item) >= 3.5 && (item.category !== "Sport" || live(item) || priorityDarts(item));
-  const lead = pick(today.filter(item => recommended(item) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ??
-    pick(today.filter(item => item.category === "Radio" && recommended(item)),1)[0] ?? null;
+  const stillUseful = item => item.category === "Streaming" || !item.end || Date.parse(item.end) > clock;
+  const lead = pick(today.filter(item => stillUseful(item) && recommended(item) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ??
+    pick(today.filter(item => stillUseful(item) && item.category === "Radio" && recommended(item)),1)[0] ?? null;
   const definitions = [
     ["Sport", "Must-watch · WWE PLEs & AEW PPVs", item => premium(item), Number.MAX_SAFE_INTEGER],
     ["Sport", "PDC World Darts Championship", item => priorityDarts(item), Number.MAX_SAFE_INTEGER],
@@ -749,11 +750,11 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     ["Sport", "WWE & AEW", item => wrestling(item) && !premium(item), 5],
     ["Sport", "Live sport", item => live(item) && !wrestling(item) && (recommended(item) || item.following), 4],
     ["Sport", "Provider-labelled live sport", item => followedSchedule(item) && !wrestling(item), 4],
+    ["Streaming", "New streaming releases for you", item => item.category === "Streaming" && recommended(item), 5],
     ["Films", "Classic & vintage cinema", item => item.category === "Films" && item.editorial?.filmClassic && recommended(item), Number.MAX_SAFE_INTEGER],
     ["Films", "Major films on main TV channels", item => item.category === "Films" && !item.editorial?.filmClassic && filmOutletTier(item) === "mainstream" && recommended(item), 5],
     ["Films", "Selected Film4, Sky Cinema & specialist films", item => item.category === "Films" && !item.editorial?.filmClassic && filmOutletTier(item) === "specialist" && recommended(item), 3],
     ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],
-    ["Streaming", "New on streaming", item => item.category === "Streaming" && recommended(item), 3],
     ["Radio", "Your regular favourites", item => item.category === "Radio" && item.editorial?.radioFavourite, Number.MAX_SAFE_INTEGER],
     ["Radio", "Listening highlights", item => item.category === "Radio" && !item.editorial?.radioFavourite && fit(item) >= 3.5, 3],
     ["News", "News & current affairs", item => item.category === "News" && item.following, 3],

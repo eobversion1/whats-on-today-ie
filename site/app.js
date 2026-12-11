@@ -295,7 +295,7 @@ function row(item) {
       <summary>
         <div class="row-time"><time${item.start ? ` datetime="${escape(item.start)}"` : ""}>${escape(time)}</time>
         ${item.end ? `<small>${item.endConfidence === "estimated" ? "≈ " : ""}${localTime(item.end)}</small>` : item.releaseEpisodes ? `<small>${item.releaseEpisodes.length} episodes</small>` : ""}</div>
-        <div class="row-main"><strong>${escape(item.title)}</strong><span class="row-outlet">${escape(item.outlet ?? item.competition ?? "Irish availability unverified")}${item.category === "Sport" && sportCoverageLabel(item) ? `<span class="access-label"> · ${escape(sportCoverageLabel(item))}</span>` : ""}${unavailable ? `<span class="access-label"> · ${escape(unavailable)}</span>` : ""}</span></div>
+        <div class="row-main"><strong>${escape(item.title)}</strong><span class="row-outlet">${escape(item.platform ?? item.outlet ?? item.competition ?? "Irish availability unverified")}${item.category === "Sport" && sportCoverageLabel(item) ? `<span class="access-label"> · ${escape(sportCoverageLabel(item))}</span>` : ""}${unavailable ? `<span class="access-label"> · ${escape(unavailable)}</span>` : ""}</span></div>
         <div class="row-tags">${chips(item)}${fit(item)}</div>
         <span class="row-chevron">${icon("down", 16)}</span>
       </summary>
@@ -309,8 +309,8 @@ function editorialCard(item, lead = false) {
   const year = item.tmdb?.year ?? item.editorial?.year;
   const time = item.category === "Streaming" ? "New release" : localTime(item.start);
   const timing = item.date !== selectedDay() && item.start ? `${shortDate.format(new Date(item.start))} · ${time}` : time;
-  const context = [item.outlet ?? item.platform, item.category === "Films" && year ? year : null,
-    item.category === "Sport" ? item.competition : null, item.releaseFormat,
+  const context = [item.platform ?? item.outlet, item.category === "Films" && year ? year : null,
+    item.category === "Sport" ? item.competition : null, item.releaseFormat ?? (item.category === "Streaming" ? (item.mediaType === "movie" ? "Film" : item.season != null && item.episodeNumber != null ? `S${item.season} E${item.episodeNumber}` : null) : null),
     item.market === "GB" ? "Check Irish provider" : null,
     item.irishOptions?.length ? item.irishOptions.join(" / ") : item.access && item.access !== "free-to-air" ? item.access : null].filter(Boolean).join(" · ");
   const coverage = item.category === "Sport" && item.fixtureStart && item.fixtureStart !== item.start
@@ -351,7 +351,9 @@ function magazine(items) {
     ${lead ? `<section class="edition-feature"><div class="section-caption"><h2>${icon("star",20)} ${selectedDay() === currentDay() ? "Today's essential pick" : "Essential pick"}</h2></div>${editorialCard(lead, true)}</section>` : ""}
     <div class="edition-columns">${sections.map(section => cards(section.title, section.view, section.items)).join("")}</div>
     <div class="edition-schedule-link"><button type="button" class="text-button" data-next-week>Explore next week ${icon("chevron",16)}</button></div>
+    <a class="edition-schedule-link" href="#streaming-releases">New streaming releases ${icon("down",16)}</a>
     <a class="edition-schedule-link" href="#timeline">Full chronological schedule ${icon("down",16)}</a>
+    ${selectedDay() === currentDay() ? `<a class="edition-schedule-link" href="#schedule-now" data-jump-now>Jump to now ${icon("down",16)}</a>` : ""}
   </div>`;
 }
 
@@ -397,13 +399,13 @@ function scheduleList(items) {
 
 function streaming(items, standalone = false) {
   const list = groupStreamingReleases(items.filter(item => item.category === "Streaming" && item.date === selectedDay() &&
-    accessAllowed(item, state.preferences) && item.status === "confirmed" && item.market === "IE" && (standalone || (relevant(item) && !item.stale))));
+    accessAllowed(item, state.preferences) && item.status === "confirmed" && item.market === "IE" && (standalone || (relevant(item) && !item.stale)))).sort((a,b) => (b.editorial?.fit ?? 0) - (a.editorial?.fit ?? 0) || a.title.localeCompare(b.title));
   const status = state.data?.sources.find(source => source.id === "tvmaze-web-ie")?.checks[selectedDay()];
   const partial = !state.data?.streamingCoverage?.complete;
   const checked = status === "ok";
   const message = checked ? (partial ? "The monitored Irish episode feed was checked. Wider platform coverage is incomplete." :
     "The supported Irish feeds were checked for this date.") : "The Irish release check for this date is incomplete. See source health for details.";
-  return `<section class="streaming-section">
+  return `<section class="streaming-section" id="streaming-releases">
       <div class="section-caption"><h2>${icon("streaming", 20)} ${selectedDay() === currentDay() ? "New on Streaming Today" : "New on Streaming"}</h2></div>
       ${list.length ? `<div class="streaming-list">${list.map(row).join("")}</div>` :
         empty("streaming", checked ? "No recommendations from the checked feed" : "Streaming check incomplete", message)}
@@ -597,11 +599,11 @@ function render() {
       body.innerHTML = `${warning}${!state.query && !state.category && !state.upcoming ?
         magazine(windowed) : ""}
         ${planningCoverage(selectedDay()) ? `<p class="secondary coverage-window">${escape(planningCoverage(selectedDay()))}</p>` : ""}
+        ${!state.query && !state.category && !state.upcoming ? streaming(items) : ""}
         <div class="guide-grid">
           <div class="timeline" id="timeline">
             <div class="section-caption schedule-caption"><h2>${icon("calendar", 20)} Daily Schedule</h2></div>
             ${toolbar(timed.length)}${scheduleList(timed)}
-            ${!state.query && !state.category ? streaming(windowed) : ""}
           </div>
           <aside class="guide-side">${selectedDay() === currentDay() ? nowNext(curatedBroadcasts(windowed, state.preferences, state.now)) : ""}${clashBox(timed)}${sourceSummary()}</aside>
         </div>`;
@@ -638,6 +640,11 @@ function expandItem(id, day) {
 }
 
 document.addEventListener("click", event => {
+  if (event.target.closest("[data-jump-now]")) {
+    event.preventDefault();
+    body.querySelector(".schedule-now")?.scrollIntoView({block:"center"});
+    return;
+  }
   const target = event.target.closest("button");
   if (!target) return;
   const data = target.dataset;

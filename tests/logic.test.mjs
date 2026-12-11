@@ -739,3 +739,18 @@ test("late-night favourites require positive evidence of a first-run local airin
   assert.equal(lateNightFirstRunAllowed({...stream,market:"US"}),false);
   assert.equal(lateNightFirstRunAllowed(pickRow("ordinary",{category:"TV",title:"Unrelated programme"})),true);
 });
+
+test("completed picks remain visible but never lead; relevant new releases get a prominent shelf", () => {
+  const prefs=makePreferences();
+  const finished=pickRow("finished",{start:"2026-12-11T10:00:00Z",end:"2026-12-11T12:00:00Z",editorial:{fit:5}});
+  const stream=pickRow("stream",{category:"Streaming",platform:"Netflix",channel:null,start:null,end:null,editorial:{fit:4.8}});
+  const later=pickRow("later",{editorial:{fit:4}});
+  const result=editorialEdition([finished,stream,later],editionDay,editionNow,prefs,true);
+  assert.equal(result.lead.id,"stream");
+  assert.ok(flattened(result).some(i=>i.id==="finished"));
+  assert.equal(editorialEdition([finished],editionDay,editionNow,prefs,true).lead,null);
+  const sports=pickRow("sport",{category:"Sport",sportKind:"live-event",editorial:{fit:5}});
+  const ranked=editorialEdition([sports,finished,stream,later],editionDay,editionNow,prefs,true);
+  assert.equal(ranked.lead.id,"sport");
+  assert.equal(ranked.sections[0].view,"Streaming");
+});
