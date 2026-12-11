@@ -161,10 +161,12 @@
     ],
     "Cinematic Soundtracks": [
       "Film music",
-      "A dedicated programme of film music and screen soundtracks.",
+      "Your regular film music and screen soundtracks selection.",
       [
         "bbc-radio-3-unwind"
-      ]
+      ],
+      "prefix",
+      "always"
     ],
     "Night Tracks": [
       "Ambient music",
@@ -390,6 +392,31 @@
       ],
       "prefix",
       "always"
+    ],
+    "Through the Night": [
+      "Classical music",
+      "Your regular overnight classical listening on BBC Radio 3.",
+      [
+        "bbc-radio-3"
+      ],
+      "prefix",
+      "always"
+    ],
+    "Classical Wind Down": [
+      "Classical music",
+      "A regular evening wind-down selection on BBC Radio 3 Unwind.",
+      [
+        "bbc-radio-3-unwind"
+      ],
+      "prefix",
+      "always"
+    ],
+    "Classical Unwind": [
+      "Classical music",
+      "A dedicated relaxing classical music programme on BBC Radio 3 Unwind.",
+      [
+        "bbc-radio-3-unwind"
+      ]
     ]
   }
 }

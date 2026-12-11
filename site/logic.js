@@ -610,7 +610,7 @@ export function editorialEdition(items, day, now, preferences) {
     ["Films", "Films worth watching", item => item.category === "Films" && recommended(item), 3],
     ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],
     ["Streaming", "New on streaming", item => item.category === "Streaming" && recommended(item), 3],
-    ["Radio", "Your regular favourites", item => item.category === "Radio" && item.editorial?.radioFavourite, 3],
+    ["Radio", "Your regular favourites", item => item.category === "Radio" && item.editorial?.radioFavourite, Number.MAX_SAFE_INTEGER],
     ["Radio", "Listening highlights", item => item.category === "Radio" && !item.editorial?.radioFavourite && fit(item) >= 3.5, 3],
     ["News", "News & current affairs", item => item.category === "News" && item.following, 3],
     ["Soaps", "Soaps you follow", item => item.category === "Soaps" && item.following, 3],

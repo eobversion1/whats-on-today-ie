@@ -86,7 +86,7 @@ test("uses the exact Irish sports package and selected radio interest", () => {
   assert.equal(accessAllowed(match, makePreferences({accessOnly: true, subscriptions: ["NOW Sports Extra Membership"]})), true);
   const radio = {category: "Radio", title: "Cinematic Soundtracks", channel: "bbc-radio-3-unwind"};
   assert.match(editorialMatch(radio, profile, preferences, {}).why, /film/i);
-  assert.equal(editorialMatch(radio, profile, makePreferences({genres: ["Crime"]}), {}), null);
+  assert.equal(editorialMatch(radio, profile, makePreferences({genres: ["Crime"]}), {}).radioFavourite, true);
 });
 
 test("same day same platform streaming episodes form one card without losing identities", () => {
@@ -235,8 +235,8 @@ test("selected radio stations make routine schedules browsable without making th
   assert.equal(editorialMatch({...item, genres: ["Film music"]}, profile, prefs, {}).fit, 4);
   assert.equal(editorialMatch(item, profile, makePreferences({priorityRadioStations: []}), {}), null);
   const pick = {category: "Radio", title: "Cinematic Soundtracks", channel: "bbc-radio-3-unwind"};
-  assert.equal(editorialMatch(pick, profile, prefs, {}).fit, 4.3);
-  assert.equal(editorialMatch(pick, profile, makePreferences({genres: ["Crime"]}), {}), null);
+  assert.equal(editorialMatch(pick, profile, prefs, {}).fit, 4.8);
+  assert.equal(editorialMatch(pick, profile, makePreferences({genres: ["Crime"]}), {}).radioFavourite, true);
   assert.equal(isRadioChannel("christmas-fm-classical"), true);
   assert.equal(isRadioChannel("film4"), false);
   assert.deepEqual(makePreferences({priorityRadioStations: [station, "film4", station]}).priorityRadioStations, [station]);
@@ -531,4 +531,29 @@ test("named radio favourites bypass genre and discovery limits, opera remains se
   assert.ok(all.some(i=>i.id==="opera"));
   assert.equal(weeklyEditorial(selected,"2026-12-12",1,editionNow,operaPrefs)[0].picks.filter(i=>i.editorial?.radioFavourite).length,3);
   assert.deepEqual(curatedRadioPicks(selected,makePreferences({radio:false}),editionNow),[]);
+});
+
+test("all six named radio favourites survive the editorial shelf and weekly planner", () => {
+  const prefs=makePreferences({genres:["Crime"]});
+  const titles=[
+    ["marty","Marty in the Morning","rte-lyric","07:00"],
+    ["movies","Movies and Musicals with Aedín Gormley","rte-lyric","13:00"],
+    ["gold","Gold Breakfast","rte-gold","07:00"],
+    ["night","Through the Night","bbc-radio-3","00:30"],
+    ["wind","Classical Wind Down","bbc-radio-3-unwind","17:00"],
+    ["cinema","Cinematic Soundtracks","bbc-radio-3-unwind","20:00"]
+  ];
+  const rows=titles.map(([id,title,channel,hour])=>pickRow(id,{
+    category:"Radio",title,channel,date:"2026-12-12",start:"2026-12-12T"+hour+":00Z",end:"2026-12-12T23:59:00Z",
+    source:channel.startsWith("bbc-")?"bbc-rms-authorised":"verified",
+    market:channel.startsWith("bbc-")?"GB":"IE",
+    access:channel==="bbc-radio-3-unwind"?"Irish online access unverified":"free-to-air"
+  })).map(i=>({...i,editorial:editorialMatch(i,profile,prefs,{})}));
+  assert.equal(curatedRadioPicks(rows,prefs,editionNow).length,6);
+  assert.equal(flattened(editorialEdition(rows,"2026-12-12",editionNow,prefs)).filter(i=>i.editorial?.radioFavourite).length,6);
+  assert.equal(weeklyEditorial(rows,"2026-12-12",1,editionNow,prefs)[0].picks.filter(i=>i.editorial?.radioFavourite).length,6);
+  assert.equal(editorialMatch({...rows[3],channel:"bbc-radio-3-unwind"},profile,prefs,{}),null);
+  assert.equal(editorialMatch({...rows[4],channel:"bbc-radio-3"},profile,prefs,{}),null);
+  assert.equal(editorialMatch({...rows[5]},profile,makePreferences({unfollowed:["Cinematic Soundtracks"],genres:[]}),{}),null);
+  assert.equal(flattened(editorialEdition(rows,"2026-12-12",editionNow,makePreferences({...prefs,accessOnly:true}))).filter(i=>i.channel==="bbc-radio-3-unwind").length,0);
 });
