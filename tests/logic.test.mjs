@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, localTime,
-  makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, stateOf, validDate, weeklyEditorial,
+  makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
@@ -640,4 +640,31 @@ test("replays stay out of personal recommendations and weekly editorial planning
   const classic=pickRow("classic",{category:"Films",title:"Classic cinema",originalDate:"1942-11-26",editorial:{fit:4.9,filmClassic:true}});
   assert.equal(editorialReplay(classic),false);
   assert.equal(personalRelevant(classic,prefs),true);
+});
+
+test("World Darts Championship live sessions receive seasonal priority without promoting replays", () => {
+  const prefs=makePreferences();
+  const base=pickRow("darts-am",{category:"Sport",title:"Live World Darts Championship",competition:"World Darts Championship",
+    source:"sky-epg-authorised",sportKind:"live-labelled-event",channel:"sky-sports-main-event",
+    start:"2026-12-11T19:00:00Z",end:"2026-12-11T21:00:00Z",programmeId:"same-tournament"});
+  const evening={...base,id:"darts-pm",start:"2026-12-11T22:00:00Z",end:"2026-12-12T00:00:00Z"};
+  const rows=[base,evening].map(i=>({...i,editorial:editorialMatch(i,profile,prefs,{})}));
+  for (const row of rows) {
+    assert.equal(priorityDarts(row),true);
+    assert.equal(row.editorial.fit,5);
+    assert.equal(personalRelevant(row,prefs),true);
+  }
+  const ordinary=pickRow("ordinary",{category:"Sport",sportKind:"live-event",competition:"Synthetic Cup",editorial:{fit:5}});
+  const replay={...rows[0],id:"darts-replay",sportKind:"replay",title:"World Darts Championship Replay"};
+  const other={...rows[0],id:"other-darts",competition:"Premier League Darts",title:"Live Premier League Darts"};
+  assert.equal(priorityDarts(replay),false);
+  assert.equal(priorityDarts(other),false);
+  assert.equal(personalRelevant(replay,prefs),false);
+  const result=editorialEdition([...rows,ordinary,replay],editionDay,editionNow,prefs);
+  assert.equal(result.lead.id,"darts-am");
+  assert.ok(result.sections.find(s=>s.title==="PDC World Darts Championship").items.some(i=>i.id==="darts-pm"));
+  assert.equal(flattened(result).some(i=>i.id==="darts-replay"),false);
+  const plan=weeklyEditorial([...rows,ordinary,replay],editionDay,1,editionNow,prefs);
+  assert.ok(plan[0].picks.some(i=>i.id==="darts-am"));
+  assert.ok(plan[0].picks.some(i=>i.id==="darts-pm"));
 });

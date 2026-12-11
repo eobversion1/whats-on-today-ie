@@ -71,6 +71,14 @@ export function liveSportEligible(item) {
   return item.sportKind === "live-event" ||
     item.sportKind === "live-labelled-event" && item.source === "sky-epg-authorised";
 }
+// Seasonal editorial priority: only actual eligible championship broadcasts.
+export function priorityDarts(item) {
+  return liveSportEligible(item) && !editorialReplay(item) &&
+    ([item.competition, ...(item.sportAliases ?? [])].some(value =>
+      ["world darts championship", "pdc world darts championship"].includes(normalize(value))) ||
+      /\b(?:pdc )?world darts championship\b/.test(normalize(item.title))) &&
+    !/\b(?:replay|repeat|rerun|highlights?|preview|archive|darts gold)\b/.test(normalize(item.title));
+}
 export function liveSportRemaining(item, now) {
   return liveSportEligible(item) && !isStale(item, now) && !!item.start &&
     (Date.parse(item.start) >= now.valueOf() ||
@@ -122,6 +130,9 @@ export function editorialMatch(item, profile, preferences, editorial) {
   if (item.category === "Sport") {
     if (!liveSportEligible(item)) return null;
     const followed = followMatch(item, profile, preferences);
+    if (priorityDarts(item)) return {fit:5,why:item.sportKind === "live-event" ?
+      "Priority seasonal event: live PDC World Darts Championship session." :
+      "Priority seasonal event: broadcaster-labelled live PDC World Darts Championship session; independent event confirmation pending.",priorityDarts:true};
     if (["WWE","AEW"].includes(item.competition) && followed) {
       if (premiumWrestling(item)) return {fit:5,why:"Must-watch: a followed premium live wrestling event with a verified viewing time.",premiumWrestling:true};
       return {fit: item.significance >= 4 ? 5 : 4.2,
@@ -672,13 +683,13 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const wrestling = item => item.category === "Sport" && ["WWE","AEW"].includes(item.competition) &&
     item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
   const premium = item => wrestling(item) && premiumWrestling(item);
-  const score = item => (premium(item) ? 20 : 0) + fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
+  const score = item => (premium(item) ? 20 : priorityDarts(item) ? 10 : 0) + fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
   const ranked = groupStreamingReleases(curatedRadioPicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = ranked.filter(item => item.date === day);
   const used = new Set();
-  const contentKey = item => JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date] : "",
+  const contentKey = item => priorityDarts(item) ? JSON.stringify(["priority-darts",item.date,item.start]) : JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date] : "",
     item.category === "Streaming" ? item.seriesId || item.tmdb?.id || normalize(item.title) :
       item.eventId || item.episodeId || item.programmeId || (normalize(item.title) + "|" + (item.tmdb?.year ?? item.editorial?.year ?? ""))]);
   function pick(rows, count) {
@@ -692,11 +703,12 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     }
     return result;
   }
-  const recommended = item => fit(item) >= 3.5 && (item.category !== "Sport" || live(item));
+  const recommended = item => fit(item) >= 3.5 && (item.category !== "Sport" || live(item) || priorityDarts(item));
   const lead = pick(today.filter(item => recommended(item) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ??
     pick(today.filter(item => item.category === "Radio" && recommended(item)),1)[0] ?? null;
   const definitions = [
     ["Sport", "Must-watch · WWE PLEs & AEW PPVs", item => premium(item), Number.MAX_SAFE_INTEGER],
+    ["Sport", "PDC World Darts Championship", item => priorityDarts(item), Number.MAX_SAFE_INTEGER],
     ["Sport", "WWE & AEW", item => wrestling(item) && !premium(item), 5],
     ["Sport", "Live sport", item => live(item) && !wrestling(item) && (recommended(item) || item.following), 4],
     ["Sport", "Provider-labelled live sport", item => followedSchedule(item) && !wrestling(item), 4],
@@ -722,7 +734,7 @@ export function weeklyEditorial(items, start, days, now, preferences) {
     const date=shift(start,offset);
     const edition=editorialEdition(items.filter(i=>i.date===date),date,now,preferences);
     const rows=[...(edition.lead?[edition.lead]:[]), ...edition.sections.flatMap(s=>s.items.slice(0,1))];
-    const premiumRows=rows.concat(edition.sections.flatMap(s=>s.items)).filter(i=>premiumWrestling(i));
+    const premiumRows=rows.concat(edition.sections.flatMap(s=>s.items)).filter(i=>premiumWrestling(i) || priorityDarts(i));
     const seen=new Set();
     const picks=premiumRows.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id));
     picks.push(...rows.filter(i=>i.date===date&&!i.editorial?.radioFavourite&&!seen.has(i.id)&&seen.add(i.id)).slice(0,Math.max(0,5-picks.length)));
