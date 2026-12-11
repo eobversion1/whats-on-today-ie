@@ -499,6 +499,22 @@ export function curatedBroadcasts(items, preferences, now) {
     preferredByDay.set(key, Math.min(preferredByDay.get(key) ?? Infinity, rank));
   }
   const selected = new Map(), other = [];
+  // A UK network feed and its NI regional counterpart can describe the
+  // same programme with different provider IDs and incomplete episode data.
+  const regionGroups = [["bbc-one-ni","bbc-one"],["bbc-two-ni","bbc-two"],["channel-4","channel-4-ni"],["itv1","utv"]];
+  const regionalPair = (a,b) => a.channel !== b.channel && regionGroups.some(g=>g.includes(a.channel)&&g.includes(b.channel));
+  const preferredRegion = (a,b) => {
+    const group=regionGroups.find(g=>g.includes(a.channel)&&g.includes(b.channel));
+    return group ? group.indexOf(a.channel)-group.indexOf(b.channel) : 0;
+  };
+  const idConflict = (a,b,field) => {
+    const x=a[field],y=b[field];
+    if (!x || !y || x===y) return false;
+    // IDs from independent data providers do not share an identity space.
+    const namespace = value => String(value).includes(":") ? String(value).split(":")[0] : null;
+    return !namespace(x) || !namespace(y) || namespace(x)===namespace(y);
+  };
+  const knownConflict = (a,b,field) => a[field]!=null && b[field]!=null && String(a[field])!==String(b[field]);
   const sourceRank = item => item.source === "verified" ? 0 :
     item.source === "sky-epg-authorised" || item.source === "bbc-rms-authorised" ? 1 :
     item.source === "tvmaze-ie" ? 2 : 3;
@@ -554,7 +570,32 @@ export function curatedBroadcasts(items, preferences, now) {
     else if (better(item,group)) liveGroups[liveGroups.indexOf(group)] = item;
   }
   other.push(...liveGroups);
+  // Reconcile regional simulcasts before generic identity-based dedup.
+  // Limit to confirmed exact title/start/category matches, preserve
+  // different known episodes or years, and never rename a channel.
+  const regional = new Map(), ungrouped=[];
   for (const item of rest) {
+    const group=regionGroups.find(g=>g.includes(item.channel));
+    if (!group || !["TV","Films","News"].includes(item.category) || item.status!=="confirmed" || !item.start) {
+      ungrouped.push(item); continue;
+    }
+    const key=JSON.stringify([group[0],item.date,item.start,item.category,soapName(item)]);
+    const bucket=regional.get(key)??[];
+    const same=bucket.filter(x=>regionalPair(item,x) &&
+      !["season","episodeNumber"].some(field=>knownConflict(item,x,field)) &&
+      !["episodeId","programmeId"].some(field=>idConflict(item,x,field)) &&
+      !( (item.tmdb?.year??item.releaseYear) && (x.tmdb?.year??x.releaseYear) &&
+         Number(item.tmdb?.year??item.releaseYear)!==Number(x.tmdb?.year??x.releaseYear)));
+    if (same.length===1) {
+      const old=same[0];
+      const rank=x=>Number(isStale(x,now));
+      if(rank(item)<rank(old) || rank(item)===rank(old) &&
+        (preferredRegion(item,old)<0 || preferredRegion(item,old)===0&&better(item,old)))
+        bucket[bucket.indexOf(old)]=item;
+    } else bucket.push(item);
+    regional.set(key,bucket);
+  }
+  for (const item of [...ungrouped,...[...regional.values()].flat()]) {
     if (item.category === "Soaps") {
       const outlets = soapOutlets.get(soapName(item));
       const best = preferredByDay.get(item.date + "|" + soapName(item));
