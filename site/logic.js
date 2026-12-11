@@ -38,7 +38,8 @@ export function normalize(value = "") {
 }
 
 function findGroup(item, groups) {
-  const searchable = [item.title, item.competition, ...(item.teams ?? []), ...(item.category === "Sport" ? item.sportAliases ?? [] : [])].map(normalize);
+  const aliases = item.category === "News" ? (bulletinIdentity(item)?.[1] ?? []) : [];
+  const searchable = [item.title, programmeTitle(item), ...aliases, item.competition, ...(item.teams ?? []), ...(item.category === "Sport" ? item.sportAliases ?? [] : [])].map(normalize);
   return groups.find(group => group.some(alias => searchable.includes(normalize(alias))))?.[0];
 }
 
@@ -53,6 +54,17 @@ export function followMatch(item, profile, preferences) {
   const found = findGroup(item, lists.flat());
   if (found && !preferences.unfollowed.includes(found)) return found;
   return undefined;
+}
+
+// Live-only is a shared editorial gate, including search, category filters,
+ // tomorrow previews and the portable edition. A provider-labelled live
+ // event remains labelled as such; an unverified fixture is not a live listing.
+export function liveSportEligible(item) {
+  if (item.category !== "Sport" || item.status !== "confirmed" || item.stale ||
+      item.publicationEligible === false ||
+      /\b(?:replay|repeat|delayed|highlights?|preview)\b/.test(normalize(item.broadcast ?? ""))) return false;
+  return item.sportKind === "live-event" ||
+    item.sportKind === "live-labelled-event" && item.source === "sky-epg-authorised";
 }
 
 export function editorialMatch(item, profile, preferences, editorial) {
@@ -72,30 +84,23 @@ export function editorialMatch(item, profile, preferences, editorial) {
     });
   if (favourite) return {...known, fit: 5, why: "One of your selected favourites."};
   if (item.category === "Sport") {
-    const secondary = ["highlights", "replay", "studio", "preview", "documentary"].includes(item.sportKind);
-    if (item.stale || item.status === "unverified") return null;
+    if (!liveSportEligible(item)) return null;
     const followed = followMatch(item, profile, preferences);
-    if (["WWE","AEW"].includes(item.competition) && followed && item.status === "confirmed" &&
-        (item.source === "verified" || item.source === "sky-epg-authorised") &&
-        !["highlights","studio","documentary","preview"].includes(item.sportKind) &&
-        (item.sportKind !== "replay" || item.source === "verified" && item.originalDate)) {
+    if (["WWE","AEW"].includes(item.competition) && followed) {
       return {fit: item.significance >= 4 ? 5 : 4.2,
-        why: item.sportKind === "live-event" ? "A followed wrestling event with a verified viewing time." :
-          item.originalDate ? "Scheduled delayed broadcast; avoid results before watching." : "A followed wrestling programme; live status not independently verified."};
+        why: item.sportKind === "live-event" ? "A followed live wrestling event with a verified viewing time." :
+          "Broadcaster-labelled live wrestling; independent event confirmation pending."};
     }
-    if (item.source === "sky-epg-authorised" && followed && item.status === "confirmed") {
+    if (item.sportKind === "live-labelled-event" && followed) {
       const primary = !!findGroup(item, (preferences.priorityFollows ?? []).map(name => [name]));
-      if (item.sportKind === "live-labelled-event")
-        return {fit: primary ? 4.8 : 4.2, why: "Followed team or competition on a provider-labelled live schedule; event status not independently verified."};
-      if (item.sportKind === "event-unverified" && (item.teams ?? []).length >= 2)
-        return {fit: primary ? 4.4 : 3.8, why: "Followed fixture in the provider schedule; live status not independently verified."};
+      return {fit: primary ? 4.8 : 4.2, why: "Followed team or competition on a provider-labelled live schedule; event status not independently verified."};
     }
     if (item.sportKind === "live-event" && followMatch(item, profile, preferences)) {
       const top = preferences.priorityFollows ?? [];
       const preferred = top.length === 0 || !!findGroup(item, top.map(name => [name]));
       return {fit: preferred ? 5 : 4.5, why: preferred && top.length ? "Top-priority team or competition with a verified live coverage listing." : "Followed team or competition with a verified live coverage listing."};
     }
-    return !secondary && item.significance >= 3 && item.market === "IE"
+    return item.significance >= 3 && item.market === "IE"
       ? {fit: 4.5, why: "A major event with an Irish viewing option."} : null;
   }
   if (item.category === "Radio") {
@@ -130,6 +135,16 @@ export function editorialMatch(item, profile, preferences, editorial) {
   const why = director ? "Features one of your favourite directors." : actor ? `Features ${actor}, one of your favourite actors.`
     : known?.why ?? `Matches your interest in ${matches.join(" and ")}${tmdbAcclaimed ? " and has a strong TMDB audience rating" : Number(item.externalRating) >= 8.2 ? " and has a strong TVmaze audience rating" : ""}.`;
   return {...known, fit: Math.min(fit, 5), why};
+}
+
+// Following a league is not a request for every repeat or studio programme.
+export function personalRelevant(item, preferences) {
+  if (preferences.hidden.includes(item.id) || !preferences.categories.includes(item.category) ||
+      item.category === "Radio" && !preferences.radio ||
+      item.publicationEligible === false || item.status !== "confirmed" || item.stale) return false;
+  if (item.category === "Streaming" && (item.market !== "IE" || !item.platform)) return false;
+  if (item.category === "Sport") return liveSportEligible(item) && Number(item.editorial?.fit) >= 3.5;
+  return !!(item.following || item.editorial);
 }
 
 export function accessAllowed(item, preferences) {
@@ -304,17 +319,44 @@ const dailyBulletins = [
   ["five-lunchtime", ["5 news at lunchtime"], ["5"]],
   ["five-at-five", ["5 news at 5"], ["5"]],
 ];
+function programmeTitle(item) {
+  return normalize(item.title).replace(/^(?:(?:new|live) )+/, "");
+}
+function bulletinIdentity(item) {
+  if (!["TV","News","Soaps"].includes(item.category)) return null;
+  return dailyBulletins.find(([, aliases]) => aliases.includes(programmeTitle(item)));
+}
 function dailyBulletin(item) {
-  if (item.category !== "News" || item.status !== "confirmed" || !item.start) return null;
-  const title = normalize(item.title).replace(/^(?:new|live) /, "");
-  return dailyBulletins.find(([, aliases, channels]) => aliases.includes(title) && channels.includes(item.channel));
+  if (item.status !== "confirmed" || !item.start) return null;
+  return bulletinIdentity(item);
+}
+// Source titles can have New: prefixes or a generic EPG category. Do not
+// let either bypass the user's broadcaster or live-only editorial rules.
+export function canonicalEditorialItem(item) {
+  if (["TV","News","Soaps"].includes(item.category)) {
+    if (soapOutlets.has(programmeTitle(item))) return {...item, category:"Soaps"};
+    if (bulletinIdentity(item)) return {...item, category:"News"};
+  }
+  return item;
 }
 
 export function curatedBroadcasts(items, preferences, now) {
-  const soapName = item => normalize(item.title).replace(/^(?:new|live) /, "");
+  const soapName = programmeTitle;
   const eligible = item => !preferences.hidden.includes(item.id) && accessAllowed(item, preferences);
   const expanded = [];
-  for (const item of items) {
+  for (const raw of items) {
+    const item = canonicalEditorialItem(raw);
+    const bulletin = bulletinIdentity(item);
+    // RTÉ's flagship bulletins are RTÉ One only, even when a simulcast is
+    // present or the principal outlet is missing. Do not invent a broadcast.
+    if (bulletin?.[0].startsWith("rte-")) {
+      const options = [item, ...(item.alternatives ?? []).map(alt => ({
+        ...item, ...alt, alternatives: [], date: alt.start ? irelandDate(alt.start) : item.date
+      }))];
+      const preferred = options.find(x => x.channel === "rte-one" && eligible(x) && !isStale(x, now));
+      if (preferred) expanded.push({...preferred, alternatives: []});
+      continue;
+    }
     if (item.category !== "Soaps" || !soapOutlets.has(soapName(item))) {
       if (eligible(item)) expanded.push(item);
       continue;
@@ -355,6 +397,7 @@ export function curatedBroadcasts(items, preferences, now) {
     const bulletin = dailyBulletin(item);
     if (!bulletin) { remaining.push(item); continue; }
     const [name,,outlets] = bulletin;
+    if (!outlets.includes(item.channel)) continue;
     const k = item.date + "|" + name;
     const old = news.get(k);
     const rank = x => [Number(isStale(x, now)), outlets.indexOf(x.channel), sourceRank(x)];
@@ -366,7 +409,26 @@ export function curatedBroadcasts(items, preferences, now) {
     if (!old || prefer(item, old)) news.set(k,item);
   }
   other.push(...news.values());
+  // One live match/session, not one row per simulcasting sports channel.
+  // Match exact event IDs or canonical participants/competition in a narrow
+  // time window. Different days and separately timed events remain distinct.
+  const liveGroups = [];
+  const eventKey = x => {
+    if (!x.competition) return "";
+    const teams = (x.teams ?? []).map(normalize).sort();
+    return normalize(x.competition) + "|" + (teams.length >= 2 ? teams.join("|") : programmeTitle(x));
+  };
+  const rest = [];
   for (const item of remaining) {
+    if (!liveSportEligible(item) || !item.start) { rest.push(item); continue; }
+    const group = liveGroups.find(x => x.date === item.date &&
+      Math.abs(Date.parse(x.start) - Date.parse(item.start)) <= 45 * 60000 &&
+      ((x.eventId && x.eventId === item.eventId) || (eventKey(x) && eventKey(x) === eventKey(item))));
+    if (!group) liveGroups.push(item);
+    else if (better(item,group)) liveGroups[liveGroups.indexOf(group)] = item;
+  }
+  other.push(...liveGroups);
+  for (const item of rest) {
     if (item.category === "Soaps") {
       const outlets = soapOutlets.get(soapName(item));
       const best = preferredByDay.get(item.date + "|" + soapName(item));
@@ -380,13 +442,14 @@ export function curatedBroadcasts(items, preferences, now) {
     // Same title and exact start on different channels is a simulcast candidate.
     // Keep distinct episode numbers, dates and sports coverage types; never
     // collapse different starts by title alone (double episodes are legitimate).
+    const knownSoap = item.category === "Soaps" && soapOutlets.has(soapName(item));
     const key = JSON.stringify([item.date, item.start, item.category, soapName(item),
-      item.season ?? null, item.episodeNumber ?? null,
+      knownSoap ? item.channel : item.season ?? null, knownSoap ? null : item.episodeNumber ?? null,
       item.category === "Sport" ? item.sportKind ?? null : null]);
     const bucket = selected.get(key) ?? [];
-    const conflict = (a,b) => ["programmeId","episodeId","eventId"].some(field =>
+    const conflict = (a,b) => !knownSoap && (["programmeId","episodeId","eventId"].some(field =>
       a[field] && b[field] && a[field] !== b[field]) ||
-      (a.tmdb?.year && b.tmdb?.year && a.tmdb.year !== b.tmdb.year);
+      (a.tmdb?.year && b.tmdb?.year && a.tmdb.year !== b.tmdb.year));
     const matches = bucket.map((old,index) => ({old,index})).filter(({old}) => !conflict(item,old));
     // Missing identity is not evidence that two distinct known works coincide.
     if (matches.length === 1) {
@@ -407,6 +470,7 @@ export function editorialEdition(items, day, now, preferences) {
     item.source === "bbc-rms-authorised" && item.access === "Irish online access unverified" &&
     !preferences.accessOnly && (Number(item.editorial?.fit) || 0) >= 3;
   const eligible = item => item.publicationEligible !== false && item.status === "confirmed" &&
+    (item.category !== "Sport" || liveSportEligible(item)) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
     (preferences.categories.includes(item.category) || item.following) &&
     (item.category !== "Radio" || preferences.radio) &&
@@ -416,14 +480,12 @@ export function editorialEdition(items, day, now, preferences) {
       (Date.parse(item.start) >= clock || (item.endConfidence === "confirmed" && Date.parse(item.end) > clock)));
   const fit = item => Number(item.editorial?.fit) || 0;
   const live = item => item.category === "Sport" && item.sportKind === "live-event" && item.market === "IE" && !!(item.channel || item.platform);
-  const followedSchedule = item => item.category === "Sport" && item.source === "sky-epg-authorised" &&
-    !!item.following && (item.sportKind === "live-labelled-event" ||
-      (item.sportKind === "event-unverified" && (item.teams ?? []).length >= 2));
+  const followedSchedule = item => liveSportEligible(item) && item.sportKind === "live-labelled-event" && !!item.following;
   const wrestling = item => item.category === "Sport" && ["WWE","AEW"].includes(item.competition) &&
     item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
   const score = item => fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
-  const ranked = groupStreamingReleases(curatedBroadcasts(items.filter(eligible), preferences, now)).sort((a,b) => score(b)-score(a) ||
+  const ranked = groupStreamingReleases(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = ranked.filter(item => item.date === day || (day === irelandDate(now) && item.category !== "Streaming" &&
     item.start && Date.parse(item.start) < clock && item.endConfidence === "confirmed" && Date.parse(item.end) > clock));
@@ -459,8 +521,7 @@ export function editorialEdition(items, day, now, preferences) {
   const definitions = [
     ["Sport", "WWE & AEW", item => wrestling(item), 5],
     ["Sport", "Live sport", item => live(item) && !wrestling(item) && (recommended(item) || item.following), 4],
-    ["Sport", "Provider-labelled live sport", item => followedSchedule(item) && item.sportKind === "live-labelled-event", 4],
-    ["Sport", "Other followed fixtures", item => followedSchedule(item) && item.sportKind === "event-unverified", 4],
+    ["Sport", "Provider-labelled live sport", item => followedSchedule(item) && !wrestling(item), 4],
     ["Films", "Films worth watching", item => item.category === "Films" && recommended(item), 3],
     ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],
     ["Streaming", "New on streaming", item => item.category === "Streaming" && recommended(item), 3],

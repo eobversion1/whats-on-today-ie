@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, clashes, curatedBroadcasts, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
-  makePreferences, importPreferences, isRadioChannel, monday, stateOf, validDate,
+  accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
+  makePreferences, importPreferences, isRadioChannel, liveSportEligible, monday, personalRelevant, stateOf, validDate,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
@@ -302,23 +302,20 @@ test("magazine deduplicates repeat picks while retaining separate identified fil
   assert.deepEqual(flattened(edition(rows)).map(i=>i.id).sort(),["distinct","first"]);
 });
 
-test("followed provider fixtures appear without being asserted independently live", () => {
+test("only explicitly live provider fixtures qualify across the editorial edition", () => {
   const prefs = makePreferences({priorityFollows:["Synthetic Team"]});
   const base = pickRow("scheduled", {category:"Sport", source:"sky-epg-authorised",
     sportKind:"event-unverified", teams:["Synthetic Team","Synthetic Opponent"], sportAliases:["Synthetic Team"]});
   const item = {...base, following:followMatch(base,profile,prefs), editorial:editorialMatch(base,profile,prefs,{})};
-  assert.equal(item.editorial.fit,4.4);
-  const result = editorialEdition([item],editionDay,editionNow,prefs);
-  assert.equal(result.lead,null);
-  assert.equal(result.sections.find(s=>s.title==="Other followed fixtures").items[0].id,item.id);
-  const tomorrow = {...item,id:"tomorrow",date:"2026-12-12",start:"2026-12-12T20:00:00Z",end:"2026-12-12T22:00:00Z"};
+  assert.equal(item.editorial,null);
+  assert.equal(flattened(editorialEdition([item],editionDay,editionNow,prefs)).length,0);
+  const live={...item,sportKind:"live-labelled-event",editorial:{fit:4.8}};
+  assert.equal(editorialMatch(live,profile,prefs,{}).fit,4.8);
+  assert.equal(editorialEdition([live],editionDay,editionNow,prefs).sections[0].title,"Provider-labelled live sport");
+  const tomorrow={...live,id:"tomorrow",date:"2026-12-12",start:"2026-12-12T20:00:00Z",end:"2026-12-12T22:00:00Z"};
   assert.equal(editorialEdition([tomorrow],editionDay,editionNow,prefs).upcoming[0].id,"tomorrow");
-  assert.equal(editorialMatch({...item,sportKind:"highlights"},profile,prefs,{}),null);
-  assert.equal(editorialMatch({...item,teams:[]},profile,prefs,{}),null);
-  assert.equal(editorialMatch({...item,stale:true},profile,prefs,{}),null);
-  assert.equal(flattened(editorialEdition([item],editionDay,editionNow,makePreferences({hidden:[item.id]}))).length,0);
+  assert.equal(editorialMatch({...live,stale:true},profile,prefs,{}),null);
 });
-
 test("Coronation Street uses only sourced ITV1 airings in curated views", () => {
   const soap = {category:"Soaps",title:"Coronation Street",following:"Coronation Street"};
   const rows = [
@@ -387,9 +384,11 @@ test("wrestling is a dedicated personal pick, not a fictional live event", () =>
   const match=pickRow("aew",{category:"Sport",competition:"AEW",source:"verified",sportKind:"replay",originalDate:"2026-12-09",market:"GB",channel:"itv4",following:"AEW"});
   const prefs=makePreferences({extraFollows:["AEW"]});
   const item={...match,editorial:editorialMatch(match,profile,prefs,{})};
-  assert.equal(item.editorial.fit,4.2);
-  assert.equal(editorialEdition([item],editionDay,editionNow,prefs).sections[0].title,"WWE & AEW");
-  assert.equal(editorialMatch({...item,originalDate:null},profile,prefs,{}),null);
+  assert.equal(item.editorial,null);
+  assert.equal(flattened(editorialEdition([item],editionDay,editionNow,prefs)).length,0);
+  const live={...match,sportKind:"live-event",originalDate:null,market:"IE",editorial:{fit:4.2}};
+  assert.equal(editorialMatch(live,profile,prefs,{}).fit,4.2);
+  assert.equal(flattened(editorialEdition([live],editionDay,editionNow,prefs))[0].id,"aew");
 });
 
 test("daily news selects the principal channel across simulcasts and aliases", () => {
@@ -406,9 +405,8 @@ test("daily news selects the principal channel across simulcasts and aliases", (
   ];
   const picks=curatedBroadcasts(rows,makePreferences(),editionNow);
   assert.deepEqual(picks.map(r=>r.id).sort(),["nine","regional","rolling-a","rolling-b","six-other-source","tomorrow-six"].sort());
-  assert.equal(curatedBroadcasts(rows.slice(0,1),makePreferences(),editionNow)[0].channel,"rte-news");
-  const fresh=curatedBroadcasts([rows[0],{...rows[1],stale:true}],makePreferences(),editionNow);
-  assert.equal(fresh[0].channel,"rte-news");
+  assert.deepEqual(curatedBroadcasts(rows.slice(0,1),makePreferences(),editionNow),[]);
+  assert.deepEqual(curatedBroadcasts([rows[0],{...rows[1],stale:true}],makePreferences(),editionNow),[]);
 });
 test("same daily bulletin with conflicting source times uses the better source", () => {
   const b={category:"News",title:"5 News at Lunchtime",channel:"5"};
@@ -416,4 +414,47 @@ test("same daily bulletin with conflicting source times uses the better source",
               pickRow("schedule",{...b,source:"sky-epg-authorised",start:"2026-12-11T12:30:00Z"}),
               pickRow("evening",{...b,title:"5 News at 5",start:"2026-12-11T17:00:00Z"})];
   assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id),["schedule","evening"]);
+});
+
+test("personal timeline suppresses secondary generic sports coverage but retains scheduled viewing value", () => {
+  const prefs=makePreferences();
+  const base=pickRow("fixture",{category:"Sport",following:"NFL",editorial:{fit:4.2},sportKind:"live-labelled-event",source:"sky-epg-authorised"});
+  assert.equal(personalRelevant(base,prefs),true);
+  for (const sportKind of ["highlights","replay","studio","preview","documentary","event-unverified","fixture","other"]) {
+    assert.equal(personalRelevant({...base,sportKind},prefs),false);
+  }
+  assert.equal(personalRelevant({...base,editorial:null},prefs),false);
+  assert.equal(personalRelevant({...base,stale:true},prefs),false);
+  assert.equal(personalRelevant(base,makePreferences({categories:["Films"]})),false);
+  assert.equal(personalRelevant({...base,source:"verified",competition:"AEW",following:"AEW",sportKind:"replay",originalDate:"2026-12-09"},prefs),false);
+  assert.equal(personalRelevant({...base,source:"verified",competition:"AEW",sportKind:"replay"},prefs),false);
+});
+test("personal timeline respects explicit hidden and radio preferences and Irish streaming confirmation", () => {
+  const radio=pickRow("radio",{category:"Radio",editorial:{fit:3}});
+  assert.equal(personalRelevant(radio,makePreferences()),true);
+  assert.equal(personalRelevant(radio,makePreferences({radio:false})),false);
+  assert.equal(personalRelevant(radio,makePreferences({hidden:["radio"]})),false);
+  const stream=pickRow("release",{category:"Streaming",platform:"Netflix",market:"IE"});
+  assert.equal(personalRelevant(stream,makePreferences()),true);
+  assert.equal(personalRelevant({...stream,market:"GB"},makePreferences()),false);
+});
+
+test("misclassified prefixed soaps and news cannot bypass preferred outlet rules", () => {
+  const s={title:"New: Coronation Street",category:"TV",start:"2026-12-11T20:30:00Z"};
+  const n={title:"RTÉ News: Six One and Weather",category:"TV",start:"2026-12-11T18:01:00Z"};
+  const rows=[pickRow("s-vm",{...s,channel:"vm-one"}),pickRow("s-itv",{...s,channel:"itv1",source:"sky-epg-authorised",programmeId:"sky:one"}),
+    pickRow("s-itv2",{...s,title:"Coronation Street",channel:"itv1",source:"tvmaze-gb",episodeId:"tvmaze:2",episodeNumber:3}),
+    pickRow("n-rte-news",{...n,channel:"rte-news"}),pickRow("n-rte-one",{...n,channel:"rte-one"})];
+  assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>[r.id,r.category]),[["n-rte-one","News"],["s-itv","Soaps"]]);
+  assert.equal(followMatch(canonicalEditorialItem(rows[1]),profile,makePreferences()),"Coronation Street");
+  assert.equal(followMatch(canonicalEditorialItem(rows[4]),profile,makePreferences()),"RTÉ News: Six One");
+});
+test("live sports simulcasts prefer a verified broadcast without removing separate events", () => {
+  const b={category:"Sport",competition:"NFL",teams:["Philadelphia Eagles","Indianapolis Colts"],sportKind:"live-labelled-event",source:"sky-epg-authorised"};
+  const rows=[pickRow("main",{...b,channel:"sky-sports-main-event",programmeId:"sky:main"}),
+    pickRow("nfl",{...b,channel:"sky-sports-nfl",programmeId:"sky:nfl"}),
+    pickRow("verified",{...b,source:"verified",sportKind:"live-event",channel:"sky-sports-nfl",start:"2026-12-11T19:45:00Z"}),
+    pickRow("separate",{...b,start:"2026-12-11T23:00:00Z"})];
+  assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id),["verified","separate"]);
+  assert.equal(liveSportEligible({...rows[0],broadcast:"Delayed coverage"}),false);
 });

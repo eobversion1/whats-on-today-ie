@@ -48,6 +48,10 @@ SPORT_COMPETITIONS = {
 
 def category_for(title, default="TV"):
     normalized = key(title)
+    # A provider's New:/Live: label is not part of a programme's identity.
+    follow_title = re.sub(r"^(?:(?:new|live) )+", "", normalized)
+    if follow_title in FOLLOW_CATEGORIES:
+        normalized = follow_title
     if normalized in FOLLOW_CATEGORIES:
         return "TV" if FOLLOW_CATEGORIES[normalized] == "Comedy" else FOLLOW_CATEGORIES[normalized]
     if normalized in EDITORIAL:
