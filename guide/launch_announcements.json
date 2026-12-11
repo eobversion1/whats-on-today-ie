@@ -589,7 +589,7 @@
   {
     "title": "RTÉ Sport Awards",
     "category": "TV",
-    "url": "https://about.rte.ie/2026/12/08/the-rte-sport-sportsperson-of-the-year-nominees-2026-revealed/",
+    "url": "https://about.rte.ie/2026/12/02/christmas-crackers-on-rte-cant-wait/",
     "start": "2026-12-19T20:05:00Z",
     "channel": "rte-one",
     "broadcast": "Live",
@@ -597,7 +597,12 @@
     "watchUrl": "https://www.rte.ie/player/",
     "verifiedAt": "2026-12-11T20:34:34Z",
     "sourceTimezone": "Europe/Dublin",
-    "significance": 4
+    "significance": 4,
+    "hosts": [
+      "Darragh Maloney",
+      "Jacqui Hurley",
+      "Joanne Cantwell"
+    ]
   },
   {
     "category": "Sport",

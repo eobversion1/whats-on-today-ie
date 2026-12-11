@@ -152,3 +152,30 @@ class StreamingCoverageTests(TestCase):
         self.assertEqual(counts[DAY]["Disney+"], {"confirmed": 0, "unverifiedEpisodes": 1})
         self.assertNotIn("Synthetic Series", json.dumps(counts))
         self.assertNotIn("tvmaze:", json.dumps(counts))
+
+
+    def test_film_candidates_are_private_and_exactly_cleared(self):
+        from guide.streaming import film_candidate_report, film_candidate_counts
+        film = {"source":"film-calendar","publicationEligible":False,"calendarRegion":"IE",
+                "tmdbId":123,"date":DAY,"title":"Synthetic Film","platform":"Netflix",
+                "url":"https://filmcalendar.app/ie/film/123-synthetic","releaseType":"digital"}
+        unknown = {**film,"tmdbId":456,"platform":None}
+        rows = [film,dict(film),unknown,{**film,"releaseType":"theatrical"},
+                {**film,"tmdbId":789,"calendarStatus":"CANCELLED"}]
+        units = {"calendar":{"source":"film-calendar-discovery","day":None,"rows":rows,
+                              "succeededAt":NOW.isoformat(),"attemptedAt":NOW.isoformat()}}
+        report = film_candidate_report(units,DATE,DATE)
+        self.assertEqual(len(report),2)
+        counts = film_candidate_counts(units,DATE,DATE)
+        self.assertEqual(counts[DAY],{"awaitingConfirmation":2,"unknownPlatform":1,"olderEvidence":0})
+        self.assertNotIn("Synthetic Film",json.dumps(counts))
+        confirmed = listing("Synthetic Film","Streaming","verified","https://example.test/date",
+                            day=DAY,platform="Netflix",market="IE",tmdbId=123,
+                            rightsUrl="https://example.test/rights")
+        self.assertEqual(len(film_candidate_report(units,DATE,DATE,[confirmed])),1)
+        self.assertEqual(len(film_candidate_report(units,DATE,DATE,[{**confirmed,"platform":"Disney+"}])),2)
+        self.assertEqual(len(film_candidate_report(units,DATE,DATE,[{**confirmed,"stale":True}])),2)
+        snapshot = refresh.published_snapshot(units,NOW,DATE,DATE)
+        self.assertEqual(snapshot["listings"],[])
+        self.assertNotIn("Synthetic Film",json.dumps(snapshot))
+        self.assertEqual(snapshot["streamingCoverage"]["filmCandidatesByDate"],counts)

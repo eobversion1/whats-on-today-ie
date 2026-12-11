@@ -140,3 +140,46 @@ def coverage_by_platform(units, start, end, confirmed, services):
         cell = result.setdefault(group["date"], {}).setdefault(platform, {"confirmed": 0, "unverifiedEpisodes": 0})
         cell["unverifiedEpisodes"] += group["episodeCount"]
     return result
+
+
+def film_candidate_report(units, start, end, confirmed=()):
+    """Local review only. A regional digital date does not establish a subscription premiere."""
+    verified = {(row.get("tmdbId"), row.get("date"), PLATFORMS.get(key(row.get("platform") or "")))
+                for row in confirmed if row.get("category") == "Streaming" and row.get("market") == "IE"
+                and row.get("status") == "confirmed" and not row.get("stale")
+                and row.get("source") == "verified" and source_url(row.get("rightsUrl"))
+                and positive_id(row.get("tmdbId"))}
+    result = {}
+    for unit in units.values():
+        if unit.get("source") != "film-calendar-discovery" or not unit.get("succeededAt"):
+            continue
+        for row in unit.get("rows", []):
+            if (row.get("source") != "film-calendar" or row.get("publicationEligible") is not False
+                    or row.get("calendarRegion") != "IE" or not positive_id(row.get("tmdbId"))
+                    or row.get("releaseType") not in ("digital", "both")
+                    or row.get("calendarStatus") == "CANCELLED"
+                    or not start.isoformat() <= row.get("date", "") <= end.isoformat()):
+                continue
+            platform = PLATFORMS.get(key(row.get("platform") or ""))
+            identity = (row["tmdbId"], row["date"], platform)
+            if identity in verified:
+                continue
+            record = {"tmdbId": row["tmdbId"], "date": row["date"], "title": row["title"],
+                      "platform": platform, "url": row["url"], "irishAvailability": "unverified",
+                      "calendarStatus": row.get("calendarStatus"), "checkedAt": unit["succeededAt"],
+                      "stale": bool(unit.get("error"))}
+            old = result.get(identity)
+            if old is None or (not record["stale"], record["checkedAt"]) > (not old["stale"], old["checkedAt"]):
+                result[identity] = record
+    return sorted(result.values(), key=lambda row: (row["date"], row["platform"] or "", row["title"]))
+
+
+def film_candidate_counts(units, start, end, confirmed=()):
+    """Publish counts only. Unverified identities remain in the local queue."""
+    counts = {}
+    for row in film_candidate_report(units, start, end, confirmed):
+        cell = counts.setdefault(row["date"], {"awaitingConfirmation": 0, "unknownPlatform": 0, "olderEvidence": 0})
+        cell["awaitingConfirmation"] += 1
+        cell["unknownPlatform"] += int(not row["platform"])
+        cell["olderEvidence"] += int(row["stale"])
+    return counts

@@ -302,7 +302,8 @@ def published_snapshot(units, now, start, end):
         "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"] and row["id"] not in PUBLIC_DISCOVERY), default=None),
         "range": [start.isoformat(), end.isoformat()], "listings": listings, "sources": diagnostics,
         "streamingCoverage": {"services": RELEASE_SERVICES, "complete": False,
-                              "byDate": streaming.coverage_by_platform(units, start, end, listings, RELEASE_SERVICES)},
+                              "byDate": streaming.coverage_by_platform(units, start, end, listings, RELEASE_SERVICES),
+                              "filmCandidatesByDate": streaming.film_candidate_counts(units, start, end, listings)},
     }
 
 
@@ -351,6 +352,7 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
         check_public(document)
     # The candidate queue lives outside site/ and is never part of PUBLIC_FILES.
     write_json(cache_dir / "streaming-candidates.json", streaming.candidate_report(results, start, end, document["listings"]))
+    write_json(cache_dir / "film-release-candidates.json", streaming.film_candidate_report(results, start, end, document["listings"]))
     write_json(state_path, results)
     document["metadata"] = {"tmdb": tmdb.apply(document, cache_dir, now, today.isoformat(),
                                                 site=DATA.parent, read_json=read_json, write_json=write_json)}

@@ -48,6 +48,13 @@ def check_public(data):
                 if (not isinstance(counts, dict) or set(counts) != {"confirmed", "unverifiedEpisodes"}
                         or any(type(n) is not int or n < 0 for n in counts.values())):
                     raise ValueError("Streaming platform diagnostics must contain counts only")
+    for day, counts in coverage.get("filmCandidatesByDate", {}).items():
+        date.fromisoformat(day)
+        if (not isinstance(counts, dict) or set(counts) != {"awaitingConfirmation", "unknownPlatform", "olderEvidence"}
+                or any(type(n) is not int or n < 0 for n in counts.values())
+                or counts["unknownPlatform"] > counts["awaitingConfirmation"]
+                or counts["olderEvidence"] > counts["awaitingConfirmation"]):
+            raise ValueError("Film discovery diagnostics must contain aggregate counts only")
     # Even disabled providers have an entry in Source Health. Only static
     # registry information and empty diagnostics may cross that boundary.
     from guide.refresh import SOURCES

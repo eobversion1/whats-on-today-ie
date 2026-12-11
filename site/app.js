@@ -1,7 +1,7 @@
 import {
   accessAllowed, accessLabel, compactAccessLabel, playerLinks, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=39";
+} from "./logic.js?v=40";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -490,9 +490,10 @@ function streamingCoverageReport() {
   if (!coverage?.services?.length) return "";
   const day = selectedDay();
   const counts = coverage.byDate?.[day] ?? {};
+  const films = coverage.filmCandidatesByDate?.[day];
   const pending = Object.values(counts).reduce((sum,c)=>sum+(c.unverifiedEpisodes??0),0);
   return `<details class="health-row"><summary><span><strong>Irish streaming release coverage</strong><small>${escape(displayDate(day))} · ${pending} discovered episodes awaiting Irish confirmation</small></span>${icon("down",16)}</summary>
-    <div class="row-detail"><p>Counts are evidence found, not complete platform schedules. Zero does not establish that a service has no releases. Unverified discoveries are never personal recommendations.</p>
+    <div class="row-detail"><p>Counts are evidence found, not complete platform schedules. Zero does not establish that a service has no releases. Unverified discoveries are never personal recommendations.</p>${films?`<p>${films.awaitingConfirmation} digital film candidates awaiting Irish subscription confirmation; ${films.unknownPlatform} without a named platform${films.olderEvidence?` · ${films.olderEvidence} with older evidence`:""}. Digital release dates may refer to rental or purchase.</p>`:""}
     <dl>${coverage.services.map(service=>`<div><dt>${escape(service)}</dt><dd>${counts[service]?.confirmed??0} confirmed release records · ${counts[service]?.unverifiedEpisodes??0} unverified episodes</dd></div>`).join("")}</dl></div></details>`;
 }
 function coverageReport() {
