@@ -42,6 +42,8 @@ def main():
             timed("Synthetic Favourite Film", "Films", "film4", 21),
             timed("Synthetic Unranked Film", "Films", "film4", 23),
             timed("Synthetic Television", "TV", "rte-one", 19),
+            timed("Shetland", "TV", "bbc-one-ni", 21, programmeId="sky:synthetic"),
+            timed("Shetland", "TV", "bbc-one", 21, season=11, episodeNumber=6, episodeId="tvmaze:synthetic"),
             timed("Synthetic Concert", "Radio", "rte-gold", 22, genres=["Classical music"]),
             timed("Fair City", "Soaps", "rte-one", 20),
             timed("New: Coronation Street", "TV", "vm-one", 20),
@@ -114,6 +116,12 @@ def main():
                                       ("All Listings","Synthetic Live Match")]:
                     page.get_by_role("button",name=tab,exact=True).click()
                     expect(page.locator(".listing").filter(has_text=expected).first).to_be_visible()
+                page.get_by_role("button",name="TV",exact=True).click()
+                expect(page.locator(".listing").filter(has_text="Shetland")).to_have_count(1)
+                expect(page.locator(".listing").filter(has_text="Shetland")).to_contain_text("BBC One NI")
+                page.locator("#query").fill("Shetland")
+                expect(page.locator(".listing").filter(has_text="Shetland")).to_have_count(1)
+                expect(page.locator(".date-coverage")).to_have_count(0)
                 page.get_by_role("button",name="News",exact=True).click()
                 expect(page.locator(".listing").filter(has_text="Six One")).to_have_count(1)
                 expect(page.locator(".listing").filter(has_text="Six One")).to_contain_text("RTÉ One")

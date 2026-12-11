@@ -162,12 +162,8 @@ function renderHeader() {
   const week = Array.from({length: 7}, (_, index) => {
     const day = shift(mondayDate, index);
     const date = new Date(day + "T12:00:00Z");
-    const checks = Object.values(state.data?.channelChecks?.[day] ?? {});
-    const complete = checks.filter(c => c.status === "complete").length;
-    const partial = checks.length && complete < checks.length;
     return `<button type="button" class="date-cell${day === selectedDay() ? " selected" : ""}" data-date="${day}" aria-pressed="${day === selectedDay()}" aria-label="${displayDate(day)}">
       <span>${day === currentDay() ? "Today" : weekday.format(date)}</span><strong>${shortDate.format(date)}</strong>
-      <small class="date-coverage">${checks.length ? `${complete}/${checks.length} ${partial ? "partial" : "checked"}` : "Preview only"}</small>
     </button>`;
   }).join("");
   const range = n => `<button type="button" data-range="${n}" aria-pressed="${state.range === n}">${n} days</button>`;
@@ -324,7 +320,7 @@ function editorialCard(item, lead = false) {
 function planningCoverage(day) {
   const checks=Object.values(state.data?.channelChecks?.[day] ?? {});
   const complete=checks.filter(c=>c.status==="complete").length;
-  return checks.length ? `${complete}/${checks.length} planned channel checks complete` :
+  return checks.length ? (complete===checks.length ? "" : "Partial schedule coverage — details in Source Health.") :
     "Advance announcements only — full channel schedule not available.";
 }
 function weekPlanner(items,days=state.range,start=selectedDay()) {
@@ -575,7 +571,7 @@ function render() {
       state.view === "Watchlist" ? all : windowed;
     const filtered = filterItems(candidates);
     const items = state.view === "For You" ? curatedRadioPicks(filtered, state.preferences,state.now) :
-      ["Sport","Films","TV"].includes(state.view) && !state.query
+      ["Sport","Films","TV"].includes(state.view)
       ? curatedBroadcasts(filtered, state.preferences, state.now) : filtered;
     const warning = state.error ? `<div class="data-alert">${icon("info")} ${escape(state.error)}</div>` :
       !navigator.onLine ? '<div class="data-alert">Offline · showing the last snapshot on this device.</div>' : "";
@@ -591,7 +587,7 @@ function render() {
         item.status === "confirmed" && item.market === "IE")) : items.filter(item => item.category !== "Streaming");
       body.innerHTML = `${warning}${!state.query && !state.category && !state.upcoming ?
         magazine(windowed) : ""}
-        <p class="secondary coverage-window">${escape(planningCoverage(selectedDay()))}</p>
+        ${planningCoverage(selectedDay()) ? `<p class="secondary coverage-window">${escape(planningCoverage(selectedDay()))}</p>` : ""}
         <div class="guide-grid">
           <div class="timeline" id="timeline">
             <div class="section-caption schedule-caption"><h2>${icon("calendar", 20)} Daily Schedule</h2></div>

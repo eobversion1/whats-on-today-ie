@@ -605,3 +605,15 @@ test("film rules favour major mainstream films and protect classics on every out
   assert.equal(flattened(edition(classics)).length,6);
   assert.equal(weeklyEditorial(classics,editionDay,1,editionNow,prefs)[0].picks.length,6);
 });
+
+test("BBC network and NI simulcasts reconcile across mismatched metadata, preserving different episodes",()=>{
+  const base={title:"Shetland",category:"TV",market:"GB",access:"provider-dependent",date:editionDay};
+  const ni=pickRow("ni",{...base,channel:"bbc-one-ni",source:"sky-epg-authorised",programmeId:"sky:one"});
+  const uk=pickRow("uk",{...base,channel:"bbc-one",source:"tvmaze-gb",episodeId:"tvmaze:3832071",season:11,episodeNumber:6});
+  const prefs=makePreferences();
+  for(const rows of [[ni,uk],[uk,ni]]) assert.deepEqual(curatedBroadcasts(rows,prefs,editionNow).map(i=>i.id),["ni"]);
+  assert.deepEqual(curatedBroadcasts([{...ni,season:11,episodeNumber:5},uk],prefs,editionNow).map(i=>i.id),["ni","uk"]);
+  assert.deepEqual(curatedBroadcasts([{...ni,stale:true},uk],prefs,editionNow).map(i=>i.id),["uk"]);
+  assert.deepEqual(curatedBroadcasts([ni,{...uk,start:"2026-12-11T22:00:00Z"}],prefs,editionNow).map(i=>i.id),["ni","uk"]);
+  assert.equal(curatedBroadcasts([ni,uk],makePreferences({accessOnly:true,availableChannels:["bbc-one"]}),editionNow)[0].id,"uk");
+});
