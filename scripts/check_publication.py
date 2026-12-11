@@ -1,23 +1,27 @@
 """Reject unusable releases and report source health to the operator."""
 import json
 import sys
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from guide.quality import validate
+
+if __package__:
+    from .publication_policy import check_public
+else:
+    from publication_policy import check_public
 
 
 def check(path):
     data = json.loads(path.read_text())
-    today = datetime.now(ZoneInfo("Europe/Dublin")).date().isoformat()
     rows = data["listings"]
-    if data["market"] != "IE" or data["timezone"] != "Europe/Dublin" or data["schemaVersion"] != 1:
-        raise ValueError("Unexpected schedule format")
-    if len({item["id"] for item in rows}) != len(rows):
-        raise ValueError("Listing identifiers must be unique")
-    if not any(item["date"] >= today for item in rows):
-        raise ValueError("No current or upcoming rows. Retain the previous deployment.")
-    if not any(item["source"] != "verified" and item["date"] >= today for item in rows):
-        raise ValueError("Only manual announcements remain. Retain the last network-backed release.")
+    if data.get("distribution") == "public":
+        check_public(data)
+    result = validate(data, datetime.now(UTC))
+    print(f'Quality: {data.get("quality", result)["status"]}; {result["freshNetworkRows"]} fresh network-backed rows; {result["staleRows"]} older rows.')
+    for warning in data.get("quality", result)["warnings"]:
+        print(f'- {warning}')
     print(f'{len(rows)} dated listings. Snapshot generated {data["attemptedAt"]}.')
     for source in data["sources"]:
         print(f'- {source["name"]} — {source["status"]}, {source["count"]} rows')

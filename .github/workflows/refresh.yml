@@ -32,19 +32,29 @@ jobs:
           python-version: "3.12"
       - uses: actions/cache@v4
         with:
-          path: .cache/public/units.json
+          path: |
+            .cache/public/units.json
+            .cache/public/quality-reference.json
+            .cache/public/tmdb-metadata.json
           key: public-guide-v1-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: public-guide-v1-
-      - name: Test, refresh and build public assets
+      - name: Test the guide
+        run: |
+          python -m unittest discover -s tests -q
+          node tests/logic.test.mjs
+      - name: Refresh public data
         env:
+          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
+          TMDB_METADATA_ENABLED: ${{ vars.TMDB_METADATA_ENABLED }}
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           set -eu
-          python -m unittest discover -s tests -q
-          node tests/logic.test.mjs
           args=()
           if [ "$MANUAL" = true ]; then args+=(--force); fi
           python -m guide.refresh --public --cache .cache/public "${args[@]}"
+      - name: Validate and build public assets
+        run: |
+          set -eu
           python scripts/check_publication.py site/data/schedule.json >> "$GITHUB_STEP_SUMMARY"
           python scripts/build.py --public
           node scripts/github_edition.mjs dist edition "ireland-guide-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.html" "$GITHUB_REPOSITORY"

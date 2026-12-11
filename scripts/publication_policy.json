@@ -1,0 +1,4 @@
+{
+  "listings": ["tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "jolpica", "rnz"],
+  "discoveryDiagnostics": ["tvmaze-web-global", "tvmaze-web-gb"]
+}

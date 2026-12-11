@@ -1,0 +1,106 @@
+"""Synthetic editorial edition and optional local offline-browser checks.
+
+No network feeds or real owner preferences. --publication-only verifies both
+builders without requiring Chromium. Otherwise run the portable HTML in a
+permitted local browser environment (Playwright + Chromium).
+"""
+from datetime import datetime, UTC, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest.mock import patch
+import json
+import os
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from guide.model import listing
+from guide.refresh import published_snapshot
+from scripts import build as builder
+
+
+def main():
+    now = datetime(2026, 12, 11, 18, tzinfo=UTC)
+    day = now.date()
+    stamp = now.isoformat()
+    source = "https://example.test/synthetic-editorial"
+    def timed(title, category, channel, hour, **extra):
+        start = now.replace(hour=hour) if hour < 24 else now.replace(hour=hour-24) + timedelta(days=1)
+        return listing(title, category, "verified", source, channel=channel,
+                       start=start.isoformat(), end=(start+timedelta(hours=1)).isoformat(),
+                       endConfidence="confirmed", verifiedAt=stamp, **extra)
+    def stream(ep):
+        return listing("Synthetic Series", "Streaming", "verified", source, day=day.isoformat(),
+                       platform="Netflix", market="IE", rightsUrl=source, access="subscription",
+                       seriesId="synthetic-series", episodeId=f"synthetic-episode-{ep}",
+                       season=1, episodeNumber=ep, mediaType="tv", verifiedAt=stamp)
+    rows = [timed("Synthetic Live Match", "Sport", "premier-sports-1", 20,
+                  market="IE", sportKind="live-event", teams=["Synthetic Team"], significance=3),
+            timed("Synthetic Favourite Film", "Films", "film4", 21),
+            timed("Synthetic Unranked Film", "Films", "film4", 23),
+            timed("Synthetic Television", "TV", "rte-one", 19),
+            timed("Synthetic Concert", "Radio", "rte-gold", 22, genres=["Classical music"]),
+            timed("Fair City", "Soaps", "rte-one", 20),
+            timed("Synthetic Overnight Sport", "Sport", "premier-sports-1", 25,
+                  market="IE", sportKind="live-event", teams=["Synthetic Team"], significance=3),
+            timed("Synthetic Old Film", "Films", "film4", 10),
+            stream(1),stream(2)]
+    data = published_snapshot({"test":{"source":"verified","day":None,"rows":rows,
+                                      "attemptedAt":stamp,"succeededAt":stamp}},now,day,day+timedelta(days=1))
+    data["distribution"]="public"
+    prefs = {"favouriteFilms":["Synthetic Favourite Film","Synthetic Old Film"],
+             "favouriteTV":["Synthetic Television","Synthetic Series"],
+             "priorityFollows":["Synthetic Team"],"radio":True,
+             "priorityRadioStations":["rte-gold"],"genres":["Classical music"]}
+    with TemporaryDirectory() as temp:
+        temp=Path(temp)
+        site,dist,edition=temp/"site",temp/"dist",temp/"edition"
+        shutil.copytree(ROOT/"site",site,ignore=shutil.ignore_patterns("schedule.json","private-profile.json"))
+        (site/"data/schedule.json").write_text(json.dumps(data))
+        with patch.multiple(builder,ROOT=temp,SITE=site,DIST=dist):
+            builder.build(None,public=True)
+        subprocess.run(["node",str(ROOT/"scripts/github_edition.mjs"),str(dist),str(edition),
+                        "ireland-guide-1-1.html","example/synthetic-guide"],check=True)
+        portable=edition/"ireland-guide-1-1.html"
+        text=portable.read_text()
+        assert "function magazine(items)" in text and "function radioReferences()" in text
+        assert "Synthetic Favourite Film" in text and "Editorial selection" in text
+        assert "./logic.js" not in text
+        print("PASS: synthetic editorial edition built as public Pages and portable HTML.",flush=True)
+        if "--publication-only" in sys.argv:
+            return
+        from playwright.sync_api import sync_playwright, expect
+        with sync_playwright() as runtime:
+            browser=runtime.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN","/usr/bin/chromium"),args=["--no-sandbox"])
+            for width in (1280,393):
+                ctx=browser.new_context(viewport={"width":width,"height":900})
+                page=ctx.new_page()
+                errors=[]
+                page.on("pageerror",lambda error:errors.append(str(error)))
+                page.clock.install(time=now)
+                page.add_init_script(f"localStorage.setItem('wot-ie-preferences-v1',{json.dumps(json.dumps(prefs))})")
+                page.goto(portable.as_uri(),timeout=10000)
+                expect(page.locator(".edition-lead")).to_contain_text("Synthetic Live Match",timeout=5000)
+                expect(page.locator(".edition-grid").filter(has_text="Synthetic Favourite Film")).to_be_visible()
+                expect(page.locator(".edition-grid").filter(has_text="Synthetic Series")).to_contain_text("2 episodes released")
+                expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_be_visible()
+                expect(page.locator(".edition-grid").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
+                expect(page.locator(".magazine")).not_to_contain_text("Synthetic Old Film")
+                page.locator(".edition-card").filter(has_text="Synthetic Favourite Film").click()
+                expect(page.locator(".listing details[open]").filter(has_text="Synthetic Favourite Film")).to_be_visible()
+                page.get_by_role("button",name="Films",exact=True).click()
+                expect(page.locator(".listing").filter(has_text="Synthetic Unranked Film")).to_be_visible()
+                page.get_by_role("button",name="Radio",exact=True).click()
+                expect(page.get_by_role("heading",name="Radio station links")).to_be_visible()
+                expect(page.get_by_role("link",name="RTÉ Gold schedule",exact=True).first).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                assert not errors,errors
+                print(f"PASS: {width}px magazine, grouping, overnight picks, details navigation, full category browsing, radio references, no overflow.")
+                ctx.close()
+            browser.close()
+
+
+if __name__=="__main__":
+    main()

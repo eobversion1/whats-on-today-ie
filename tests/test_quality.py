@@ -1,0 +1,165 @@
+"""Deterministic release-quality, outage and recovery tests; no network."""
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+from urllib.error import URLError
+import json
+
+from guide import quality, refresh
+from guide.model import iso, listing
+
+NOW = datetime(2026, 12, 11, 12, tzinfo=UTC)
+DAY = '2026-12-11'
+TOMORROW = '2026-12-12'
+URL = 'https://example.test/synthetic'
+
+
+def row(index=0, *, source='tvmaze-ie', category='TV', day=DAY, channel='rte-one', **extra):
+    start = datetime.fromisoformat(day + 'T13:00:00+00:00') + timedelta(minutes=10 * index)
+    if category == 'Streaming':
+        item = listing(f'Synthetic {index}', category, source, URL, day=day, platform='Example', market='IE')
+    else:
+        item = listing(f'Synthetic {index}', category, source, URL, start=iso(start), end=iso(start + timedelta(minutes=10)), channel=channel)
+    return {**item, 'verifiedAt': iso(NOW), 'retrievedAt': iso(NOW), 'maxAgeHours': 12, 'stale': False, **extra}
+
+
+def document(rows, *, status='ok', checks=None, sources=None, now=NOW, **extra):
+    feeds = sources or [{'id': 'tvmaze-ie', 'status': status, 'checks': checks or {DAY: status, TOMORROW: status}}]
+    return {'market':'IE','timezone':'Europe/Dublin','schemaVersion':1,'distribution':'public',
+            'range':[DAY,TOMORROW], 'attemptedAt':iso(now), 'listings':rows, 'sources':feeds, **extra}
+
+
+class QualityTests(TestCase):
+    def baseline(self, rows):
+        return quality.reference(document(rows), NOW)
+
+    def test_empty_snapshot_rejected(self):
+        self.assertEqual(quality.assess(document([]), NOW)['status'], 'rejected')
+
+    def test_manual_announcements_alone_not_enough(self):
+        self.assertEqual(quality.assess(document([row(source='verified')]), NOW)['status'], 'rejected')
+
+    def test_unverified_cancelled_or_announced_not_enough(self):
+        for status in ('cancelled', 'rescheduled', 'unverified', 'announced'):
+            self.assertEqual(quality.assess(document([row(status=status)]), NOW)['status'], 'rejected')
+
+    def test_discovery_only_not_enough(self):
+        self.assertEqual(quality.assess(document([row(source='tvmaze-web-global')]), NOW)['status'], 'rejected')
+
+    def test_future_or_expired_verification_rejected(self):
+        for stamp in ('2026-12-11T12:01:00Z', '2026-12-10T12:00:00Z', None, 'nonsense'):
+            self.assertFalse(quality.fresh(row(verifiedAt=stamp, retrievedAt=stamp), NOW))
+
+    def test_expired_today_broadcast_not_enough(self):
+        item = row(start='2026-12-11T08:00:00Z', end='2026-12-11T09:00:00Z')
+        self.assertEqual(quality.assess(document([item]), NOW)['status'], 'rejected')
+
+    def test_overnight_in_progress_counts(self):
+        item = row(day='2026-12-10', start='2026-12-10T23:00:00Z', end='2026-12-11T13:00:00Z')
+        self.assertEqual(quality.assess(document([item]), NOW)['freshNetworkRows'], 1)
+
+    def test_initial_sparse_but_fresh_edition_accepted_with_warning(self):
+        result = quality.assess(document([row()]), NOW)
+        self.assertEqual(result['status'], 'accepted')
+        self.assertTrue(result['warnings'])
+        self.assertIsNone(result['referenceAt'])
+
+    def test_partial_outage_keeps_small_degradation_visible(self):
+        original = [row(i) for i in range(5)]
+        result = quality.assess(document(original[:4], status='partial'), NOW, self.baseline(original))
+        self.assertEqual(result['status'], 'partial')
+        self.assertEqual(result['degradedGroups'], [])
+
+    def test_silent_linear_collapse_blocks_despite_healthy_other_feed(self):
+        original = [row(i) for i in range(8)]
+        candidate = document([row(0), row(2, day=TOMORROW)])
+        result = quality.assess(candidate, NOW, self.baseline(original))
+        self.assertEqual(result['status'], 'rejected')
+        self.assertEqual((result['degradedGroups'][0]['before'], result['degradedGroups'][0]['after']), (8, 1))
+
+    def test_legitimate_empty_streaming_or_sport_does_not_block(self):
+        for category in ('Sport', 'Streaming'):
+            original = [row(i, category=category) for i in range(6)]
+            result = quality.assess(document([row(1, day=TOMORROW)]), NOW, self.baseline(original))
+            self.assertEqual(result['status'], 'accepted')
+
+    def test_sport_collapse_with_failed_check_blocks(self):
+        original = [row(i, category='Sport') for i in range(6)]
+        result = quality.assess(document([row(1, day=TOMORROW)], status='partial'), NOW, self.baseline(original))
+        self.assertEqual(result['status'], 'rejected')
+
+    def test_compare_same_dates_and_ignore_finished_airings(self):
+        original = [row(i) for i in range(6)]
+        later = NOW + timedelta(hours=4)
+        result = quality.assess(document([row(1, day=TOMORROW)], now=later), later, self.baseline(original))
+        self.assertEqual(result['status'], 'accepted')
+
+    def test_channel_loss_detected_even_when_row_count_recovered(self):
+        original = [row(i, channel=c) for i,c in enumerate(['rte-one','rte2','tg4','rte-one'])]
+        current = [row(i) for i in range(4)]
+        result = quality.assess(document(current), NOW, self.baseline(original))
+        self.assertEqual(result['status'], 'rejected')
+        self.assertEqual(result['degradedGroups'][0]['channelsBefore'], 3)
+
+    def test_ignore_reference_from_other_distribution(self):
+        ref = self.baseline([row(i) for i in range(8)])
+        ref['distribution'] = 'private'
+        self.assertEqual(quality.assess(document([row()]), NOW, ref)['status'], 'accepted')
+
+    def test_expired_reference_does_not_permanently_block(self):
+        ref = self.baseline([row(i) for i in range(8)])
+        ref['at'] = iso(NOW-timedelta(hours=37))
+        self.assertEqual(quality.assess(document([row()]), NOW, ref)['status'], 'accepted')
+
+    def test_validation_duplicate_invalid_times_and_rejected_status(self):
+        invalid = [document([row(), row()]), document([row(end='2026-12-11T12:00:00Z')]),
+                   document([row(date=TOMORROW)]), document([row()], quality={'status':'rejected'})]
+        for candidate in invalid:
+            with self.assertRaises(ValueError):
+                quality.validate(candidate, NOW)
+
+    def test_reference_never_copies_title_or_metadata(self):
+        ref = self.baseline([row()])
+        self.assertNotIn('Synthetic', json.dumps(ref))
+        self.assertNotIn('example.test', json.dumps(ref))
+
+    def test_cached_error_retains_stale_data_but_not_freshness(self):
+        unit = {'source':'tvmaze-ie','day':DAY,'rows':[row()], 'succeededAt':iso(NOW),'error':'HTTP 503'}
+        snapshot = refresh.published_snapshot({'x':unit}, NOW, NOW.date(), NOW.date())
+        self.assertTrue(snapshot['listings'][0]['stale'])
+        self.assertEqual(quality.assess(snapshot, NOW)['status'], 'rejected')
+
+    def test_manual_reloading_does_not_renew_verification(self):
+        old = row(source='verified', verifiedAt=iso(NOW-timedelta(days=2)))
+        unit = {'source':'verified','day':DAY,'rows':[old], 'succeededAt':iso(NOW)}
+        snapshot = refresh.published_snapshot({'x':unit}, NOW, NOW.date(), NOW.date())
+        self.assertTrue(snapshot['listings'][0]['stale'])
+        self.assertEqual(snapshot['listings'][0]['verifiedAt'], old['verifiedAt'])
+
+    def test_rejected_refresh_preserves_output_cache_reference_and_recovery(self):
+        original = [row(i) for i in range(8)]
+        future = [row(0, day=TOMORROW)]
+        def fail():
+            raise URLError('synthetic outage')
+        def plan(run):
+            return [refresh.Job('ie:today','tvmaze-ie',DAY,3,run),
+                    refresh.Job('ie:tomorrow','tvmaze-ie',TOMORROW,3,lambda:future)]
+        with TemporaryDirectory() as folder, patch.object(refresh.tmdb,'apply',return_value={'status':'disabled'}):
+            path = Path(folder); out = path/'schedule.json'; cache = path/'cache'
+            with patch.object(refresh,'jobs',return_value=plan(lambda:original)):
+                self.assertEqual(refresh.refresh(out,cache,NOW,2,True,public=True),0)
+            before = out.read_bytes(); ref = (cache/'quality-reference.json').read_bytes(); units = (cache/'units.json').read_bytes()
+            with patch.object(refresh,'jobs',return_value=plan(fail)):
+                self.assertEqual(refresh.refresh(out,cache,NOW+timedelta(minutes=1),2,True,public=True),1)
+                self.assertEqual(out.read_bytes(),before)
+                self.assertEqual((cache/'quality-reference.json').read_bytes(),ref)
+                self.assertEqual((cache/'units.json').read_bytes(),units)
+                out.unlink()  # new CI runner, restored cache but no previous output
+                self.assertEqual(refresh.refresh(out,cache,NOW+timedelta(minutes=2),2,True,public=True),1)
+                self.assertFalse(out.exists())
+            with patch.object(refresh,'jobs',return_value=plan(lambda:original)):
+                self.assertEqual(refresh.refresh(out,cache,NOW+timedelta(minutes=3),2,True,public=True),0)
+                self.assertEqual(json.loads(out.read_text())['quality']['status'],'accepted')
+                self.assertNotEqual((cache/'quality-reference.json').read_bytes(),ref)

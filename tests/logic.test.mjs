@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, clashes, editorialMatch, followMatch, irelandDate, localTime,
-  makePreferences, monday, stateOf, validDate,
+  accessAllowed, clashes, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
+  makePreferences, importPreferences, isRadioChannel, monday, stateOf, validDate,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
@@ -87,4 +87,216 @@ test("uses the exact Irish sports package and selected radio interest", () => {
   const radio = {category: "Radio", title: "Cinematic Soundtracks", channel: "bbc-radio-3-unwind"};
   assert.match(editorialMatch(radio, profile, preferences, {}).why, /film/i);
   assert.equal(editorialMatch(radio, profile, makePreferences({genres: ["Crime"]}), {}), null);
+});
+
+test("same day same platform streaming episodes form one card without losing identities", () => {
+  const base = {category: "Streaming", title: "Synthetic Series", seriesId: "show:1", platform: "Netflix",
+    date: "2026-12-11", status: "confirmed", season: 1};
+  const first = {...base, id: "a", episodeId: "episode:1", episodeNumber: 1};
+  const second = {...base, id: "b", episodeId: "episode:2", episodeNumber: 2};
+  const [group] = groupStreamingReleases([second, first, first]);
+  assert.equal(group.id, "a");
+  assert.equal(group.releaseFormat, "2 episodes released");
+  assert.deepEqual(group.releaseEpisodes.map(x => x.episodeId), ["episode:1", "episode:2"]);
+  assert.equal(groupStreamingReleases([first, second]).length, 1);
+});
+
+test("streaming grouping does not merge different shows, dates, outlets, or unconfirmed rows", () => {
+  const base = {category: "Streaming", title: "Synthetic Series", seriesId: "show:1", platform: "Netflix",
+    date: "2026-12-11", status: "confirmed", id: "a", episodeId: "episode:1"};
+  const others = [{...base, seriesId: "show:2"}, {...base, date: "2026-12-12"},
+    {...base, platform: "Apple TV"}, {...base, status: "unverified"}, {...base, seriesId: null}];
+  assert.equal(groupStreamingReleases([base, ...others]).length, 6);
+});
+
+test("TMDB enrichment improves film recommendations without relabelling its rating as TVmaze", () => {
+  const item = {title: "Synthetic film", category: "Films", status: "confirmed", tmdb: {year: 1998,
+    rating: 8.4, voteCount: 1500, genres: ["Drama", "Crime"], director: "Synthetic Director"}};
+  const result = editorialMatch(item, profile, preferences, {});
+  assert.ok(result.fit >= 3.5);
+  assert.match(result.why, /TMDB/);
+  assert.equal(editorialMatch({...item, tmdb: {...item.tmdb, voteCount: 3}}, profile, preferences, {}), null);
+  assert.match(editorialMatch(item, profile, makePreferences({directors: ["Synthetic Director"]}), {}).why, /director/);
+});
+
+test("sport aliases support local team follows without substring matching", () => {
+  const item = {category: "Sport", title: "NFL Eagles @ Steelers", sportAliases: ["Philadelphia Eagles", "Eagles", "Pittsburgh Steelers", "Steelers", "NFL"]};
+  assert.equal(followMatch(item, profile, makePreferences({extraFollows: ["Philadelphia Eagles"]})), "Philadelphia Eagles");
+  assert.equal(followMatch(item, profile, makePreferences({extraFollows: ["Eagle"]})), undefined);
+  assert.equal(followMatch({...item, category: "TV"}, profile, makePreferences({extraFollows: ["Eagles"]})), undefined);
+});
+
+test("verified followed live sport is prioritised; stale and secondary coverage are not", () => {
+  const item = {category: "Sport", title: "Synthetic match", sportKind: "live-event", status: "confirmed", sportAliases: ["Munster Rugby"], market: "IE", significance: 3};
+  const prefs = makePreferences({extraFollows: ["Munster Rugby"]});
+  assert.equal(editorialMatch(item, profile, prefs, {}).fit, 5);
+  for (const changes of [{stale: true}, {status: "unverified"}, {status: "cancelled"}, {sportKind: "highlights"}, {sportKind: "preview"}, {sportKind: "studio"}, {sportKind: "replay"}, {sportKind: "documentary"}]) {
+    assert.equal(editorialMatch({...item, ...changes}, profile, prefs, {}), null);
+  }
+});
+
+
+test("retained offline broadcasts age without a new refresh", () => {
+  const item = {status: "confirmed", start: "2026-12-11T20:00:00Z", end: "2026-12-11T21:00:00Z",
+    endConfidence: "confirmed", verifiedAt: "2026-12-11T06:00:00Z", maxAgeHours: 12, stale: false};
+  assert.equal(isStale(item, later("2026-12-11T17:59:00Z")), false);
+  assert.equal(stateOf(item, later("2026-12-11T20:10:00Z")), "Older verification");
+  assert.equal(isStale({...item, stale: true}, later("2026-12-11T07:00:00Z")), true);
+  assert.equal(isStale({...item, verifiedAt: null, retrievedAt: null}, later("2026-12-11T07:00:00Z")), true);
+});
+
+test("aged retained broadcasts do not generate viewing clashes", () => {
+  const item = {id: "a", status: "confirmed", start: "2026-12-11T20:00:00Z", end: "2026-12-11T21:00:00Z",
+    endConfidence: "confirmed", verifiedAt: "2026-12-11T06:00:00Z", maxAgeHours: 12};
+  assert.deepEqual(clashes([item, {...item, id: "b"}], later("2026-12-11T19:00:00Z")), []);
+});
+
+
+test("taste import updates only supplied taste fields and preserves device-specific settings", () => {
+  const current = makePreferences({theme: "light", accessOnly: true, subscriptions: ["Synthetic service"],
+    availableChannels: ["film4"], excludedChannels: ["rte-one"], saved: ["a"], hidden: ["b"], directors: ["Original director"],
+    favouriteTV: ["Existing series"], actors: ["Original actor"]});
+  const imported = importPreferences({favouriteFilms: [" Synthetic Film "], priorityFollows: ["Synthetic Team"],
+    radio: true, priorityRadioStations: ["bbc-radio-3-unwind"], subscriptions: ["Wrong service"], saved: [], theme: "dark"}, current, true);
+  assert.deepEqual(imported.favouriteFilms, ["Synthetic Film"]);
+  assert.deepEqual(imported.priorityFollows, ["Synthetic Team"]);
+  assert.deepEqual(imported.priorityRadioStations, ["bbc-radio-3-unwind"]);
+  assert.equal(imported.radio, true);
+  for (const key of ["theme", "accessOnly", "subscriptions", "availableChannels", "excludedChannels", "saved", "hidden", "directors", "favouriteTV", "actors"]) {
+    assert.deepEqual(imported[key], current[key], key);
+  }
+  assert.deepEqual(current.favouriteFilms, []);
+});
+
+test("full backup round-trips and legacy backups receive compatible defaults", () => {
+  const prefs = makePreferences({theme: "light", actors: ["Synthetic Actor"], priorityFollows: ["Synthetic Team"],
+    priorityRadioStations: [], genres: [], favouriteFilms: ["Synthetic Film"], saved: ["a"], radio: true});
+  assert.deepEqual(importPreferences(JSON.parse(JSON.stringify(prefs)), makePreferences(), false), prefs);
+  const legacy = importPreferences({theme: "light", favouriteTV: ["Synthetic Series"], radio: false}, prefs);
+  assert.equal(legacy.theme, "light");
+  assert.deepEqual(legacy.actors, []);
+  assert.deepEqual(legacy.priorityFollows, []);
+  assert.equal(legacy.priorityRadioStations, null);
+  assert.deepEqual(legacy.saved, []);
+});
+
+test("invalid or unrelated imports are rejected without changing the existing profile", () => {
+  const original = makePreferences({theme: "light", extraFollows: ["Original"]});
+  for (const raw of [null, [], {}, {unknown: 1}, {radio: "false"}, {actors: "Name"}, {genres: [1]},
+      {favouriteFilms: [" "]}, {directors: ["x".repeat(161)]}, {theme: "invalid"}, {extraFollows: Array(1001).fill("x")}]) {
+    assert.throws(() => importPreferences(raw, original));
+  }
+  assert.throws(() => importPreferences({subscriptions: ["Example"]}, original, true));
+  assert.equal(original.theme, "light");
+  assert.deepEqual(original.extraFollows, ["Original"]);
+});
+
+test("film favourites do not match an unrelated television series of the same name", () => {
+  const prefs = makePreferences({favouriteFilms: ["Synthetic Title"], favouriteTV: ["Synthetic Series — Season 1"]});
+  assert.equal(editorialMatch({category: "Films", title: "Synthetic Title"}, profile, prefs, {}).fit, 5);
+  assert.equal(editorialMatch({category: "TV", title: "Synthetic Title"}, profile, prefs, {}), null);
+  assert.equal(editorialMatch({category: "Streaming", mediaType: "movie", title: "Synthetic Title"}, profile, prefs, {}).fit, 5);
+  assert.equal(editorialMatch({category: "Streaming", title: "Synthetic Title"}, profile, prefs, {}), null);
+  assert.equal(editorialMatch({category: "Streaming", mediaType: "tv", title: "Synthetic Series", season: 1}, profile, prefs, {}).fit, 5);
+  assert.equal(editorialMatch({category: "Streaming", mediaType: "tv", title: "Synthetic Series", season: 2}, profile, prefs, {}), null);
+});
+
+test("verified cast and director evidence can rank personal favourites without unrelated genre or rating claims", () => {
+  const item = {category: "Films", title: "Synthetic Feature", status: "confirmed", tmdb: {mediaType: "movie", year: 2001,
+    cast: ["Synthetic Actor"], director: "Synthetic Director", genres: ["Drama"]}};
+  const prefs = makePreferences({actors: ["synthetic actor"], genres: []});
+  const result = editorialMatch(item, profile, prefs, {});
+  assert.equal(result.fit, 3.8);
+  assert.match(result.why, /Synthetic Actor/);
+  assert.doesNotMatch(result.why, /rating/);
+  assert.equal(editorialMatch({...item, tmdb: undefined}, profile, prefs, {}), null);
+  assert.equal(editorialMatch(item, profile, makePreferences({actors: ["Actor"], genres: []}), {}), null);
+  assert.equal(editorialMatch(item, profile, makePreferences({directors: ["synthetic director"], genres: []}), {}).fit, 4.1);
+});
+
+test("top priority team follows outrank secondary follows without changing access rights", () => {
+  const prefs = makePreferences({priorityFollows: ["Synthetic Primary"], extraFollows: ["Synthetic Secondary"], accessOnly: true});
+  const item = {category: "Sport", title: "Synthetic match", sportKind: "live-event", status: "confirmed", market: "IE", access: "additional subscription", channel: "synthetic-sports"};
+  const primary = {...item, sportAliases: ["Synthetic Primary"]};
+  const secondary = {...item, sportAliases: ["Synthetic Secondary"]};
+  assert.equal(followMatch(primary, profile, prefs), "Synthetic Primary");
+  assert.equal(editorialMatch(primary, profile, prefs, {}).fit, 5);
+  assert.equal(editorialMatch(secondary, profile, prefs, {}).fit, 4.5);
+  assert.equal(accessAllowed(primary, prefs), false);
+  assert.equal(editorialMatch({...primary, sportKind: "highlights"}, profile, prefs, {}), null);
+});
+
+test("selected radio stations make routine schedules browsable without making them headline picks", () => {
+  const station = "rte-gold";
+  const item = {category: "Radio", title: "Synthetic overnight music", channel: station};
+  const prefs = makePreferences({priorityRadioStations: [station], radio: true, genres: ["Film music"]});
+  assert.equal(editorialMatch(item, profile, prefs, {}).fit, 3);
+  assert.equal(editorialMatch({...item, genres: ["Film music"]}, profile, prefs, {}).fit, 4);
+  assert.equal(editorialMatch(item, profile, makePreferences({priorityRadioStations: []}), {}), null);
+  const pick = {category: "Radio", title: "Cinematic Soundtracks", channel: "bbc-radio-3-unwind"};
+  assert.equal(editorialMatch(pick, profile, prefs, {}).fit, 4.3);
+  assert.equal(editorialMatch(pick, profile, makePreferences({genres: ["Crime"]}), {}), null);
+  assert.equal(isRadioChannel("christmas-fm-classical"), true);
+  assert.equal(isRadioChannel("film4"), false);
+  assert.deepEqual(makePreferences({priorityRadioStations: [station, "film4", station]}).priorityRadioStations, [station]);
+});
+
+// Synthetic magazine inputs are deliberately independent of the current date,
+// real broadcaster payloads, and any owner's actual preferences.
+const editionNow = later("2026-12-11T18:00:00Z"), editionDay = "2026-12-11";
+const pickRow = (id, changes = {}) => ({id, title: `Synthetic ${id}`, date: editionDay, category: "Films",
+  start: "2026-12-11T20:00:00Z", end: "2026-12-11T22:00:00Z", endConfidence: "confirmed",
+  market: "IE", access: "free-to-air", channel: "rte-one", status: "confirmed", editorial: {fit: 4, why: "Synthetic reason"},
+  verifiedAt: "2026-12-11T17:00:00Z", ...changes});
+const edition = (rows, prefs = {}) => editorialEdition(rows, editionDay, editionNow, makePreferences(prefs));
+const flattened = e => [e.lead, ...e.sections.flatMap(s=>s.items), ...e.upcoming].filter(Boolean);
+
+test("magazine favours verified live sport then offers distinct category sections", () => {
+  const sport = pickRow("match", {category: "Sport", sportKind: "live-event", competition: "Synthetic Cup"});
+  const film = pickRow("film", {editorial: {fit: 5}});
+  const tv = pickRow("tv", {category: "TV"});
+  const news = pickRow("news", {category: "News", editorial: null, following: "Synthetic news"});
+  const result = edition([film,tv,news,sport]);
+  assert.equal(result.lead.id,"match");
+  assert.deepEqual(result.sections.map(s=>s.view),["Films","TV","News"]);
+  assert.equal(new Set(flattened(result).map(x=>x.id)).size,4);
+});
+test("magazine never promotes cancelled, stale, finished, private or uncertain records", () => {
+  const invalid = [{status:"cancelled"},{status:"announced"},{stale:true},{publicationEligible:false},
+    {market:"unverified"},{market:null},{market:"US"},{access:"UK-only"},{access:"Irish online access unverified"},
+    {start:"2026-12-11T10:00:00Z",end:"2026-12-11T12:00:00Z"},{start:"2026-12-11T16:00:00Z",endConfidence:"estimated"},
+    {category:"Sport",sportKind:"highlights"},{category:"Sport",sportKind:"live-labelled-event"},
+    {category:"Sport",sportKind:"fixture"},{category:"Streaming",platform:"Example",market:"GB",start:null,end:null}];
+  assert.equal(flattened(edition(invalid.map((c,i)=>pickRow(String(i),c)))).length,0);
+});
+test("magazine preserves provider-dependent UK listings without inventing access", () => {
+  const film = pickRow("uk", {market:"GB",access:"provider-dependent",channel:"film4"});
+  assert.equal(edition([film]).lead.access,"provider-dependent");
+  assert.equal(edition([film],{accessOnly:true}).lead,null);
+  assert.equal(edition([film],{accessOnly:true,availableChannels:["film4"]}).lead.id,"uk");
+});
+test("magazine respects hidden picks, radio preference and category settings", () => {
+  const rows = [pickRow("hidden"),pickRow("radio",{category:"Radio",channel:"rte-gold"}),pickRow("tv",{category:"TV"})];
+  assert.equal(flattened(edition(rows,{hidden:["hidden"],categories:["Films","Radio"]})).length,0);
+  assert.equal(edition(rows,{hidden:["hidden"],categories:["Films","Radio"],radio:true}).lead.id,"radio");
+});
+test("magazine groups simultaneous streaming episodes, not separate platforms or dates", () => {
+  const release = {category:"Streaming",start:null,end:null,channel:null,platform:"Example",seriesId:"series:1"};
+  const rows=[pickRow("episode1",{...release,episodeId:"e1",episodeNumber:1}),pickRow("episode2",{...release,episodeId:"e2",episodeNumber:2}),
+    pickRow("other",{...release,platform:"Other",episodeId:"e1",episodeNumber:1}),
+    pickRow("next-day",{...release,date:"2026-12-12",episodeId:"e3",episodeNumber:3})];
+  const result=flattened(edition(rows));
+  assert.equal(result.length,3);
+  assert.equal(result.find(i=>i.platform==="Example" && i.date===editionDay).releaseFormat,"2 episodes released");
+});
+test("magazine includes a relevant overnight broadcast and next-day event, not distant fixtures", () => {
+  const ongoing=pickRow("overnight",{date:"2026-12-10",start:"2026-12-10T23:00:00Z",end:"2026-12-11T19:00:00Z"});
+  const next=pickRow("next",{date:"2026-12-12",start:"2026-12-12T01:00:00Z",end:"2026-12-12T03:00:00Z",category:"Sport",sportKind:"live-event"});
+  const distant=pickRow("distant",{date:"2026-12-13",start:"2026-12-13T20:00:00Z",end:"2026-12-13T22:00:00Z"});
+  const result=edition([ongoing,next,distant]);
+  assert.equal(result.lead.id,"overnight"); assert.deepEqual(result.upcoming.map(i=>i.id),["next"]);
+});
+test("magazine deduplicates repeat picks while retaining separate identified films", () => {
+  const rows = [pickRow("first",{title:"Synthetic repeat",programmeId:"p1"}),pickRow("repeat",{title:"Synthetic repeat",programmeId:"p1",start:"2026-12-11T22:00:00Z",end:"2026-12-12T00:00:00Z"}),pickRow("distinct",{title:"Synthetic repeat",programmeId:"p2"})];
+  assert.deepEqual(flattened(edition(rows)).map(i=>i.id).sort(),["distinct","first"]);
 });

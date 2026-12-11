@@ -15,6 +15,8 @@ F1_RIGHTS = "https://www.formula1.com/en/information/f1-broadcast-information.45
 
 
 def tvmaze(payload, *, market, day, web=False):
+    if web and market != "IE":
+        raise ValueError("Only Ireland-scoped web rows may become streaming listings; use streaming.discover otherwise")
     if not isinstance(payload, list):
         raise ValueError("TVmaze did not return a schedule array")
     source = "tvmaze-web-ie" if web else f"tvmaze-{market.lower()}"
@@ -40,7 +42,11 @@ def tvmaze(payload, *, market, day, web=False):
             rows.append(listing(title, "Streaming", source, source_link, day=day,
                                 platform=outlet["name"], market="IE", access="platform terms apply",
                                 releaseFormat="Individual episode", broadcast="New", genres=genres,
-                                episodeId=episode_id, externalRating=rating))
+                                identity=episode_id, episodeId=episode_id, externalRating=rating,
+                                seriesId=f"tvmaze:show:{series['id']}" if series.get("id") else None,
+                                season=episode.get("season"), episodeNumber=episode.get("number"),
+                                mediaType="tv", releaseYear=series.get("premiered"),
+                                imdbId=(series.get("externals") or {}).get("imdb")))
             continue
         start = episode.get("airstamp")
         channel = CHANNEL_IDS.get(key(outlet.get("name", "")))
@@ -49,6 +55,7 @@ def tvmaze(payload, *, market, day, web=False):
         end = iso(utc(start) + timedelta(minutes=episode["runtime"])) if episode.get("runtime") else None
         rows.append(listing(title, category_for(title), source, source_link, start=start, end=end,
                             channel=channel, episodeId=episode_id, genres=genres, externalRating=rating,
+                            mediaType="tv", releaseYear=series.get("premiered"), imdbId=(series.get("externals") or {}).get("imdb"),
                             season=episode.get("season"), originalDate=episode.get("airdate"), sourceTimezone="Europe/Dublin" if market == "IE" else "Europe/London",
                             broadcast="New", endConfidence="estimated" if end else None))
     return rows
@@ -186,7 +193,8 @@ def xmltv(path, *, provenance):
                      "Premiere" if entry.find("premiere") is not None else
                      "New" if entry.find("new") is not None else None)
         radio_channel = channel.startswith(("bbc-radio-", "rte-radio-")) or channel in {
-            "rte-lyric", "rte-gold", "gold", "christmas-fm", "christmas-fm-classics", "rnz-concert"}
+            "rte-lyric", "rte-gold", "gold", "christmas-fm", "christmas-fm-classics", "christmas-fm-classical",
+            "classic-fm", "talksport", "lbc", "times-radio", "rnz-concert"}
         category = "Radio" if radio_channel else category_for(title, default)
         yield listing(title, category, "xmltv", provenance, start=iso(start),
                       end=iso(end) if end else None, channel=channel, sourceTimezone=start.strftime("%z"),
@@ -202,7 +210,7 @@ def verified_entries(path):
                 "broadcast", "genres", "episodeId", "eventId", "competition", "teams", "timeKind",
                 "originalDate", "sourceTimezone", "rightsUrl", "watchUrl", "hosts", "guests",
                 "musicalGuests", "performers", "theme", "releaseFormat", "endConfidence", "significance",
-                "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt"}
+                "seriesId", "season", "episodeNumber", "mediaType", "releaseYear", "tmdbId", "imdbId", "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt"}
     for entry in payload:
         extras = {name: value for name, value in entry.items() if name in accepted}
         for field in ("rightsUrl", "watchUrl"):

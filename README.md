@@ -2,7 +2,7 @@
 
 A personal viewing guide for the Republic of Ireland. Open the guide to see dated, attributable broadcasts, selected sport and editorial picks. Programme times use Europe/Dublin. Views include a chronological schedule, Now & Next, highlights, a watchlist and source health.
 
-[Open the public daily edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide). The release includes the web-readable schedule and an offline HTML download. Viewer-specific preferences and watchlists stay on the device. Settings → Import preferences can load a personal backup.
+[Open the public daily edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide). The release includes the web-readable schedule and an offline HTML download. Viewer-specific preferences and watchlists stay on the device. Settings → Import taste profile applies selected interests without replacing device-specific access or saved items. Import full backup restores a complete preference backup.
 
 ## Run locally
 
@@ -19,7 +19,7 @@ Supply an authorised XMLTV file through GUIDE_XMLTV_PATH and its public provenan
 
 ## Personalise
 
-Settings includes individual programme and team follows, genres, categories, accessible channels, subscriptions and the light theme. The bookmark button saves a listing to the watchlist. Settings are local to the browser. The backup controls import and export preferences as JSON. Android browsers can install the guide via the browser menu. Previously opened snapshots remain available offline with their existing verification times.
+Settings includes top-priority and ordinary programme/team/competition follows, favourite films and TV series, actors and directors, editable genres, priority radio stations, categories, accessible channels, subscriptions and appearance. The bookmark button saves a listing to the watchlist. Settings are local to the browser. Export preferences creates a full JSON backup. Import taste profile replaces only the supplied taste fields, retaining access settings, theme, hidden items and watchlist. Import full backup replaces the complete settings object. Keep personal backups outside the public repository. Android browsers can install the guide via the browser menu. Previously opened snapshots remain available offline with their existing verification times.
 
 ## Tests
 
@@ -28,7 +28,7 @@ python -m unittest discover -s tests -v
 node tests/logic.test.mjs
 ```
 
-The optional Chromium smoke test uses Playwright and a running server. It exercises the real soaps and films present in the launch snapshot. Fixtures under tests/fixtures are synthetic and never staged into a deployment.
+The optional preference smoke test uses Playwright and Chromium with a synthetic local public build (`python tests/preferences_browser_smoke.py`; use `--publication-only` without a browser). The older optional Chromium smoke test uses Playwright and a running server. It exercises the real soaps and films present in the launch snapshot. Fixtures under tests/fixtures are synthetic and never staged into a deployment.
 
 ## Deploy independently
 
@@ -44,3 +44,7 @@ The selected source refresh intervals range from 2.8 to 24 hours. The workflow r
 - A stale offline snapshot updates when the app reconnects and reloads successfully. Use Source health to check its timestamps.
 
 Read [architecture](ARCHITECTURE.md), [data sources](DATA_SOURCES.md), [coverage](COVERAGE.md), and [security](SECURITY.md). TVmaze listings carry separate CC BY-SA attribution.
+
+### Editorial edition
+
+For You now presents a deterministic, date-aware top pick and compact category sections, with next-day highlights. Finished, stale, unconfirmed and ineligible rows do not become headline recommendations. Category tabs remain available for complete schedule browsing, independent of taste ranking. Radio reference links point to external schedules/station pages; they do not imply Irish playback availability or authorised data ingestion. The optional `tests/editorial_browser_smoke.py` exercises synthetic editorial output at desktop and mobile widths; use `--publication-only` for build checks without a browser.
