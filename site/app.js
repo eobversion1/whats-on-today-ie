@@ -72,7 +72,7 @@ function safeUrl(value) {
 
 function link(url, label) {
   const resolved = safeUrl(url);
-  return resolved && !/(^|\.)tvmaze\.com$/i.test(new URL(resolved).hostname) ? `<a href="${escape(resolved)}" target="_blank" rel="noopener noreferrer">${escape(label)} ${icon("external", 14)}</a>` : "";
+  return resolved && !/(^|\.)tvmaze\.com\.?$/i.test(new URL(resolved).hostname) ? `<a href="${escape(resolved)}" target="_blank" rel="noopener noreferrer">${escape(label)} ${icon("external", 14)}</a>` : "";
 }
 
 function readPrefs() {

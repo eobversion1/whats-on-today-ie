@@ -77,6 +77,8 @@ def main():
         assert "function magazine(items)" in text and "function weekPlanner(" in text
         assert "Synthetic Favourite Film" in text and "Editorial selection" in text
         assert "./logic.js" not in text
+        assert 'href="https://www.tvmaze.com/"' not in text
+        assert "Episode data: TVmaze" in text
         print("PASS: synthetic editorial edition built as public Pages and portable HTML.",flush=True)
         if "--publication-only" in sys.argv:
             return
@@ -92,6 +94,8 @@ def main():
                 page.add_init_script(f"localStorage.setItem('wot-ie-preferences-v1',{json.dumps(json.dumps(prefs))})")
                 page.goto(preview + "/" + portable.name,timeout=10000)
                 ctx.set_offline(True)
+                expect(page.locator('a[href*="tvmaze.com"]')).to_have_count(0)
+                expect(page.locator(".footer")).to_contain_text("Episode data: TVmaze")
                 expect(page.locator(".edition-lead")).to_contain_text("Synthetic Live Match",timeout=5000)
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Favourite Film")).to_be_visible()
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Series")).to_contain_text("2 episodes released")
