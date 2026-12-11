@@ -350,3 +350,9 @@ test("curated dedup keeps distinct episodes and separate broadcast times", () =>
     pickRow("episode",{title,channel:"sky-one",episodeNumber:2})];
   assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id).sort(),["different","episode","one"]);
 });
+
+test("same-title simultaneous films with distinct known programme identities survive", () => {
+  const rows = [pickRow("a",{title:"Synthetic Same Title",programmeId:"sky:one"}),
+    pickRow("b",{title:"Synthetic Same Title",programmeId:"sky:two"})];
+  assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id),["a","b"]);
+});

@@ -336,10 +336,20 @@ export function curatedBroadcasts(items, preferences, now) {
     const key = JSON.stringify([item.date, item.start, item.category, soapName(item),
       item.season ?? null, item.episodeNumber ?? null,
       item.category === "Sport" ? item.sportKind ?? null : null]);
-    const old = selected.get(key);
-    if (!old || better(item, old)) selected.set(key,item);
+    const bucket = selected.get(key) ?? [];
+    const conflict = (a,b) => ["programmeId","episodeId","eventId"].some(field =>
+      a[field] && b[field] && a[field] !== b[field]) ||
+      (a.tmdb?.year && b.tmdb?.year && a.tmdb.year !== b.tmdb.year);
+    const matches = bucket.map((old,index) => ({old,index})).filter(({old}) => !conflict(item,old));
+    // Missing identity is not evidence that two distinct known works coincide.
+    if (matches.length === 1) {
+      const {old,index} = matches[0];
+      if (better(item, old)) bucket[index] = item;
+    } else if (matches.length === 0) bucket.push(item);
+    else if (!matches.some(({old}) => old.id === item.id)) bucket.push(item);
+    selected.set(key,bucket);
   }
-  return [...other,...selected.values()].sort((a,b) =>
+  return [...other,...[...selected.values()].flat()].sort((a,b) =>
     (a.start ?? a.date).localeCompare(b.start ?? b.date) || a.id.localeCompare(b.id));
 }
 
