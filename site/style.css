@@ -400,7 +400,9 @@ button.now-item:hover strong { color: var(--accent); }
 @media(max-width:480px){.planner-day{padding:10px}.planner-day .edition-grid{grid-template-columns:minmax(0,1fr);}.date-actions{flex-wrap:wrap;}}
 
 /* Patch 12: live personal schedule */
-.elapsed-pick { opacity: .48; }
-.elapsed-pick:hover, .elapsed-pick:focus-within { opacity: .85; }
+.elapsed-pick { opacity: .42; }
+.elapsed-pick:hover, .elapsed-pick:focus-within { opacity: .55; }
+.edition-live-status { font-weight: 700; }
+.elapsed-pick .edition-live-status { color: inherit; }
 .schedule-now { display:flex; align-items:center; gap: .75rem; color:#e05252; font-size:.75rem; font-weight:700; letter-spacing:.06em; margin: .7rem 0; }
 .schedule-now::before, .schedule-now::after { content:""; flex:1; height:2px; background:currentColor; }

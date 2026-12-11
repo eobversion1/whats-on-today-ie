@@ -219,7 +219,7 @@ function filterItems(items) {
 }
 
 function chips(item) {
-  const behaviour = stateOf(item, state.now);
+  const behaviour = state.view === "For You" && elapsed(item) ? "Finished" : stateOf(item, state.now);
   const label = behaviour || item.broadcast;
   const active = label === "On now" ? "live" : label === "Starting soon" ? "soon" : ["Cancelled", "Rescheduled", "Time TBC", "Unconfirmed"].includes(label) ? "warning" : "";
   return `<span class="category-chip ${tonal[item.category]}">${escape(item.category)}</span>`
@@ -282,12 +282,15 @@ function details(item) {
 function elapsed(item) {
   return item.category !== "Streaming" && item.status === "confirmed" && !!item.end && Date.parse(item.end) <= state.now.valueOf();
 }
+function liveTiming(item) {
+  return state.view === "For You" && item.category !== "Streaming" && item.status === "confirmed" && item.start ? ` data-live-start="${escape(item.start)}" data-live-end="${escape(item.end ?? "")}" data-live-confidence="${escape(item.endConfidence ?? "")}"` : "";
+}
 function row(item) {
   const selected = state.preferences.saved.includes(item.id);
   const status = stateOf(item, state.now);
   const time = item.category === "Streaming" ? (item.stale ? "Release" : "New") : localTime(item.start);
   const unavailable = item.market === "unverified" ? "Irish viewing unverified" : item.access === "free-to-air" ? "" : item.access;
-  return `<article class="listing${status === "On now" ? " on-air" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" id="item-${item.id}">
+  return `<article class="listing${status === "On now" ? " on-air" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" id="item-${item.id}"${liveTiming(item)}>
     <details data-item="${item.id}"${state.openItems.has(item.id) ? " open" : ""}>
       <summary>
         <div class="row-time"><time${item.start ? ` datetime="${escape(item.start)}"` : ""}>${escape(time)}</time>
@@ -313,8 +316,8 @@ function editorialCard(item, lead = false) {
   const coverage = item.category === "Sport" && item.fixtureStart && item.fixtureStart !== item.start
     ? `${item.timeKind ?? "Coverage"} ${localTime(item.start)} · Event ${localTime(item.fixtureStart)}` : "";
   const reason = item.editorial?.why ?? (item.following ? "A programme you follow." : "");
-  return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}">
-    <span class="edition-kicker">${item.editorial?.premiumWrestling ? "Must-watch · " : lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}</span></span>
+  return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}>
+    <span class="edition-kicker">${item.editorial?.premiumWrestling ? "Must-watch · " : lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}<span class="edition-live-status">${state.view === "For You" && elapsed(item) ? " · Finished" : state.view === "For You" && stateOf(item,state.now) === "On now" ? " · On now" : ""}</span></span></span>
     <strong>${escape(item.title)}</strong><span class="edition-context">${escape(context)}</span>
     ${coverage ? `<span class="edition-context">${escape(coverage)}</span>` : ""}
     ${reason ? `<span class="edition-reason">${escape(reason)}</span>` : ""}
@@ -800,12 +803,43 @@ async function start() {
   }
 }
 
+// Update visible statuses even when a search field or button holds focus.
+function updateLiveSchedule() {
+  if (state.view !== "For You") return;
+  const now = state.now.valueOf();
+  for (const el of body.querySelectorAll("[data-live-start]")) {
+    const start = Date.parse(el.dataset.liveStart), end = Date.parse(el.dataset.liveEnd);
+    const finished = Number.isFinite(end) && end <= now;
+    const onNow = start <= now && end > now && el.dataset.liveConfidence === "confirmed";
+    el.classList.toggle("elapsed-pick", finished);
+    if (el.matches(".listing")) {
+      el.classList.toggle("on-air", onNow);
+      if (finished || onNow) {
+        let chip = el.querySelector(".status-chip");
+        if (!chip) { chip = document.createElement("span"); el.querySelector(".category-chip")?.after(chip); }
+        chip.className = "status-chip" + (onNow ? " live" : "");
+        chip.textContent = finished ? "Finished" : "On now";
+      }
+    } else {
+      const status = el.querySelector(".edition-live-status");
+      if (status) status.textContent = finished ? " · Finished" : onNow ? " · On now" : "";
+    }
+  }
+  const marker = body.querySelector(".schedule-now");
+  if (marker) {
+    marker.querySelector("span").textContent = `NOW · ${localTime(state.now)}`;
+    const day = marker.closest(".listing-day");
+    const next = [...day.querySelectorAll(".listing")].find(el => Date.parse(el.querySelector("time")?.dateTime) > now);
+    if (next) next.before(marker); else day.append(marker);
+  }
+}
+
 function tick() {
   const previous = currentDay();
   state.now = new Date();
   const changedDay = previous !== currentDay();
   if (changedDay || isSchedule() && !document.activeElement?.matches("input, select, summary, button")) render();
-  else $("#clock time").textContent = localTime(state.now);
+  else { $("#clock time").textContent = localTime(state.now); updateLiveSchedule(); }
   if (changedDay) refreshSchedule().then(render);
 }
 
