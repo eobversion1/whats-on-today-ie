@@ -1,7 +1,7 @@
 import {
   accessAllowed, accessLabel, compactAccessLabel, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=35";
+} from "./logic.js?v=36";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -332,10 +332,10 @@ function planningCoverage(day) {
 function weekPlanner(items,days=state.range,start=selectedDay()) {
   const edition=weeklyEditorial(items,start,days,state.now,state.preferences);
   return `<section class="week-planner"><div class="section-caption"><h2>Plan your viewing week</h2></div>
-    <p class="secondary">The same editorial rules apply on every day. Advance announcements are shown separately from timed schedules.</p>
+    <p class="secondary">Browse the week ahead. New streaming releases are included alongside confirmed broadcasts; advance announcements are separate.</p>
     ${edition.map(({date,picks,announced})=>`<section class="planner-day">
       <div class="section-caption"><h3>${escape(displayDate(date))}</h3><button type="button" data-date="${date}" class="text-button">Open day ${icon("chevron",14)}</button></div>
-      <p class="secondary">${escape(planningCoverage(date))}</p>
+      ${planningCoverage(date)?`<p class="secondary">${escape(planningCoverage(date))}</p>`:""}
       ${picks.length ? `<div class="edition-grid">${picks.map(i=>editorialCard(i)).join("")}</div>` :
         '<p class="secondary">No qualifying timed highlights yet.</p>'}
       ${announced.length ? `<div class="planner-announced"><strong>Announced · time TBC</strong>${announced.map(i=>editorialCard(i)).join("")}</div>` : ""}

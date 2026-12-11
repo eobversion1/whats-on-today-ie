@@ -912,3 +912,13 @@ test("dated Christmas FM selections qualify without inventing continuous schedul
   assert.equal(editorialMatch({...base,date:"2026-07-12"},profile,makePreferences(),{}),null);
   assert.equal(editorialMatch({...base,source:"unverified"},profile,makePreferences(),{}),null);
 });
+
+test("weekly planner keeps remaining daily highlights and multiple recommended streaming releases",()=>{
+  const past=pickRow("ended",{start:"2026-12-11T12:00:00Z",end:"2026-12-11T14:00:00Z",editorial:{fit:5}});
+  const laterFilm=pickRow("later-film");
+  const release=n=>pickRow("release-"+n,{category:"Streaming",title:"New release "+n,platform:"Netflix",channel:null,start:null,end:null,editorial:{fit:4.7}});
+  const picks=weeklyEditorial([past,laterFilm,release(1),release(2)],editionDay,1,editionNow,makePreferences())[0].picks;
+  assert.ok(!picks.some(i=>i.id==="ended"));
+  assert.ok(picks.some(i=>i.id==="later-film"));
+  assert.equal(picks.filter(i=>i.category==="Streaming").length,2);
+});

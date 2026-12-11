@@ -911,14 +911,14 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
 export function weeklyEditorial(items, start, days, now, preferences) {
   return Array.from({length:days},(_,offset)=>{
     const date=shift(start,offset);
-    const edition=editorialEdition(items.filter(i=>i.date===date),date,now,preferences);
+    const edition=editorialEdition(items.filter(i=>i.date===date && (date!==irelandDate(now) || i.category==="Streaming" || !i.start || Date.parse(i.start)>=now.valueOf() || (i.endConfidence==="confirmed" && Date.parse(i.end)>now.valueOf()))),date,now,preferences);
     const rows=[...(edition.lead?[edition.lead]:[]), ...edition.sections.flatMap(s=>s.items.slice(0,1))];
     const premiumRows=rows.concat(edition.sections.flatMap(s=>s.items)).filter(i=>premiumWrestling(i) || priorityDarts(i) || i.editorial?.majorEvent);
     const seen=new Set();
     const picks=premiumRows.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id));
     picks.push(...rows.filter(i=>i.date===date&&!i.editorial?.radioFavourite&&!seen.has(i.id)&&seen.add(i.id)).slice(0,Math.max(0,5-picks.length)));
     const favourites=[...(edition.lead&&(edition.lead.editorial?.radioFavourite||edition.lead.editorial?.filmClassic||edition.lead.editorial?.lateNightFavourite)?[edition.lead]:[]),
-      ...edition.sections.flatMap(s=>s.items.filter(i=>i.editorial?.radioFavourite||i.editorial?.filmClassic||i.editorial?.lateNightFavourite))];
+      ...edition.sections.flatMap(s=>s.items.filter(i=>i.editorial?.radioFavourite||i.editorial?.filmClassic||i.editorial?.lateNightFavourite||i.category==="Streaming"))];
     picks.push(...favourites.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id)));
     // Official dated announcements are separate and do not pretend to have
     // confirmed airtimes or qualify as live sport.

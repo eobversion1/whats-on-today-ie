@@ -228,7 +228,12 @@ def priority_plan(plan, today, previous=None):
         # successful checks first, rather than repeatedly starving the same channel.
         tier = (2 if sports and offset <= 2 else 3 if weekly and offset == 1 else
                 4 if media and offset <= 2 else 5 if weekly else 6)
-        last = previous.get(job.name, {}).get('succeededAt') or ''
+        old = previous.get(job.name, {})
+        last = old.get('succeededAt') or ''
+        # For the remainder of the week, fill untouched dates before repeating
+        # successful checks on nearer dates. Near-term tiers retain date order.
+        if tier == 5:
+            return (tier, last, job.day)
         return (tier, job.day, last)
     return sorted(plan, key=rank)
 

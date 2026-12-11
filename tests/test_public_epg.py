@@ -127,3 +127,12 @@ class CoverageBudgetTests(TestCase):
         missing='sky:IE:4062:2026-12-12'
         names=[j.name for j in epg.priority_plan(plan,NOW.date(),{checked:{'succeededAt':iso(NOW)}})]
         self.assertLess(names.index(missing),names.index(checked))
+
+
+    def test_weekly_unfilled_later_date_precedes_previously_checked_peer(self):
+        plan = list(epg.planned_jobs(lambda u: None, NOW.date(), 7, ('sky','bbc','film')))
+        checked='sky:IE:2816:2026-12-14'
+        missing='sky:IE:2816:2026-12-17'
+        names=[j.name for j in epg.priority_plan(plan,NOW.date(),{checked:{'succeededAt':iso(NOW)}})]
+        self.assertLess(names.index(missing),names.index(checked))
+        self.assertLess(names.index('sky:IE:2816:2026-12-12'),names.index(missing))
