@@ -1031,7 +1031,7 @@ export function upcomingExceptional(items, day, now, preferences) {
     .filter(i=>premiumWrestling(i)||priorityDarts(i)||i.editorial?.majorEvent||i.editorial?.prioritySNLUK||i.editorial?.exceptionalProgramme);
   const seen=new Set();
   return rows.filter(i=>{
-    const key=i.eventId||JSON.stringify([i.date,i.editorial?.lateNightFavourite||(rugbyEditorialScope(i)?programmeTitle(i):i.competition||i.title)]);
+    const key=i.eventId||JSON.stringify([i.date,priorityDarts(i)?["darts-session",i.start]:i.editorial?.lateNightFavourite||(rugbyEditorialScope(i)?programmeTitle(i):i.competition||i.title)]);
     if(seen.has(key)) return false;
     seen.add(key);return true;
   }).slice(0,4);

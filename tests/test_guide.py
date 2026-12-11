@@ -92,6 +92,27 @@ class ScheduleTests(TestCase):
         explicit = {**manual, "end": "2026-12-11T21:15:00Z", "endConfidence": "confirmed"}
         self.assertEqual(reconciled([explicit, official])[0]["end"], explicit["end"])
 
+    def test_expired_supplement_does_not_hide_fresh_broadcaster_slot(self):
+        manual = listing("Synthetic documentary", "TV", "verified", SOURCE,
+                         channel="rte-one", start="2026-12-11T20:00:00Z", stale=True)
+        official = listing("Synthetic documentary", "TV", "sky-epg-authorised", SOURCE,
+                           channel="rte-one", start=manual["start"],
+                           end="2026-12-11T21:00:00Z", endConfidence="confirmed",
+                           publicationEligible=True, stale=False, providerNewFlag=True)
+        for entries in ([manual, official], [official, manual]):
+            row, = reconciled(entries)
+            self.assertEqual(row["source"], "sky-epg-authorised")
+            self.assertFalse(row["stale"])
+            self.assertTrue(row["providerNewFlag"])
+        fresh = {**manual, "stale": False}
+        row, = reconciled([fresh, official])
+        self.assertEqual(row["source"], "verified")
+        self.assertTrue(row["providerNewFlag"])
+        row, = reconciled([fresh, {**official, "stale": True}])
+        self.assertNotIn("providerNewFlag", row)
+        row, = reconciled([{**fresh, "providerNewFlag": False}, official])
+        self.assertFalse(row["providerNewFlag"])
+
     def test_web_release_requires_irish_market_and_no_time(self):
         with self.assertRaises(ValueError):
             listing("Synthetic release", "Streaming", "verified", SOURCE, day="2026-12-10",

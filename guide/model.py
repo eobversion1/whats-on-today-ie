@@ -75,7 +75,10 @@ def reconciled(entries):
     alternatives = {}
     priority = {"xmltv": 0, "virgin": 1, "verified": 1, "sky-epg-authorised": 1.5,
                 "bbc-rms-authorised": 1.5, "virgin-authorised": 1.5, "tvmaze-ie": 2, "tvmaze-gb": 3}
-    for item in sorted(entries, key=lambda value: priority.get(value["source"], 4)):
+    # An expired confirmed supplement must not hide a current listing for
+    # the identical slot. Keep cancellation/rescheduling precedence intact.
+    for item in sorted(entries, key=lambda value: (value.get("status") == "confirmed" and value.get("stale") is True,
+                                                    priority.get(value["source"], 4))):
         outlet = item["channel"] or item["platform"] or item.get("competition") or item["source"]
         # Same-day episodes of one series are distinct content, not duplicate slots.
         content = (item.get("episodeId") or key(item["title"])) if item["category"] == "Streaming" else key(item["title"])
@@ -103,6 +106,10 @@ def reconciled(entries):
                         and (not previous.get("end") or previous.get("endConfidence") != "confirmed")):
                     previous["end"] = item["end"]
                     previous["endConfidence"] = "confirmed"
+                if compatible and not item.get("stale") and item.get("publicationEligible") is not False:
+                    for field in ("providerNewFlag", "providerNewLabel"):
+                        if field not in previous and type(item.get(field)) is bool:
+                            previous[field] = item[field]
                 for field in ("episodeId", "genres", "externalRating", "eventId", "seriesId", "season", "episodeNumber"):
                     if not previous.get(field) and item.get(field):
                         previous[field] = item[field]

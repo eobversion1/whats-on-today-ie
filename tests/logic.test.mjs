@@ -946,3 +946,10 @@ test("exceptional programme discovery requires positive airing and quality evide
   const concert={...base,title:"Orchestra concert",performers:["Synthetic orchestra"],genres:[],broadcast:"Live"};
   assert.equal(editorialMatch(concert,profile,makePreferences(),{}).exceptionalProgramme,"Special music programme");
 });
+
+test("upcoming exceptional picks distinguish separate confirmed darts sessions",()=>{
+  const day="2026-12-12";
+  const session=(id,start,end)=>pickRow(id,{date:day,category:"Sport",title:"Live: World Darts Championship",competition:"World Darts Championship",source:"verified",sportKind:"live-event",start:day+"T"+start+":00Z",end:day+"T"+end+":00Z",editorial:{fit:5,priorityDarts:true}});
+  const picks=upcomingExceptional([session("afternoon","13:00","17:00"),session("evening","19:00","23:00")],editionDay,editionNow,makePreferences());
+  assert.deepEqual(picks.map(i=>i.id),["afternoon","evening"]);
+});
