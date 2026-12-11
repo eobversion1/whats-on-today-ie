@@ -105,7 +105,7 @@ export function rugbyEditorialScope(item) {
     /\b(?:munster|leinster|ulster|connacht)\b/.test(title);
   if (provincial) return "Irish rugby interest";
   if (/\b(?:european champions cup|investec champions cup|epcr champions cup|champions cup)\b/.test(competition+" "+title)) return "Champions Cup rugby";
-  if (/\b(?:six nations|rugby world cup|rugby championship|autumn nations series|autumn internationals|summer internationals|british and irish lions)\b/.test(competition+" "+title) &&
+  if ((/\b(?:six nations|rugby world cup|autumn nations series|autumn internationals|summer internationals|british and irish lions)\b/.test(competition+" "+title) || /^(?:the )?rugby championship$/.test(competition) || /^(?:the )?rugby championship\b/.test(title)) &&
       !/\b(?:under 20|u20|under 18|u18|sevens|wheelchair)\b/.test(competition+" "+title)) return "Major international rugby";
   const ireland = (item.teams??[]).some(team=>/^(?:ireland|ireland rugby|ireland rugby union)$/.test(normalize(team)));
   if (ireland && /\b(?:international|test match|test rugby)\b/.test(competition+" "+title)) return "Major international rugby";

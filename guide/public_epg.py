@@ -207,13 +207,14 @@ PRIORITY_WEEKLY_JOBS = {
 }
 
 
-def priority_plan(plan, today):
+def priority_plan(plan, today, previous=None):
     today = today.isoformat()
+    previous = previous or {}
     def rank(job):
         if job.day is None:
-            return (0, '')
+            return (0, '', '')
         if job.day == today:
-            return (1, '')
+            return (1, '', '')
         parts = job.name.split(':')
         sports = len(parts) == 4 and parts[0] == 'sky' and tuple(parts[1:3]) in PRIORITY_SKY_JOBS
         from datetime import date
@@ -222,10 +223,13 @@ def priority_plan(plan, today):
                                        tuple(parts[1:3]) in PRIORITY_MEDIA_JOBS)
         weekly = parts[0] == 'bbc' or (len(parts) == 4 and parts[0] == 'sky' and
                                        tuple(parts[1:3]) in PRIORITY_WEEKLY_JOBS)
-        # Fill core TV/radio/sport across the whole supported week before
-        # lower-priority channels consume the remaining request budget.
-        return (2 if sports and offset <= 2 else 3 if media and offset <= 2 else
-                4 if weekly else 5, job.day)
+        # Reserve near-term coverage for core channels and BBC radio before
+        # specialist film channels. Within a tier, fill the oldest or absent
+        # successful checks first, rather than repeatedly starving the same channel.
+        tier = (2 if sports and offset <= 2 else 3 if weekly and offset == 1 else
+                4 if media and offset <= 2 else 5 if weekly else 6)
+        last = previous.get(job.name, {}).get('succeededAt') or ''
+        return (tier, job.day, last)
     return sorted(plan, key=rank)
 
 
@@ -234,7 +238,7 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None):
     from . import refresh, sources
     from urllib.robotparser import RobotFileParser
     fetch = fetch if fetch is not None else EPGFetcher(budget=100)
-    plan = priority_plan(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film')), today)
+    plan = priority_plan(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film')), today, previous)
     results = {name: unit for name, unit in previous.items()
                if unit.get('source') in LISTING_SOURCES and unit.get('day') == (today-timedelta(days=1)).isoformat()}
     for job in plan:

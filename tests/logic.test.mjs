@@ -884,6 +884,7 @@ test("personal rugby permits provinces, Champions Cup and major internationals o
   const other={...base,teams:["Bulls","Stormers"],title:"Bulls vs Stormers"};
   assert.equal(rugbyEditorialScope(base),"Irish rugby interest");
   assert.equal(rugbyEditorialScope(other),false);
+  assert.equal(rugbyEditorialScope({...other,competition:"The Rugby Championship",teams:["South Africa","New Zealand"],title:"South Africa vs New Zealand"}),"Major international rugby");
   assert.equal(personalRelevant(other,prefs),false);
   assert.equal(flattened(editorialEdition([other],editionDay,editionNow,prefs)).length,0);
   assert.equal(editorialMatch(other,profile,prefs,{}),null);

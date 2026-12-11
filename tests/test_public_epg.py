@@ -113,3 +113,17 @@ class PublicEPGTests(TestCase):
         self.assertLess(names.index('sky:IE:2816:2026-12-17'),names.index('sky:IE:3082:2026-12-12'))
         self.assertLess(names.index('sky:IE:1264:2026-12-17'),names.index('sky:IE:3082:2026-12-12'))
         self.assertLess(names.index('sky:IE:4022:2026-12-13'),names.index('sky:IE:2816:2026-12-17'))
+
+
+class CoverageBudgetTests(TestCase):
+    def test_tomorrow_core_channels_precede_sunday_specialist_channels(self):
+        plan = list(epg.planned_jobs(lambda u: None, NOW.date(), 7, ('sky','bbc','film')))
+        names = [j.name for j in epg.priority_plan(plan, NOW.date())]
+        for core in ('sky:IE:2816:2026-12-12','bbc:bbc_radio_three_unwind:2026-12-12','sky:IE:1264:2026-12-12'):
+            self.assertLess(names.index(core), names.index('sky:IE:4062:2026-12-13'))
+    def test_uncovered_channel_precedes_previously_checked_peer(self):
+        plan = list(epg.planned_jobs(lambda u: None, NOW.date(), 7, ('sky','bbc','film')))
+        checked='sky:IE:4021:2026-12-12'
+        missing='sky:IE:4062:2026-12-12'
+        names=[j.name for j in epg.priority_plan(plan,NOW.date(),{checked:{'succeededAt':iso(NOW)}})]
+        self.assertLess(names.index(missing),names.index(checked))
