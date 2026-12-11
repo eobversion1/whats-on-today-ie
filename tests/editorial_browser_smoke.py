@@ -78,7 +78,8 @@ def main():
         assert "Synthetic Favourite Film" in text and "Editorial selection" in text
         assert "./logic.js" not in text
         assert 'href="https://www.tvmaze.com/"' not in text
-        assert "Episode data: TVmaze" in text
+        assert "Episode data: TVmaze" not in text
+        assert "Episode data from TVmaze under" in text
         print("PASS: synthetic editorial edition built as public Pages and portable HTML.",flush=True)
         if "--publication-only" in sys.argv:
             return
@@ -95,7 +96,11 @@ def main():
                 page.goto(preview + "/" + portable.name,timeout=10000)
                 ctx.set_offline(True)
                 expect(page.locator('a[href*="tvmaze.com"]')).to_have_count(0)
-                expect(page.locator(".footer")).to_contain_text("Episode data: TVmaze")
+                expect(page.locator(".footer")).not_to_contain_text("TVmaze")
+                expect(page.locator(".footer")).not_to_contain_text("CC BY-SA 4.0")
+                page.locator(".footer [data-view=\"Source health\"]").click()
+                expect(page.locator("#guide-body")).to_contain_text("Episode data from TVmaze under")
+                page.locator('[data-view="For You"]').first.click()
                 expect(page.locator(".edition-lead")).to_contain_text("Synthetic Live Match",timeout=5000)
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Favourite Film")).to_be_visible()
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Series")).to_contain_text("2 episodes released")
