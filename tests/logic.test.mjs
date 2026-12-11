@@ -904,3 +904,11 @@ test("Irish provincial rugby highlights follow Munster, Leinster, Connacht, Ulst
   assert.equal(provincePriority({...rows[0],title:"Bulls vs Stormers",teams:["Bulls","Stormers"]}),0);
   assert.deepEqual(weeklyEditorial(rows,editionDay,1,editionNow,makePreferences())[0].picks.map(x=>x.id),["Munster","Leinster","Connacht","Ulster"]);
 });
+
+test("dated Christmas FM selections qualify without inventing continuous schedules",()=>{
+  const base=pickRow("festive-radio",{category:"Radio",channel:"christmas-fm",source:"verified",title:"Winter Wonderland"});
+  assert.equal(editorialMatch(base,profile,makePreferences(),{}).radioTheme,"Seasonal music");
+  assert.equal(editorialMatch({...base,title:"Continuous Christmas Classics"},profile,makePreferences(),{}),null);
+  assert.equal(editorialMatch({...base,date:"2026-07-12"},profile,makePreferences(),{}),null);
+  assert.equal(editorialMatch({...base,source:"unverified"},profile,makePreferences(),{}),null);
+});

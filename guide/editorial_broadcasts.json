@@ -168,5 +168,115 @@
       "Sky Ireland Sports subscription"
     ],
     "verifiedAt": "2026-12-10T22:52:00Z"
+  },
+  {
+    "title": "Gold Nightcap",
+    "category": "Radio",
+    "channel": "rte-gold",
+    "start": "2026-12-11T22:00:00Z",
+    "end": "2026-12-12T03:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://www.liveradio.ie/stations/rte-gold/schedule",
+    "watchUrl": "https://www.rte.ie/radio/gold/",
+    "verifiedAt": "2026-12-11T23:12:07Z"
+  },
+  {
+    "title": "Gold Nightcap",
+    "category": "Radio",
+    "channel": "rte-gold",
+    "start": "2026-12-12T22:00:00Z",
+    "end": "2026-12-13T02:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://www.liveradio.ie/stations/rte-gold/schedule",
+    "watchUrl": "https://www.rte.ie/radio/gold/",
+    "verifiedAt": "2026-12-11T23:12:07Z"
+  },
+  {
+    "title": "Gold Nightcap",
+    "category": "Radio",
+    "channel": "rte-gold",
+    "start": "2026-12-13T22:00:00Z",
+    "end": "2026-12-14T02:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://www.liveradio.ie/stations/rte-gold/schedule",
+    "watchUrl": "https://www.rte.ie/radio/gold/",
+    "verifiedAt": "2026-12-11T23:12:07Z"
+  },
+  {
+    "title": "Gold Nightcap",
+    "category": "Radio",
+    "channel": "rte-gold",
+    "start": "2026-12-14T22:00:00Z",
+    "end": "2026-12-15T03:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://www.liveradio.ie/stations/rte-gold/schedule",
+    "watchUrl": "https://www.rte.ie/radio/gold/",
+    "verifiedAt": "2026-12-11T23:12:07Z"
+  },
+  {
+    "title": "Living in the 70s",
+    "category": "Radio",
+    "channel": "rte-gold",
+    "start": "2026-12-12T09:00:00Z",
+    "end": "2026-12-12T10:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://www.liveradio.ie/stations/rte-gold/schedule",
+    "watchUrl": "https://www.rte.ie/radio/gold/",
+    "verifiedAt": "2026-12-11T23:12:07Z"
+  },
+  {
+    "title": "The Classic Countdown - December 1994",
+    "category": "Radio",
+    "channel": "rte-gold",
+    "start": "2026-12-12T13:00:00Z",
+    "end": "2026-12-12T14:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://www.liveradio.ie/stations/rte-gold/schedule",
+    "watchUrl": "https://www.rte.ie/radio/gold/",
+    "verifiedAt": "2026-12-11T23:12:07Z"
+  },
+  {
+    "title": "All 80s Saturday",
+    "category": "Radio",
+    "channel": "rte-gold",
+    "start": "2026-12-12T14:00:00Z",
+    "end": "2026-12-12T17:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://www.liveradio.ie/stations/rte-gold/schedule",
+    "watchUrl": "https://www.rte.ie/radio/gold/",
+    "verifiedAt": "2026-12-11T23:12:07Z"
+  },
+  {
+    "title": "Winter Wonderland",
+    "category": "Radio",
+    "channel": "christmas-fm",
+    "start": "2026-12-11T22:00:00Z",
+    "end": "2026-12-12T01:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://christmasfm.com/about-us/schedule/",
+    "watchUrl": "https://play.christmasfm.com/",
+    "verifiedAt": "2026-12-11T23:12:07Z"
+  },
+  {
+    "title": "Christmas Brunch LIVE from An Post, Andrew St., Dublin.",
+    "category": "Radio",
+    "channel": "christmas-fm",
+    "start": "2026-12-12T10:00:00Z",
+    "end": "2026-12-12T13:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://christmasfm.com/about-us/schedule/",
+    "watchUrl": "https://play.christmasfm.com/",
+    "verifiedAt": "2026-12-11T23:12:07Z"
+  },
+  {
+    "title": "The Best Christmas Party Ever",
+    "category": "Radio",
+    "channel": "christmas-fm",
+    "start": "2026-12-12T22:00:00Z",
+    "end": "2026-12-13T01:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://christmasfm.com/about-us/schedule/",
+    "watchUrl": "https://play.christmasfm.com/",
+    "verifiedAt": "2026-12-11T23:12:07Z"
   }
 ]

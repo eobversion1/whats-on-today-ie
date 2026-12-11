@@ -244,6 +244,14 @@ export function editorialMatch(item, profile, preferences, editorial) {
     if (pick && pick[1][4] === "always" && !preferences.unfollowed.includes(pick[0]))
       return {fit:4.8,why:pick[1][1],radioTheme:pick[1][0],radioFavourite:true,radioKey:normalize(pick[0])};
     if (seasonal) return {fit:4.8,seasonal:true,radioSpecial:true,radioTheme:"Seasonal music",why:"A notable seasonal radio special."};
+    // Selected festive shows with actual dated schedule evidence, not an
+    // inferred round-the-clock schedule or a generic station recommendation.
+    const festiveDay=item.date??(item.start?irelandDate(item.start):"");
+    const festiveStation=(preferences.priorityRadioStations??profile.priorityRadioStations??[]).includes("christmas-fm");
+    if (festiveStation && item.channel==="christmas-fm" && item.source==="verified" && item.status==="confirmed" &&
+        validDate(festiveDay) && (festiveDay.slice(5)>="12-01" || festiveDay.slice(5)<="01-06") &&
+        /^(?:winter wonderland|christmas brunch(?: live from .+)?|the best christmas party ever)$/.test(title))
+      return {fit:3.9,radioTheme:"Seasonal music",radioKey:title,why:"A dated festive listening option."};
     if (item.source === "verified" && item.significance >= 4 && (item.theme || item.performers) &&
         (item.genres ?? []).some(wants)) return {fit:4.9,why:item.theme || "A verified special performance matching your listening interests.",radioTheme:(item.genres ?? []).find(wants),radioSpecial:true};
     if (pick && wants(pick[1][0]) && !preferences.unfollowed.includes(pick[0])) return {fit: pick[1][4] === "routine" ? 3.6 : pick[1][4] === "opera" ? 4.6 : 4.3, why: pick[1][1], radioTheme: pick[1][0], radioRoutine:pick[1][4] === "routine",radioKey:normalize(pick[0])};
