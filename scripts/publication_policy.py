@@ -14,6 +14,14 @@ DISCOVERY = frozenset(POLICY['discoveryDiagnostics'])
 def _eligible(item):
     if not isinstance(item, dict) or item.get('source') not in ALLOWED or item.get('publicationEligible') is False:
         return False
+    origins = {
+        'sky-epg-authorised': 'https://awk.epgsky.com/hawk/linear/schedule/',
+        'bbc-rms-authorised': 'https://rms.api.bbc.co.uk/v2/broadcasts/schedules/',
+        'virgin-authorised': 'https://www.virginmediatelevision.ie/tv-guide',
+    }
+    origin = origins.get(item.get('source'))
+    if origin and (not isinstance(item.get('url'), str) or not item['url'].startswith(origin)):
+        return False
     for name in ('alternatives', 'corroboration'):
         nested = item.get(name, [])
         if not isinstance(nested, list) or not all(_eligible(child) for child in nested):

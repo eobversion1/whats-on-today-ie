@@ -1,0 +1,69 @@
+"""Authorised-public schedule facts and boundaries. All fixtures synthetic."""
+import json
+from datetime import UTC, datetime
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+
+from guide import public_epg as epg, refresh
+from guide import sky_epg, bbc_rms
+from guide.model import iso
+from scripts.publication_policy import check_public
+from test_sky_epg import directory, event, schedule
+from test_bbc_rms import event as radio_event
+
+DAY='2026-12-11'
+NOW=datetime(2026,12,11,12,tzinfo=UTC)
+
+class PublicEPGTests(TestCase):
+    def sky(self):
+        service=sky_epg.services(directory(),region='IE')['2816']
+        return sky_epg.parse_schedule(schedule(event(duration=86400, sy='Synthetic description')),service=service,requested_day='20261211')[0]
+
+    def test_minimal_public_record_and_original_still_restricted(self):
+        raw=self.sky()
+        row=epg.schedule_row(raw)
+        self.assertEqual(row['source'],epg.SKY)
+        self.assertEqual(row['status'],'confirmed')
+        self.assertEqual(row['market'],'IE')
+        self.assertNotIn('synopsis',row)
+        self.assertTrue(row['publicationEligible'])
+        check_public({'distribution':'public','listings':[row],'sources':[]})
+        with self.assertRaises(ValueError):
+            check_public({'distribution':'public','listings':[raw],'sources':[]})
+        with self.assertRaises(ValueError):
+            check_public({'distribution':'public','listings':[{**row,'url':'https://example.test/'}],'sources':[]})
+
+    def test_bbc_no_artwork_or_playback_claim(self):
+        service='bbc_radio_three_unwind'
+        raw=bbc_rms.parse_schedule({'data':[radio_event(end='2026-12-12T00:00:00Z',service=service)]},service_id=service,requested_day=DAY)[0]
+        row=epg.schedule_row(raw)
+        self.assertEqual(row['source'],epg.BBC)
+        self.assertEqual(row['access'],'Irish online access unverified')
+        self.assertNotIn('providerImageTemplate',row)
+        self.assertNotIn('providerSynopses',row)
+        check_public({'distribution':'public','listings':[row],'sources':[]})
+
+    def test_near_term_plan_and_full_day_check(self):
+        def fetch(url):
+            if url.endswith('/services/4104/50'): return json.dumps(directory())
+            if url.endswith('/schedule/20261211/2816'): return json.dumps(schedule(event(duration=86400)))
+            raise ValueError('synthetic unavailable')
+        jobs=list(epg.planned_jobs(fetch,NOW.date(),1,('sky','bbc','film')))
+        self.assertEqual(len(jobs),60)
+        selected=next(j for j in jobs if j.name=='sky:IE:2816:'+DAY)
+        unit=refresh.run_job(selected,{},NOW,False)
+        doc=refresh.published_snapshot({selected.name:unit},NOW,NOW.date(),NOW.date())
+        doc['distribution']='public'
+        self.assertEqual(len(doc['listings']),1)
+        check_public(doc)
+        self.assertTrue(any(s['id']==epg.SKY and s['count']==1 for s in doc['sources']))
+
+    def test_film_only_aggregate(self):
+        row={'date':DAY,'source':'film-calendar','title':'Synthetic candidate','publicationEligible':False}
+        unit={'source':epg.FILM,'day':None,'rows':[row],'succeededAt':iso(NOW),'attemptedAt':iso(NOW)}
+        doc=refresh.published_snapshot({'film-calendar:IE':unit},NOW,NOW.date(),NOW.date())
+        doc['distribution']='public'
+        self.assertFalse(doc['listings'])
+        self.assertEqual(next(s for s in doc['sources'] if s['id']==epg.FILM)['candidateCount'],1)
+        check_public(doc)

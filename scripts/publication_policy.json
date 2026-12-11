@@ -1,4 +1,18 @@
 {
-  "listings": ["tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "jolpica", "rnz"],
-  "discoveryDiagnostics": ["tvmaze-web-global", "tvmaze-web-gb"]
+  "listings": [
+    "tvmaze-ie",
+    "tvmaze-gb",
+    "tvmaze-web-ie",
+    "verified",
+    "jolpica",
+    "rnz",
+    "sky-epg-authorised",
+    "bbc-rms-authorised",
+    "virgin-authorised"
+  ],
+  "discoveryDiagnostics": [
+    "tvmaze-web-global",
+    "tvmaze-web-gb",
+    "film-calendar-discovery"
+  ]
 }

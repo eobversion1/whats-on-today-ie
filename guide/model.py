@@ -73,7 +73,8 @@ def reconciled(entries):
     """Ensure official schedules win over supplemental listings on the same outlet."""
     selected = {}
     alternatives = {}
-    priority = {"xmltv": 0, "virgin": 1, "verified": 1, "tvmaze-ie": 2, "tvmaze-gb": 3}
+    priority = {"xmltv": 0, "virgin": 1, "verified": 1, "sky-epg-authorised": 1.5,
+                "bbc-rms-authorised": 1.5, "virgin-authorised": 1.5, "tvmaze-ie": 2, "tvmaze-gb": 3}
     for item in sorted(entries, key=lambda value: priority.get(value["source"], 4)):
         outlet = item["channel"] or item["platform"] or item.get("competition") or item["source"]
         # Same-day episodes of one series are distinct content, not duplicate slots.

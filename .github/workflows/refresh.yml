@@ -53,6 +53,7 @@ jobs:
         env:
           TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
           TMDB_METADATA_ENABLED: ${{ vars.TMDB_METADATA_ENABLED }}
+          GUIDE_AUTHORISED_EPG: "1"
           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           set -eu
