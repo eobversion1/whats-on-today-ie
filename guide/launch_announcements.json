@@ -18,8 +18,11 @@
       "NOW Sports Extra Membership",
       "Sky Ireland Sports Extra"
     ],
-    "verifiedAt": "2026-12-10T22:15:00Z",
-    "significance": 3
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "end": "2026-12-12T19:45:00Z",
+    "endConfidence": "confirmed",
+    "fixtureStart": "2026-12-12T17:30:00Z"
   },
   {
     "title": "Bristol Bears vs Munster",
@@ -42,8 +45,10 @@
       "NOW Sports Extra Membership",
       "Sky Ireland Sports Extra"
     ],
-    "verifiedAt": "2026-12-10T22:15:00Z",
-    "significance": 3
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "end": "2026-12-12T22:30:00Z",
+    "endConfidence": "confirmed"
   },
   {
     "title": "Ulster vs Aviron Bayonnais",
@@ -66,8 +71,10 @@
       "NOW Sports Extra Membership",
       "Sky Ireland Sports Extra"
     ],
-    "verifiedAt": "2026-12-10T22:15:00Z",
-    "significance": 3
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "end": "2026-12-12T15:10:00Z",
+    "endConfidence": "confirmed"
   },
   {
     "title": "Exeter Chiefs vs Connacht",
@@ -90,8 +97,10 @@
       "NOW Sports Extra Membership",
       "Sky Ireland Sports Extra"
     ],
-    "verifiedAt": "2026-12-10T22:15:00Z",
-    "significance": 3
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "end": "2026-12-13T15:05:00Z",
+    "endConfidence": "confirmed"
   },
   {
     "title": "Munster vs Scarlets",
@@ -114,8 +123,10 @@
       "NOW Sports Extra Membership",
       "Sky Ireland Sports Extra"
     ],
-    "verifiedAt": "2026-12-10T22:15:00Z",
-    "significance": 3
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "end": "2026-12-18T22:15:00Z",
+    "endConfidence": "confirmed"
   },
   {
     "title": "Ulster vs Ospreys",
@@ -138,8 +149,10 @@
       "NOW Sports Extra Membership",
       "Sky Ireland Sports Extra"
     ],
-    "verifiedAt": "2026-12-10T22:15:00Z",
-    "significance": 3
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "end": "2026-12-18T22:15:00Z",
+    "endConfidence": "confirmed"
   },
   {
     "title": "WWE Wrestlepalooza: Perth",
@@ -585,5 +598,180 @@
     "verifiedAt": "2026-12-11T20:34:34Z",
     "sourceTimezone": "Europe/Dublin",
     "significance": 4
+  },
+  {
+    "category": "Sport",
+    "url": "https://premiersportsireland.com/",
+    "timeKind": "Coverage starts",
+    "sourceTimezone": "Europe/Dublin",
+    "broadcast": "Live",
+    "rightsUrl": "https://premiersportsireland.com/how-to-watch/",
+    "irishOptions": [
+      "NOW Sports Extra Membership",
+      "Sky Ireland Sports Extra"
+    ],
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "endConfidence": "confirmed",
+    "title": "Montpellier Hérault Rugby vs Vodacom Bulls",
+    "channel": "premier-sports-2",
+    "competition": "European Champions Cup",
+    "teams": [
+      "Montpellier Hérault Rugby",
+      "Vodacom Bulls"
+    ],
+    "start": "2026-12-12T15:10:00Z",
+    "end": "2026-12-12T17:15:00Z",
+    "fixtureStart": "2026-12-12T15:15:00Z"
+  },
+  {
+    "category": "Sport",
+    "url": "https://premiersportsireland.com/",
+    "timeKind": "Coverage starts",
+    "sourceTimezone": "Europe/Dublin",
+    "broadcast": "Live",
+    "rightsUrl": "https://premiersportsireland.com/how-to-watch/",
+    "irishOptions": [
+      "NOW Sports Extra Membership",
+      "Sky Ireland Sports Extra"
+    ],
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "endConfidence": "confirmed",
+    "title": "Saracens vs Stade Rochelais",
+    "channel": "premier-sports-2",
+    "competition": "European Champions Cup",
+    "teams": [
+      "Saracens",
+      "Stade Rochelais"
+    ],
+    "start": "2026-12-12T17:15:00Z",
+    "end": "2026-12-12T19:45:00Z",
+    "fixtureStart": "2026-12-12T17:30:00Z"
+  },
+  {
+    "category": "Sport",
+    "url": "https://premiersportsireland.com/",
+    "timeKind": "Coverage starts",
+    "sourceTimezone": "Europe/Dublin",
+    "broadcast": "Live",
+    "rightsUrl": "https://premiersportsireland.com/how-to-watch/",
+    "irishOptions": [
+      "NOW Sports Extra Membership",
+      "Sky Ireland Sports Extra"
+    ],
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "endConfidence": "confirmed",
+    "title": "Cardiff Rugby vs Bath Rugby",
+    "channel": "premier-sports-2",
+    "competition": "European Champions Cup",
+    "teams": [
+      "Cardiff Rugby",
+      "Bath Rugby"
+    ],
+    "start": "2026-12-12T19:45:00Z",
+    "end": "2026-12-12T22:30:00Z",
+    "fixtureStart": "2026-12-12T20:00:00Z"
+  },
+  {
+    "category": "Sport",
+    "url": "https://premiersportsireland.com/",
+    "timeKind": "Coverage starts",
+    "sourceTimezone": "Europe/Dublin",
+    "broadcast": "Live",
+    "rightsUrl": "https://premiersportsireland.com/how-to-watch/",
+    "irishOptions": [
+      "NOW Sports Extra Membership",
+      "Sky Ireland Sports Extra"
+    ],
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "endConfidence": "confirmed",
+    "title": "Union Bordeaux Bègles vs DHL Stormers",
+    "channel": "premier-sports-2",
+    "competition": "European Champions Cup",
+    "teams": [
+      "Union Bordeaux Bègles",
+      "DHL Stormers"
+    ],
+    "start": "2026-12-13T15:05:00Z",
+    "end": "2026-12-13T17:20:00Z",
+    "fixtureStart": "2026-12-13T15:15:00Z"
+  },
+  {
+    "category": "Sport",
+    "url": "https://premiersportsireland.com/",
+    "timeKind": "Coverage starts",
+    "sourceTimezone": "Europe/Dublin",
+    "broadcast": "Live",
+    "rightsUrl": "https://premiersportsireland.com/how-to-watch/",
+    "irishOptions": [
+      "NOW Sports Extra Membership",
+      "Sky Ireland Sports Extra"
+    ],
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "endConfidence": "confirmed",
+    "title": "Racing 92 vs Gloucester Rugby",
+    "channel": "premier-sports-2",
+    "competition": "European Champions Cup",
+    "teams": [
+      "Racing 92",
+      "Gloucester Rugby"
+    ],
+    "start": "2026-12-13T17:20:00Z",
+    "end": "2026-12-13T20:00:00Z",
+    "fixtureStart": "2026-12-13T17:30:00Z"
+  },
+  {
+    "category": "Sport",
+    "url": "https://premiersportsireland.com/",
+    "timeKind": "Coverage starts",
+    "sourceTimezone": "Europe/Dublin",
+    "broadcast": "Live",
+    "rightsUrl": "https://premiersportsireland.com/how-to-watch/",
+    "irishOptions": [
+      "NOW Sports Extra Membership",
+      "Sky Ireland Sports Extra"
+    ],
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "endConfidence": "confirmed",
+    "title": "Leinster vs Glasgow Warriors",
+    "channel": "premier-sports-1",
+    "competition": "United Rugby Championship",
+    "teams": [
+      "Leinster",
+      "Glasgow Warriors"
+    ],
+    "start": "2026-12-19T17:15:00Z",
+    "end": "2026-12-19T19:30:00Z",
+    "fixtureStart": "2026-12-19T17:30:00Z"
+  },
+  {
+    "category": "Sport",
+    "url": "https://premiersportsireland.com/",
+    "timeKind": "Coverage starts",
+    "sourceTimezone": "Europe/Dublin",
+    "broadcast": "Live",
+    "rightsUrl": "https://premiersportsireland.com/how-to-watch/",
+    "irishOptions": [
+      "NOW Sports Extra Membership",
+      "Sky Ireland Sports Extra"
+    ],
+    "verifiedAt": "2026-12-11T23:25:47Z",
+    "significance": 3,
+    "endConfidence": "confirmed",
+    "title": "Connacht vs Edinburgh",
+    "channel": "premier-sports-1",
+    "competition": "United Rugby Championship",
+    "teams": [
+      "Connacht",
+      "Edinburgh"
+    ],
+    "start": "2026-12-19T19:30:00Z",
+    "end": "2026-12-19T22:15:00Z",
+    "fixtureStart": "2026-12-19T19:45:00Z"
   }
 ]
