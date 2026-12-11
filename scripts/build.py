@@ -4,8 +4,11 @@ import base64
 import json
 import mimetypes
 import shutil
+import sys
 import tarfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 if __package__:
     from .publication_policy import check_public

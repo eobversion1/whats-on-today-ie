@@ -33,10 +33,17 @@ jobs:
       - uses: actions/cache@v4
         with:
           path: |
-            .cache/public/units.json
+            .cache/public/eligible-units.json
             .cache/public/quality-reference.json
             .cache/public/tmdb-metadata.json
-          key: public-guide-v1-${{ github.run_id }}-${{ github.run_attempt }}
+          key: public-guide-v2-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: public-guide-v2-
+      - name: Restore pre-Phase 2 reference on first upgrade
+        if: hashFiles('.cache/public/eligible-units.json') == ''
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/public/units.json
+          key: public-guide-v1-legacy
           restore-keys: public-guide-v1-
       - name: Test the guide
         run: |
@@ -51,6 +58,9 @@ jobs:
           set -eu
           args=()
           if [ "$MANUAL" = true ]; then args+=(--force); fi
+          if [ -f .cache/public/eligible-units.json ]; then
+            cp .cache/public/eligible-units.json .cache/public/units.json
+          fi
           python -m guide.refresh --public --cache .cache/public "${args[@]}"
       - name: Validate and build public assets
         run: |
@@ -58,6 +68,18 @@ jobs:
           python scripts/check_publication.py site/data/schedule.json >> "$GITHUB_STEP_SUMMARY"
           python scripts/build.py --public
           node scripts/github_edition.mjs dist edition "ireland-guide-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.html" "$GITHUB_REPOSITORY"
+      - name: Cache only redistributable listing units
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          from guide.refresh import read_json, write_json
+          from scripts.publication_policy import ALLOWED
+          cache = Path(".cache/public")
+          units = read_json(cache / "units.json", {})
+          eligible = {key: unit for key, unit in units.items()
+                      if unit["source"] in ALLOWED and key != "verified:extra"}
+          write_json(cache / "eligible-units.json", eligible)
+          PY
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

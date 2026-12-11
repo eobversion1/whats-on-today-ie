@@ -1,5 +1,7 @@
 import {mkdir, readFile, writeFile} from "node:fs/promises";
 import path from "node:path";
+import {execFileSync} from "node:child_process";
+import {fileURLToPath} from "node:url";
 import {accessAllowed, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
   makePreferences, normalize, sportCoverageLabel} from "../site/logic.js";
 
@@ -15,18 +17,8 @@ for (const name of ["schedule", "profile", "channels", "editorial"]) {
 }
 const {listings, sources, attemptedAt} = guide.schedule;
 // The GitHub edition is generated from feeds permitted for this distribution only.
-const policy = JSON.parse(await readFile(new URL("./publication_policy.json", import.meta.url), "utf8"));
-const allowed = new Set(policy.listings);
-const discovery = new Set(policy.discoveryDiagnostics);
-function eligible(item) {
-  return item && allowed.has(item.source) && item.publicationEligible !== false &&
-    ["alternatives", "corroboration"].every(key => item[key] === undefined ||
-      (Array.isArray(item[key]) && item[key].every(eligible)));
-}
-if (guide.schedule.distribution !== "public" || listings.some(item => !eligible(item)) ||
-    sources.some(source => !allowed.has(source.id) && !discovery.has(source.id) && source.status !== "unsupported")) {
-  throw Error("Private provider input present. Use the independent GitHub runner snapshot.");
-}
+execFileSync("python", [fileURLToPath(new URL("./publication_policy.py", import.meta.url)),
+  path.join(site, "data/schedule.json")], {stdio: "inherit"});
 if (guide.schedule.quality?.status === "rejected") throw Error("Refresh rejected; retain previous deployment");
 const releaseURL = 'https://github.com/' + repo + '/releases/tag/public-guide';
 const assetURL = 'https://github.com/' + repo + '/releases/download/public-guide/' + asset;

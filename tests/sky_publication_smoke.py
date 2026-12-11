@@ -66,8 +66,14 @@ def main():
                      ('nested alternative', [{**allowed, 'alternatives': [blocked]}]),
                      ('missing alternative provenance', [{**allowed, 'alternatives': [{'url':'https://example.test/missing'}]}]),
                      ('explicitly blocked authorised-source row', [{**allowed, 'publicationEligible': False}])]
-            for label, rows in cases:
-                document = {**data, 'listings': rows}
+            documents = [(label, {**data, 'listings': rows}) for label, rows in cases]
+            for label, ident, fields in [
+                ('unsupported provider with populated diagnostics', 'xmltv', {'channels':['Synthetic private lineup']}),
+                ('discovery diagnostics with candidate records', 'tvmaze-web-global', {'rows':[{'title':'Synthetic candidate'}]}),
+            ]:
+                sources = [{**s, **fields} if s['id'] == ident else s for s in data['sources']]
+                documents.append((label, {**data, 'sources':sources}))
+            for label, document in documents:
                 schedule.write_text(json.dumps(document))
                 assert subprocess.run(validate, capture_output=True).returncode != 0, label
                 try:
