@@ -668,3 +668,22 @@ test("World Darts Championship live sessions receive seasonal priority without p
   assert.ok(plan[0].picks.some(i=>i.id==="darts-am"));
   assert.ok(plan[0].picks.some(i=>i.id==="darts-pm"));
 });
+
+test("Gold Nightcap and Late Night Gold Radio are regular station-specific favourites", () => {
+  const prefs=makePreferences({genres:["Crime"]});
+  const base={category:"Radio",date:"2026-12-12",start:"2026-12-12T22:00:00Z",end:"2026-12-13T02:00:00Z"};
+  const rows=[
+    pickRow("nightcap",{...base,title:"Gold Nightcap",channel:"rte-gold"}),
+    pickRow("nightcap-spaced",{...base,title:"Gold Night Cap",channel:"rte-gold"}),
+    pickRow("late-gold",{...base,title:"Late Night Gold Radio",channel:"gold",market:"GB",access:"provider-dependent"}),
+  ].map(i=>({...i,editorial:editorialMatch(i,profile,prefs,{})}));
+  for (const row of rows) {
+    assert.equal(row.editorial.radioFavourite,true);
+    assert.equal(personalRelevant(row,prefs),true);
+  }
+  assert.equal(curatedRadioPicks(rows,prefs,editionNow).length,2);
+  assert.equal(flattened(editorialEdition(rows,"2026-12-12",editionNow,prefs)).filter(i=>i.editorial?.radioFavourite).length,2);
+  assert.equal(weeklyEditorial(rows,"2026-12-12",1,editionNow,prefs)[0].picks.filter(i=>i.editorial?.radioFavourite).length,2);
+  assert.equal(editorialMatch({...rows[0],channel:"gold"},profile,prefs,{}),null);
+  assert.equal(editorialMatch({...rows[2],channel:"rte-gold"},profile,prefs,{}),null);
+});

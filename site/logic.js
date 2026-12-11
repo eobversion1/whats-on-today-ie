@@ -156,7 +156,8 @@ export function editorialMatch(item, profile, preferences, editorial) {
     const wants = genre => genres.some(name => normalize(name) === normalize(genre)) ||
       genre === "Oldies" && genres.some(name => /^(?:classic hits|oldies|classic rock|60s|70s|80s|90s)$/.test(normalize(name)));
     const pick = Object.entries(profile.radioPicks ?? {}).find(([name, value]) => {
-      const match = normalize(name) === title || value[3] === "prefix" && title.startsWith(normalize(name) + " ");
+      const radioTitle = value[2]?.includes("rte-gold") && normalize(name) === "gold nightcap" ? title.replace(/^gold night cap\b/, "gold nightcap") : title;
+      const match = normalize(name) === radioTitle || value[3] === "prefix" && radioTitle.startsWith(normalize(name) + " ");
       return match && (!Array.isArray(value[2]) || value[2].includes(item.channel));
     });
     // Named favourites are an explicit programme preference, independent

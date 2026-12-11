@@ -246,12 +246,12 @@
     ],
     "Gold Nightcap": [
       "Oldies",
-      "Late-night music from RTÉ Gold.",
+      "Your regular late-night listening on RTÉ Gold.",
       [
         "rte-gold"
       ],
-      null,
-      "routine"
+      "prefix",
+      "always"
     ],
     "The Classic Countdown": [
       "Oldies",
@@ -305,12 +305,12 @@
     ],
     "Late Night Gold Radio": [
       "Oldies",
-      "An evening classic-hits listening option.",
+      "Your regular late-night classic hits on Gold Radio UK.",
       [
         "gold"
       ],
-      null,
-      "routine"
+      "prefix",
+      "always"
     ],
     "20th Century Gold": [
       "Oldies",
