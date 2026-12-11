@@ -111,7 +111,11 @@
     "why": "An established investigative documentary strand."
   },
   "The Mark of Zorro": {
+    "category": "Films",
     "year": 1940,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Golden-age adventure with elegant staging and one of classical Hollywood’s great sword fights.",
     "director": "Rouben Mamoulian",
     "cast": [
       "Tyrone Power",
@@ -119,16 +123,17 @@
       "Basil Rathbone"
     ],
     "runtime": 94,
-    "category": "Films",
     "genres": [
       "Classic Hollywood",
       "Adventure"
-    ],
-    "reputation": 3,
-    "why": "Golden-age adventure with elegant staging and one of classical Hollywood’s great sword fights."
+    ]
   },
   "The Poseidon Adventure": {
+    "category": "Films",
     "year": 1972,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "An influential disaster film with practical sets, a memorable ensemble and large-scale staging.",
     "director": "Ronald Neame",
     "cast": [
       "Gene Hackman",
@@ -136,16 +141,17 @@
       "Shelley Winters"
     ],
     "runtime": 117,
-    "category": "Films",
     "genres": [
       "Thriller",
       "Adventure"
-    ],
-    "reputation": 3,
-    "why": "An influential disaster film with practical sets, a memorable ensemble and large-scale staging."
+    ]
   },
   "The Great Escape": {
+    "category": "Films",
     "year": 1963,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "An ensemble war adventure built on precise staging, period detail and Elmer Bernstein’s distinctive score.",
     "director": "John Sturges",
     "cast": [
       "Steve McQueen",
@@ -153,13 +159,10 @@
       "Richard Attenborough"
     ],
     "runtime": 172,
-    "category": "Films",
     "genres": [
       "Classic Hollywood",
       "History"
-    ],
-    "reputation": 3,
-    "why": "An ensemble war adventure built on precise staging, period detail and Elmer Bernstein’s distinctive score."
+    ]
   },
   "In Her Shoes": {
     "year": 2005,
@@ -240,5 +243,1168 @@
     ],
     "reputation": 2,
     "why": "Irish-language current affairs from TG4, covering national and regional perspectives."
+  },
+  "Casablanca": {
+    "category": "Films",
+    "year": 1942,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Citizen Kane": {
+    "category": "Films",
+    "year": 1941,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Third Man": {
+    "category": "Films",
+    "year": 1949,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Brief Encounter": {
+    "category": "Films",
+    "year": 1945,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "It's a Wonderful Life": {
+    "category": "Films",
+    "year": 1946,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Maltese Falcon": {
+    "category": "Films",
+    "year": 1941,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Big Sleep": {
+    "category": "Films",
+    "year": 1946,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Double Indemnity": {
+    "category": "Films",
+    "year": 1944,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Sunset Boulevard": {
+    "category": "Films",
+    "year": 1950,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Singin' in the Rain": {
+    "category": "Films",
+    "year": 1952,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Roman Holiday": {
+    "category": "Films",
+    "year": 1953,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Rear Window": {
+    "category": "Films",
+    "year": 1954,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Vertigo": {
+    "category": "Films",
+    "year": 1958,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "North by Northwest": {
+    "category": "Films",
+    "year": 1959,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Psycho": {
+    "category": "Films",
+    "year": 1960,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Apartment": {
+    "category": "Films",
+    "year": 1960,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Lawrence of Arabia": {
+    "category": "Films",
+    "year": 1962,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Bridge on the River Kwai": {
+    "category": "Films",
+    "year": 1957,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The African Queen": {
+    "category": "Films",
+    "year": 1951,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Searchers": {
+    "category": "Films",
+    "year": 1956,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "High Noon": {
+    "category": "Films",
+    "year": 1952,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Man Who Shot Liberty Valance": {
+    "category": "Films",
+    "year": 1962,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Magnificent Seven": {
+    "category": "Films",
+    "year": 1960,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Good, the Bad and the Ugly": {
+    "category": "Films",
+    "year": 1966,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Once Upon a Time in the West": {
+    "category": "Films",
+    "year": 1968,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Wizard of Oz": {
+    "category": "Films",
+    "year": 1939,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Gone with the Wind": {
+    "category": "Films",
+    "year": 1939,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Ben-Hur": {
+    "category": "Films",
+    "year": 1959,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Sound of Music": {
+    "category": "Films",
+    "year": 1965,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Mary Poppins": {
+    "category": "Films",
+    "year": 1964,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Doctor Zhivago": {
+    "category": "Films",
+    "year": 1965,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "2001: A Space Odyssey": {
+    "category": "Films",
+    "year": 1968,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Godfather": {
+    "category": "Films",
+    "year": 1972,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Godfather Part II": {
+    "category": "Films",
+    "year": 1974,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Chinatown": {
+    "category": "Films",
+    "year": 1974,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Jaws": {
+    "category": "Films",
+    "year": 1975,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Taxi Driver": {
+    "category": "Films",
+    "year": 1976,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "12 Angry Men": {
+    "category": "Films",
+    "year": 1957,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "To Kill a Mockingbird": {
+    "category": "Films",
+    "year": 1962,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Some Like It Hot": {
+    "category": "Films",
+    "year": 1959,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "All About Eve": {
+    "category": "Films",
+    "year": 1950,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Ladykillers": {
+    "category": "Films",
+    "year": 1955,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Lavender Hill Mob": {
+    "category": "Films",
+    "year": 1951,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Life and Death of Colonel Blimp": {
+    "category": "Films",
+    "year": 1943,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "A Matter of Life and Death": {
+    "category": "Films",
+    "year": 1946,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Red Shoes": {
+    "category": "Films",
+    "year": 1948,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Quiet Man": {
+    "category": "Films",
+    "year": 1952,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "White Christmas": {
+    "category": "Films",
+    "year": 1954,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Miracle on 34th Street": {
+    "category": "Films",
+    "year": 1947,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Scrooge": {
+    "category": "Films",
+    "year": 1951,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Bishop's Wife": {
+    "category": "Films",
+    "year": 1947,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "The Shop Around the Corner": {
+    "category": "Films",
+    "year": 1940,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Meet Me in St. Louis": {
+    "category": "Films",
+    "year": 1944,
+    "reputation": 3,
+    "filmTier": "classic",
+    "why": "Established classic cinema — a standing recommendation when scheduled."
+  },
+  "Spectre": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Quantum of Solace": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Tomorrow Never Dies": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The World Is Not Enough": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Die Another Day": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "GoldenEye": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "No Time to Die": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Dune": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Jurassic World": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The Lost World: Jurassic Park": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Pirates of the Caribbean: Dead Man's Chest": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Pirates of the Caribbean: At World's End": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Harry Potter and the Chamber of Secrets": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Harry Potter and the Goblet of Fire": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Harry Potter and the Order of the Phoenix": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Harry Potter and the Half-Blood Prince": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Harry Potter and the Deathly Hallows: Part 1": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Star Wars: The Force Awakens": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Star Wars: The Last Jedi": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The Hobbit: An Unexpected Journey": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The Hobbit: The Desolation of Smaug": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The Hobbit: The Battle of the Five Armies": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Mission: Impossible": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Mission: Impossible II": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Mission: Impossible III": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The Matrix Reloaded": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The Matrix Revolutions": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The Avengers": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Avengers: Age of Ultron": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Iron Man": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Spider-Man": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Batman": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Batman Returns": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Men in Black": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Independence Day": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The Mummy": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Top Gun": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Die Hard 2": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Lethal Weapon": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Speed": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Home Alone 2: Lost in New York": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Love Actually": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The Holiday": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Elf": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The Polar Express": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The Santa Clause": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "National Lampoon's Christmas Vacation": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "The Chronicles of Narnia: The Lion, the Witch and the Wardrobe": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel."
+  },
+  "Skyfall": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Casino Royale": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Goldfinger": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "From Russia with Love": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Dune: Part Two": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Dune Part Two": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Blade Runner": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Blade Runner 2049": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Dark Knight": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Dark Knight Rises": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Batman Begins": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Inception": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Interstellar": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Oppenheimer": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Prestige": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Memento": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Departed": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Goodfellas": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Casino": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Heat": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Se7en": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Seven": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Zodiac": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "There Will Be Blood": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "No Country for Old Men": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Thin Red Line": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Saving Private Ryan": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Schindler's List": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Shawshank Redemption": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Green Mile": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Forrest Gump": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Pulp Fiction": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Reservoir Dogs": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Silence of the Lambs": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Fugitive": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Usual Suspects": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "L.A. Confidential": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Gladiator": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Braveheart": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Lord of the Rings: The Fellowship of the Ring": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Lord of the Rings: The Two Towers": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Lord of the Rings: The Return of the King": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Star Wars": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Star Wars: A New Hope": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Empire Strikes Back": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Star Wars: The Empire Strikes Back": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Return of the Jedi": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Star Wars: Return of the Jedi": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Raiders of the Lost Ark": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Indiana Jones and the Last Crusade": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Jurassic Park": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Back to the Future": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "E.T. the Extra-Terrestrial": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Matrix": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Alien": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Aliens": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Terminator 2: Judgment Day": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Terminator": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Die Hard": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Top Gun: Maverick": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Mission: Impossible - Fallout": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Mission: Impossible - Ghost Protocol": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Mad Max: Fury Road": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Truman Show": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Social Network": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Grand Budapest Hotel": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Pianist": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The King's Speech": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Lion King": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Toy Story": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Toy Story 2": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Toy Story 3": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "WALL-E": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Up": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Coco": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Finding Nemo": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Incredibles": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Spirited Away": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Home Alone": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Muppet Christmas Carol": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "The Nightmare Before Christmas": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Harry Potter and the Philosopher's Stone": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Harry Potter and the Prisoner of Azkaban": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Harry Potter and the Deathly Hallows: Part 2": {
+    "category": "Films",
+    "reputation": 3,
+    "filmTier": "acclaimed",
+    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
   }
 }
