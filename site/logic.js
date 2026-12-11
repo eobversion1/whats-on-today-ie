@@ -77,6 +77,14 @@ export function liveSportRemaining(item, now) {
       item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf());
 }
 
+// Premium-event identity is independent of payment model: a Netflix PLE
+// is still a premium event. A weekly special is not automatically a PLE.
+export function premiumWrestling(item) {
+  return liveSportEligible(item) && item.sportKind === "live-event" &&
+    item.source === "verified" && ["WWE","AEW"].includes(item.competition) &&
+    ["premium live event","pay per view","ple","ppv"].includes(normalize(item.releaseFormat));
+}
+
 export function editorialMatch(item, profile, preferences, editorial) {
   if (["cancelled", "rescheduled"].includes(item.status)) return null;
   const title = normalize(item.title);
@@ -102,6 +110,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
     if (!liveSportEligible(item)) return null;
     const followed = followMatch(item, profile, preferences);
     if (["WWE","AEW"].includes(item.competition) && followed) {
+      if (premiumWrestling(item)) return {fit:5,why:"Must-watch: a followed premium live wrestling event with a verified viewing time.",premiumWrestling:true};
       return {fit: item.significance >= 4 ? 5 : 4.2,
         why: item.sportKind === "live-event" ? "A followed live wrestling event with a verified viewing time." :
           "Broadcaster-labelled live wrestling; independent event confirmation pending."};
@@ -567,7 +576,8 @@ export function editorialEdition(items, day, now, preferences) {
   const followedSchedule = item => liveSportEligible(item) && item.sportKind === "live-labelled-event" && !!item.following;
   const wrestling = item => item.category === "Sport" && ["WWE","AEW"].includes(item.competition) &&
     item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
-  const score = item => fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
+  const premium = item => wrestling(item) && premiumWrestling(item);
+  const score = item => (premium(item) ? 20 : 0) + fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
   const ranked = groupStreamingReleases(curatedRadioPicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
@@ -604,7 +614,8 @@ export function editorialEdition(items, day, now, preferences) {
   const lead = pick(today.filter(item => recommended(item) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ??
     pick(today.filter(item => item.category === "Radio" && recommended(item)),1)[0] ?? null;
   const definitions = [
-    ["Sport", "WWE & AEW", item => wrestling(item), 5],
+    ["Sport", "Must-watch · WWE PLEs & AEW PPVs", item => premium(item), Number.MAX_SAFE_INTEGER],
+    ["Sport", "WWE & AEW", item => wrestling(item) && !premium(item), 5],
     ["Sport", "Live sport", item => live(item) && !wrestling(item) && (recommended(item) || item.following), 4],
     ["Sport", "Provider-labelled live sport", item => followedSchedule(item) && !wrestling(item), 4],
     ["Films", "Films worth watching", item => item.category === "Films" && recommended(item), 3],
@@ -626,8 +637,9 @@ export function editorialEdition(items, day, now, preferences) {
     sections.splice(Math.max(afterFilms, afterSport) + 1, 0,
       {view:"Films", title:"More films on Film4 and Sky Cinema", items:cinema});
   }
+  const upcomingPremium = pick(ranked.filter(item => premium(item) && item.date > day && item.date <= shift(day,7)), Number.MAX_SAFE_INTEGER);
   const upcoming = pick(ranked.filter(item => item.date === tomorrow && (recommended(item) || followedSchedule(item) || wrestling(item))), 5);
-  return {lead, sections, upcoming};
+  return {lead, sections, upcoming, upcomingPremium};
 }
 
  // Multi-day planning uses the same daily editorial rules, not a second feed.
@@ -636,8 +648,10 @@ export function weeklyEditorial(items, start, days, now, preferences) {
     const date=shift(start,offset);
     const edition=editorialEdition(items.filter(i=>i.date===date),date,now,preferences);
     const rows=[...(edition.lead?[edition.lead]:[]), ...edition.sections.flatMap(s=>s.items.slice(0,1))];
+    const premiumRows=rows.concat(edition.sections.flatMap(s=>s.items)).filter(i=>premiumWrestling(i));
     const seen=new Set();
-    const picks=rows.filter(i=>i.date===date&&!i.editorial?.radioFavourite&&!seen.has(i.id)&&seen.add(i.id)).slice(0,5);
+    const picks=premiumRows.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id));
+    picks.push(...rows.filter(i=>i.date===date&&!i.editorial?.radioFavourite&&!seen.has(i.id)&&seen.add(i.id)).slice(0,Math.max(0,5-picks.length)));
     const favourites=[...(edition.lead?.editorial?.radioFavourite?[edition.lead]:[]),
       ...edition.sections.flatMap(s=>s.items.filter(i=>i.editorial?.radioFavourite))];
     picks.push(...favourites.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id)));
