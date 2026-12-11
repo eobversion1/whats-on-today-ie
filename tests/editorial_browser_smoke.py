@@ -72,7 +72,7 @@ def main():
                         "ireland-guide-1-1.html","example/synthetic-guide"],check=True)
         portable=edition/"ireland-guide-1-1.html"
         text=portable.read_text()
-        assert "function magazine(items)" in text and "function radioReferences()" in text
+        assert "function magazine(items)" in text and "function weekPlanner(" in text
         assert "Synthetic Favourite Film" in text and "Editorial selection" in text
         assert "./logic.js" not in text
         print("PASS: synthetic editorial edition built as public Pages and portable HTML.",flush=True)
@@ -94,7 +94,8 @@ def main():
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Favourite Film")).to_be_visible()
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Series")).to_contain_text("2 episodes released")
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_be_visible()
-                expect(page.locator(".edition-grid").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
+                expect(page.locator(".magazine")).not_to_contain_text("Synthetic Overnight Sport")
+                expect(page.get_by_role("heading",name="Radio station links")).to_have_count(0)
                 expect(page.locator(".magazine")).not_to_contain_text("Synthetic Old Film")
                 pick = page.locator(".edition-card").filter(has_text="Synthetic Favourite Film")
                 pick.focus()
@@ -103,8 +104,8 @@ def main():
                 page.get_by_role("button",name="Films",exact=True).click()
                 expect(page.locator(".listing").filter(has_text="Synthetic Unranked Film")).to_be_visible()
                 page.get_by_role("button",name="Radio",exact=True).click()
-                expect(page.get_by_role("heading",name="Radio station links")).to_be_visible()
-                expect(page.get_by_role("link",name="RTÉ Gold schedule",exact=True).first).to_be_visible()
+                expect(page.get_by_role("heading",name="Radio station links")).to_have_count(0)
+                expect(page.locator(".listing").filter(has_text="Synthetic Concert")).to_be_visible()
                 # Exercise every primary category tab, date and range controls,
                 # category filtering, search, reset and the radio and streaming views.
                 for tab, expected in [("Sport","Synthetic Live Match"),("Films","Synthetic Favourite Film"),
@@ -145,9 +146,13 @@ def main():
                 expect(page.locator(".listing").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
                 page.get_by_role("button",name="Today",exact=True).last.click()
                 page.get_by_role("button",name="7 days",exact=True).click()
-                expect(page.locator(".listing").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
+                expect(page.get_by_role("heading",name="Plan your viewing week")).to_be_visible()
+                expect(page.locator(".planner-day").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
                 page.get_by_role("button",name="14 days",exact=True).click()
                 expect(page.get_by_role("button",name="14 days",exact=True)).to_have_attribute("aria-pressed","true")
+                page.get_by_role("button",name="For You",exact=True).click()
+                expect(page.locator(".week-planner")).to_have_count(0)
+                expect(page.locator(".listing").filter(has_text="Synthetic Overnight Sport")).to_have_count(0)
                 page.get_by_role("button",name="Now & later").click()
                 expect(page.locator(".listing").filter(has_text="Synthetic Old Film")).to_have_count(0)
                 page.locator("button[data-next-week]").first.click()

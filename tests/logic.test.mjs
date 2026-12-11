@@ -287,15 +287,16 @@ test("magazine groups simultaneous streaming episodes, not separate platforms or
     pickRow("other",{...release,platform:"Other",episodeId:"e1",episodeNumber:1}),
     pickRow("next-day",{...release,date:"2026-12-12",episodeId:"e3",episodeNumber:3})];
   const result=flattened(edition(rows));
-  assert.equal(result.length,3);
+  assert.equal(result.length,2);
   assert.equal(result.find(i=>i.platform==="Example" && i.date===editionDay).releaseFormat,"2 episodes released");
 });
-test("magazine includes a relevant overnight broadcast and next-day event, not distant fixtures", () => {
+test("daily magazine excludes previous and future dates; planner owns multi-day viewing", () => {
   const ongoing=pickRow("overnight",{date:"2026-12-10",start:"2026-12-10T23:00:00Z",end:"2026-12-11T19:00:00Z"});
   const next=pickRow("next",{date:"2026-12-12",start:"2026-12-12T01:00:00Z",end:"2026-12-12T03:00:00Z",category:"Sport",sportKind:"live-event"});
   const distant=pickRow("distant",{date:"2026-12-13",start:"2026-12-13T20:00:00Z",end:"2026-12-13T22:00:00Z"});
   const result=edition([ongoing,next,distant]);
-  assert.equal(result.lead.id,"overnight"); assert.deepEqual(result.upcoming.map(i=>i.id),["next"]);
+  assert.equal(result.lead,null); assert.deepEqual(result.upcoming,[]);
+  assert.equal(weeklyEditorial([ongoing,next,distant],editionDay,3,editionNow,makePreferences())[1].picks[0].id,"next");
 });
 test("magazine deduplicates repeat picks while retaining separate identified films", () => {
   const rows = [pickRow("first",{title:"Synthetic repeat",programmeId:"p1"}),pickRow("repeat",{title:"Synthetic repeat",programmeId:"p1",start:"2026-12-11T22:00:00Z",end:"2026-12-12T00:00:00Z"}),pickRow("distinct",{title:"Synthetic repeat",programmeId:"p2"})];
@@ -313,7 +314,8 @@ test("only explicitly live provider fixtures qualify across the editorial editio
   assert.equal(editorialMatch(live,profile,prefs,{}).fit,4.8);
   assert.equal(editorialEdition([live],editionDay,editionNow,prefs).sections[0].title,"Provider-labelled live sport");
   const tomorrow={...live,id:"tomorrow",date:"2026-12-12",start:"2026-12-12T20:00:00Z",end:"2026-12-12T22:00:00Z"};
-  assert.equal(editorialEdition([tomorrow],editionDay,editionNow,prefs).upcoming[0].id,"tomorrow");
+  assert.equal(editorialEdition([tomorrow],editionDay,editionNow,prefs).upcoming.length,0);
+  assert.equal(weeklyEditorial([tomorrow],editionDay,2,editionNow,prefs)[1].picks[0].id,"tomorrow");
   assert.equal(editorialMatch({...live,stale:true},profile,prefs,{}),null);
 });
 test("Coronation Street uses only sourced ITV1 airings in curated views", () => {
@@ -371,14 +373,13 @@ test("radio defaults on, but explicit saved opt-out remains respected", () => {
   assert.equal(editorialMatch(routine,profile,prefs,{}),null);
   assert.equal(flattened(editorialEdition([{...routine,editorial:{fit:3}}],editionDay,editionNow,prefs)).length,0);
 });
-test("cinema discovery has both outlets without fictional rating or personal fit", () => {
+test("unranked cinema schedules are not editorial recommendations", () => {
   const film=pickRow("film4",{channel:"film4",editorial:null});
   const sky=pickRow("sky",{channel:"sky-cinema-thriller",editorial:null,access:"additional subscription"});
   const short=pickRow("short",{channel:"film4",editorial:null,end:"2026-12-11T20:20:00Z"});
   const result=edition([film,sky,short]);
   assert.equal(result.lead,null);
-  assert.deepEqual(result.sections[0].items.map(r=>r.id),["film4","sky"]);
-  assert.ok(result.sections[0].items.every(r=>!r.editorial.fit));
+  assert.deepEqual(result.sections,[]);
   assert.equal(edition([sky],{accessOnly:true}).sections.length,0);
 });
 
@@ -572,7 +573,8 @@ test("premium wrestling headlines For You and survives weekly planning without a
   const result=editorialEdition(rows,editionDay,editionNow,prefs);
   assert.equal(result.lead.id,"ple");
   assert.equal(result.sections.find(s=>s.title.startsWith("Must-watch")).items[0].id,"ppv");
-  assert.equal(result.upcomingPremium[0].id,"future");
+  assert.deepEqual(result.upcomingPremium,[]);
+  assert.equal(weeklyEditorial(rows,editionDay,3,editionNow,prefs)[2].picks[0].id,"future");
   assert.equal(premiumWrestling(rows[0]),false);
   assert.equal(premiumWrestling(rows[3]),false);
   assert.equal(flattened(result).some(i=>i.id==="replay"),false);
@@ -581,4 +583,25 @@ test("premium wrestling headlines For You and survives weekly planning without a
   const hidden=editorialEdition(rows,editionDay,editionNow,makePreferences({hidden:["ple","ppv","future"]}));
   assert.equal(hidden.upcomingPremium.length,0);
   assert.notEqual(hidden.lead.id,"ple");
+});
+
+test("film rules favour major mainstream films and protect classics on every outlet", () => {
+  const catalogue={"spectre":{filmTier:"major",category:"Films",reputation:2},"dune":{filmTier:"major",category:"Films"},"casablanca":{filmTier:"classic",year:1942,category:"Films"},"blade runner":{filmTier:"acclaimed",category:"Films"}};
+  const prefs=makePreferences({genres:[]});
+  const mk=(title,channel="rte-one",details={})=>({category:"Films",title,channel,...details});
+  assert.equal(editorialMatch(mk("Spectre"),profile,prefs,catalogue).fit,4.3);
+  assert.equal(editorialMatch(mk("Dune","bbc-one-ni",{access:"provider-dependent"}),profile,prefs,catalogue).fit,4.3);
+  for(const channel of ["film4","sky-cinema-premiere"]){
+    assert.equal(editorialMatch(mk("Spectre",channel),profile,prefs,catalogue),null);
+    assert.equal(editorialMatch(mk("Casablanca",channel),profile,prefs,catalogue).filmClassic,true);
+    assert.equal(editorialMatch(mk("Blade Runner",channel),profile,prefs,catalogue).fit,4.6);
+    assert.equal(editorialMatch(mk("Unranked",channel),profile,prefs,catalogue),null);
+  }
+  assert.equal(editorialMatch(mk("Casablanca","film4",{releaseYear:2020}),profile,prefs,catalogue),null);
+  assert.equal(editorialMatch(mk("Spectre","film4"),profile,makePreferences({favouriteFilms:["Spectre"]}),catalogue).fit,5);
+  assert.ok(editorialMatch(mk("Synthetic","film4",{tmdb:{rating:8.1,voteCount:400}}),profile,prefs,catalogue));
+  assert.equal(editorialMatch(mk("Synthetic","film4",{tmdb:{rating:8.1,voteCount:5}}),profile,prefs,catalogue),null);
+  const classics=Array.from({length:6},(_,i)=>pickRow("classic"+i,{editorial:{fit:4.9,filmClassic:true},channel:"film4"}));
+  assert.equal(flattened(edition(classics)).length,6);
+  assert.equal(weeklyEditorial(classics,editionDay,1,editionNow,prefs)[0].picks.length,6);
 });

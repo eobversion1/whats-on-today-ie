@@ -41,6 +41,8 @@ const viewTitles = {"For You": "Today’s Personal Viewing Guide", Sport: "Sport
   Radio: "Radio & Audio", "All Listings": "All Listings", Settings: "Settings", Watchlist: "Your Watchlist",
   "Source health": "Source Health"};
 const utilityViews = ["Settings", "Watchlist", "Source health"];
+const plannerView = "Week Planner";
+viewTitles[plannerView] = "Your Viewing Week";
 const sourceNames = {"sky-epg-authorised":"Sky programme schedule","bbc-rms-authorised":"BBC radio schedule","virgin-authorised":"Virgin Media schedule","tvmaze-ie": "TVmaze Ireland", "tvmaze-gb": "TVmaze UK", "tvmaze-web-ie": "TVmaze Irish web",
   rnz: "Radio New Zealand Limited", virgin: "Virgin Media Television", sportsdb: "TheSportsDB", jolpica: "Jolpica F1", xmltv: "Licensed EPG", verified: "Verified announcement"};
 const $ = selector => document.querySelector(selector);
@@ -83,8 +85,9 @@ function readPrefs() {
 
 function readNavigation() {
   const params = new URLSearchParams(location.search);
-  const view = [...Object.keys(views), ...utilityViews].find(item => item.toLowerCase().replaceAll(" ", "-") === params.get("view"));
-  return {view: view ?? "For You", date: validDate(params.get("date")) ? params.get("date") : null};
+  const view = [...Object.keys(views), ...utilityViews, plannerView].find(item => item.toLowerCase().replaceAll(" ", "-") === params.get("view"));
+  return {view: view ?? "For You", date: validDate(params.get("date")) ? params.get("date") : null,
+    range: view === plannerView ? (params.get("range") === "14" ? 14 : 7) : 1};
 }
 
 function isSchedule() {
@@ -92,7 +95,7 @@ function isSchedule() {
 }
 
 const state = {
-  ...readNavigation(), now: new Date(), range: 1, category: "", query: "", upcoming: false,
+  ...readNavigation(), now: new Date(), category: "", query: "", upcoming: false,
   data: null, profile: null, channels: {}, editorial: {}, preferences: readPrefs(), error: "",
   openItems: new Set(),
 };
@@ -116,7 +119,11 @@ function savePreferences() {
 
 function navigate(changes, push = true) {
   Object.assign(state, changes);
+  if (state.view === "For You") state.range = 1;
+  if (state.view === plannerView && ![7,14].includes(state.range)) state.range=7;
   const url = new URL(location.href);
+  if (state.view === plannerView) url.searchParams.set("range",String(state.range));
+  else url.searchParams.delete("range");
   if (state.view === "For You") url.searchParams.delete("view");
   else url.searchParams.set("view", state.view.toLowerCase().replaceAll(" ", "-"));
   if (state.date) url.searchParams.set("date", state.date);
@@ -189,7 +196,7 @@ function decorated() {
 
 function selectedWindow(items) {
   const day = selectedDay();
-  const end = shift(day, state.view === "Streaming" ? 0 : state.range - 1);
+  const end = shift(day, ["Streaming","For You"].includes(state.view) ? 0 : state.range - 1);
   return items.filter(item => item.date >= day && item.date <= end);
 }
 
@@ -208,7 +215,7 @@ function filterItems(items) {
     if (query && !normalize([item.title, item.outlet, item.competition, ...(item.teams ?? []), ...(item.sportAliases ?? [])].join(" ")).includes(query)) return false;
     if (state.view === "All Listings") return item.category !== "Streaming";
     if (state.view === "For You") return (item.category !== "Sport" || liveSportRemaining(item,state.now)) &&
-      (item.category !== "Radio" || state.preferences.radio && relevant(item)) && (query || state.category || relevant(item));
+      (item.category !== "Radio" || state.preferences.radio) && relevant(item);
     if (item.category !== state.view) return false;
     if (item.category === "Streaming") return item.status === "confirmed" && item.market === "IE";
     return true; // Category tabs browse the complete eligible schedule; For You remains curated.
@@ -333,37 +340,20 @@ function weekPlanner(items,days=state.range,start=selectedDay()) {
     </section>`).join("")}</section>`;
 }
 function magazine(items) {
-  const {lead, sections, upcoming, upcomingPremium} = editorialEdition(items, selectedDay(), state.now, state.preferences);
-  if (!lead && !sections.length && !upcoming.length && !upcomingPremium.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
+  const {lead, sections} = editorialEdition(items, selectedDay(), state.now, state.preferences);
+  if (!lead && !sections.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
   const cards = (name, view, rows) => `<section class="edition-section"><div class="section-caption"><h2>${escape(name)}</h2>${view ? `<button type="button" data-view="${escape(view)}" class="text-button">All ${escape(view === "TV" ? "TV" : view.toLowerCase())} ${icon("chevron", 14)}</button>` : ""}</div><div class="edition-grid">${rows.map(item => editorialCard(item)).join("")}</div></section>`;
   return `<div class="magazine" aria-label="Editorial selection">
     <div class="edition-mast"><div><span class="eyebrow">The daily edition</span><h2>${escape(displayDate(selectedDay()))}</h2><p>Highlights, films, sport and listening picks — before the full schedule.</p></div><button class="text-button" type="button" data-view="Source health">Coverage &amp; freshness ${icon("chevron",14)}</button></div>
     ${!state.preferences.radio ? '<p class="secondary">Radio recommendations are disabled. <button type="button" class="text-button" data-view="Settings">Enable in Settings</button></p>' : ""}
     ${lead ? `<section class="edition-feature"><div class="section-caption"><h2>${icon("star",20)} ${selectedDay() === currentDay() ? "Today's essential pick" : "Essential pick"}</h2></div>${editorialCard(lead, true)}</section>` : ""}
-    ${upcomingPremium.length ? cards("Coming up · WWE PLEs & AEW PPVs", "Sport", upcomingPremium) : ""}
     <div class="edition-columns">${sections.map(section => cards(section.title, section.view, section.items)).join("")}</div>
-    ${upcoming.length ? cards("Tomorrow's highlights", null, upcoming) : ""}
     <div class="edition-schedule-link"><button type="button" class="text-button" data-next-week>Explore next week ${icon("chevron",16)}</button></div>
     <a class="edition-schedule-link" href="#timeline">Full chronological schedule ${icon("down",16)}</a>
   </div>`;
 }
 
 // These are external references, not ingested schedules or playback guarantees.
-function radioReferences() {
-  const stations = [
-    ["RTÉ Gold", "https://irishradiolive.com/rte-gold/schedule", "https://www.rte.ie/radio/gold/"],
-    ["BBC Radio 3", "https://www.bbc.co.uk/sounds/schedules/bbc_radio_three/" + selectedDay(), null],
-    ["BBC Radio 3 Unwind", "https://www.bbc.co.uk/sounds/schedules/bbc_radio_three_unwind/" + selectedDay(), null],
-    ["RTÉ Radio 1", "https://irishradiolive.com/rte-radio-1/schedule", "https://www.rte.ie/radio/radio1/"],
-    ["RTÉ Lyric FM", "https://www.rte.ie/radio/lyricfm/", "https://www.rte.ie/radio/lyricfm/"],
-    ["Gold Radio UK", "https://www.goldradio.com/", "https://www.goldradio.com/"],
-    ["Christmas FM", "https://christmasfm.com/about-us/schedule/", "https://play.christmasfm.com/"],
-    ["Christmas FM Classics", "https://christmasfm.com/about-us/schedule/", "https://play.christmasfm.com/classics/"],
-    ["Christmas FM Classical", "https://christmasfm.com/about-us/", "https://play.christmasfm.com/"],
-  ];
-  return `<section class="radio-references"><div class="section-caption"><h2>Radio station links</h2></div><p class="secondary">External schedules and station pages; Irish playback and coverage may vary. These links do not establish verified listings.</p><div class="radio-reference-grid">${stations.map(([name, schedule, listen]) => `<div><strong>${escape(name)}</strong><span>${link(schedule,name + " schedule")} ${listen ? link(listen,"Station / listen") : ""}</span></div>`).join("")}</div></section>`;
-}
-
 function toolbar(count) {
   const options = [["", "All categories"], ...categories.filter(name => state.view !== "All Listings" || name !== "Streaming").map(name => [name, name])];
   return `<div class="tools">
@@ -589,29 +579,29 @@ function render() {
       ? curatedBroadcasts(filtered, state.preferences, state.now) : filtered;
     const warning = state.error ? `<div class="data-alert">${icon("info")} ${escape(state.error)}</div>` :
       !navigator.onLine ? '<div class="data-alert">Offline · showing the last snapshot on this device.</div>' : "";
-    if (state.view === "Watchlist") {
+    if (state.view === plannerView) {
+      body.innerHTML = warning + weekPlanner(all);
+    } else if (state.view === "Watchlist") {
       body.innerHTML = items.length ? scheduleList(items) : empty("bookmark", "Your watchlist is empty", "Save programmes from the schedule to find them here.");
     } else if (state.view === "Streaming") {
       body.innerHTML = warning + toolbar(groupStreamingReleases(items).length) + streaming(items, true);
     } else if (state.view === "For You") {
-      const showStreaming = state.category === "Streaming" || !!state.query && !state.category || state.range > 1 && !state.category;
+      const showStreaming = state.category === "Streaming" || !!state.query && !state.category;
       const timed = showStreaming ? groupStreamingReleases(items.filter(item => item.category !== "Streaming" ||
         item.status === "confirmed" && item.market === "IE")) : items.filter(item => item.category !== "Streaming");
       body.innerHTML = `${warning}${!state.query && !state.category && !state.upcoming ?
-        state.range === 1 ? magazine(all) : weekPlanner(all) : ""}
-        <p class="secondary coverage-window">${escape(planningCoverage(selectedDay()))}${state.range>1 ? " · Later dates may contain advance announcements only." : ""}</p>
+        magazine(windowed) : ""}
+        <p class="secondary coverage-window">${escape(planningCoverage(selectedDay()))}</p>
         <div class="guide-grid">
           <div class="timeline" id="timeline">
-            <div class="section-caption schedule-caption"><h2>${icon("calendar", 20)} ${state.range > 1 ? `${state.range}-Day Schedule` : "Daily Schedule"}</h2></div>
+            <div class="section-caption schedule-caption"><h2>${icon("calendar", 20)} Daily Schedule</h2></div>
             ${toolbar(timed.length)}${scheduleList(timed)}
-            ${!state.query && !state.category && state.range === 1 ? streaming(windowed) : ""}
-            ${!state.query && !state.category && state.range === 1 && state.preferences.radio ? radioReferences() : ""}
+            ${!state.query && !state.category ? streaming(windowed) : ""}
           </div>
-          <aside class="guide-side">${nowNext(curatedBroadcasts(all, state.preferences, state.now))}${clashBox(timed)}${sourceSummary()}</aside>
+          <aside class="guide-side">${selectedDay() === currentDay() ? nowNext(curatedBroadcasts(windowed, state.preferences, state.now)) : ""}${clashBox(timed)}${sourceSummary()}</aside>
         </div>`;
     } else {
-      body.innerHTML = warning + toolbar(items.length) + scheduleList(items) + (state.view === "Radio" ? radioReferences() :
-        state.view === "Sport" ? `<section class="radio-references"><div class="section-caption"><h2>Official live wrestling schedules</h2></div><p class="secondary">Weekly live broadcasts, special events and Irish viewing options. The archive and delayed broadcasts are not live recommendations.</p><div class="radio-reference-grid"><div><strong>WWE Raw, SmackDown and NXT</strong><span>${link("https://www.wwe.com/article/wwe-upcoming-events","WWE upcoming schedule")} ${link("https://www.netflix.com/ie/title/81788927","Netflix Ireland")}</span></div><div><strong>AEW Dynamite and Collision</strong><span>${link("https://myaew.com/","MyAEW live events")} ${link("https://www.allelitewrestling.com/aew-dynamite","Dynamite schedule")} ${link("https://www.allelitewrestling.com/aew-collision","Collision schedule")}</span></div></div></section>` : "");
+      body.innerHTML = warning + toolbar(items.length) + scheduleList(items) + (state.view === "Sport" ? `<section class="radio-references"><div class="section-caption"><h2>Official live wrestling schedules</h2></div><p class="secondary">Weekly live broadcasts, special events and Irish viewing options. The archive and delayed broadcasts are not live recommendations.</p><div class="radio-reference-grid"><div><strong>WWE Raw, SmackDown and NXT</strong><span>${link("https://www.wwe.com/article/wwe-upcoming-events","WWE upcoming schedule")} ${link("https://www.netflix.com/ie/title/81788927","Netflix Ireland")}</span></div><div><strong>AEW Dynamite and Collision</strong><span>${link("https://myaew.com/","MyAEW live events")} ${link("https://www.allelitewrestling.com/aew-dynamite","Dynamite schedule")} ${link("https://www.allelitewrestling.com/aew-collision","Collision schedule")}</span></div></div></section>` : "");
     }
   }
   body.setAttribute("aria-busy", "false");
@@ -647,22 +637,22 @@ document.addEventListener("click", event => {
   if (!target) return;
   const data = target.dataset;
   if (target.id === "search-shortcut") {
-    if (!isSchedule()) navigate({view: "For You", query: "", category: ""});
+    if (!isSchedule() || state.view===plannerView) navigate({view: "For You", query: "", category: ""});
     $("#query")?.focus();
   } else if (data.view) {
     navigate({view: data.view, category: "", query: "", upcoming: false, range: 1});
     if (target.closest("footer")) $("#page-title").scrollIntoView();
   } else if (Object.hasOwn(data,"nextWeek")) {
-    navigate({date:shift(monday(currentDay()),7),range:7,query:"",category:"",upcoming:false});
+    navigate({view:plannerView,date:shift(monday(currentDay()),7),range:7,query:"",category:"",upcoming:false});
   } else if (data.date) {
     const date = data.date === "today" ? null : data.date === "tomorrow" ? shift(currentDay(), 1) : data.date;
-    navigate({date: date === currentDay() ? null : date, range: 1});
+    navigate({view:state.view===plannerView?"For You":state.view,date: date === currentDay() ? null : date, range: 1});
   } else if (data.step) {
     const day = shift(selectedDay(), Number(data.step));
-    navigate({date: day === currentDay() ? null : day, range: 1});
+    navigate({date: day === currentDay() ? null : day, range: state.view===plannerView?state.range:1});
   } else if (data.range) {
-    state.range = state.range === Number(data.range) ? 1 : Number(data.range);
-    render();
+    if (state.view==="For You" || state.view===plannerView) navigate({view:plannerView,range:Number(data.range),query:"",category:"",upcoming:false});
+    else {state.range = state.range === Number(data.range) ? 1 : Number(data.range); render();}
   } else if (Object.hasOwn(data, "clearFilters")) {
     state.query = ""; state.category = ""; state.upcoming = false;
     render();
@@ -766,7 +756,7 @@ document.addEventListener("submit", event => {
   $("#taste-" + key)?.focus({preventScroll: true});
 });
 
-window.addEventListener("popstate", () => navigate({...readNavigation(), range: 1, query: "", category: ""}, false));
+window.addEventListener("popstate", () => navigate({...readNavigation(), query: "", category: ""}, false));
 document.addEventListener("keydown", event => {
   if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.matches("input,textarea,select,[contenteditable]")) {
     event.preventDefault();
