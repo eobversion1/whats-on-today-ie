@@ -6,6 +6,7 @@ permitted local browser environment (Playwright + Chromium).
 """
 from datetime import datetime, UTC, timedelta
 from pathlib import Path
+from local_preview import serve
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import json
@@ -37,14 +38,14 @@ def main():
                        seriesId="synthetic-series", episodeId=f"synthetic-episode-{ep}",
                        season=1, episodeNumber=ep, mediaType="tv", verifiedAt=stamp)
     rows = [timed("Synthetic Live Match", "Sport", "premier-sports-1", 20,
-                  market="IE", sportKind="live-event", teams=["Synthetic Team"], significance=3),
+                  market="IE", broadcast="Live", timeKind="Coverage starts", teams=["Synthetic Team","Synthetic Opponent"], significance=3),
             timed("Synthetic Favourite Film", "Films", "film4", 21),
             timed("Synthetic Unranked Film", "Films", "film4", 23),
             timed("Synthetic Television", "TV", "rte-one", 19),
             timed("Synthetic Concert", "Radio", "rte-gold", 22, genres=["Classical music"]),
             timed("Fair City", "Soaps", "rte-one", 20),
             timed("Synthetic Overnight Sport", "Sport", "premier-sports-1", 25,
-                  market="IE", sportKind="live-event", teams=["Synthetic Team"], significance=3),
+                  market="IE", broadcast="Live", timeKind="Coverage starts", teams=["Synthetic Team","Synthetic Opponent"], significance=3),
             timed("Synthetic Old Film", "Films", "film4", 10),
             stream(1),stream(2)]
     data = published_snapshot({"test":{"source":"verified","day":None,"rows":rows,
@@ -72,23 +73,26 @@ def main():
         if "--publication-only" in sys.argv:
             return
         from playwright.sync_api import sync_playwright, expect
-        with sync_playwright() as runtime:
-            browser=runtime.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN","/usr/bin/chromium"),args=["--no-sandbox"])
+        with serve(edition) as preview, sync_playwright() as runtime:
+            browser=runtime.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN"),args=["--no-sandbox"])
             for width in (1280,393):
-                ctx=browser.new_context(viewport={"width":width,"height":900})
+                ctx=browser.new_context(viewport={"width":width,"height":900},is_mobile=width<600,has_touch=width<600)
                 page=ctx.new_page()
                 errors=[]
                 page.on("pageerror",lambda error:errors.append(str(error)))
                 page.clock.install(time=now)
                 page.add_init_script(f"localStorage.setItem('wot-ie-preferences-v1',{json.dumps(json.dumps(prefs))})")
-                page.goto(portable.as_uri(),timeout=10000)
+                page.goto(preview + "/" + portable.name,timeout=10000)
+                ctx.set_offline(True)
                 expect(page.locator(".edition-lead")).to_contain_text("Synthetic Live Match",timeout=5000)
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Favourite Film")).to_be_visible()
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Series")).to_contain_text("2 episodes released")
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_be_visible()
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
                 expect(page.locator(".magazine")).not_to_contain_text("Synthetic Old Film")
-                page.locator(".edition-card").filter(has_text="Synthetic Favourite Film").click()
+                pick = page.locator(".edition-card").filter(has_text="Synthetic Favourite Film")
+                pick.focus()
+                pick.press("Enter")
                 expect(page.locator(".listing details[open]").filter(has_text="Synthetic Favourite Film")).to_be_visible()
                 page.get_by_role("button",name="Films",exact=True).click()
                 expect(page.locator(".listing").filter(has_text="Synthetic Unranked Film")).to_be_visible()

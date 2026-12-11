@@ -19,3 +19,15 @@ jobs:
       - run: python -m unittest discover -s tests -v
       - run: node tests/logic.test.mjs
       - run: node --check site/app.js
+      - name: Check both publication formats
+        run: |
+          python tests/streaming_publication_smoke.py
+          python tests/tmdb_publication_smoke.py
+          python tests/sky_publication_smoke.py
+      - name: Exercise preferences and editorial editions on desktop and mobile
+        env:
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          python -m pip install playwright==1.56.0
+          python tests/preferences_browser_smoke.py
+          python tests/editorial_browser_smoke.py

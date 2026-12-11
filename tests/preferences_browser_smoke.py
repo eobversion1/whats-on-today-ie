@@ -72,9 +72,9 @@ def main():
         base = f"http://127.0.0.1:{server.server_port}"
         try:
             with sync_playwright() as runtime:
-                browser = runtime.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN", "/usr/bin/chromium"), args=["--no-sandbox"])
+                browser = runtime.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN"), args=["--no-sandbox"])
                 for width in (1280, 393):
-                    ctx = browser.new_context(viewport={"width": width, "height": 900}, accept_downloads=True)
+                    ctx = browser.new_context(viewport={"width": width, "height": 900}, accept_downloads=True, is_mobile=width<600, has_touch=width<600)
                     page = ctx.new_page()
                     errors, requests = [], []
                     page.on("pageerror", lambda e: errors.append(str(e)))

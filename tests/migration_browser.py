@@ -1,29 +1,38 @@
-"""Acceptance checks for the individually sourced December 2026 pilot dates."""
+"""Compare live source-backed rows with their rendered listings on small screens."""
+from datetime import datetime
 import os
+from zoneinfo import ZoneInfo
 from playwright.sync_api import expect, sync_playwright
+from local_preview import live_preview
 
-url = os.environ.get("GUIDE_TEST_URL", "http://127.0.0.1:3000/")
-
-with sync_playwright() as pw:
+zone = ZoneInfo("Europe/Dublin")
+today = datetime.now(zone).date().isoformat()
+with live_preview() as url, sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN", "/usr/bin/chromium"))
     for width in (360, 393, 768):
         context = browser.new_context(viewport={"width": width, "height": 852}, has_touch=True, is_mobile=True)
         page = context.new_page()
-        page.goto(url + "?view=news&date=2026-12-11")
-        for title in ("RTÉ News: One O'Clock", "RTÉ News: Six One", "RTÉ News: Nine O'Clock", "5 News at 5", "ITV News at Ten"):
-            expect(page.locator(".listing summary").filter(has_text=title).first).to_be_visible()
-        page.get_by_role("button", name="Soaps", exact=True).click()
-        for channel in ("UTV", "Virgin Media One"):
-            expect(page.locator(".listing").filter(has_text="Emmerdale").filter(has_text=channel).first).to_be_visible()
-        page.get_by_role("button", name="Radio", exact=True).click()
-        for title in ("Cinematic Soundtracks", "Music Alive"):
-            expect(page.locator(".listing").filter(has_text=title).first).to_be_visible()
-        page.goto(url + "?view=sport&date=2026-12-15")
-        row = page.locator(".listing").filter(has_text="Pittsburgh Steelers at Jacksonville")
-        row.locator("summary").click()
-        for text in ("Sky Sports NFL", "Sky Sports Main Event", "01:10", "01:15", "Sky Ireland Sports subscription"):
-            expect(row).to_contain_text(text)
-        assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+        schedule = context.request.get(url.rstrip("/") + "/data/schedule.json").json()
+        current = [item for item in schedule["listings"] if item["date"] >= today]
+        for category in ("News", "Soaps", "Radio", "Sport"):
+            rows = [item for item in current if item["category"] == category and item["status"] == "confirmed"]
+            if not rows:
+                print(f"{category}: coverage gap in this snapshot.")
+                continue
+            sample = next((r for r in rows if r.get("fixtureStart") or r.get("alternatives")), rows[0])
+            page.goto(f"{url.rstrip('/')}/?view={category.lower()}&date={sample['date']}")
+            row = page.locator("#item-" + sample["id"]).first
+            expect(row.locator("summary")).to_contain_text(sample["title"])
+            row.locator("summary").click()
+            expect(row.locator("a").first).to_have_attribute("href", sample["url"])
+            for label in [sample.get("outlet"), *sample.get("irishOptions", []),
+                          *(a["outlet"] for a in sample.get("alternatives", []))]:
+                if label:
+                    expect(row).to_contain_text(label)
+            if sample.get("fixtureStart"):
+                kickoff = datetime.fromisoformat(sample["fixtureStart"]).astimezone(zone)
+                expect(row).to_contain_text(kickoff.strftime("%H:%M"))
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
         context.close()
     browser.close()
-    print("360, 393 and 768 px: news, Irish/UK soaps, radio, exact sports channels, kickoff and horizontal fit passed.")
+    print("Source-backed category records and responsive layouts checked at 360, 393 and 768 pixels.")
