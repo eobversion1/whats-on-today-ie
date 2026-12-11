@@ -320,6 +320,21 @@ export function curatedRadioPicks(items, preferences, now, retainElapsed = false
   return [...others,...picks].sort((a,b)=>(a.start ?? a.date).localeCompare(b.start ?? b.date) || a.id.localeCompare(b.id));
 }
 
+export function accessLabel(item) {
+  if (item.market==="unverified") return "Irish viewing unverified";
+  if (item.access==="PPV") return "Pay-per-view";
+  if (item.access==="additional subscription") {
+    const channel=item.channel??"";
+    if (/^sky-cinema/.test(channel)) return "Cinema add-on";
+    if (/^(sky-sports|tnt-sports|premier-sports)/.test(channel) || item.category==="Sport") return "Sports subscription / add-on";
+    return "Additional subscription";
+  }
+  if (item.access==="subscription") return "Subscription";
+  if (item.access==="free-to-air") return "Free-to-air";
+  if (item.access==="online radio") return "Online radio";
+  if (item.access==="provider-dependent") return "Check TV provider";
+  return item.access??"Access not established";
+}
 export function accessAllowed(item, preferences) {
   if (!preferences.accessOnly) return true;
   if (item.access === "Irish online access unverified" || item.market === "unverified" || item.access === "UK-only" || item.access === "PPV") return false;

@@ -386,7 +386,7 @@ button.now-item:hover strong { color: var(--accent); }
 .edition-columns .edition-grid {grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));}
 .edition-columns .edition-card {min-height:116px;padding:11px 12px;box-shadow:none;}
 .edition-columns .edition-card > strong {font-size:1.04rem;}
-.edition-schedule-link {display:flex;align-items:center;justify-content:center;gap:8px;padding:12px;border:1px solid var(--line);border-radius:var(--radius);font-weight:650;}
+
 .date-coverage {font-size:.62rem;color:var(--muted);white-space:nowrap;line-height:1.2;}
 @media (max-width:780px) {.edition-columns{grid-template-columns:minmax(0,1fr);gap:12px;}.edition-mast {align-items:flex-start;flex-wrap:wrap;}}
 @media (max-width:480px) {.edition-columns .edition-grid{grid-template-columns:minmax(0,1fr)}.date-coverage{font-size:.58rem}.edition-columns .edition-section{padding:9px}}
@@ -424,3 +424,11 @@ button.now-item:hover strong { color: var(--accent); }
 .tonight-item[hidden] {display:none;}
 .tonight-item .edition-live-status:empty {display:none;}
 .tonight-time {max-width:125px;}
+
+/* Shortcuts belong with date navigation, not between editorial shelves. */
+.guide-shortcuts {display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:8px 0 15px;padding:0 0 10px;border-bottom:1px solid var(--subtle-line);}
+.guide-shortcuts a,.guide-shortcuts button {display:inline-flex;align-items:center;gap:6px;padding:7px 10px;min-height:34px;background:transparent;border:1px solid transparent;border-radius:7px;color:var(--muted);font:inherit;font-size:.84rem;font-weight:650;text-decoration:none;cursor:pointer;}
+.guide-shortcuts a:hover,.guide-shortcuts button:hover {border-color:var(--line);background:var(--hover);color:var(--text);}
+.guide-shortcuts svg {color:var(--accent);}
+#timeline,#streaming-releases {scroll-margin-top:85px;}
+@media(max-width:480px){.guide-shortcuts{gap:2px}.guide-shortcuts a,.guide-shortcuts button{padding:6px 7px;font-size:.77rem;}}

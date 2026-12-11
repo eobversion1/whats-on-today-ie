@@ -1,5 +1,5 @@
 import {
-  accessAllowed, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
+  accessAllowed, accessLabel, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
 } from "./logic.js";
 
@@ -173,7 +173,7 @@ function renderHeader() {
     <button class="day-step" type="button" data-step="1" aria-label="Next day">${icon("chevron")}</button></div>
     <div class="date-actions" aria-label="Schedule range">
       <button type="button" class="date-today" data-date="today">Today</button><button type="button" data-date="tomorrow">Tomorrow</button>
-      ${state.view === "Streaming" ? "" : `<span class="action-divider"></span><button type="button" data-next-week>Next week</button>${range(7)}${range(14)}`}
+      ${state.view === "Streaming" ? "" : `<span class="action-divider"></span>${state.view==="For You"?"":`<button type="button" data-next-week>Next week</button>`}${range(7)}${range(14)}`}
     </div></div>`;
 }
 
@@ -242,8 +242,7 @@ function details(item) {
     if (item.end) fields.push([item.endConfidence === "estimated" ? "Estimated end" : "Ends", localTime(item.end)]);
   }
   if (duration(item)) fields.push([item.endConfidence === "estimated" ? "Estimated duration" : "Duration", `${duration(item)} min`]);
-  fields.push(["Availability", item.market === "unverified" ? "Irish broadcaster or stream unverified" :
-    item.market === "GB" ? `${item.access}; check your Irish provider` : item.access]);
+  fields.push(["Availability", accessLabel(item) + (item.market==="GB" ? "; check your Irish provider" : "")]);
   const movie = item.tmdb ?? item.editorial;
   const categoryDetails = {
     "Source time (UTC offset)": item.originalStart,
@@ -289,7 +288,7 @@ function row(item) {
   const selected = state.preferences.saved.includes(item.id);
   const status = stateOf(item, state.now);
   const time = item.category === "Streaming" ? (item.stale ? "Release" : "New") : localTime(item.start);
-  const unavailable = item.market === "unverified" ? "Irish viewing unverified" : item.access === "free-to-air" ? "" : item.access;
+  const unavailable = item.access === "free-to-air" && item.market!=="unverified" ? "" : accessLabel(item);
   return `<article class="listing${status === "On now" ? " on-air" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" id="item-${item.id}"${liveTiming(item)}>
     <details data-item="${item.id}"${state.openItems.has(item.id) ? " open" : ""}>
       <summary>
@@ -312,7 +311,7 @@ function editorialCard(item, lead = false) {
   const context = [item.platform ?? item.outlet, item.category === "Films" && year ? year : null,
     item.category === "Sport" ? item.competition : null, item.releaseFormat ?? (item.category === "Streaming" ? (item.mediaType === "movie" ? "Film" : item.season != null && item.episodeNumber != null ? `S${item.season} E${item.episodeNumber}` : null) : null),
     item.market === "GB" ? "Check Irish provider" : null,
-    item.irishOptions?.length ? item.irishOptions.join(" / ") : item.access && item.access !== "free-to-air" ? item.access : null].filter(Boolean).join(" · ");
+    item.irishOptions?.length ? item.irishOptions.join(" / ") : item.access && item.access !== "free-to-air" ? accessLabel(item) : null].filter(Boolean).join(" · ");
   const coverage = item.category === "Sport" && item.fixtureStart && item.fixtureStart !== item.start
     ? `${item.timeKind ?? "Coverage"} ${localTime(item.start)} · Event ${localTime(item.fixtureStart)}` : "";
   const reason = item.editorial?.why ?? (item.following ? "A programme you follow." : "");
@@ -358,6 +357,14 @@ function upcomingEvents(items) {
   if (!rows.length) return "";
   return `<section class="edition-section"><div class="section-caption"><h2>Coming up this week</h2></div><div class="edition-grid">${rows.map(i=>editorialCard(i)).join("")}</div></section>`;
 }
+function guideShortcuts(showStreaming,hasNow) {
+  return `<nav class="guide-shortcuts" aria-label="Daily guide shortcuts">
+    <a href="#timeline">${icon("calendar",15)} Schedule</a>
+    ${hasNow?`<a href="#schedule-now" data-jump-now>${icon("clock",15)} Jump to now</a>`:""}
+    ${showStreaming?`<a href="#streaming-releases">${icon("streaming",15)} New releases</a>`:""}
+    <button type="button" data-next-week>${icon("chevron",15)} Next week</button>
+  </nav>`;
+}
 function magazine(items) {
   const {lead, sections} = editorialEdition(items, selectedDay(), state.now, state.preferences, true);
   if (!lead && !sections.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
@@ -367,10 +374,6 @@ function magazine(items) {
     ${!state.preferences.radio ? '<p class="secondary">Radio recommendations are disabled. <button type="button" class="text-button" data-view="Settings">Enable in Settings</button></p>' : ""}
     ${lead ? `<section class="edition-feature"><div class="section-caption"><h2>${icon("star",20)} ${selectedDay() === currentDay() ? "Today's essential pick" : "Essential pick"}</h2></div>${editorialCard(lead, true)}</section>` : ""}
     <div class="edition-columns">${sections.map(section => cards(section.title, section.view, section.items)).join("")}</div>
-    <div class="edition-schedule-link"><button type="button" class="text-button" data-next-week>Explore next week ${icon("chevron",16)}</button></div>
-    <a class="edition-schedule-link" href="#streaming-releases">New streaming releases ${icon("down",16)}</a>
-    <a class="edition-schedule-link" href="#timeline">Full chronological schedule ${icon("down",16)}</a>
-    ${selectedDay() === currentDay() ? `<a class="edition-schedule-link" href="#schedule-now" data-jump-now>Jump to now ${icon("down",16)}</a>` : ""}
   </div>`;
 }
 
@@ -403,7 +406,7 @@ function scheduleList(items) {
     const daily = items.filter(item => item.date === day);
     const live = state.view === "For You" && day === currentDay();
     const next = live ? daily.find(item => item.start && Date.parse(item.start) > state.now.valueOf()) : null;
-    const marker = `<div class="schedule-now"><span>NOW · ${escape(localTime(state.now))}</span></div>`;
+    const marker = `<div class="schedule-now" id="schedule-now"><span>NOW · ${escape(localTime(state.now))}</span></div>`;
     return `<section class="listing-day">
       ${days.length > 1 || state.view === "Watchlist" ? `<h3 class="day-heading">${displayDate(day)}</h3>` : ""}
       ${sections.map((name, index) => {
@@ -565,7 +568,7 @@ function settings() {
     ${section("Priority radio stations", `<p class="secondary">Choose stations to prioritise when schedules are available. This does not establish Irish listening rights.</p><div class="settings-options">${radioStations.map(([id, [name]]) => check(name, "priorityRadioStations", id, priorityRadio.includes(id))).join("")}</div>`)}
     ${section("Accessible channels", `<div class="settings-options">${Object.entries(state.channels).map(([id, [name, access]]) => check(name, access === "free-to-air" ? "includedChannels" : "availableChannels", id,
       access === "free-to-air" ? !prefs.excludedChannels.includes(id) : prefs.availableChannels.includes(id))).join("")}</div>`)}
-    ${section("Subscriptions", `<div class="settings-options">${state.profile.services.map(name => check(name, "subscriptions", name, prefs.subscriptions.includes(name))).join("")}</div>`)}
+    ${section("Subscriptions", `<p class="secondary">Standard streaming subscriptions do not necessarily include live sport, cinema add-ons or pay-per-view. Select the specific packages and accessible channels you actually have.</p><div class="settings-options">${state.profile.services.map(name => check(name, "subscriptions", name, prefs.subscriptions.includes(name))).join("")}</div>`)}
     <section class="settings-section display-settings">
       <h2>Preference backup</h2><p class="secondary">Settings and saves stay in this browser. Import a taste profile to change only the supplied interests, keeping your subscriptions, accessible channels, appearance and watchlist. A full backup import replaces all settings. Export first if needed.</p>
       <div class="backup-actions"><button type="button" class="action" data-export>Export preferences</button>
@@ -624,7 +627,7 @@ function render() {
       const showStreaming = state.category === "Streaming" || !!state.query && !state.category;
       const timed = showStreaming ? groupStreamingReleases(items.filter(item => item.category !== "Streaming" ||
         item.status === "confirmed" && item.market === "IE")) : items.filter(item => item.category !== "Streaming");
-      body.innerHTML = `${warning}${!state.query && !state.category && !state.upcoming ?
+      body.innerHTML = `${warning}${guideShortcuts(!state.query&&!state.category&&!state.upcoming,selectedDay()===currentDay()&&timed.some(i=>i.start&&i.date===currentDay()))}${!state.query && !state.category && !state.upcoming ?
         `<div id="tonight-slot">${tonightAtAGlance(all)}</div>${magazine(windowed)}` : ""}
         ${planningCoverage(selectedDay()) ? `<p class="secondary coverage-window">${escape(planningCoverage(selectedDay()))}</p>` : ""}
         ${!state.query && !state.category && !state.upcoming ? upcomingEvents(all)+streaming(items) : ""}
@@ -670,7 +673,7 @@ function expandItem(id, day) {
 document.addEventListener("click", event => {
   if (event.target.closest("[data-jump-now]")) {
     event.preventDefault();
-    body.querySelector(".schedule-now")?.scrollIntoView({block:"center"});
+    (body.querySelector(".schedule-now")??body.querySelector("#timeline"))?.scrollIntoView({block:"center"});
     return;
   }
   const target = event.target.closest("button");
@@ -897,4 +900,11 @@ setInterval(() => refreshSchedule().then(() => { if (state.view !== "Settings") 
 document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
 window.addEventListener("online", () => refreshSchedule().then(render));
 window.addEventListener("offline", render);
-if (!portableData && "serviceWorker" in navigator) navigator.serviceWorker.register("./sw.js").catch(() => {});
+if (!portableData && "serviceWorker" in navigator) {
+  navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(registration=>{
+    registration.update().catch(()=>{});
+    document.addEventListener("visibilitychange",()=>{
+      if (!document.hidden && navigator.onLine) registration.update().catch(()=>{});
+    });
+  }).catch(()=>{});
+}

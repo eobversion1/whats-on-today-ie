@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  accessAllowed, accessLabel, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -819,4 +819,13 @@ test("later airing of named radio favourite wins over completed earlier airing",
   assert.equal(editorialEdition([base],editionDay,editionNow,prefs,true).lead,null);
   assert.equal(eveningEditorial([base],editionDay,editionNow,prefs).listening.length,0);
   assert.equal(editorialEdition([{...base,end:null}],editionDay,editionNow,prefs,true).lead,null);
+});
+
+test("subscription labels distinguish premium packages without granting access",()=>{
+  assert.equal(accessLabel({channel:"sky-sports-f1",access:"additional subscription"}),"Sports subscription / add-on");
+  assert.equal(accessLabel({channel:"sky-cinema-greats",access:"additional subscription"}),"Cinema add-on");
+  assert.equal(accessLabel({platform:"Netflix",access:"subscription"}),"Subscription");
+  assert.equal(accessLabel({access:"PPV"}),"Pay-per-view");
+  assert.equal(accessLabel({market:"unverified",access:"subscription"}),"Irish viewing unverified");
+  assert.equal(accessAllowed({channel:"premier-sports-1",market:"IE",access:"additional subscription",irishOptions:["NOW Sports Extra Membership"]},makePreferences({accessOnly:true,subscriptions:["NOW"]})),false);
 });
