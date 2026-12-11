@@ -406,3 +406,17 @@ button.now-item:hover strong { color: var(--accent); }
 .elapsed-pick .edition-live-status { color: inherit; }
 .schedule-now { display:flex; align-items:center; gap: .75rem; color:#e05252; font-size:.75rem; font-weight:700; letter-spacing:.06em; margin: .7rem 0; }
 .schedule-now::before, .schedule-now::after { content:""; flex:1; height:2px; background:currentColor; }
+
+/* Compact evening overview; no repeated full editorial cards. */
+.tonight-overview {margin:12px 0 18px;padding:12px 15px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);}
+.tonight-overview .section-caption {margin:0 0 8px;flex-wrap:wrap;}
+.tonight-overview .section-caption .secondary {font-size:.77rem;}
+.tonight-columns {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px;}
+.tonight-panel h3 {font-size:.88rem;color:var(--muted);margin:7px 0;}
+.tonight-item {display:grid;grid-template-columns:minmax(66px,auto) 1fr 14px;align-items:center;gap:10px;text-align:left;width:100%;padding:8px 0;border:0;border-top:1px solid var(--subtle-line);background:transparent;color:var(--text);font:inherit;}
+.tonight-item:hover .tonight-title strong {color:var(--accent);}
+.tonight-time {font-variant-numeric:tabular-nums;font-size:.81rem;color:var(--accent);}
+.tonight-title {min-width:0;}
+.tonight-title strong {display:block;font-size:.92rem;line-height:1.25;}
+.tonight-item small {display:block;color:var(--muted);font-size:.73rem;}
+@media(max-width:600px){.tonight-overview{padding:10px}.tonight-columns{gap:9px}}

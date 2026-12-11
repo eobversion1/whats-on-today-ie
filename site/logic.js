@@ -796,3 +796,37 @@ export function weeklyEditorial(items, start, days, now, preferences) {
     return {date,picks,announced};
   });
 }
+
+
+// A separate evening edition preserves the actual Irish civil date of every
+// listing. After-midnight broadcasts also remain in their normal daily guide.
+export function eveningEditorial(items, day, now, preferences) {
+  const next = shift(day, 1);
+  const window = items.filter(item => {
+    if (!item.start || item.category === "Streaming") return false;
+    const startDay = irelandDate(item.start), startTime = localTime(item.start);
+    if (startDay === next) return startTime < "06:00";
+    if (startDay !== day) return false;
+    if (startTime >= "18:00") return true;
+    return item.endConfidence === "confirmed" && item.end &&
+      (irelandDate(item.end) > day || localTime(item.end) > "18:00");
+  });
+  const picks = [day,next].flatMap(date => {
+    const edition = editorialEdition(window,date,now,preferences);
+    return [edition.lead,...edition.sections.flatMap(section=>section.items)].filter(Boolean);
+  }).filter(item => item.start && (Date.parse(item.start) >= now.valueOf() ||
+    item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf()));
+  const priority = item => (premiumWrestling(item)?30:priorityDarts(item)?20:item.editorial?.prioritySNLUK?15:0) +
+    (item.editorial?.radioFavourite?3:0) + (item.editorial?.radioSpecial?1:0) +
+    (Number(item.editorial?.fit)||0);
+  const ranked = picks.sort((a,b)=>priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
+  const select = (rows, limit, key) => {
+    const seen = new Set();
+    return rows.filter(item => !seen.has(key(item)) && seen.add(key(item))).slice(0,limit)
+      .sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
+  };
+  return {
+    viewing:select(ranked.filter(i=>i.category!=="Radio"&& !["News","Soaps"].includes(i.category)),5,i=>i.id),
+    listening:select(ranked.filter(i=>i.category==="Radio"),5,i=>i.editorial?.radioKey??i.id)
+  };
+}

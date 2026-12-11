@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -764,4 +764,24 @@ test("significant confirmed new Irish streaming releases can qualify before rati
   for (const changes of [{market:"US"},{significance:2},{broadcast:"Repeat"},{rightsUrl:null},{source:"tvmaze-web-global"},{genres:["Horror"]}]) {
     assert.equal(editorialMatch({...base,...changes},profile,prefs,{}),null);
   }
+});
+
+test("evening edition spans Irish midnight without altering daily dates or showing repeats", () => {
+  const prefs=makePreferences();
+  const event=pickRow("overnight",{category:"Sport",sportKind:"live-event",date:"2026-12-12",start:"2026-12-12T01:00:00Z",end:"2026-12-12T03:00:00Z"});
+  const radio=pickRow("overnight-radio",{category:"Radio",channel:"rte-gold",date:"2026-12-12",start:"2026-12-12T00:30:00Z",end:"2026-12-12T05:00:00Z",editorial:{fit:4.8,radioFavourite:true,radioKey:"nightcap"}});
+  const normal=pickRow("evening",{category:"TV"});
+  const finished=pickRow("finished",{category:"TV",start:"2026-12-11T10:00:00Z",end:"2026-12-11T11:00:00Z"});
+  const morning={...event,id:"morning",start:"2026-12-12T06:00:00Z",end:"2026-12-12T07:00:00Z"};
+  const repeat={...normal,id:"repeat",broadcast:"Repeat"};
+  const result=eveningEditorial([event,radio,normal,finished,morning,repeat],editionDay,editionNow,prefs);
+  assert.deepEqual(result.viewing.map(i=>i.id),["evening","overnight"]);
+  assert.deepEqual(result.listening.map(i=>i.id),["overnight-radio"]);
+  assert.equal(result.viewing[1].date,"2026-12-12");
+  assert.equal(eveningEditorial([radio],editionDay,editionNow,makePreferences({radio:false})).listening.length,0);
+  assert.equal(eveningEditorial([{...event,stale:true}],editionDay,editionNow,prefs).viewing.length,0);
+  const summerDay="2026-07-10", summerNow=new Date(summerDay+"T17:00:00Z");
+  const summer={...event,date:"2026-07-11",start:"2026-07-11T04:30:00Z",end:"2026-07-11T05:00:00Z",verifiedAt:summerNow.toISOString()};
+  assert.equal(eveningEditorial([summer],summerDay,summerNow,prefs).viewing.length,1);
+  assert.equal(eveningEditorial([{...summer,start:"2026-07-11T05:00:00Z",end:"2026-07-11T06:00:00Z"}],summerDay,summerNow,prefs).viewing.length,0);
 });

@@ -1,5 +1,5 @@
 import {
-  accessAllowed, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
+  accessAllowed, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, zone,
 } from "./logic.js";
 
@@ -341,6 +341,16 @@ function weekPlanner(items,days=state.range,start=selectedDay()) {
       ${announced.length ? `<div class="planner-announced"><strong>Announced · time TBC</strong>${announced.map(i=>editorialCard(i)).join("")}</div>` : ""}
     </section>`).join("")}</section>`;
 }
+function tonightAtAGlance(items) {
+  const day = selectedDay();
+  const {viewing,listening} = eveningEditorial(items,day,state.now,state.preferences);
+  if (!viewing.length && !listening.length) return "";
+  const next = shift(day,1);
+  const label = item => item.date === next ? localTime(item.start)+" · "+shortDate.format(new Date(item.start)) : localTime(item.start);
+  const line = item => `<button type="button" class="tonight-item" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"><span class="tonight-time">${escape(label(item))}${stateOf(item,state.now)==="On now"?'<small>On now</small>':""}</span><span class="tonight-title"><strong>${escape(item.title)}</strong><small>${escape(item.platform??item.outlet??"")}${item.access==="Irish online access unverified"?" · Access unverified":""}</small></span>${icon("chevron",14)}</button>`;
+  const panel = (title,rows) => rows.length ? `<div class="tonight-panel"><h3>${escape(title)}</h3>${rows.map(line).join("")}</div>` : "";
+  return `<section class="tonight-overview" aria-label="Evening and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Tonight at a glance":"Evening at a glance"}</h2><span class="secondary">18:00 – 06:00 · Irish time</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
+}
 function magazine(items) {
   const {lead, sections} = editorialEdition(items, selectedDay(), state.now, state.preferences, true);
   if (!lead && !sections.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
@@ -608,7 +618,7 @@ function render() {
       const timed = showStreaming ? groupStreamingReleases(items.filter(item => item.category !== "Streaming" ||
         item.status === "confirmed" && item.market === "IE")) : items.filter(item => item.category !== "Streaming");
       body.innerHTML = `${warning}${!state.query && !state.category && !state.upcoming ?
-        magazine(windowed) : ""}
+        `<div id="tonight-slot">${tonightAtAGlance(all)}</div>${magazine(windowed)}` : ""}
         ${planningCoverage(selectedDay()) ? `<p class="secondary coverage-window">${escape(planningCoverage(selectedDay()))}</p>` : ""}
         ${!state.query && !state.category && !state.upcoming ? streaming(items) : ""}
         <div class="guide-grid">
@@ -843,6 +853,8 @@ function updateLiveSchedule() {
       if (status) status.textContent = finished ? " · Finished" : onNow ? " · On now" : "";
     }
   }
+  const tonight = body.querySelector("#tonight-slot");
+  if (tonight && !tonight.contains(document.activeElement)) tonight.innerHTML = tonightAtAGlance(decorated());
   const marker = body.querySelector(".schedule-now");
   if (marker) {
     marker.querySelector("span").textContent = `NOW · ${localTime(state.now)}`;
