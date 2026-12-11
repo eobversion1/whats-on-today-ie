@@ -132,6 +132,22 @@ export function editorialMatch(item, profile, preferences, editorial) {
   return {...known, fit: Math.min(fit, 5), why};
 }
 
+// Following a league is not a request for every repeat or studio programme.
+export function personalRelevant(item, preferences) {
+  if (preferences.hidden.includes(item.id) || !preferences.categories.includes(item.category) ||
+      item.category === "Radio" && !preferences.radio ||
+      item.publicationEligible === false || item.status !== "confirmed" || item.stale) return false;
+  if (item.category === "Streaming" && (item.market !== "IE" || !item.platform)) return false;
+  if (item.category === "Sport") {
+    const secondary = ["highlights","replay","studio","preview","documentary"].includes(item.sportKind);
+    const delayedWrestling = item.source === "verified" && ["WWE","AEW"].includes(item.competition) &&
+      item.sportKind === "replay" && !!item.originalDate && !!item.following;
+    if (secondary && !delayedWrestling) return false;
+    return Number(item.editorial?.fit) >= 3.5;
+  }
+  return !!(item.following || item.editorial);
+}
+
 export function accessAllowed(item, preferences) {
   if (!preferences.accessOnly) return true;
   if (item.access === "Irish online access unverified" || item.market === "unverified" || item.access === "UK-only" || item.access === "PPV") return false;

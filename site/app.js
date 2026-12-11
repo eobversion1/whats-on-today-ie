@@ -1,6 +1,6 @@
 import {
   accessAllowed, categories, clashes, curatedBroadcasts, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale,
-  localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, period, shift, stateOf, validDate, zone,
+  localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, zone,
 } from "./logic.js";
 
 const paths = {
@@ -194,8 +194,7 @@ function selectedWindow(items) {
 }
 
 function relevant(item) {
-  if (state.preferences.hidden.includes(item.id)) return false;
-  return item.following || (item.editorial && state.preferences.categories.includes(item.category));
+  return personalRelevant(item, state.preferences);
 }
 
 function filterItems(items) {
@@ -568,7 +567,9 @@ function render() {
     } else if (state.view === "Streaming") {
       body.innerHTML = warning + toolbar(groupStreamingReleases(items).length) + streaming(items, true);
     } else if (state.view === "For You") {
-      const timed = state.category === "Streaming" ? groupStreamingReleases(items.filter(item => item.category === "Streaming" && item.status === "confirmed" && item.market === "IE")) : items.filter(item => item.category !== "Streaming");
+      const showStreaming = state.category === "Streaming" || !!state.query && !state.category || state.range > 1 && !state.category;
+      const timed = showStreaming ? groupStreamingReleases(items.filter(item => item.category !== "Streaming" ||
+        item.status === "confirmed" && item.market === "IE")) : items.filter(item => item.category !== "Streaming");
       body.innerHTML = `${warning}${!state.query && !state.category && state.range === 1 && !state.upcoming ? magazine(all) : ""}
         <div class="guide-grid">
           <div class="timeline" id="timeline">

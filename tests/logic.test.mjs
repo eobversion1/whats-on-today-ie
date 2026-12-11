@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   accessAllowed, clashes, curatedBroadcasts, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
-  makePreferences, importPreferences, isRadioChannel, monday, stateOf, validDate,
+  makePreferences, importPreferences, isRadioChannel, monday, personalRelevant, stateOf, validDate,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
@@ -416,4 +416,27 @@ test("same daily bulletin with conflicting source times uses the better source",
               pickRow("schedule",{...b,source:"sky-epg-authorised",start:"2026-12-11T12:30:00Z"}),
               pickRow("evening",{...b,title:"5 News at 5",start:"2026-12-11T17:00:00Z"})];
   assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id),["schedule","evening"]);
+});
+
+test("personal timeline suppresses secondary generic sports coverage but retains scheduled viewing value", () => {
+  const prefs=makePreferences();
+  const base=pickRow("fixture",{category:"Sport",following:"NFL",editorial:{fit:4.2},sportKind:"live-labelled-event"});
+  assert.equal(personalRelevant(base,prefs),true);
+  for (const sportKind of ["highlights","replay","studio","preview","documentary"]) {
+    assert.equal(personalRelevant({...base,sportKind},prefs),false);
+  }
+  assert.equal(personalRelevant({...base,editorial:null},prefs),false);
+  assert.equal(personalRelevant({...base,stale:true},prefs),false);
+  assert.equal(personalRelevant(base,makePreferences({categories:["Films"]})),false);
+  assert.equal(personalRelevant({...base,source:"verified",competition:"AEW",following:"AEW",sportKind:"replay",originalDate:"2026-12-09"},prefs),true);
+  assert.equal(personalRelevant({...base,source:"verified",competition:"AEW",sportKind:"replay"},prefs),false);
+});
+test("personal timeline respects explicit hidden and radio preferences and Irish streaming confirmation", () => {
+  const radio=pickRow("radio",{category:"Radio",editorial:{fit:3}});
+  assert.equal(personalRelevant(radio,makePreferences()),true);
+  assert.equal(personalRelevant(radio,makePreferences({radio:false})),false);
+  assert.equal(personalRelevant(radio,makePreferences({hidden:["radio"]})),false);
+  const stream=pickRow("release",{category:"Streaming",platform:"Netflix",market:"IE"});
+  assert.equal(personalRelevant(stream,makePreferences()),true);
+  assert.equal(personalRelevant({...stream,market:"GB"},makePreferences()),false);
 });
