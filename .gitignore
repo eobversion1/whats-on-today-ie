@@ -11,3 +11,7 @@ site/data/private-profile.json
 playwright-report/
 .DS_Store
 dist-build.tar.gz
+
+# Personal viewing-profile downloads and browser backup exports must never be committed.
+private-viewing-taste-profile.json
+whats-on-today-preferences.json

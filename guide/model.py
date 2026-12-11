@@ -56,6 +56,8 @@ def listing(title, category, source, url, *, start=None, end=None, day=None, cha
         raise ValueError("Missing programme date")
     day = date.fromisoformat(day).isoformat()
     outlet = CHANNELS.get(channel)
+    if category == "Streaming":
+        identity = identity or details.get("episodeId")
     return {
         "id": sha256(f"{source}|{identity or key(title)}|{channel or platform}|{start or day}".encode()).hexdigest()[:20],
         "title": title, "category": category, "source": source, "url": url,
@@ -74,15 +76,20 @@ def reconciled(entries):
     priority = {"xmltv": 0, "virgin": 1, "verified": 1, "tvmaze-ie": 2, "tvmaze-gb": 3}
     for item in sorted(entries, key=lambda value: priority.get(value["source"], 4)):
         outlet = item["channel"] or item["platform"] or item.get("competition") or item["source"]
-        slot = (outlet, item["start"] or item["date"], key(item["title"]))
+        # Same-day episodes of one series are distinct content, not duplicate slots.
+        content = (item.get("episodeId") or key(item["title"])) if item["category"] == "Streaming" else key(item["title"])
+        slot = (outlet, item["start"] or item["date"], content)
         if slot in selected:
             previous = selected[slot]
             previous.setdefault("corroboration", [])
-            if item["url"] != previous["url"] and item["status"] == previous["status"]:
-                previous["corroboration"].append({"source": item["source"], "url": item["url"]})
-            for field in ("episodeId", "genres", "externalRating", "eventId"):
-                if not previous.get(field) and item.get(field):
-                    previous[field] = item[field]
+            if item.get("publicationEligible") is False:
+                previous["publicationEligible"] = False
+            if (item["source"] != previous["source"] or item["url"] != previous["url"]) and item["status"] == previous["status"]:
+                previous["corroboration"].append({"source": item["source"], "url": item["url"], **({"publicationEligible": False} if item.get("publicationEligible") is False else {})})
+            if item["status"] == previous["status"]:
+                for field in ("episodeId", "genres", "externalRating", "eventId", "seriesId", "season", "episodeNumber"):
+                    if not previous.get(field) and item.get(field):
+                        previous[field] = item[field]
             continue
         selected[slot] = dict(item)
 
@@ -107,7 +114,7 @@ def reconciled(entries):
                 broadcast.get("fixtureStart") and item["start"] != broadcast["fixtureStart"]):
                 removed.add(broadcast["id"])
             else:
-                broadcast.setdefault("corroboration", []).append({"source": item["source"], "url": item["url"]})
+                broadcast.setdefault("corroboration", []).append({"source": item["source"], "url": item["url"], **({"publicationEligible": False} if item.get("publicationEligible") is False else {})})
                 continue
         items.append(item)
     items = [item for item in items if item["id"] not in removed]
@@ -122,7 +129,10 @@ def reconciled(entries):
             first = alternatives.get(broadcast_key)
             if first and first.get("channel") != channel:
                 first.setdefault("alternatives", []).append({
-                    name: item[name] for name in ("channel", "outlet", "start", "end", "url", "access", "market")
+                    **{name: item[name] for name in ("channel", "outlet", "start", "end", "url", "access", "market", "source")},
+                    **{name: item[name] for name in ("verifiedAt", "retrievedAt", "maxAgeHours", "stale", "endConfidence") if name in item},
+                    **({"publicationEligible": False} if item.get("publicationEligible") is False else {}),
+                    **({"corroboration": item["corroboration"]} if item.get("corroboration") else {}),
                 })
                 continue
             alternatives[broadcast_key] = item

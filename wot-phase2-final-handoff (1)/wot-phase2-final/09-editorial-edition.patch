@@ -1,0 +1,466 @@
+diff --git a/README.md b/README.md
+index 162553f..2c97f41 100644
+--- a/README.md
++++ b/README.md
+@@ -44,3 +44,7 @@ The selected source refresh intervals range from 2.8 to 24 hours. The workflow r
+ - A stale offline snapshot updates when the app reconnects and reloads successfully. Use Source health to check its timestamps.
+ 
+ Read [architecture](ARCHITECTURE.md), [data sources](DATA_SOURCES.md), [coverage](COVERAGE.md), and [security](SECURITY.md). TVmaze listings carry separate CC BY-SA attribution.
++
++### Editorial edition
++
++For You now presents a deterministic, date-aware top pick and compact category sections, with next-day highlights. Finished, stale, unconfirmed and ineligible rows do not become headline recommendations. Category tabs remain available for complete schedule browsing, independent of taste ranking. Radio reference links point to external schedules/station pages; they do not imply Irish playback availability or authorised data ingestion. The optional `tests/editorial_browser_smoke.py` exercises synthetic editorial output at desktop and mobile widths; use `--publication-only` for build checks without a browser.
+diff --git a/site/app.js b/site/app.js
+index b6ba8eb..65cb532 100644
+--- a/site/app.js
++++ b/site/app.js
+@@ -1,5 +1,5 @@
+ import {
+-  accessAllowed, categories, clashes, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale,
++  accessAllowed, categories, clashes, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale,
+   localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, period, shift, stateOf, validDate, zone,
+ } from "./logic.js";
+ 
+@@ -206,7 +206,8 @@ function filterItems(items) {
+     if (state.view === "All Listings") return item.category !== "Streaming";
+     if (state.view === "For You") return (item.category !== "Radio" || state.preferences.radio) && (query || relevant(item));
+     if (item.category !== state.view) return false;
+-    return query || relevant(item) || ["Sport", "Soaps", "News"].includes(state.view);
++    if (item.category === "Streaming") return item.status === "confirmed" && item.market === "IE";
++    return true; // Category tabs browse the complete eligible schedule; For You remains curated.
+   });
+ }
+ 
+@@ -274,7 +275,7 @@ function details(item) {
+ function row(item) {
+   const selected = state.preferences.saved.includes(item.id);
+   const status = stateOf(item, state.now);
+-  const time = item.category === "Streaming" ? "New" : localTime(item.start);
++  const time = item.category === "Streaming" ? (item.stale ? "Release" : "New") : localTime(item.start);
+   const unavailable = item.market === "unverified" ? "Irish viewing unverified" : item.access === "free-to-air" ? "" : item.access;
+   return `<article class="listing${status === "On now" ? " on-air" : ""}" id="item-${item.id}">
+     <details data-item="${item.id}"${state.openItems.has(item.id) ? " open" : ""}>
+@@ -291,29 +292,44 @@ function row(item) {
+   </article>`;
+ }
+ 
+-function highlights(items) {
+-  const day = items.filter(item => item.date === selectedDay());
+-  const picked = day.filter(item => !item.stale && ["confirmed", "announced"].includes(item.status) && item.editorial?.fit >= 3.5 &&
+-    (item.category !== "Radio" || state.preferences.radio) && !state.preferences.hidden.includes(item.id) &&
+-    (state.preferences.categories.includes(item.category) || item.following) && accessAllowed(item, state.preferences))
+-    .sort((a, b) => scoreHighlight(b) - scoreHighlight(a) || (a.start ?? "").localeCompare(b.start ?? ""))
+-    .filter((item, index, list) => list.findIndex(other => normalize(other.title) === normalize(item.title)) === index)
+-    .slice(0, 3);
+-
+-  if (!picked.length) return "";
+-  return `<section class="highlights" aria-labelledby="highlight-label">
+-    <div class="section-caption"><h2 id="highlight-label">${icon("star", 20)} ${selectedDay() === currentDay() ? "Today’s Highlights" : "Highlights"}</h2></div>
+-    <div class="highlight-grid">${picked.map(item => `<button type="button" class="highlight-card ${tonal[item.category]}" data-open="${item.id}">
+-      <div class="highlight-top"><span class="highlight-category">${icon(views[item.category], 16)} ${escape(item.category)}</span><span>${item.category === "Streaming" ? "New release" : localTime(item.start)}</span></div>
+-      <strong>${escape(item.title)}</strong>
+-      <div class="highlight-outlet">${escape(item.outlet ?? "Availability unverified")}${fit(item, true)}</div>
+-    </button>`).join("")}</div></section>`;
++function editorialCard(item, lead = false) {
++  const year = item.tmdb?.year ?? item.editorial?.year;
++  const time = item.category === "Streaming" ? "New release" : localTime(item.start);
++  const timing = item.date !== selectedDay() && item.start ? `${shortDate.format(new Date(item.start))} · ${time}` : time;
++  const context = [item.outlet ?? item.platform, item.category === "Films" && year ? year : null,
++    item.category === "Sport" ? item.competition : null, item.releaseFormat,
++    item.market === "GB" ? "Check Irish provider" : null,
++    item.irishOptions?.length ? item.irishOptions.join(" / ") : item.access && item.access !== "free-to-air" ? item.access : null].filter(Boolean).join(" · ");
++  const coverage = item.category === "Sport" && item.fixtureStart && item.fixtureStart !== item.start
++    ? `${item.timeKind ?? "Coverage"} ${localTime(item.start)} · Event ${localTime(item.fixtureStart)}` : "";
++  const reason = item.editorial?.why ?? (item.following ? "A programme you follow." : "");
++  return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}">
++    <span class="edition-kicker">${lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}</span></span>
++    <strong>${escape(item.title)}</strong><span class="edition-context">${escape(context)}</span>
++    ${coverage ? `<span class="edition-context">${escape(coverage)}</span>` : ""}
++    ${reason ? `<span class="edition-reason">${escape(reason)}</span>` : ""}
++    <span class="edition-action">Programme details ${icon("chevron", 14)}</span></button>`;
++}
++function magazine(items) {
++  const {lead, sections, upcoming} = editorialEdition(items, selectedDay(), state.now, state.preferences);
++  if (!lead && !sections.length && !upcoming.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
++  const cards = (name, view, rows) => `<section class="edition-section"><div class="section-caption"><h2>${escape(name)}</h2>${view ? `<button type="button" data-view="${escape(view)}" class="text-button">All ${escape(view === "TV" ? "TV" : view.toLowerCase())} ${icon("chevron", 14)}</button>` : ""}</div><div class="edition-grid">${rows.map(item => editorialCard(item)).join("")}</div></section>`;
++  return `<div class="magazine" aria-label="Editorial selection">
++    ${lead ? `<section class="edition-feature"><div class="section-caption"><h2>${icon("star",20)} ${selectedDay() === currentDay() ? "Today's essential pick" : "Essential pick"}</h2></div>${editorialCard(lead, true)}</section>` : ""}
++    ${sections.map(section => cards(section.title, section.view, section.items)).join("")}
++    ${upcoming.length ? cards("Tomorrow's highlights", null, upcoming) : ""}
++  </div>`;
+ }
+-function scoreHighlight(item) {
+-  const onNow = stateOf(item, state.now);
+-  const future = !item.start || Date.parse(item.start) >= state.now.valueOf() ||
+-    ["On now", "May be on"].includes(onNow);
+-  return (future ? 3 : 0) + (item.market === "IE" ? 1 : 0) + item.editorial.fit + (item.category === "Sport" ? 1 : 0);
++
++// These are external references, not ingested schedules or playback guarantees.
++function radioReferences() {
++  const stations = [
++    ["RTÉ Gold", "https://irishradiolive.com/rte-gold/schedule", "https://www.rte.ie/radio/gold/"],
++    ["BBC Radio 3", "https://www.bbc.co.uk/sounds/schedules/bbc_radio_three/" + selectedDay(), null],
++    ["BBC Radio 3 Unwind", "https://www.bbc.co.uk/sounds/schedules/bbc_radio_three_unwind/" + selectedDay(), null],
++    ["Christmas FM", "https://christmasfm.com/about-us/schedule/", "https://play.christmasfm.com/"],
++  ];
++  return `<section class="radio-references"><div class="section-caption"><h2>Radio station links</h2></div><p class="secondary">External schedules and station pages; Irish playback and coverage may vary. These links do not establish verified listings.</p><div class="radio-reference-grid">${stations.map(([name, schedule, listen]) => `<div><strong>${escape(name)}</strong><span>${link(schedule,name + " schedule")} ${listen ? link(listen,"Station / listen") : ""}</span></div>`).join("")}</div></section>`;
+ }
+ 
+ function toolbar(count) {
+@@ -353,7 +369,7 @@ function scheduleList(items) {
+ 
+ function streaming(items, standalone = false) {
+   const list = groupStreamingReleases(items.filter(item => item.category === "Streaming" && item.date === selectedDay() &&
+-    accessAllowed(item, state.preferences) && (standalone || relevant(item))));
++    accessAllowed(item, state.preferences) && item.status === "confirmed" && item.market === "IE" && (standalone || (relevant(item) && !item.stale))));
+   const status = state.data?.sources.find(source => source.id === "tvmaze-web-ie")?.checks[selectedDay()];
+   const partial = !state.data?.streamingCoverage?.complete;
+   const checked = status === "ok";
+@@ -372,7 +388,7 @@ function nowNext(items) {
+     accessAllowed(item, state.preferences) && !item.stale && item.market !== "unverified");
+   const now = ongoing.filter(item => stateOf(item, state.now) === "On now")
+     .sort((a, b) => (b.editorial?.fit ?? 0) - (a.editorial?.fit ?? 0))[0];
+-  const next = ongoing.find(item => item.start && item.status === "confirmed" && Date.parse(item.start) > state.now.valueOf());
++  const next = ongoing.filter(item => item.start && item.status === "confirmed" && Date.parse(item.start) > state.now.valueOf()).sort((a,b) => a.start.localeCompare(b.start))[0];
+   const content = (name, item) => item ? `<button class="now-item" type="button" data-open="${item.id}" data-open-date="${item.date}">
+       <span class="now-label ${name === "On now" ? "now-live" : ""}"><span></span>${name}</span>
+       <strong>${escape(item.title)}</strong><span>${item.date !== currentDay() ? shortDate.format(new Date(item.start)) + " · " : ""}${localTime(item.start)} · ${escape(item.outlet)}</span>
+@@ -534,17 +550,18 @@ function render() {
+       body.innerHTML = warning + toolbar(groupStreamingReleases(items).length) + streaming(items, true);
+     } else if (state.view === "For You") {
+       const timed = items.filter(item => item.category !== "Streaming");
+-      body.innerHTML = `${warning}${!state.query && !state.category && state.range === 1 ? highlights(windowed) : ""}
++      body.innerHTML = `${warning}${!state.query && !state.category && state.range === 1 && !state.upcoming ? magazine(all) : ""}
+         <div class="guide-grid">
+           <div class="timeline" id="timeline">
+             <div class="section-caption schedule-caption"><h2>${icon("calendar", 20)} ${state.range > 1 ? `${state.range}-Day Schedule` : "Daily Schedule"}</h2></div>
+             ${toolbar(timed.length)}${scheduleList(timed)}
+             ${!state.query && !state.category && state.range === 1 ? streaming(windowed) : ""}
++            ${!state.query && !state.category && state.range === 1 && state.preferences.radio ? radioReferences() : ""}
+           </div>
+           <aside class="guide-side">${nowNext(all)}${clashBox(timed)}${sourceSummary()}</aside>
+         </div>`;
+     } else {
+-      body.innerHTML = warning + toolbar(items.length) + scheduleList(items);
++      body.innerHTML = warning + toolbar(items.length) + scheduleList(items) + (state.view === "Radio" ? radioReferences() : "");
+     }
+   }
+   body.setAttribute("aria-busy", "false");
+@@ -563,6 +580,10 @@ function expandItem(id, day) {
+     navigate({date: (day ?? item.date) === currentDay() ? null : item.date, view: item.category === "Streaming" ? "Streaming" : "All Listings",
+       range: 1, category: "", query: "", upcoming: false});
+     element = $("#item-" + id);
++    if (!element && item.category === "Streaming") {
++      const grouped = groupStreamingReleases(filterItems(selectedWindow(decorated()))).find(row => row.releaseEpisodes?.some(episode => episode.id === id));
++      if (grouped) element = $("#item-" + grouped.id);
++    }
+   }
+   if (!element) return;
+   element.querySelector("details").open = true;
+diff --git a/site/index.html b/site/index.html
+index 6560093..a95ef06 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -3,7 +3,7 @@
+ <head>
+   <meta charset="utf-8">
+   <meta name="viewport" content="width=device-width, initial-scale=1">
+-  <meta name="description" content="Your personal guide to television, films, sport and streaming in Ireland.">
++  <meta name="description" content="Your personal guide to television, films, sport, radio and streaming in Ireland.">
+   <meta name="theme-color" content="#10141d">
+   <title>What's On Today Ireland</title>
+   <link rel="icon" href="./icon.svg" type="image/svg+xml">
+diff --git a/site/logic.js b/site/logic.js
+index 7c9c1aa..75cf175 100644
+--- a/site/logic.js
++++ b/site/logic.js
+@@ -256,3 +256,56 @@ const sportKinds = {"live-event": "Live event (verified listing)", "live-labelle
+ export function sportCoverageLabel(item) {
+   return item.category === "Sport" && Object.hasOwn(sportKinds, item.sportKind) ? sportKinds[item.sportKind] : "";
+ }
++
++// A magazine-style edition is a selection of existing eligible listings, not a
++// second ingestion pipeline. Explicit category browsing remains independent.
++export function editorialEdition(items, day, now, preferences) {
++  const clock = now.valueOf();
++  const tomorrow = shift(day, 1);
++  const eligible = item => item.publicationEligible !== false && item.status === "confirmed" &&
++    !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
++    (preferences.categories.includes(item.category) || item.following) &&
++    (item.category !== "Radio" || preferences.radio) &&
++    (["IE", "GB"].includes(item.market) || (item.category === "Radio" && item.access === "online radio")) &&
++    !["UK-only", "Irish online access unverified", "unverified"].includes(item.access) &&
++    (item.category === "Streaming" ? item.market === "IE" && !!item.platform : !!item.start &&
++      (Date.parse(item.start) >= clock || (item.endConfidence === "confirmed" && Date.parse(item.end) > clock)));
++  const fit = item => Number(item.editorial?.fit) || 0;
++  const live = item => item.category === "Sport" && item.sportKind === "live-event" && item.market === "IE" && !!(item.channel || item.platform);
++  const score = item => fit(item) + (live(item) ? 2 : 0) + (item.market === "IE" ? .4 : 0) +
++    (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
++  const ranked = groupStreamingReleases(items.filter(eligible)).sort((a,b) => score(b)-score(a) ||
++    (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
++  const today = ranked.filter(item => item.date === day || (day === irelandDate(now) && item.category !== "Streaming" &&
++    item.start && Date.parse(item.start) < clock && item.endConfidence === "confirmed" && Date.parse(item.end) > clock));
++  const used = new Set();
++  const contentKey = item => JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date] : "",
++    item.category === "Streaming" ? item.seriesId || item.tmdb?.id || normalize(item.title) :
++      item.eventId || item.episodeId || item.programmeId || (normalize(item.title) + "|" + (item.tmdb?.year ?? item.editorial?.year ?? ""))]);
++  function pick(rows, count) {
++    const result = [];
++    for (const item of rows) {
++      const key = contentKey(item);
++      if (used.has(key)) continue;
++      used.add(key);
++      result.push(item);
++      if (result.length === count) break;
++    }
++    return result;
++  }
++  const recommended = item => fit(item) >= 3.5 && (item.category !== "Sport" || live(item));
++  const lead = pick(today.filter(item => recommended(item) && !["News", "Soaps"].includes(item.category)), 1)[0] ?? null;
++  const definitions = [
++    ["Sport", "Live sport", item => live(item) && (recommended(item) || item.following), 3],
++    ["Films", "Films worth watching", item => item.category === "Films" && recommended(item), 3],
++    ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],
++    ["Streaming", "New on streaming", item => item.category === "Streaming" && recommended(item), 3],
++    ["Radio", "Radio picks", item => item.category === "Radio" && recommended(item), 3],
++    ["News", "News & current affairs", item => item.category === "News" && item.following, 3],
++    ["Soaps", "Soaps you follow", item => item.category === "Soaps" && item.following, 3],
++  ];
++  const sections = definitions.map(([view, title, predicate, count]) => ({view, title,
++    items: pick(today.filter(predicate), count)})).filter(section => section.items.length);
++  const upcoming = pick(ranked.filter(item => item.date === tomorrow && recommended(item)), 3);
++  return {lead, sections, upcoming};
++}
+diff --git a/site/style.css b/site/style.css
+index 4edc0a5..2064e6a 100644
+--- a/site/style.css
++++ b/site/style.css
+@@ -339,3 +339,39 @@ button.now-item:hover strong { color: var(--accent); }
+ #tmdb-credits { flex-basis: 100%; line-height: 1.5; }
+ #tmdb-credits img { margin: 0 8px; max-width: 80px; }
+ .footer { flex-wrap: wrap; }
++
++/* Editorial edition: the existing palette and schedule controls remain intact. */
++.magazine { display: grid; gap: 18px; margin: 8px 0 30px; }
++.edition-feature, .edition-section { min-width: 0; }
++.magazine .section-caption { margin: 0 0 9px; }
++.edition-feature .section-caption h2 { color: var(--accent); }
++.edition-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 235px), 1fr)); gap: 10px; }
++.edition-card { width: 100%; min-height: 152px; padding: 14px 16px; display: flex; flex-direction: column; align-items: stretch; gap: 8px; border-top: 2px solid var(--tone); }
++.edition-card::before { display: none; }
++.edition-card > strong { font-size: 1.15rem; line-height: 1.2; }
++.edition-kicker { display: flex; justify-content: space-between; gap: 10px; font-size: .78rem; color: var(--tone); font-weight: 720; text-transform: uppercase; letter-spacing: .045em; }
++.edition-kicker span { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; letter-spacing: 0; text-transform: none; }
++.edition-context, .edition-reason { color: var(--muted); font-size: .87rem; line-height: 1.45; overflow-wrap: anywhere; }
++.edition-action { color: var(--accent); font-size: .8rem; font-weight: 650; display: flex; align-items: center; gap: 4px; margin-top: auto; padding-top: 4px; }
++.edition-lead { min-height: 212px; padding: 23px clamp(16px, 3vw, 36px); border-top-width: 3px; justify-content: center; background: color-mix(in srgb, var(--tone) 8%, var(--surface)); }
++.edition-lead > strong { font-size: clamp(1.7rem, 3.4vw, 2.8rem); max-width: 32ch; letter-spacing: -.045em; }
++.edition-lead .edition-reason { max-width: 70ch; font-size: 1rem; }
++.edition-lead .edition-action { margin-top: 3px; }
++.edition-quiet { padding: 15px 18px; border: 1px solid var(--line); border-radius: var(--radius); margin-bottom: 20px; background: var(--surface); }
++.edition-quiet h2 { font-size: 1.15rem; }
++.edition-quiet p { color: var(--muted); font-size: .9rem; }
++.radio-references { margin: 22px 0 14px; }
++.radio-reference-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 8px; margin-top: 12px; }
++.radio-reference-grid > div { background: var(--surface); border: 1px solid var(--line); border-radius: 9px; padding: 12px; display: grid; gap: 5px; }
++.radio-reference-grid span { display: flex; flex-wrap: wrap; gap: 12px; font-size: .85rem; }
++@media (max-width: 480px) {
++  .magazine { gap: 14px; margin-bottom: 22px; }
++  .edition-card { display: flex; padding: 12px; min-height: 110px; gap: 5px; }
++  .edition-lead { min-height: 175px; padding: 16px; }
++  .edition-lead > strong { font-size: 1.6rem; }
++  .edition-card:not(.edition-lead) > strong { font-size: 1.05rem; }
++  .edition-context, .edition-reason { font-size: .83rem; }
++  .edition-grid { grid-template-columns: minmax(0, 1fr); }
++  .magazine .section-caption { gap: 7px; }
++  .magazine .section-caption .text-button { font-size: .78rem; }
++}
+diff --git a/tests/editorial_browser_smoke.py b/tests/editorial_browser_smoke.py
+new file mode 100644
+index 0000000..82a5868
+--- /dev/null
++++ b/tests/editorial_browser_smoke.py
+@@ -0,0 +1,106 @@
++"""Synthetic editorial edition and optional local offline-browser checks.
++
++No network feeds or real owner preferences. --publication-only verifies both
++builders without requiring Chromium. Otherwise run the portable HTML in a
++permitted local browser environment (Playwright + Chromium).
++"""
++from datetime import datetime, UTC, timedelta
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest.mock import patch
++import json
++import os
++import shutil
++import subprocess
++import sys
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++from guide.model import listing
++from guide.refresh import published_snapshot
++from scripts import build as builder
++
++
++def main():
++    now = datetime(2026, 12, 11, 18, tzinfo=UTC)
++    day = now.date()
++    stamp = now.isoformat()
++    source = "https://example.test/synthetic-editorial"
++    def timed(title, category, channel, hour, **extra):
++        start = now.replace(hour=hour) if hour < 24 else now.replace(hour=hour-24) + timedelta(days=1)
++        return listing(title, category, "verified", source, channel=channel,
++                       start=start.isoformat(), end=(start+timedelta(hours=1)).isoformat(),
++                       endConfidence="confirmed", verifiedAt=stamp, **extra)
++    def stream(ep):
++        return listing("Synthetic Series", "Streaming", "verified", source, day=day.isoformat(),
++                       platform="Netflix", market="IE", rightsUrl=source, access="subscription",
++                       seriesId="synthetic-series", episodeId=f"synthetic-episode-{ep}",
++                       season=1, episodeNumber=ep, mediaType="tv", verifiedAt=stamp)
++    rows = [timed("Synthetic Live Match", "Sport", "premier-sports-1", 20,
++                  market="IE", sportKind="live-event", teams=["Synthetic Team"], significance=3),
++            timed("Synthetic Favourite Film", "Films", "film4", 21),
++            timed("Synthetic Unranked Film", "Films", "film4", 23),
++            timed("Synthetic Television", "TV", "rte-one", 19),
++            timed("Synthetic Concert", "Radio", "rte-gold", 22, genres=["Classical music"]),
++            timed("Fair City", "Soaps", "rte-one", 20),
++            timed("Synthetic Overnight Sport", "Sport", "premier-sports-1", 25,
++                  market="IE", sportKind="live-event", teams=["Synthetic Team"], significance=3),
++            timed("Synthetic Old Film", "Films", "film4", 10),
++            stream(1),stream(2)]
++    data = published_snapshot({"test":{"source":"verified","day":None,"rows":rows,
++                                      "attemptedAt":stamp,"succeededAt":stamp}},now,day,day+timedelta(days=1))
++    data["distribution"]="public"
++    prefs = {"favouriteFilms":["Synthetic Favourite Film","Synthetic Old Film"],
++             "favouriteTV":["Synthetic Television","Synthetic Series"],
++             "priorityFollows":["Synthetic Team"],"radio":True,
++             "priorityRadioStations":["rte-gold"],"genres":["Classical music"]}
++    with TemporaryDirectory() as temp:
++        temp=Path(temp)
++        site,dist,edition=temp/"site",temp/"dist",temp/"edition"
++        shutil.copytree(ROOT/"site",site,ignore=shutil.ignore_patterns("schedule.json","private-profile.json"))
++        (site/"data/schedule.json").write_text(json.dumps(data))
++        with patch.multiple(builder,ROOT=temp,SITE=site,DIST=dist):
++            builder.build(None,public=True)
++        subprocess.run(["node",str(ROOT/"scripts/github_edition.mjs"),str(dist),str(edition),
++                        "ireland-guide-1-1.html","example/synthetic-guide"],check=True)
++        portable=edition/"ireland-guide-1-1.html"
++        text=portable.read_text()
++        assert "function magazine(items)" in text and "function radioReferences()" in text
++        assert "Synthetic Favourite Film" in text and "Editorial selection" in text
++        assert "./logic.js" not in text
++        print("PASS: synthetic editorial edition built as public Pages and portable HTML.",flush=True)
++        if "--publication-only" in sys.argv:
++            return
++        from playwright.sync_api import sync_playwright, expect
++        with sync_playwright() as runtime:
++            browser=runtime.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN","/usr/bin/chromium"),args=["--no-sandbox"])
++            for width in (1280,393):
++                ctx=browser.new_context(viewport={"width":width,"height":900})
++                page=ctx.new_page()
++                errors=[]
++                page.on("pageerror",lambda error:errors.append(str(error)))
++                page.clock.install(time=now)
++                page.add_init_script(f"localStorage.setItem('wot-ie-preferences-v1',{json.dumps(json.dumps(prefs))})")
++                page.goto(portable.as_uri(),timeout=10000)
++                expect(page.locator(".edition-lead")).to_contain_text("Synthetic Live Match",timeout=5000)
++                expect(page.locator(".edition-grid").filter(has_text="Synthetic Favourite Film")).to_be_visible()
++                expect(page.locator(".edition-grid").filter(has_text="Synthetic Series")).to_contain_text("2 episodes released")
++                expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_be_visible()
++                expect(page.locator(".edition-grid").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
++                expect(page.locator(".magazine")).not_to_contain_text("Synthetic Old Film")
++                page.locator(".edition-card").filter(has_text="Synthetic Favourite Film").click()
++                expect(page.locator(".listing details[open]").filter(has_text="Synthetic Favourite Film")).to_be_visible()
++                page.get_by_role("button",name="Films",exact=True).click()
++                expect(page.locator(".listing").filter(has_text="Synthetic Unranked Film")).to_be_visible()
++                page.get_by_role("button",name="Radio",exact=True).click()
++                expect(page.get_by_role("heading",name="Radio station links")).to_be_visible()
++                expect(page.get_by_role("link",name="RTÉ Gold schedule",exact=True).first).to_be_visible()
++                assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
++                assert not errors,errors
++                print(f"PASS: {width}px magazine, grouping, overnight picks, details navigation, full category browsing, radio references, no overflow.")
++                ctx.close()
++            browser.close()
++
++
++if __name__=="__main__":
++    main()
+diff --git a/tests/logic.test.mjs b/tests/logic.test.mjs
+index 12b5c1a..ca287bd 100644
+--- a/tests/logic.test.mjs
++++ b/tests/logic.test.mjs
+@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
+ import { readFile } from "node:fs/promises";
+ import test from "node:test";
+ import {
+-  accessAllowed, clashes, isStale, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
++  accessAllowed, clashes, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
+   makePreferences, importPreferences, isRadioChannel, monday, stateOf, validDate,
+ } from "../site/logic.js";
+ import { createHost } from "../worker/host.js";
+@@ -240,3 +240,63 @@ test("selected radio stations make routine schedules browsable without making th
+   assert.equal(isRadioChannel("film4"), false);
+   assert.deepEqual(makePreferences({priorityRadioStations: [station, "film4", station]}).priorityRadioStations, [station]);
+ });
++
++// Synthetic magazine inputs are deliberately independent of the current date,
++// real broadcaster payloads, and any owner's actual preferences.
++const editionNow = later("2026-12-11T18:00:00Z"), editionDay = "2026-12-11";
++const pickRow = (id, changes = {}) => ({id, title: `Synthetic ${id}`, date: editionDay, category: "Films",
++  start: "2026-12-11T20:00:00Z", end: "2026-12-11T22:00:00Z", endConfidence: "confirmed",
++  market: "IE", access: "free-to-air", channel: "rte-one", status: "confirmed", editorial: {fit: 4, why: "Synthetic reason"},
++  verifiedAt: "2026-12-11T17:00:00Z", ...changes});
++const edition = (rows, prefs = {}) => editorialEdition(rows, editionDay, editionNow, makePreferences(prefs));
++const flattened = e => [e.lead, ...e.sections.flatMap(s=>s.items), ...e.upcoming].filter(Boolean);
++
++test("magazine favours verified live sport then offers distinct category sections", () => {
++  const sport = pickRow("match", {category: "Sport", sportKind: "live-event", competition: "Synthetic Cup"});
++  const film = pickRow("film", {editorial: {fit: 5}});
++  const tv = pickRow("tv", {category: "TV"});
++  const news = pickRow("news", {category: "News", editorial: null, following: "Synthetic news"});
++  const result = edition([film,tv,news,sport]);
++  assert.equal(result.lead.id,"match");
++  assert.deepEqual(result.sections.map(s=>s.view),["Films","TV","News"]);
++  assert.equal(new Set(flattened(result).map(x=>x.id)).size,4);
++});
++test("magazine never promotes cancelled, stale, finished, private or uncertain records", () => {
++  const invalid = [{status:"cancelled"},{status:"announced"},{stale:true},{publicationEligible:false},
++    {market:"unverified"},{market:null},{market:"US"},{access:"UK-only"},{access:"Irish online access unverified"},
++    {start:"2026-12-11T10:00:00Z",end:"2026-12-11T12:00:00Z"},{start:"2026-12-11T16:00:00Z",endConfidence:"estimated"},
++    {category:"Sport",sportKind:"highlights"},{category:"Sport",sportKind:"live-labelled-event"},
++    {category:"Sport",sportKind:"fixture"},{category:"Streaming",platform:"Example",market:"GB",start:null,end:null}];
++  assert.equal(flattened(edition(invalid.map((c,i)=>pickRow(String(i),c)))).length,0);
++});
++test("magazine preserves provider-dependent UK listings without inventing access", () => {
++  const film = pickRow("uk", {market:"GB",access:"provider-dependent",channel:"film4"});
++  assert.equal(edition([film]).lead.access,"provider-dependent");
++  assert.equal(edition([film],{accessOnly:true}).lead,null);
++  assert.equal(edition([film],{accessOnly:true,availableChannels:["film4"]}).lead.id,"uk");
++});
++test("magazine respects hidden picks, radio preference and category settings", () => {
++  const rows = [pickRow("hidden"),pickRow("radio",{category:"Radio",channel:"rte-gold"}),pickRow("tv",{category:"TV"})];
++  assert.equal(flattened(edition(rows,{hidden:["hidden"],categories:["Films","Radio"]})).length,0);
++  assert.equal(edition(rows,{hidden:["hidden"],categories:["Films","Radio"],radio:true}).lead.id,"radio");
++});
++test("magazine groups simultaneous streaming episodes, not separate platforms or dates", () => {
++  const release = {category:"Streaming",start:null,end:null,channel:null,platform:"Example",seriesId:"series:1"};
++  const rows=[pickRow("episode1",{...release,episodeId:"e1",episodeNumber:1}),pickRow("episode2",{...release,episodeId:"e2",episodeNumber:2}),
++    pickRow("other",{...release,platform:"Other",episodeId:"e1",episodeNumber:1}),
++    pickRow("next-day",{...release,date:"2026-12-12",episodeId:"e3",episodeNumber:3})];
++  const result=flattened(edition(rows));
++  assert.equal(result.length,3);
++  assert.equal(result.find(i=>i.platform==="Example" && i.date===editionDay).releaseFormat,"2 episodes released");
++});
++test("magazine includes a relevant overnight broadcast and next-day event, not distant fixtures", () => {
++  const ongoing=pickRow("overnight",{date:"2026-12-10",start:"2026-12-10T23:00:00Z",end:"2026-12-11T19:00:00Z"});
++  const next=pickRow("next",{date:"2026-12-12",start:"2026-12-12T01:00:00Z",end:"2026-12-12T03:00:00Z",category:"Sport",sportKind:"live-event"});
++  const distant=pickRow("distant",{date:"2026-12-13",start:"2026-12-13T20:00:00Z",end:"2026-12-13T22:00:00Z"});
++  const result=edition([ongoing,next,distant]);
++  assert.equal(result.lead.id,"overnight"); assert.deepEqual(result.upcoming.map(i=>i.id),["next"]);
++});
++test("magazine deduplicates repeat picks while retaining separate identified films", () => {
++  const rows = [pickRow("first",{title:"Synthetic repeat",programmeId:"p1"}),pickRow("repeat",{title:"Synthetic repeat",programmeId:"p1",start:"2026-12-11T22:00:00Z",end:"2026-12-12T00:00:00Z"}),pickRow("distinct",{title:"Synthetic repeat",programmeId:"p2"})];
++  assert.deepEqual(flattened(edition(rows)).map(i=>i.id).sort(),["distinct","first"]);
++});

@@ -1,6 +1,6 @@
 import {
-  accessAllowed, categories, clashes, displayDate, editorialMatch, followMatch, irelandDate,
-  localTime, makePreferences, monday, normalize, period, shift, stateOf, validDate, zone,
+  accessAllowed, categories, clashes, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale,
+  localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, period, shift, stateOf, validDate, zone,
 } from "./logic.js";
 
 const paths = {
@@ -48,6 +48,7 @@ const body = $("#guide-body");
 const controls = $("#day-controls");
 const embeddedGuide = document.getElementById("embedded-guide");
 const portableData = embeddedGuide ? JSON.parse(embeddedGuide.textContent) : null;
+const tmdbLogo = "./tmdb-logo.png";
 const storageKey = "wot-ie-preferences-v1";
 const weekday = new Intl.DateTimeFormat("en-IE", {weekday: "short", timeZone: zone});
 const shortDate = new Intl.DateTimeFormat("en-IE", {day: "numeric", month: "short", timeZone: zone});
@@ -125,10 +126,12 @@ function navigate(changes, push = true) {
 }
 
 function dataFreshness() {
-  const last = state.data?.lastSuccessful;
+  const quality = state.data?.quality;
+  const last = quality ? quality.lastFreshVerification : state.data?.lastSuccessful;
   const old = last && state.now.valueOf() - Date.parse(last) > 12 * 60 * 60 * 1000;
   if (!last) return {text: "Update unavailable", tone: "amber"};
   if (!navigator.onLine || old) return {text: `Last checked ${shortDate.format(new Date(last))}, ${localTime(last)}`, tone: "amber"};
+  if (quality?.status === "partial") return {text: `Partial update ${localTime(last)}`, tone: "amber"};
   return {text: `Updated ${localTime(last)}`, tone: "mint"};
 }
 
@@ -168,12 +171,13 @@ function renderHeader() {
 }
 
 function decorated() {
-  return (state.data?.listings ?? []).map(item => {
+  return (state.data?.listings ?? []).map(raw => {
+    const item = {...raw, stale: isStale(raw, state.now)};
     const following = followMatch(item, state.profile, state.preferences);
     const editorial = editorialMatch(item, state.profile, state.preferences, state.editorial);
     if (item.channel && !accessAllowed(item, state.preferences)) {
       const alternative = item.alternatives?.find(offer => accessAllowed(offer, state.preferences));
-      if (alternative) return {...item, ...alternative, alternatives: [], following, editorial};
+      if (alternative) return {...item, ...alternative, stale: isStale(alternative, state.now) || item.stale, alternatives: [], following, editorial};
     }
     return {...item, following, editorial};
   });
@@ -186,8 +190,8 @@ function selectedWindow(items) {
 }
 
 function relevant(item) {
-  if (item.following) return true;
-  return item.editorial && state.preferences.categories.includes(item.category) && !state.preferences.hidden.includes(item.id);
+  if (state.preferences.hidden.includes(item.id)) return false;
+  return item.following || (item.editorial && state.preferences.categories.includes(item.category));
 }
 
 function filterItems(items) {
@@ -198,11 +202,12 @@ function filterItems(items) {
     if (state.category && item.category !== state.category) return false;
     if (state.upcoming && (["cancelled", "rescheduled"].includes(item.status) ||
         item.start && Date.parse(item.end ?? item.start) <= state.now.valueOf())) return false;
-    if (query && !normalize([item.title, item.outlet, item.competition, ...(item.teams ?? [])].join(" ")).includes(query)) return false;
+    if (query && !normalize([item.title, item.outlet, item.competition, ...(item.teams ?? []), ...(item.sportAliases ?? [])].join(" ")).includes(query)) return false;
     if (state.view === "All Listings") return item.category !== "Streaming";
     if (state.view === "For You") return (item.category !== "Radio" || state.preferences.radio) && (query || relevant(item));
     if (item.category !== state.view) return false;
-    return query || relevant(item) || ["Sport", "Soaps", "News"].includes(state.view);
+    if (item.category === "Streaming") return item.status === "confirmed" && item.market === "IE";
+    return true; // Category tabs browse the complete eligible schedule; For You remains curated.
   });
 }
 
@@ -232,24 +237,26 @@ function details(item) {
   if (duration(item)) fields.push([item.endConfidence === "estimated" ? "Estimated duration" : "Duration", `${duration(item)} min`]);
   fields.push(["Availability", item.market === "unverified" ? "Irish broadcaster or stream unverified" :
     item.market === "GB" ? `${item.access}; check your Irish provider` : item.access]);
+  const movie = item.tmdb ?? item.editorial;
   const categoryDetails = {
     "Source time (UTC offset)": item.originalStart,
-    Competition: item.competition, "Original event or air date": item.originalDate,
+    Competition: item.competition, "Coverage type": sportCoverageLabel(item), Participants: item.teams?.join(" · "), "Original event or air date": item.originalDate,
     "Actual fixture start": item.fixtureStart && localTime(item.fixtureStart),
     "Preliminary card": item.preliminaryStart && localTime(item.preliminaryStart),
     "Main card": item.mainCardStart && localTime(item.mainCardStart),
     "Estimated ring walk": item.ringWalkEstimate && localTime(item.ringWalkEstimate),
-    "Release format": item.releaseFormat, "Programme status": item.broadcast ??
+    "Release format": item.releaseFormat, "Episodes": item.releaseEpisodes?.map(e => e.season != null && e.number != null ? `S${e.season} E${e.number}` : e.number != null ? `Episode ${e.number}` : "Episode number unconfirmed").join(" · "), "Programme status": item.broadcast ??
       (item.category === "Soaps" || item.following ? "New or repeat status unverified" : null),
-    Year: item.editorial?.year, Director: item.editorial?.director, Cast: item.editorial?.cast?.join(", "),
-    "Film runtime": item.editorial?.runtime && `${item.editorial.runtime} min`,
+    Year: movie?.year, Director: movie?.director, Cast: movie?.cast?.join(", "),
+    "Film runtime": movie?.runtime && `${movie.runtime} min`,
+    "TMDB audience rating": item.tmdb?.voteCount && item.tmdb.rating != null ? `${item.tmdb.rating} / 10 (${item.tmdb.voteCount} votes)` : null,
     "TVmaze audience rating": item.externalRating && `${item.externalRating} / 10`,
     "Irish TV and streaming options": item.irishOptions?.join(" · "),
     Host: item.hosts, Guests: item.guests, "Musical guests": item.musicalGuests,
     Performers: item.performers, Theme: item.theme, "Schedule note": item.changeNote,
   };
   fields.push(...Object.entries(categoryDetails).filter(([, value]) => value));
-  const genre = [...new Set([...(item.genres ?? []), ...(item.editorial?.genres ?? [])])];
+  const genre = [...new Set([...(item.genres ?? []), ...(item.editorial?.genres ?? []), ...(item.tmdb?.genres ?? [])])];
   if (genre.length) fields.push(["Genres", genre.join(", ")]);
   if (item.verifiedAt) fields.push(["Last checked", `${shortDate.format(new Date(item.verifiedAt))}, ${localTime(item.verifiedAt)}`]);
   return `<div class="row-detail">
@@ -259,7 +266,7 @@ function details(item) {
      <dl>${fields.map(([name, value]) => `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
      ${item.alternatives?.length ? `<div class="alternatives"><strong>Alternative broadcasts</strong><ul>${item.alternatives.map(offer => `<li>${escape(localTime(offer.start))} · ${link(offer.url, offer.outlet)} · ${escape(offer.access)}</li>`).join("")}</ul></div>` : ""}
      <div class="details-actions">${link(item.url, sourceNames[item.source] ?? "Listing source")}
-     ${link(item.rightsUrl, "Irish availability")} ${link(item.watchUrl, "Watch or listen")}
+     ${link(item.tmdb?.url, "TMDB metadata")} ${link(item.rightsUrl, "Irish availability")} ${link(item.watchUrl, "Watch or listen")}
      ${(item.corroboration ?? []).map(source => link(source.url, sourceNames[source.source] ?? "Additional source")).join(" ")}
      ${item.editorial && !item.following ? `<button class="text-button quiet" data-hide="${item.id}" type="button">Hide recommendation</button>` : ""}
      </div></div>`;
@@ -268,14 +275,14 @@ function details(item) {
 function row(item) {
   const selected = state.preferences.saved.includes(item.id);
   const status = stateOf(item, state.now);
-  const time = item.category === "Streaming" ? "New" : localTime(item.start);
+  const time = item.category === "Streaming" ? (item.stale ? "Release" : "New") : localTime(item.start);
   const unavailable = item.market === "unverified" ? "Irish viewing unverified" : item.access === "free-to-air" ? "" : item.access;
   return `<article class="listing${status === "On now" ? " on-air" : ""}" id="item-${item.id}">
     <details data-item="${item.id}"${state.openItems.has(item.id) ? " open" : ""}>
       <summary>
         <div class="row-time"><time${item.start ? ` datetime="${escape(item.start)}"` : ""}>${escape(time)}</time>
-        ${item.end ? `<small>${item.endConfidence === "estimated" ? "≈ " : ""}${localTime(item.end)}</small>` : ""}</div>
-        <div class="row-main"><strong>${escape(item.title)}</strong><span class="row-outlet">${escape(item.outlet ?? item.competition ?? "Irish availability unverified")}${unavailable ? `<span class="access-label"> · ${escape(unavailable)}</span>` : ""}</span></div>
+        ${item.end ? `<small>${item.endConfidence === "estimated" ? "≈ " : ""}${localTime(item.end)}</small>` : item.releaseEpisodes ? `<small>${item.releaseEpisodes.length} episodes</small>` : ""}</div>
+        <div class="row-main"><strong>${escape(item.title)}</strong><span class="row-outlet">${escape(item.outlet ?? item.competition ?? "Irish availability unverified")}${item.category === "Sport" && sportCoverageLabel(item) ? `<span class="access-label"> · ${escape(sportCoverageLabel(item))}</span>` : ""}${unavailable ? `<span class="access-label"> · ${escape(unavailable)}</span>` : ""}</span></div>
         <div class="row-tags">${chips(item)}${fit(item)}</div>
         <span class="row-chevron">${icon("down", 16)}</span>
       </summary>
@@ -285,29 +292,44 @@ function row(item) {
   </article>`;
 }
 
-function highlights(items) {
-  const day = items.filter(item => item.date === selectedDay());
-  const picked = day.filter(item => ["confirmed", "announced"].includes(item.status) && item.editorial?.fit >= 3.5 &&
-    !state.preferences.hidden.includes(item.id) &&
-    (state.preferences.categories.includes(item.category) || item.following) && accessAllowed(item, state.preferences))
-    .sort((a, b) => scoreHighlight(b) - scoreHighlight(a) || (a.start ?? "").localeCompare(b.start ?? ""))
-    .filter((item, index, list) => list.findIndex(other => normalize(other.title) === normalize(item.title)) === index)
-    .slice(0, 3);
-
-  if (!picked.length) return "";
-  return `<section class="highlights" aria-labelledby="highlight-label">
-    <div class="section-caption"><h2 id="highlight-label">${icon("star", 20)} ${selectedDay() === currentDay() ? "Today’s Highlights" : "Highlights"}</h2></div>
-    <div class="highlight-grid">${picked.map(item => `<button type="button" class="highlight-card ${tonal[item.category]}" data-open="${item.id}">
-      <div class="highlight-top"><span class="highlight-category">${icon(views[item.category], 16)} ${escape(item.category)}</span><span>${item.category === "Streaming" ? "New release" : localTime(item.start)}</span></div>
-      <strong>${escape(item.title)}</strong>
-      <div class="highlight-outlet">${escape(item.outlet ?? "Availability unverified")}${fit(item, true)}</div>
-    </button>`).join("")}</div></section>`;
+function editorialCard(item, lead = false) {
+  const year = item.tmdb?.year ?? item.editorial?.year;
+  const time = item.category === "Streaming" ? "New release" : localTime(item.start);
+  const timing = item.date !== selectedDay() && item.start ? `${shortDate.format(new Date(item.start))} · ${time}` : time;
+  const context = [item.outlet ?? item.platform, item.category === "Films" && year ? year : null,
+    item.category === "Sport" ? item.competition : null, item.releaseFormat,
+    item.market === "GB" ? "Check Irish provider" : null,
+    item.irishOptions?.length ? item.irishOptions.join(" / ") : item.access && item.access !== "free-to-air" ? item.access : null].filter(Boolean).join(" · ");
+  const coverage = item.category === "Sport" && item.fixtureStart && item.fixtureStart !== item.start
+    ? `${item.timeKind ?? "Coverage"} ${localTime(item.start)} · Event ${localTime(item.fixtureStart)}` : "";
+  const reason = item.editorial?.why ?? (item.following ? "A programme you follow." : "");
+  return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}">
+    <span class="edition-kicker">${lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}</span></span>
+    <strong>${escape(item.title)}</strong><span class="edition-context">${escape(context)}</span>
+    ${coverage ? `<span class="edition-context">${escape(coverage)}</span>` : ""}
+    ${reason ? `<span class="edition-reason">${escape(reason)}</span>` : ""}
+    <span class="edition-action">Programme details ${icon("chevron", 14)}</span></button>`;
 }
-function scoreHighlight(item) {
-  const onNow = stateOf(item, state.now);
-  const future = !item.start || Date.parse(item.start) >= state.now.valueOf() ||
-    ["On now", "May be on"].includes(onNow);
-  return (future ? 3 : 0) + (item.market === "IE" ? 1 : 0) + item.editorial.fit + (item.category === "Sport" ? 1 : 0);
+function magazine(items) {
+  const {lead, sections, upcoming} = editorialEdition(items, selectedDay(), state.now, state.preferences);
+  if (!lead && !sections.length && !upcoming.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
+  const cards = (name, view, rows) => `<section class="edition-section"><div class="section-caption"><h2>${escape(name)}</h2>${view ? `<button type="button" data-view="${escape(view)}" class="text-button">All ${escape(view === "TV" ? "TV" : view.toLowerCase())} ${icon("chevron", 14)}</button>` : ""}</div><div class="edition-grid">${rows.map(item => editorialCard(item)).join("")}</div></section>`;
+  return `<div class="magazine" aria-label="Editorial selection">
+    ${lead ? `<section class="edition-feature"><div class="section-caption"><h2>${icon("star",20)} ${selectedDay() === currentDay() ? "Today's essential pick" : "Essential pick"}</h2></div>${editorialCard(lead, true)}</section>` : ""}
+    ${sections.map(section => cards(section.title, section.view, section.items)).join("")}
+    ${upcoming.length ? cards("Tomorrow's highlights", null, upcoming) : ""}
+  </div>`;
+}
+
+// These are external references, not ingested schedules or playback guarantees.
+function radioReferences() {
+  const stations = [
+    ["RTÉ Gold", "https://irishradiolive.com/rte-gold/schedule", "https://www.rte.ie/radio/gold/"],
+    ["BBC Radio 3", "https://www.bbc.co.uk/sounds/schedules/bbc_radio_three/" + selectedDay(), null],
+    ["BBC Radio 3 Unwind", "https://www.bbc.co.uk/sounds/schedules/bbc_radio_three_unwind/" + selectedDay(), null],
+    ["Christmas FM", "https://christmasfm.com/about-us/schedule/", "https://play.christmasfm.com/"],
+  ];
+  return `<section class="radio-references"><div class="section-caption"><h2>Radio station links</h2></div><p class="secondary">External schedules and station pages; Irish playback and coverage may vary. These links do not establish verified listings.</p><div class="radio-reference-grid">${stations.map(([name, schedule, listen]) => `<div><strong>${escape(name)}</strong><span>${link(schedule,name + " schedule")} ${listen ? link(listen,"Station / listen") : ""}</span></div>`).join("")}</div></section>`;
 }
 
 function toolbar(count) {
@@ -346,8 +368,8 @@ function scheduleList(items) {
 }
 
 function streaming(items, standalone = false) {
-  const list = items.filter(item => item.category === "Streaming" && item.date === selectedDay() &&
-    accessAllowed(item, state.preferences) && (standalone || relevant(item)));
+  const list = groupStreamingReleases(items.filter(item => item.category === "Streaming" && item.date === selectedDay() &&
+    accessAllowed(item, state.preferences) && item.status === "confirmed" && item.market === "IE" && (standalone || (relevant(item) && !item.stale))));
   const status = state.data?.sources.find(source => source.id === "tvmaze-web-ie")?.checks[selectedDay()];
   const partial = !state.data?.streamingCoverage?.complete;
   const checked = status === "ok";
@@ -362,11 +384,11 @@ function streaming(items, standalone = false) {
 }
 
 function nowNext(items) {
-  const ongoing = items.filter(item => item.category !== "Streaming" && relevant(item) &&
+  const ongoing = items.filter(item => item.category !== "Streaming" && (item.category !== "Radio" || state.preferences.radio) && relevant(item) &&
     accessAllowed(item, state.preferences) && !item.stale && item.market !== "unverified");
   const now = ongoing.filter(item => stateOf(item, state.now) === "On now")
     .sort((a, b) => (b.editorial?.fit ?? 0) - (a.editorial?.fit ?? 0))[0];
-  const next = ongoing.find(item => item.start && item.status === "confirmed" && Date.parse(item.start) > state.now.valueOf());
+  const next = ongoing.filter(item => item.start && item.status === "confirmed" && Date.parse(item.start) > state.now.valueOf()).sort((a,b) => a.start.localeCompare(b.start))[0];
   const content = (name, item) => item ? `<button class="now-item" type="button" data-open="${item.id}" data-open-date="${item.date}">
       <span class="now-label ${name === "On now" ? "now-live" : ""}"><span></span>${name}</span>
       <strong>${escape(item.title)}</strong><span>${item.date !== currentDay() ? shortDate.format(new Date(item.start)) + " · " : ""}${localTime(item.start)} · ${escape(item.outlet)}</span>
@@ -422,9 +444,11 @@ function coverageReport() {
       <div><span>Data age</span><strong>${age === null ? "—" : age < 60 ? age + " min" : Math.floor(age / 60) + " hrs"}</strong></div>
       <div><span>Valid listings</span><strong>${state.data?.listings.length ?? 0}</strong></div>
     </div>
+    ${state.data?.quality ? `<p class="secondary">Release quality: ${escape(state.data.quality.status)} · ${state.data.quality.freshNetworkRows ?? 0} fresh network-backed listings at build time. ${escape((state.data.quality.warnings ?? []).join(" "))}</p>` : ""}
+    ${state.data?.metadata?.tmdb ? `<p class="secondary">TMDB metadata: ${escape(state.data.metadata.tmdb.status)} · ${state.data.metadata.tmdb.enrichedListings ?? 0} enriched listings${state.data.metadata.tmdb.reason ? ` · ${escape(state.data.metadata.tmdb.reason)}` : ""}. Schedule coverage is independent of metadata.</p>` : ""}
     ${channelCoverage()}
     ${(state.data?.sources ?? []).map(source => `<details class="health-row">
-      <summary><span><strong>${escape(source.name)}</strong><small>${escape(source.kind)} · ${source.count} listings</small></span><span class="status-chip ${source.status === "ok" ? "live" : "warning"}">${status[source.status]}</span>${icon("down", 16)}</summary>
+      <summary><span><strong>${escape(source.name)}</strong><small>${escape(source.kind)} · ${source.candidateCount != null ? `${source.candidateCount} discovery records · Irish access requires verification` : `${source.count} listings`}</small></span><span class="status-chip ${source.status === "ok" ? "live" : "warning"}">${status[source.status]}</span>${icon("down", 16)}</summary>
       <div class="row-detail"><p>${escape(source.note)}</p><dl>
         <div><dt>Latest attempt</dt><dd>${timeLabel(source.lastAttempt)}</dd></div>
         <div><dt>Last successful check</dt><dd>${timeLabel(source.lastSuccess)}</dd></div>
@@ -451,7 +475,11 @@ function check(label, key, value, checked) {
 function settings() {
   const prefs = state.preferences;
   const section = (title, inner) => `<details class="settings-section"><summary><strong>${title}</strong>${icon("down", 16)}</summary><div class="settings-inner">${inner}</div></details>`;
-  const followSections = Object.entries(state.profile.follow).map(([title, groups]) =>
+  const listEditor = (key, label, values = prefs[key] ?? [], hint = "") => `<form data-taste-list="${key}"><label for="taste-${key}">${escape(label)}</label><div class="add-follow"><input id="taste-${key}" maxlength="160" required><button type="submit" class="action">Add</button></div></form>
+    ${hint ? `<p class="secondary">${escape(hint)}</p>` : ""}<div class="extra-follows">${values.map(name => `<button type="button" data-remove-taste="${key}" data-value="${escape(name)}" class="filter-button" aria-label="Remove ${escape(name)}">${escape(name)} ${icon("close", 13)}</button>`).join("")}</div>`;
+  const radioStations = Object.entries(state.channels).filter(([id]) => isRadioChannel(id));
+  const priorityRadio = prefs.priorityRadioStations ?? state.profile.priorityRadioStations ?? [];
+  const followSections = Object.entries(state.profile.follow).filter(([, groups]) => groups.length).map(([title, groups]) =>
     section(title, `<div class="settings-options">${groups.map(([name]) => check(name, "follows", name, !prefs.unfollowed.includes(name))).join("")}</div>`)
   ).join("");
   return `<div class="settings">
@@ -463,24 +491,39 @@ function settings() {
     </section>
     <h2>Followed programmes, teams & competitions</h2>
     ${followSections}
-    ${section("Add a follow", `<form id="follow-form"><label for="follow-name">Programme, team or competition name</label><div class="add-follow"><input id="follow-name" maxlength="160" required><button type="submit" class="action">Follow</button></div></form>
-      <div class="extra-follows">${prefs.extraFollows.map(name => `<button type="button" data-unfollow="${escape(name)}" class="filter-button">${escape(name)} ${icon("close", 13)}</button>`).join("")}</div>`)}
+    ${section("Top-priority follows", listEditor("priorityFollows", "Top-priority team, programme or competition", prefs.priorityFollows, "Verified live events matching these follows rank above ordinary sports follows."))}
+    ${section("My other follows", listEditor("extraFollows", "Programme, team or competition name"))}
     <h2>Personalisation</h2>
     ${section("Preferred categories", `<div class="settings-options">${categories.map(name => check(name, "categories", name, prefs.categories.includes(name))).join("")}</div>`)}
-    ${section("Preferred genres", `<div class="settings-options">${state.profile.genres.map(name => check(name, "genres", name, (prefs.genres ?? state.profile.genres).includes(name))).join("")}</div>`)}
+    ${section("Favourite films", listEditor("favouriteFilms", "Film title"))}
+    ${section("Favourite television", listEditor("favouriteTV", "Series title", prefs.favouriteTV, "For a particular season, enter Series title — Season 1."))}
+    ${section("Favourite directors", listEditor("directors", "Director name"))}
+    ${section("Favourite actors", listEditor("actors", "Actor name"))}
+    ${section("Preferred genres", listEditor("genres", "Add genre or interest", prefs.genres ?? state.profile.genres, "Use genre names such as Crime, Science Fiction or Film music. Recommendations depend on available metadata."))}
+    ${section("Priority radio stations", `<p class="secondary">Choose stations to prioritise when schedules are available. This does not establish Irish listening rights.</p><div class="settings-options">${radioStations.map(([id, [name]]) => check(name, "priorityRadioStations", id, priorityRadio.includes(id))).join("")}</div>`)}
     ${section("Accessible channels", `<div class="settings-options">${Object.entries(state.channels).map(([id, [name, access]]) => check(name, access === "free-to-air" ? "includedChannels" : "availableChannels", id,
       access === "free-to-air" ? !prefs.excludedChannels.includes(id) : prefs.availableChannels.includes(id))).join("")}</div>`)}
     ${section("Subscriptions", `<div class="settings-options">${state.profile.services.map(name => check(name, "subscriptions", name, prefs.subscriptions.includes(name))).join("")}</div>`)}
     <section class="settings-section display-settings">
-      <h2>Preference backup</h2><p class="secondary">Settings and saves stay in this browser.</p>
+      <h2>Preference backup</h2><p class="secondary">Settings and saves stay in this browser. Import a taste profile to change only the supplied interests, keeping your subscriptions, accessible channels, appearance and watchlist. A full backup import replaces all settings. Export first if needed.</p>
       <div class="backup-actions"><button type="button" class="action" data-export>Export preferences</button>
-      <label class="action file-label">Import preferences <input type="file" accept=".json,application/json" id="import"></label>
+      <label class="action file-label">Import taste profile <input aria-label="Import taste profile" type="file" accept=".json,application/json" id="import-taste"></label>
+      <label class="action file-label">Import full backup <input aria-label="Import full backup" type="file" accept=".json,application/json" id="import"></label>
       ${prefs.hidden.length ? '<button data-restore-hidden type="button" class="text-button">Restore hidden recommendations</button>' : ""}</div>
     </section>
   </div>`;
 }
 
+function renderTMDBCredits() {
+  const footer = $("#tmdb-credits");
+  if (!footer) return;
+  const used = state.data?.listings?.some(item => item.tmdb);
+  footer.hidden = !used;
+  if (!used) { footer.replaceChildren(); return; }
+  if (!footer.firstChild) footer.innerHTML = `<strong>Credits</strong> <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer"><img src="${tmdbLogo}" alt="TMDB" width="80" style="height:auto;vertical-align:middle"></a> <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>`;
+}
 function render() {
+  renderTMDBCredits();
   for (const details of body.querySelectorAll("details[data-item]")) {
     if (details.open) state.openItems.add(details.dataset.item);
     else state.openItems.delete(details.dataset.item);
@@ -504,20 +547,21 @@ function render() {
     if (state.view === "Watchlist") {
       body.innerHTML = items.length ? scheduleList(items) : empty("bookmark", "Your watchlist is empty", "Save programmes from the schedule to find them here.");
     } else if (state.view === "Streaming") {
-      body.innerHTML = warning + toolbar(items.length) + streaming(items, true);
+      body.innerHTML = warning + toolbar(groupStreamingReleases(items).length) + streaming(items, true);
     } else if (state.view === "For You") {
       const timed = items.filter(item => item.category !== "Streaming");
-      body.innerHTML = `${warning}${!state.query && !state.category && state.range === 1 ? highlights(windowed) : ""}
+      body.innerHTML = `${warning}${!state.query && !state.category && state.range === 1 && !state.upcoming ? magazine(all) : ""}
         <div class="guide-grid">
           <div class="timeline" id="timeline">
             <div class="section-caption schedule-caption"><h2>${icon("calendar", 20)} ${state.range > 1 ? `${state.range}-Day Schedule` : "Daily Schedule"}</h2></div>
             ${toolbar(timed.length)}${scheduleList(timed)}
             ${!state.query && !state.category && state.range === 1 ? streaming(windowed) : ""}
+            ${!state.query && !state.category && state.range === 1 && state.preferences.radio ? radioReferences() : ""}
           </div>
           <aside class="guide-side">${nowNext(all)}${clashBox(timed)}${sourceSummary()}</aside>
         </div>`;
     } else {
-      body.innerHTML = warning + toolbar(items.length) + scheduleList(items);
+      body.innerHTML = warning + toolbar(items.length) + scheduleList(items) + (state.view === "Radio" ? radioReferences() : "");
     }
   }
   body.setAttribute("aria-busy", "false");
@@ -536,6 +580,10 @@ function expandItem(id, day) {
     navigate({date: (day ?? item.date) === currentDay() ? null : item.date, view: item.category === "Streaming" ? "Streaming" : "All Listings",
       range: 1, category: "", query: "", upcoming: false});
     element = $("#item-" + id);
+    if (!element && item.category === "Streaming") {
+      const grouped = groupStreamingReleases(filterItems(selectedWindow(decorated()))).find(row => row.releaseEpisodes?.some(episode => episode.id === id));
+      if (grouped) element = $("#item-" + grouped.id);
+    }
   }
   if (!element) return;
   element.querySelector("details").open = true;
@@ -580,8 +628,9 @@ document.addEventListener("click", event => {
     savePreferences();
     announce("Recommendation hidden");
     render();
-  } else if (data.unfollow) {
-    modifyList("extraFollows", data.unfollow, false);
+  } else if (editableTasteLists.includes(data.removeTaste)) {
+    if (data.removeTaste === "genres" && !state.preferences.genres) state.preferences.genres = [...state.profile.genres];
+    modifyList(data.removeTaste, data.value, false);
     savePreferences();
     render();
   } else if (Object.hasOwn(data, "restoreHidden")) {
@@ -624,34 +673,40 @@ document.addEventListener("change", async event => {
     else if (pref === "follows") modifyList("unfollowed", value, !checked);
     else if (pref === "includedChannels") modifyList("excludedChannels", value, !checked);
     else {
-      if (pref === "genres" && !state.preferences.genres) state.preferences.genres = [...state.profile.genres];
+      if (pref === "priorityRadioStations" && !state.preferences.priorityRadioStations) state.preferences.priorityRadioStations = [...(state.profile.priorityRadioStations ?? [])];
       modifyList(pref, value, checked);
     }
     savePreferences();
-  } else if (target.id === "import") {
+  } else if (["import", "import-taste"].includes(target.id)) {
     try {
       const file = target.files[0];
       if (!file || file.size > 200000) throw new Error();
       const raw = JSON.parse(await file.text());
-      if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error();
-      state.preferences = makePreferences(raw);
+      const tasteOnly = target.id === "import-taste";
+      state.preferences = importPreferences(raw, state.preferences, tasteOnly);
       savePreferences();
       render();
-      announce("Preferences restored");
+      announce(tasteOnly ? "Taste profile applied; access settings and watchlist retained" : "Preferences restored");
     } catch {
+      target.value = "";
       announce("Could not import that preferences file.");
     }
   }
 });
 
 document.addEventListener("submit", event => {
-  if (event.target.id !== "follow-form") return;
+  const key = event.target.dataset.tasteList;
+  if (!editableTasteLists.includes(key)) return;
   event.preventDefault();
-  const name = $("#follow-name").value.trim();
-  if (!name) return;
-  modifyList("extraFollows", name, true);
+  const input = $("#taste-" + key);
+  const name = input.value.trim();
+  if (!name || name.length > 160) return;
+  if (key === "genres" && !state.preferences.genres) state.preferences.genres = [...state.profile.genres];
+  if (state.preferences[key].length >= 1000) { announce("Preference list limit reached."); return; }
+  if (!state.preferences[key].some(value => normalize(value) === normalize(name))) modifyList(key, name, true);
   savePreferences();
   render();
+  $("#taste-" + key)?.focus({preventScroll: true});
 });
 
 window.addEventListener("popstate", () => navigate({...readNavigation(), range: 1, query: "", category: ""}, false));
@@ -708,7 +763,7 @@ function tick() {
 renderHeader();
 start();
 setInterval(tick, 30000);
-setInterval(() => refreshSchedule().then(render), 300000);
+setInterval(() => refreshSchedule().then(() => { if (state.view !== "Settings") render(); }), 300000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
 window.addEventListener("online", () => refreshSchedule().then(render));
 window.addEventListener("offline", render);

@@ -1,0 +1,326 @@
+diff --git a/DATA_SOURCES.md b/DATA_SOURCES.md
+index 8386052..9c34064 100644
+--- a/DATA_SOURCES.md
++++ b/DATA_SOURCES.md
+@@ -61,3 +61,7 @@ The public Pages and portable-release builders share `scripts/publication_policy
+ The owner supplied saved Radio 3 and Radio 3 Unwind responses using `https://rms.api.bbc.co.uk/v2/broadcasts/schedules/{service_id}/{YYYY-MM-DD}`. The two tested service IDs are `bbc_radio_three` and `bbc_radio_three_unwind`. A Christmas Day request on December 11 returned an explicit 30-days-past/7-days-future date limit. This is an observed inclusive request window, not a guaranteed schedule horizon.
+ 
+ `guide/bbc_rms.py` parses saved data only. It retains distinct broadcast identities, original programme identity, optional synopses and image templates, and uses top-level timing and service, not nested playable metadata. All rows are unverified and ineligible for public distribution. Null playable items do not invalidate broadcasts; playback availability is not Irish rights evidence. Automated access, caching, artwork use and public display permissions remain unresolved. No live job or activation toggle is registered. Do not copy raw sample payloads or parsed third-party data into public Git history, releases, Pages or artifacts. Use synthetic fixtures for tests. Until permission is established, retain independently verified editorial facts and official station reference links where appropriate.
++
++## Phase 2 — Film Release Calendar offline discovery
++
++The owner supplied the Irish all-release ICS snapshot from `https://filmcalendar.app/api/calendar?region=IE&type=all`. Its dated events carry TMDB IDs, all-day dates, a theatrical/digital/both category and sometimes a streaming provider label. `guide/film_calendar.py` parses the observed non-recurring VEVENT subset, unfolds UTF-8 lines, validates Irish calendar identity and matching film URLs, distinguishes release types, and keeps unknown platforms unknown. The feed timestamp is not an independent rights or freshness verification. The supplied snapshot contained 225 events and 220 distinct TMDB IDs; only nine digital-capable events were dated December 11 or later (six labelled Netflix and three without a known provider). Digital does not necessarily mean subscription streaming. No production job, network fetch, TMDB request or promotion is enabled. Every candidate has `publicationEligible=false` and unverified Irish availability. Public reuse rights are unresolved; use the feed as a supplementary reference, not a complete Irish release catalogue. Do not copy raw data or offline candidate output into public assets or Git history. The `type=digital` URL remains untested. Theatrical-only events stay outside streaming discovery. Use independent Irish platform/date evidence and the existing verified-announcement process before any eligible film listing is created.
+diff --git a/guide/film_calendar.py b/guide/film_calendar.py
+new file mode 100644
+index 0000000..4ca277b
+--- /dev/null
++++ b/guide/film_calendar.py
+@@ -0,0 +1,152 @@
++"""Offline discovery from the sampled Irish Film Calendar ICS feed.
++
++No network requests, production jobs, automatic promotion, or artwork retrieval.
++This deliberately implements the observed all-day VEVENT subset, not a general
++recurring-calendar engine. A calendar date and platform label are not rights proof.
++"""
++from datetime import date, datetime, timedelta, UTC
++import re
++from urllib.parse import urlsplit
++
++from .config import key
++from .model import iso
++from .streaming import PLATFORMS
++
++SOURCE = 'film-calendar'
++FEED = 'https://filmcalendar.app/api/calendar?region=IE&type=all'
++UID = re.compile(r'tmdb-([1-9][0-9]{0,11})-(theatrical|digital|both)@film-calendar')
++SUFFIX = {'theatrical': ' (Theatrical)', 'digital': ' (Digital)', 'both': ' (Theatrical + Digital)'}
++MAX_BYTES = 8 * 1024 * 1024
++
++
++def unfold(payload):
++    """Unfold physical lines before UTF-8 decoding (even a split codepoint)."""
++    if isinstance(payload, str):
++        payload = payload.encode('utf-8')
++    if not isinstance(payload, bytes) or len(payload) > MAX_BYTES:
++        raise ValueError('Invalid or oversized calendar')
++    raw = re.sub(rb'(?:\r\n|\n)[ \t]', b'', payload)
++    return raw.decode('utf-8-sig').splitlines()
++
++
++def unescape(value):
++    return re.sub(r'\\([nN,;\\])', lambda m: '\n' if m[1].lower() == 'n' else m[1], value)
++
++
++def _day(value):
++    if not isinstance(value, str) or not re.fullmatch(r'[0-9]{8}', value):
++        raise ValueError('Calendar event must have an all-day date')
++    return datetime.strptime(value, '%Y%m%d').date()
++
++
++def _stamp(value):
++    if not re.fullmatch(r'[0-9]{8}T[0-9]{6}Z', value or ''):
++        raise ValueError('Expected UTC calendar DTSTAMP')
++    return iso(datetime.strptime(value, '%Y%m%dT%H%M%SZ').replace(tzinfo=UTC))
++
++
++def _get(properties, name, params=(), required=True):
++    fields = properties.get(name, [])
++    if not fields and not required:
++        return None
++    if len(fields) != 1 or fields[0][0] != params:
++        raise ValueError(f'Missing, duplicate or unsupported {name}')
++    return fields[0][1]
++
++
++def _parse_event(props):
++    match = UID.fullmatch(_get(props, 'UID'))
++    if not match:
++        raise ValueError('Unexpected Film Calendar UID')
++    movie_id, release = int(match[1]), match[2]
++    if any(field in props for field in ('RRULE', 'RDATE', 'EXDATE', 'RECURRENCE-ID', 'DURATION', 'EXRULE')):
++        raise ValueError('Recurring or duration-based events are unsupported')
++    day = _day(_get(props, 'DTSTART', ('VALUE=DATE',)))
++    end = _get(props, 'DTEND', ('VALUE=DATE',), required=False)
++    if end is not None and _day(end) != day + timedelta(days=1):
++        raise ValueError('Expected a single all-day release date')
++    stamp = _stamp(_get(props, 'DTSTAMP'))
++    title = unescape(_get(props, 'SUMMARY'))
++    suffix = SUFFIX[release]
++    if not title.endswith(suffix) or not title[:-len(suffix)].strip():
++        raise ValueError('Film Calendar title/release type mismatch')
++    title = title[:-len(suffix)].strip()
++    url = _get(props, 'URL', ('VALUE=URI',))
++    parsed = urlsplit(url)
++    if (parsed.scheme != 'https' or parsed.netloc != 'filmcalendar.app' or parsed.query or parsed.fragment
++            or not re.fullmatch(rf'/ie/film/{movie_id}-[^/]+', parsed.path)):
++        raise ValueError('Film Calendar URL/region/identity mismatch')
++    status = _get(props, 'STATUS', required=False)
++    if status not in (None, 'CONFIRMED', 'TENTATIVE', 'CANCELLED'):
++        raise ValueError('Unsupported calendar event status')
++    seq = _get(props, 'SEQUENCE', required=False)
++    if seq is not None and not re.fullmatch(r'[0-9]{1,9}', seq):
++        raise ValueError('Invalid calendar sequence')
++    # Only the first line is a provider claim. Never search the synopsis for a
++    # streaming brand (or retain its synopsis, cast, artwork or marketing copy).
++    description = unescape(_get(props, 'DESCRIPTION', required=False) or '')
++    first_line = description.split('\n', 1)[0].strip()
++    platform = None
++    if release in ('digital', 'both') and first_line.startswith('Streaming on '):
++        platform = PLATFORMS.get(key(first_line[len('Streaming on '):]))
++    return {'source': SOURCE, 'calendarUid': match[0], 'tmdbId': movie_id, 'mediaType': 'movie',
++            'title': title, 'date': day.isoformat(), 'releaseType': release, 'calendarRegion': 'IE',
++            'platform': platform, 'providerClaim': 'streaming' if platform else None,
++            'irishAvailability': 'unverified', 'market': 'unverified', 'status': 'unverified',
++            'publicationEligible': False, 'url': url, 'calendarTimestamp': stamp,
++            'calendarSequence': int(seq or 0), 'calendarStatus': status}
++
++
++def parse_calendar(payload):
++    """Return offline-only candidates; exact duplicate UIDs collapse, conflicts fail.
++
++    Reject unsupported recurrence/time fields rather than guessing release times.
++    Calendar timestamps are source metadata, NOT independent availability checks.
++    """
++    lines = [line for line in unfold(payload) if line]
++    if not lines or lines[0].upper() != 'BEGIN:VCALENDAR' or lines[-1].upper() != 'END:VCALENDAR':
++        raise ValueError('Expected complete VCALENDAR')
++    top, current, events = {}, None, {}
++    for line in lines[1:-1]:
++        if line.upper() == 'BEGIN:VEVENT':
++            if current is not None:
++                raise ValueError('Nested VEVENT')
++            current = {}
++            continue
++        if line.upper() == 'END:VEVENT':
++            if current is None:
++                raise ValueError('Unexpected END:VEVENT')
++            row = _parse_event(current)
++            uid = row['calendarUid']
++            if uid in events and events[uid] != row:
++                raise ValueError('Conflicting calendar event versions')
++            events[uid] = row
++            current = None
++            continue
++        name, sep, value = line.partition(':')
++        if not sep:
++            raise ValueError('Malformed calendar content line')
++        prop, *params = name.upper().split(';')
++        if prop in ('BEGIN', 'END'):
++            raise ValueError('Unsupported calendar component')
++        (top if current is None else current).setdefault(prop, []).append((tuple(params), value))
++    if current is not None or _get(top, 'VERSION') != '2.0':
++        raise ValueError('Incomplete or unsupported calendar')
++    labels = [_get(top, name, required=False) for name in ('NAME', 'X-WR-CALNAME')]
++    if not any(labels) or any(unescape(label) != 'Film Calendar · Ireland' for label in labels if label is not None):
++        raise ValueError('Expected Irish Film Calendar')
++    return sorted((row for row in events.values() if row['calendarStatus'] != 'CANCELLED'),
++                  key=lambda row: (row['date'], row['tmdbId'], row['releaseType']))
++
++
++def digital_candidates(rows, *, start, end):
++    """Select local review candidates, including digital releases with unknown provider.
++
++    Theatrical-only releases are outside the streaming section. Keep all-day dates,
++    distinct release types and provider uncertainty. Never produce a listing.
++    """
++    lo, hi = date.fromisoformat(start), date.fromisoformat(end)
++    if hi < lo:
++        raise ValueError('Invalid release window')
++    return [row.copy() for row in rows if row['releaseType'] in ('digital', 'both')
++            and lo <= date.fromisoformat(row['date']) <= hi]
+diff --git a/tests/sky_publication_smoke.py b/tests/sky_publication_smoke.py
+index 4fa974b..7cd74f3 100644
+--- a/tests/sky_publication_smoke.py
++++ b/tests/sky_publication_smoke.py
+@@ -1,4 +1,4 @@
+-"""Synthetic end-to-end publication rejection tests; no Sky/BBC data or requests."""
++"""Synthetic end-to-end publication rejection tests; no restricted source data or requests."""
+ from datetime import datetime, UTC
+ from pathlib import Path
+ from tempfile import TemporaryDirectory
+@@ -41,7 +41,11 @@ def main():
+             print('PASS: clean public Pages build and portable edition still work.')
+             blocked = {**allowed, 'id': 'synthetic-restricted', 'source': 'sky-epg', 'publicationEligible': False}
+             bbc = {**blocked, 'source': 'bbc-rms', 'id': 'synthetic-bbc'}
+-            cases = [('top-level Sky row', [allowed, blocked]),
++            film = {**blocked, 'source': 'film-calendar', 'id': 'synthetic-film-calendar'}
++            cases = [('top-level Film Calendar row', [allowed, film]),
++                     ('nested Film Calendar corroboration', [{**allowed, 'corroboration': [film]}]),
++                     ('nested Film Calendar alternative', [{**allowed, 'alternatives': [film]}]),
++                     ('top-level Sky row', [allowed, blocked]),
+                      ('top-level BBC row', [allowed, bbc]),
+                      ('nested BBC corroboration', [{**allowed, 'corroboration': [bbc]}]),
+                      ('nested BBC alternative', [{**allowed, 'alternatives': [bbc]}]),
+diff --git a/tests/test_film_calendar.py b/tests/test_film_calendar.py
+new file mode 100644
+index 0000000..e4dac97
+--- /dev/null
++++ b/tests/test_film_calendar.py
+@@ -0,0 +1,127 @@
++"""Synthetic Film Calendar fixtures; no third-party catalogue data."""
++from unittest import TestCase
++from guide.film_calendar import parse_calendar, digital_candidates, unescape
++from guide.tmdb import identity
++from guide.refresh import PUBLIC_SOURCES
++from scripts.publication_policy import ALLOWED, DISCOVERY
++
++
++def event(*, uid='tmdb-123-digital@film-calendar', day='20261211',
++          title='Synthetic Film (Digital)', description='Streaming on Netflix',
++          url='https://filmcalendar.app/ie/film/123-synthetic-film', extra=''):
++    return '\r\n'.join(['BEGIN:VEVENT', 'UID:'+uid, 'SEQUENCE:0', 'DTSTAMP:20261211T150000Z',
++        'DTSTART;VALUE=DATE:'+day, 'SUMMARY:'+title, 'DESCRIPTION:'+description,
++        'URL;VALUE=URI:'+url, *([extra] if extra else []), 'END:VEVENT'])
++
++
++def calendar(*events, region='Ireland'):
++    return '\r\n'.join(['BEGIN:VCALENDAR','VERSION:2.0','NAME:Film Calendar · '+region,
++                       *events,'END:VCALENDAR',''])
++
++
++class FilmCalendarTests(TestCase):
++    def test_exact_tmdb_identity_and_date_only(self):
++        row, = parse_calendar(calendar(event()))
++        self.assertEqual((row['tmdbId'],row['mediaType'],row['date'],row['platform']),
++                         (123,'movie','2026-12-11','Netflix'))
++        self.assertNotIn('start',row)
++        self.assertNotIn('end',row)
++        self.assertNotIn('releaseYear',row)
++        self.assertEqual(row['calendarTimestamp'],'2026-12-11T15:00:00Z')
++        self.assertEqual(row['irishAvailability'],'unverified')
++        self.assertFalse(row['publicationEligible'])
++        self.assertIsNone(identity(row))
++
++    def test_folded_utf8_and_escaped_text(self):
++        raw=calendar(event(title=r'Synthetic\, A\; B\\C (Digital)')).encode()
++        raw=raw.replace('·'.encode(),b'\xc2\r\n \xb7').replace(b'Synthetic\\,',b'Synthetic\\\r\n ,')
++        self.assertEqual(parse_calendar(raw)[0]['title'],r'Synthetic, A; B\C')
++        self.assertEqual(unescape(r'A\nB\NC'), 'A\nB\nC')
++
++    def test_folded_url(self):
++        raw=calendar(event()).replace('/123-synthetic-film','/123-syn\r\n thetic-film')
++        self.assertEqual(parse_calendar(raw)[0]['url'],'https://filmcalendar.app/ie/film/123-synthetic-film')
++
++    def test_provider_alias(self):
++        self.assertEqual(parse_calendar(calendar(event(description='Streaming on Apple TV+')))[0]['platform'],'Apple TV')
++
++    def test_unknown_provider_not_inferred_from_synopsis(self):
++        for text in (r'Digital\n\nSynthetic Netflix story', 'Streaming on Unknown', ''):
++            row,=parse_calendar(calendar(event(description=text)))
++            self.assertIsNone(row['platform'])
++            self.assertNotIn('description',row)
++            self.assertNotIn('synopsis',row)
++
++    def test_separate_theatrical_and_digital_identity(self):
++        a=event(uid='tmdb-123-theatrical@film-calendar',title='Synthetic Film (Theatrical)',description='In cinemas')
++        b=event()
++        rows=parse_calendar(calendar(a,b))
++        self.assertEqual(len(rows),2)
++        self.assertEqual(len({r['calendarUid'] for r in rows}),2)
++        self.assertEqual([r['releaseType'] for r in digital_candidates(rows,start='2026-12-11',end='2026-12-11')],['digital'])
++
++    def test_both_release_retained_without_claim_of_platform(self):
++        row,=parse_calendar(calendar(event(uid='tmdb-123-both@film-calendar',title='Synthetic Film (Theatrical + Digital)',description='In cinemas + Digital')))
++        self.assertIsNone(row['platform'])
++        self.assertEqual(len(digital_candidates([row],start='2026-12-11',end='2026-12-11')),1)
++
++    def test_date_window_and_empty_calendar(self):
++        rows=parse_calendar(calendar(event(day='20261212')))
++        self.assertEqual(digital_candidates(rows,start='2026-12-11',end='2026-12-11'),[])
++        self.assertEqual(parse_calendar(calendar()),[])
++        with self.assertRaises(ValueError):
++            digital_candidates(rows,start='2026-12-12',end='2026-12-11')
++
++    def test_duplicate_and_conflict(self):
++        self.assertEqual(len(parse_calendar(calendar(event(),event()))),1)
++        with self.assertRaises(ValueError):
++            parse_calendar(calendar(event(),event(day='20261212')))
++
++    def test_cancelled_and_tentative(self):
++        self.assertEqual(parse_calendar(calendar(event(extra='STATUS:CANCELLED'))),[])
++        self.assertEqual(parse_calendar(calendar(event(extra='STATUS:TENTATIVE')))[0]['status'],'unverified')
++
++    def test_wrong_region(self):
++        with self.assertRaises(ValueError):
++            parse_calendar(calendar(event(),region='United Kingdom'))
++
++    def test_wrong_url_or_id(self):
++        for url in ('https://filmcalendar.app/gb/film/123-name','https://filmcalendar.app/ie/film/124-name',
++                    'https://filmcalendar.app.evil.test/ie/film/123-name','http://filmcalendar.app/ie/film/123-name',
++                    'https://filmcalendar.app/ie/film/123-name?x=secret'):
++            with self.subTest(url=url), self.assertRaises(ValueError):
++                parse_calendar(calendar(event(url=url)))
++
++    def test_invalid_uid_or_release_type(self):
++        for item in (event(uid='tmdb-0-digital@film-calendar'),event(uid='tmdb-123-other@film-calendar'),event(title='Synthetic Film (Theatrical)')):
++            with self.assertRaises(ValueError):
++                parse_calendar(calendar(item))
++
++    def test_invalid_or_timed_date(self):
++        for item in (event(day='20260230'),event(day='20261211T000000Z'),event().replace('DTSTART;VALUE=DATE','DTSTART')):
++            with self.assertRaises(ValueError):
++                parse_calendar(calendar(item))
++
++    def test_explicit_single_day_end(self):
++        self.assertEqual(len(parse_calendar(calendar(event(extra='DTEND;VALUE=DATE:20261212')))),1)
++        with self.assertRaises(ValueError):
++            parse_calendar(calendar(event(extra='DTEND;VALUE=DATE:20261213')))
++
++    def test_recurrence_not_supported(self):
++        for extra in ('RRULE:FREQ=DAILY','RECURRENCE-ID;VALUE=DATE:20261211','DURATION:P1D','EXDATE;VALUE=DATE:20261211'):
++            with self.assertRaises(ValueError):
++                parse_calendar(calendar(event(extra=extra)))
++
++    def test_invalid_stamp_and_duplicate_field(self):
++        for item in (event().replace('20261211T150000Z','20261211'), event(extra='SUMMARY:Other')):
++            with self.assertRaises(ValueError):
++                parse_calendar(calendar(item))
++
++    def test_incomplete_or_nested_components(self):
++        for raw in ('not a calendar', calendar(event()).replace('END:VEVENT',''), calendar(event(extra='BEGIN:VALARM'))):
++            with self.assertRaises(ValueError):
++                parse_calendar(raw)
++
++    def test_production_source_not_enabled(self):
++        self.assertNotIn('film-calendar',PUBLIC_SOURCES)
++        self.assertNotIn('film-calendar',ALLOWED | DISCOVERY)

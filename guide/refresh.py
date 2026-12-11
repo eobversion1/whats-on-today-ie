@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from urllib.robotparser import RobotFileParser
 
-from . import sources, radio, licensed_feed
+from . import sources, radio, licensed_feed, streaming, tmdb, sport, quality
 from xml.etree.ElementTree import ParseError
 from .config import DATA, DUBLIN, ROOT
 from .model import iso, reconciled, source_url, utc
@@ -31,6 +31,8 @@ SOURCES = {
     "tvmaze-ie": ("TVmaze Ireland", "Linear TV", "https://www.tvmaze.com/api", "Irish episodes only"),
     "tvmaze-gb": ("TVmaze UK", "Linear TV", "https://www.tvmaze.com/api", "UK linear schedules. Provider access varies in Ireland."),
     "tvmaze-web-ie": ("TVmaze Irish web", "Streaming", "https://www.tvmaze.com/api", "Ireland-tagged episodes only"),
+    "tvmaze-web-global": ("TVmaze global discovery", "Streaming discovery", "https://www.tvmaze.com/api", "Candidates only; Irish availability requires separate evidence."),
+    "tvmaze-web-gb": ("TVmaze UK web discovery", "Streaming discovery", "https://www.tvmaze.com/api", "Candidates only; UK release dates do not establish Irish rights."),
     "sportsdb": ("TheSportsDB", "Sport", "https://www.thesportsdb.com/documentation", "Partial fixtures. An event time and Irish rights are checked independently."),
     "jolpica": ("Jolpica F1", "Sport", "https://github.com/jolpica/jolpica-f1", "Race schedules only"),
     "rnz": ("Radio New Zealand Limited", "Radio", "https://www.rnz.co.nz/about/legal", "Selected RNZ Concert broadcasts from licensed dated XML schedules."),
@@ -157,6 +159,18 @@ def jobs(cache, start, end, today, force):
         yield Job(f"tvmaze-web-ie:{day}", "tvmaze-web-ie", day, 6 if distance < 2 else 24,
                   lambda url=url, day=day: sources.tvmaze(get_json(url), market="IE", day=day, web=True))
 
+        # Discover relevant global and UK releases only for the near-term window.
+        # Keep Ireland-tagged releases as the only automatically published web listings.
+        if 0 <= distance <= 7:
+            for market, origin in ((None, "tvmaze-web-global"), ("GB", "tvmaze-web-gb")):
+                # The all-country pilot sample added no GB releases. Keep the
+                # supplementary UK check to today and tomorrow until it proves useful.
+                if market == "GB" and distance > 1:
+                    continue
+                url = f"https://api.tvmaze.com/schedule/web?country={market or ''}&date={day}"
+                yield Job(f"{origin}:{day}", origin, day, 6 if distance < 2 else 24,
+                          lambda url=url, market=market, day=day: streaming.discover(get_json(url), market=market, day=day))
+
         if date.fromisoformat(day).weekday() >= 4 and 0 <= distance <= 8:
             url = f"{SPORTDB}/eventsday.php?d={day}&s=Rugby"
             yield Job(f"sportsdb:{day}:Rugby", "sportsdb", day, 12,
@@ -218,20 +232,20 @@ def jobs(cache, start, end, today, force):
 
 def run_job(job, previous, now, force):
     good = previous.get("succeededAt")
-    if good and not previous.get("error") and not force and now - utc(good) < timedelta(hours=job.ttl):
-        return previous
+    if good and not previous.get("error") and not force and timedelta(0) <= now - utc(good) < timedelta(hours=job.ttl):
+        return {**previous, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
     attempted = iso(now)
     try:
         rows = list(job.run())
         if not rows and not job.allow_empty:
             raise ValueError("No programme rows found")
         LOG.info("%s: %s usable rows", job.name, len(rows))
-        return {"source": job.source, "day": job.day, "rows": rows, "attemptedAt": attempted, "succeededAt": attempted}
+        return {"source": job.source, "day": job.day, "rows": rows, "attemptedAt": attempted, "succeededAt": attempted, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
     except (OSError, ParseError, ValueError, KeyError, TypeError, ArithmeticError, AttributeError) as error:
         # Keep network error text short and avoid including credentials or local paths.
         explanation = f"HTTP {error.code}" if isinstance(error, HTTPError) else type(error).__name__
         LOG.warning("%s: %s", job.name, explanation)
-        return {**previous, "source": job.source, "day": job.day, "attemptedAt": attempted, "error": explanation}
+        return {**previous, "source": job.source, "day": job.day, "attemptedAt": attempted, "error": explanation, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
 
 
 def published_snapshot(units, now, start, end):
@@ -254,16 +268,21 @@ def published_snapshot(units, now, start, end):
                 dates.update({day} if day else (item["date"] for item in records))
             for item in records:
                 if start.isoformat() <= item["date"] <= end.isoformat():
-                    verified = item.get("verifiedAt") or old
-                    stale = bool(error) or bool(item.get("verifiedAt") and now - utc(verified) > timedelta(hours=36))
-                    selected_rows.append({**item, "retrievedAt": old, "verifiedAt": verified, "stale": stale})
-        rows.extend(selected_rows)
+                    verified = item.get("verifiedAt") if source == "verified" else item.get("verifiedAt") or old
+                    age_limit = 36 if source == "verified" else unit.get("maxAgeHours", 36)
+                    enriched = {**item, "retrievedAt": old, "verifiedAt": verified, "maxAgeHours": age_limit}
+                    stale = bool(error) or (source == "verified" and not verified) or not quality.fresh(enriched, now)
+                    selected_rows.append({**enriched, "stale": stale})
+        discovery = source in streaming.DISCOVERY_SOURCES
+        if not discovery:
+            rows.extend(selected_rows)
         has_error = any(unit.get("error") for unit in subset)
         succeeded = ([item["verifiedAt"] for item in selected_rows if item.get("verifiedAt")] if source == "verified" else
                      [unit["succeededAt"] for unit in subset if unit.get("succeededAt")])
         attempts = [unit["attemptedAt"] for unit in subset if unit.get("attemptedAt")]
         diagnostics.append({
-            "id": source, "name": name, "kind": kind, "url": url, "note": note, "count": len(selected_rows),
+            "id": source, "name": name, "kind": kind, "url": url, "note": note, "count": 0 if discovery else len(selected_rows),
+            **({"candidateCount": len(selected_rows)} if discovery else {}),
             "status": ("unsupported" if not subset else "partial" if has_error and succeeded else
                        "failed" if has_error else "ok" if selected_rows else "empty"),
             "lastAttempt": max(attempts, default=None), "lastSuccess": max(succeeded, default=None),
@@ -271,14 +290,14 @@ def published_snapshot(units, now, start, end):
                        for day, counts in sorted(checks.items()) if start.isoformat() <= day <= end.isoformat()},
             "errors": sorted({unit["error"] for unit in subset if unit.get("error")}),
             "range": [min(dates), max(dates)] if dates else None,
-            "channels": sorted({item["outlet"] for item in selected_rows if item["channel"]}),
+            "channels": sorted({item["outlet"] for item in selected_rows if item.get("channel")}),
             "competitions": sorted({item["competition"] for item in selected_rows if item.get("competition")}),
         })
 
-    listings = reconciled(rows)
+    listings = [sport.classify(row) for row in reconciled(rows)]
     return {
         "schemaVersion": 1, "market": "IE", "timezone": DUBLIN.key,
-        "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"]), default=None),
+        "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"] and row["id"] not in streaming.DISCOVERY_SOURCES), default=None),
         "range": [start.isoformat(), end.isoformat()], "listings": listings, "sources": diagnostics,
         "streamingCoverage": {"services": RELEASE_SERVICES, "complete": False},
     }
@@ -295,21 +314,43 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
     cache = Cache(cache_dir, now)
     plan = list(jobs(cache, start, end, today, force))
     if public:
-        plan = [job for job in plan if job.source in PUBLIC_SOURCES and job.name != "verified:extra"]
+        plan = [job for job in plan if job.source in (PUBLIC_SOURCES | streaming.DISCOVERY_SOURCES) and job.name != "verified:extra"]
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         futures = {pool.submit(run_job, job, previous.get(job.name, {}), now, force): job.name for job in plan}
         results = {futures[future]: future.result() for future in concurrent.futures.as_completed(futures)}
     document = published_snapshot(results, now, start, end)
     if public:
         document["distribution"] = "public"
-    if not document["listings"]:
-        if output.exists():
-            # A missing CI cache or an outage must never overwrite a previously usable publication.
-            LOG.error("All new feeds failed and no cached rows can be published. Preserving %s.", output.name)
-            return 1
-        LOG.warning("No verified cache exists. Publishing diagnostics with empty, failed coverage.")
+    reference_path = cache_dir / "quality-reference.json"
+    previous_reference = read_json(reference_path, None)
+    if previous_reference is None and previous:
+        # Upgrade from the old cache. Use its actual check time, never today's time.
+        previous_snapshot = published_snapshot({k: v for k, v in previous.items()
+                                                if not public or v.get("source") in PUBLIC_SOURCES and k != "verified:extra"}, now, start, end)
+        if public:
+            previous_snapshot["distribution"] = "public"
+        if previous_snapshot["lastSuccessful"]:
+            previous_reference = quality.reference(previous_snapshot, now)
+            previous_reference["at"] = previous_snapshot["lastSuccessful"]
+    document["quality"] = quality.assess(document, now, previous_reference)
+    if document["quality"]["errors"]:
+        LOG.error("Release rejected: %s", "; ".join(document["quality"]["errors"]))
+        for loss in document["quality"]["degradedGroups"]:
+            LOG.error("Coverage loss: %s", loss)
+        # Do not replace either accepted reference or output on rejection.
+        return 1
+    quality.validate(document, now)
+    if public:
+        from scripts.publication_policy import check_public
+        check_public(document)
+    # The candidate queue lives outside site/ and is never part of PUBLIC_FILES.
+    write_json(cache_dir / "streaming-candidates.json", streaming.candidate_report(results, start, end, document["listings"]))
     write_json(state_path, results)
+    document["metadata"] = {"tmdb": tmdb.apply(document, cache_dir, now, today.isoformat(),
+                                                site=DATA.parent, read_json=read_json, write_json=write_json)}
+    LOG.info("TMDB metadata: %s", document["metadata"]["tmdb"])
     write_json(output, document)
+    write_json(reference_path, quality.reference(document, now))
     cutoff = now.timestamp() - 3 * 86400
     for cached_path in (cache_dir / "http").glob("*.json"):
         if cached_path.stat().st_mtime < cutoff:

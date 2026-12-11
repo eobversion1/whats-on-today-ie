@@ -1,0 +1,127 @@
+from datetime import UTC, date, datetime
+from unittest import TestCase
+
+from guide.model import listing
+from guide.refresh import published_snapshot
+from guide.sport import classify
+
+
+class SportTests(TestCase):
+    def row(self, title, **fields):
+        return {'category': 'Sport', 'title': title, 'source': 'sky-epg',
+                'status': 'unverified', 'publicationEligible': False,
+                'market': 'unverified', 'access': 'unverified', **fields}
+
+    def test_nfl_abbreviated_pair(self):
+        row = classify(self.row('Live NFL Eagles @ Steelers'))
+        self.assertEqual(row['teams'], ['Philadelphia Eagles', 'Pittsburgh Steelers'])
+        self.assertEqual(row['sportKind'], 'live-labelled-event')
+        self.assertIn('Eagles', row['sportAliases'])
+
+    def test_nba_pair(self):
+        row = classify(self.row('NBA Celtics vs Bulls'))
+        self.assertEqual(row['teams'], ['Boston Celtics', 'Chicago Bulls'])
+        self.assertEqual(row['sportKind'], 'event-unverified')
+
+    def test_rugby_truncated_title(self):
+        row = classify(self.row('United Rugby Championship:...', synopsis='...Munster v Connacht. Leinster feature later.'))
+        self.assertEqual(row['teams'], ['Munster', 'Connacht'])
+        self.assertNotIn('Leinster', row['sportAliases'])
+        self.assertIn('Munster Rugby', row['sportAliases'])
+        self.assertIn('URC', row['sportAliases'])
+
+    def test_truncated_description_requires_continuation(self):
+        row = classify(self.row('URC:...', synopsis='A look at Munster v Connacht.'))
+        self.assertNotIn('teams', row)
+
+    def test_multi_league_highlights_not_live(self):
+        row = classify(self.row('Live: UEL & UCoL Highlights', synopsis='Munster v Connacht.'))
+        self.assertEqual(row['sportKind'], 'highlights')
+        self.assertNotIn('competition', row)
+        self.assertNotIn('teams', row)
+
+    def test_typo_highlights(self):
+        row = classify(self.row('NFL 49ers @ Eagles Hlighlights'))
+        self.assertEqual(row['sportKind'], 'highlights')
+        self.assertEqual(row['teams'], ['San Francisco 49ers', 'Philadelphia Eagles'])
+
+    def test_live_studio_and_preview(self):
+        for title, expected in [('Live NFL Fantasy', 'studio'), ('Live NFL Good Morning Football', 'studio'),
+                                ('Champions Cup Preview Show', 'preview'), ('Live: NFL News', 'studio')]:
+            with self.subTest(title=title):
+                row = classify(self.row(title, synopsis='Eagles @ Steelers and Munster v Leinster.'))
+                self.assertEqual(row['sportKind'], expected)
+                self.assertNotIn('teams', row)
+
+    def test_explicit_replay_and_documentary(self):
+        self.assertEqual(classify(self.row('NFL Eagles @ Steelers', broadcast='Repeat'))['sportKind'], 'replay')
+        self.assertEqual(classify(self.row('49 Hours 2027'))['sportKind'], 'documentary')
+
+    def test_named_session_without_team_pair(self):
+        self.assertEqual(classify(self.row('Live Snooker: Synthetic Cup'))['sportKind'], 'live-labelled-event')
+        self.assertEqual(classify(self.row('Live World Darts Championship'))['sportKind'], 'live-labelled-event')
+
+    def test_ambiguous_live_at_is_not_a_match(self):
+        self.assertNotEqual(classify(self.row('Live: A look at the stadium'))['sportKind'], 'live-labelled-event')
+
+    def test_no_team_inference_without_competition(self):
+        self.assertNotIn('teams', classify(self.row('Lions v Sharks')))
+        self.assertNotIn('teams', classify(self.row('Live NFL Hawks @ Celtics')))
+
+    def test_exact_team_alias_not_substring(self):
+        row = classify(self.row('NFL Eagle Scouts @ Steelers'))
+        self.assertNotIn('teams', row)
+
+    def test_existing_participants_preserved(self):
+        row = classify(self.row('NFL Eagles @ Steelers', teams=['Original A', 'Original B']))
+        self.assertEqual(row['teams'], ['Original A', 'Original B'])
+
+    def test_verified_coverage_keeps_rights_and_times(self):
+        row = self.row('Eagles at Steelers', source='verified', status='confirmed',
+                       competition='NFL', teams=['Philadelphia Eagles', 'Pittsburgh Steelers'],
+                       broadcast='Live', timeKind='Coverage starts', start='2026-12-11T19:00:00Z',
+                       fixtureStart='2026-12-11T20:00:00Z', market='IE', access='additional subscription',
+                       rightsUrl='https://example.test/rights', eventId='synthetic-event')
+        output = classify(row)
+        self.assertEqual(output['sportKind'], 'live-event')
+        self.assertEqual({k: output[k] for k in row}, row)
+        self.assertNotIn('sportKind', row)
+
+    def test_unverified_source_never_becomes_confirmed(self):
+        row = self.row('Live NFL Eagles @ Steelers', providerLiveLabel=True, broadcast='Live')
+        output = classify(row)
+        self.assertEqual(output['status'], 'unverified')
+        self.assertFalse(output['publicationEligible'])
+        self.assertNotIn('fixtureStart', output)
+        self.assertNotIn('rightsUrl', output)
+        self.assertEqual(output['market'], 'unverified')
+
+    def test_fixture_not_broadcast(self):
+        row = classify(self.row('NFL Eagles @ Steelers', timeKind='Fixture start'))
+        self.assertEqual(row['sportKind'], 'fixture')
+
+    def test_non_sport_unchanged(self):
+        row = {'category': 'TV', 'title': 'Live NFL Fantasy'}
+        self.assertEqual(classify(row), row)
+
+    def test_cancelled_status_preserved(self):
+        row = classify(self.row('Live NFL Eagles @ Steelers', status='cancelled'))
+        self.assertEqual(row['status'], 'cancelled')
+
+    def test_repeat_airings_keep_distinct_identity(self):
+        original = self.row('NFL Eagles @ Steelers Highlights', id='short', start='2026-12-11T10:00Z')
+        repeat = {**original, 'id': 'long', 'start': '2026-12-11T20:00Z'}
+        self.assertNotEqual(classify(original)['id'], classify(repeat)['id'])
+        self.assertEqual(classify(original)['teams'], classify(repeat)['teams'])
+
+    def test_snapshot_applies_classifier(self):
+        now = datetime(2026, 12, 11, 10, tzinfo=UTC)
+        day = date(2026, 12, 11)
+        row = listing('NFL Eagles @ Steelers Highlights', 'Sport', 'verified', 'https://example.test/source',
+                      start='2026-12-11T20:00:00Z', channel='sky-sports-nfl')
+        data = published_snapshot({'test': {'source': 'verified', 'day': day.isoformat(), 'rows': [row],
+                                            'attemptedAt': now.isoformat(), 'succeededAt': now.isoformat()}}, now, day, day)
+        actual, = data['listings']
+        self.assertEqual(actual['sportKind'], 'highlights')
+        self.assertIn('Philadelphia Eagles', actual['teams'])
+        self.assertEqual(actual['source'], 'verified')

@@ -1,0 +1,718 @@
+diff --git a/DATA_SOURCES.md b/DATA_SOURCES.md
+index 304043263df6d94284da2239c22662bd065440bf..b7ae07c282c9c057d18dabf60e57ee1e6719613b 100644
+--- a/DATA_SOURCES.md
++++ b/DATA_SOURCES.md
+@@ -39,3 +39,9 @@ Schedules Direct explicitly includes Ireland in its [SD-JSON regions](https://ww
+ 
+ 
+ The public GitHub build uses TVmaze, RNZ Concert, Jolpica F1 and individually checked broadcast facts. Virgin Media’s personal-use guide, provider XMLTV, arbitrary imported announcements and the TheSportsDB development key are excluded. [TheSportsDB terms](https://www.thesportsdb.com/docs_terms_of_use.php)
++
++## Global streaming discovery (Phase 2, local implementation)
++
++TVmaze's `schedule/web?country=&date=YYYY-MM-DD` supplies global web releases; the GB-scoped query is supplementary. The December 11 sample contains 59 episode records globally (43 retained by the guide's initial platform allowlist), grouped into 15 series/platform/date candidates. Neither global nor GB discovery confirms an Irish release date or Irish subscription availability.
++
++The global adapter checks today plus seven days; GB checks today and tomorrow until evidence justifies expanding coverage. Existing 6/24-hour refresh intervals apply. The private/local review queue, `.cache/streaming-candidates.json` (or `.cache/public/streaming-candidates.json` for the public updater), contains only candidate identities, dates, platform labels and discovery provenance. It is not a Pages or release asset. Existing confirmed Irish records with the same episode, date and platform clear the review queue; no candidate is automatically promoted. Reviewers must corroborate Irish access and the exact release date before using the existing verified-announcement mechanism. The public deployment still excludes arbitrary imported announcements. The public source-health report exposes aggregate candidate counts only. TVmaze attribution and CC BY-SA obligations continue to apply. No third-party artwork or summaries are imported by this adapter.
+diff --git a/guide/model.py b/guide/model.py
+index 354749beaf70b6375f97811ee473ff86a4a78311..507a6bfd8427d925d8163c228377cbc27c0ecf4e 100644
+--- a/guide/model.py
++++ b/guide/model.py
+@@ -56,6 +56,8 @@ def listing(title, category, source, url, *, start=None, end=None, day=None, cha
+         raise ValueError("Missing programme date")
+     day = date.fromisoformat(day).isoformat()
+     outlet = CHANNELS.get(channel)
++    if category == "Streaming":
++        identity = identity or details.get("episodeId")
+     return {
+         "id": sha256(f"{source}|{identity or key(title)}|{channel or platform}|{start or day}".encode()).hexdigest()[:20],
+         "title": title, "category": category, "source": source, "url": url,
+@@ -74,13 +76,15 @@ def reconciled(entries):
+     priority = {"xmltv": 0, "virgin": 1, "verified": 1, "tvmaze-ie": 2, "tvmaze-gb": 3}
+     for item in sorted(entries, key=lambda value: priority.get(value["source"], 4)):
+         outlet = item["channel"] or item["platform"] or item.get("competition") or item["source"]
+-        slot = (outlet, item["start"] or item["date"], key(item["title"]))
++        # Same-day episodes of one series are distinct content, not duplicate slots.
++        content = (item.get("episodeId") or key(item["title"])) if item["category"] == "Streaming" else key(item["title"])
++        slot = (outlet, item["start"] or item["date"], content)
+         if slot in selected:
+             previous = selected[slot]
+             previous.setdefault("corroboration", [])
+             if item["url"] != previous["url"] and item["status"] == previous["status"]:
+                 previous["corroboration"].append({"source": item["source"], "url": item["url"]})
+-            for field in ("episodeId", "genres", "externalRating", "eventId"):
++            for field in ("episodeId", "genres", "externalRating", "eventId", "seriesId", "season", "episodeNumber"):
+                 if not previous.get(field) and item.get(field):
+                     previous[field] = item[field]
+             continue
+diff --git a/guide/refresh.py b/guide/refresh.py
+index 5cb0e3a4cfc7519f69a3b8f69386cda831810e44..b03c00f40d88ac93efb1e4dc2480c13b790f3d45 100644
+--- a/guide/refresh.py
++++ b/guide/refresh.py
+@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
+ from urllib.request import Request, urlopen
+ from urllib.robotparser import RobotFileParser
+ 
+-from . import sources, radio, licensed_feed
++from . import sources, radio, licensed_feed, streaming
+ from xml.etree.ElementTree import ParseError
+ from .config import DATA, DUBLIN, ROOT
+ from .model import iso, reconciled, source_url, utc
+@@ -31,6 +31,8 @@ SOURCES = {
+     "tvmaze-ie": ("TVmaze Ireland", "Linear TV", "https://www.tvmaze.com/api", "Irish episodes only"),
+     "tvmaze-gb": ("TVmaze UK", "Linear TV", "https://www.tvmaze.com/api", "UK linear schedules. Provider access varies in Ireland."),
+     "tvmaze-web-ie": ("TVmaze Irish web", "Streaming", "https://www.tvmaze.com/api", "Ireland-tagged episodes only"),
++    "tvmaze-web-global": ("TVmaze global discovery", "Streaming discovery", "https://www.tvmaze.com/api", "Candidates only; Irish availability requires separate evidence."),
++    "tvmaze-web-gb": ("TVmaze UK web discovery", "Streaming discovery", "https://www.tvmaze.com/api", "Candidates only; UK release dates do not establish Irish rights."),
+     "sportsdb": ("TheSportsDB", "Sport", "https://www.thesportsdb.com/documentation", "Partial fixtures. An event time and Irish rights are checked independently."),
+     "jolpica": ("Jolpica F1", "Sport", "https://github.com/jolpica/jolpica-f1", "Race schedules only"),
+     "rnz": ("Radio New Zealand Limited", "Radio", "https://www.rnz.co.nz/about/legal", "Selected RNZ Concert broadcasts from licensed dated XML schedules."),
+@@ -157,6 +159,18 @@ def jobs(cache, start, end, today, force):
+         yield Job(f"tvmaze-web-ie:{day}", "tvmaze-web-ie", day, 6 if distance < 2 else 24,
+                   lambda url=url, day=day: sources.tvmaze(get_json(url), market="IE", day=day, web=True))
+ 
++        # Discover relevant global and UK releases only for the near-term window.
++        # Keep Ireland-tagged releases as the only automatically published web listings.
++        if 0 <= distance <= 7:
++            for market, origin in ((None, "tvmaze-web-global"), ("GB", "tvmaze-web-gb")):
++                # The all-country pilot sample added no GB releases. Keep the
++                # supplementary UK check to today and tomorrow until it proves useful.
++                if market == "GB" and distance > 1:
++                    continue
++                url = f"https://api.tvmaze.com/schedule/web?country={market or ''}&date={day}"
++                yield Job(f"{origin}:{day}", origin, day, 6 if distance < 2 else 24,
++                          lambda url=url, market=market, day=day: streaming.discover(get_json(url), market=market, day=day))
++
+         if date.fromisoformat(day).weekday() >= 4 and 0 <= distance <= 8:
+             url = f"{SPORTDB}/eventsday.php?d={day}&s=Rugby"
+             yield Job(f"sportsdb:{day}:Rugby", "sportsdb", day, 12,
+@@ -257,13 +271,16 @@ def published_snapshot(units, now, start, end):
+                     verified = item.get("verifiedAt") or old
+                     stale = bool(error) or bool(item.get("verifiedAt") and now - utc(verified) > timedelta(hours=36))
+                     selected_rows.append({**item, "retrievedAt": old, "verifiedAt": verified, "stale": stale})
+-        rows.extend(selected_rows)
++        discovery = source in streaming.DISCOVERY_SOURCES
++        if not discovery:
++            rows.extend(selected_rows)
+         has_error = any(unit.get("error") for unit in subset)
+         succeeded = ([item["verifiedAt"] for item in selected_rows if item.get("verifiedAt")] if source == "verified" else
+                      [unit["succeededAt"] for unit in subset if unit.get("succeededAt")])
+         attempts = [unit["attemptedAt"] for unit in subset if unit.get("attemptedAt")]
+         diagnostics.append({
+-            "id": source, "name": name, "kind": kind, "url": url, "note": note, "count": len(selected_rows),
++            "id": source, "name": name, "kind": kind, "url": url, "note": note, "count": 0 if discovery else len(selected_rows),
++            **({"candidateCount": len(selected_rows)} if discovery else {}),
+             "status": ("unsupported" if not subset else "partial" if has_error and succeeded else
+                        "failed" if has_error else "ok" if selected_rows else "empty"),
+             "lastAttempt": max(attempts, default=None), "lastSuccess": max(succeeded, default=None),
+@@ -271,14 +288,14 @@ def published_snapshot(units, now, start, end):
+                        for day, counts in sorted(checks.items()) if start.isoformat() <= day <= end.isoformat()},
+             "errors": sorted({unit["error"] for unit in subset if unit.get("error")}),
+             "range": [min(dates), max(dates)] if dates else None,
+-            "channels": sorted({item["outlet"] for item in selected_rows if item["channel"]}),
++            "channels": sorted({item["outlet"] for item in selected_rows if item.get("channel")}),
+             "competitions": sorted({item["competition"] for item in selected_rows if item.get("competition")}),
+         })
+ 
+     listings = reconciled(rows)
+     return {
+         "schemaVersion": 1, "market": "IE", "timezone": DUBLIN.key,
+-        "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"]), default=None),
++        "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"] and row["id"] not in streaming.DISCOVERY_SOURCES), default=None),
+         "range": [start.isoformat(), end.isoformat()], "listings": listings, "sources": diagnostics,
+         "streamingCoverage": {"services": RELEASE_SERVICES, "complete": False},
+     }
+@@ -295,7 +312,7 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
+     cache = Cache(cache_dir, now)
+     plan = list(jobs(cache, start, end, today, force))
+     if public:
+-        plan = [job for job in plan if job.source in PUBLIC_SOURCES and job.name != "verified:extra"]
++        plan = [job for job in plan if job.source in (PUBLIC_SOURCES | streaming.DISCOVERY_SOURCES) and job.name != "verified:extra"]
+     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+         futures = {pool.submit(run_job, job, previous.get(job.name, {}), now, force): job.name for job in plan}
+         results = {futures[future]: future.result() for future in concurrent.futures.as_completed(futures)}
+@@ -308,6 +325,8 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
+             LOG.error("All new feeds failed and no cached rows can be published. Preserving %s.", output.name)
+             return 1
+         LOG.warning("No verified cache exists. Publishing diagnostics with empty, failed coverage.")
++    # The candidate queue lives outside site/ and is never part of PUBLIC_FILES.
++    write_json(cache_dir / "streaming-candidates.json", streaming.candidate_report(results, start, end, document["listings"]))
+     write_json(state_path, results)
+     write_json(output, document)
+     cutoff = now.timestamp() - 3 * 86400
+diff --git a/guide/sources.py b/guide/sources.py
+index 5101369cc0e8b5cceb9220ec36945b6f24a58160..949e63463bbf567580760af99a771158176af9fc 100644
+--- a/guide/sources.py
++++ b/guide/sources.py
+@@ -15,6 +15,8 @@ F1_RIGHTS = "https://www.formula1.com/en/information/f1-broadcast-information.45
+ 
+ 
+ def tvmaze(payload, *, market, day, web=False):
++    if web and market != "IE":
++        raise ValueError("Only Ireland-scoped web rows may become streaming listings; use streaming.discover otherwise")
+     if not isinstance(payload, list):
+         raise ValueError("TVmaze did not return a schedule array")
+     source = "tvmaze-web-ie" if web else f"tvmaze-{market.lower()}"
+@@ -40,7 +42,9 @@ def tvmaze(payload, *, market, day, web=False):
+             rows.append(listing(title, "Streaming", source, source_link, day=day,
+                                 platform=outlet["name"], market="IE", access="platform terms apply",
+                                 releaseFormat="Individual episode", broadcast="New", genres=genres,
+-                                episodeId=episode_id, externalRating=rating))
++                                identity=episode_id, episodeId=episode_id, externalRating=rating,
++                                seriesId=f"tvmaze:show:{series['id']}" if series.get("id") else None,
++                                season=episode.get("season"), episodeNumber=episode.get("number")))
+             continue
+         start = episode.get("airstamp")
+         channel = CHANNEL_IDS.get(key(outlet.get("name", "")))
+@@ -202,7 +206,7 @@ def verified_entries(path):
+                 "broadcast", "genres", "episodeId", "eventId", "competition", "teams", "timeKind",
+                 "originalDate", "sourceTimezone", "rightsUrl", "watchUrl", "hosts", "guests",
+                 "musicalGuests", "performers", "theme", "releaseFormat", "endConfidence", "significance",
+-                "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt"}
++                "seriesId", "season", "episodeNumber", "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt"}
+     for entry in payload:
+         extras = {name: value for name, value in entry.items() if name in accepted}
+         for field in ("rightsUrl", "watchUrl"):
+diff --git a/guide/streaming.py b/guide/streaming.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..aff98043e7dbbc282e850dd271dd2fead72b2406
+--- /dev/null
++++ b/guide/streaming.py
+@@ -0,0 +1,121 @@
++"""TVmaze release discovery. Candidate records are NOT Irish viewing listings."""
++from datetime import date
++from urllib.parse import urlsplit
++
++from .config import key
++from .model import source_url
++
++DISCOVERY_SOURCES = frozenset({"tvmaze-web-global", "tvmaze-web-gb"})
++# Only platforms relevant to the guide. Add a name after establishing relevance;
++# this allowlist alone never establishes Irish rights.
++PLATFORMS = {key(name): name for name in (
++    "Netflix", "Disney+", "Prime Video", "Apple TV", "HBO Max", "NOW",
++    "Paramount+", "MUBI", "RTÉ Player", "Virgin Media Play", "TG4 Player", "Shudder",
++)}
++PLATFORMS.update({key("Amazon Prime Video"): "Prime Video", key("Apple TV+"): "Apple TV",
++                  key("Max"): "HBO Max", key("NOW TV"): "NOW"})
++
++
++def tvmaze_link(value):
++    if not isinstance(value, str):
++        return None
++    if value.startswith("http://www.tvmaze.com/"):
++        value = value.replace("http://", "https://", 1)
++    if not source_url(value):
++        return None
++    try:
++        parsed = urlsplit(value)
++        if parsed.hostname not in {"www.tvmaze.com", "tvmaze.com"} or parsed.port not in {None, 443}:
++            return None
++    except ValueError:
++        return None
++    return value
++
++
++def positive_id(value):
++    return isinstance(value, int) and not isinstance(value, bool) and value > 0
++
++
++def discover(payload, *, day, market=None):
++    """Return minimal, non-publishable episode candidates for a dated web feed.
++
++    market=None is the global-only feed; GB is the UK-only feed. Neither
++    establishes Irish release rights. Never use airstamp as a release time.
++    """
++    if market not in (None, "GB"):
++        raise ValueError("Discovery market must be global or GB")
++    day = date.fromisoformat(day).isoformat()
++    if not isinstance(payload, list):
++        raise ValueError("TVmaze discovery must be a schedule array")
++    result = {}
++    for episode in payload:
++        if not isinstance(episode, dict):
++            continue
++        embedded = episode.get("_embedded")
++        show = episode.get("show") or (embedded.get("show") if isinstance(embedded, dict) else None) or {}
++        if not isinstance(show, dict):
++            continue
++        outlet = show.get("webChannel") or {}
++        if not isinstance(outlet, dict) or not outlet.get("name") or not isinstance(outlet["name"], str):
++            continue
++        country = outlet.get("country")
++        # Missing country is NOT the same as an explicitly global channel.
++        if "country" not in outlet or (market is None and country is not None):
++            continue
++        if market == "GB" and (not isinstance(country, dict) or country.get("code") != "GB"):
++            continue
++        platform = PLATFORMS.get(key(outlet["name"]))
++        title = show.get("name")
++        url = tvmaze_link(episode.get("url"))
++        if (not platform or not isinstance(title, str) or not title.strip() or not url
++                or episode.get("airdate") != day or not positive_id(episode.get("id"))
++                or not positive_id(show.get("id"))):
++            continue
++        episode_id = f"tvmaze:{episode['id']}"
++        season, number = episode.get("season"), episode.get("number")
++        result[(episode_id, platform)] = {
++            "source": "tvmaze-web-global" if market is None else "tvmaze-web-gb",
++            "date": day, "title": " ".join(title.split()), "platform": platform,
++            "seriesId": f"tvmaze:show:{show['id']}", "episodeId": episode_id,
++            "season": season if positive_id(season) else None,
++            "episodeNumber": number if positive_id(number) else None,
++            "url": url, "availability": "unverified", "discoveryMarket": market or "global",
++        }
++    return sorted(result.values(), key=lambda row: (row["platform"], row["title"], row["episodeId"]))
++
++
++def candidate_report(units, start, end, confirmed=()):
++    """Produce a local review queue. Never copy this file into the site."""
++    groups = {}
++    # Exclude an episode already confirmed by a separate Irish record. The queue
++    # cannot promote a candidate: only an existing Irish listing can clear it.
++    checked = {(row.get("episodeId"), row.get("date"), PLATFORMS.get(key(row.get("platform") or "")))
++               for row in confirmed if row.get("category") == "Streaming" and row.get("market") == "IE"
++               and row.get("status") == "confirmed" and not row.get("stale")
++               and (row.get("source") == "tvmaze-web-ie" or
++                    (row.get("source") == "verified" and source_url(row.get("rightsUrl"))))}
++    for unit in units.values():
++        if unit.get("source") not in DISCOVERY_SOURCES or not unit.get("succeededAt"):
++            continue
++        for row in unit.get("rows", []):
++            if not start.isoformat() <= row["date"] <= end.isoformat():
++                continue
++            if (row["episodeId"], row["date"], row["platform"]) in checked:
++                continue
++            group_key = (row["date"], row["platform"], row["seriesId"])
++            group = groups.setdefault(group_key, {"date": row["date"], "platform": row["platform"],
++                "title": row["title"], "seriesId": row["seriesId"], "irishAvailability": "unverified",
++                "episodes": {}})
++            episode = group["episodes"].setdefault(row["episodeId"], {k: row[k] for k in
++                ("episodeId", "season", "episodeNumber", "url")})
++            evidence = {"source": row["source"], "market": row["discoveryMarket"],
++                        "checkedAt": unit["succeededAt"], "stale": bool(unit.get("error"))}
++            if evidence not in episode.setdefault("discoveryEvidence", []):
++                episode["discoveryEvidence"].append(evidence)
++    result = []
++    for group in groups.values():
++        group["episodes"] = sorted(group["episodes"].values(), key=lambda e: (
++            e["season"] or 0, e["episodeNumber"] or 0, e["episodeId"]))
++        group["episodeCount"] = len(group["episodes"])
++        result.append(group)
++    return sorted(result, key=lambda group: (group["date"], group["platform"], group["title"]))
+diff --git a/scripts/build.py b/scripts/build.py
+index 8c6d20f2a7a0783c0d1ab23ca607a653a4b35d2c..fb7499f7ef54360263fa70bdf7660835543add1e 100644
+--- a/scripts/build.py
++++ b/scripts/build.py
+@@ -27,6 +27,8 @@ def build(archive, public=False):
+         data = json.loads(source.read_text())
+         if data.get("distribution") != "public":
+             raise ValueError("Build public Pages from a fresh --public refresh")
++        if any(item.get("source") in {"tvmaze-web-global", "tvmaze-web-gb"} for item in data["listings"]):
++            raise ValueError("Discovery candidates must never enter public listings")
+         if any(s["id"] in {"xmltv", "virgin", "sportsdb"} and s["status"] != "unsupported" for s in data["sources"]):
+             raise ValueError("Public build contains a restricted source")
+     dist = DIST
+diff --git a/scripts/github_edition.mjs b/scripts/github_edition.mjs
+index 85c5ea734c0fd08143369d94e1c5df284dc25fa9..a0ae70f9ebd936573ac6967742ff9c65d132366b 100644
+--- a/scripts/github_edition.mjs
++++ b/scripts/github_edition.mjs
+@@ -1,6 +1,6 @@
+ import {mkdir, readFile, writeFile} from "node:fs/promises";
+ import path from "node:path";
+-import {accessAllowed, displayDate, editorialMatch, followMatch, irelandDate, localTime,
++import {accessAllowed, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
+   makePreferences, normalize} from "../site/logic.js";
+ 
+ const [site, output, asset, repo] = process.argv.slice(2);
+@@ -16,8 +16,9 @@ for (const name of ["schedule", "profile", "channels", "editorial"]) {
+ const {listings, sources, attemptedAt} = guide.schedule;
+ // The GitHub edition is generated from feeds permitted for this distribution only.
+ const allowed = new Set(["tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "jolpica", "rnz"]);
++const discovery = new Set(["tvmaze-web-global", "tvmaze-web-gb"]);
+ if (guide.schedule.distribution !== "public" || listings.some(item => !allowed.has(item.source) || item.corroboration?.some(c => !allowed.has(c.source))) ||
+-    sources.some(source => !allowed.has(source.id) && source.status !== "unsupported")) {
++    sources.some(source => !allowed.has(source.id) && !discovery.has(source.id) && source.status !== "unsupported")) {
+   throw Error("Private provider input present. Use the independent GitHub runner snapshot.");
+ }
+ const releaseURL = 'https://github.com/' + repo + '/releases/tag/public-guide';
+@@ -49,7 +50,7 @@ function link(url, label) {
+ }
+ function row(item) {
+   const time = item.start ? localTime(item.start) : item.category === "Streaming" ? "Release" : "Time TBC";
+-  const details = [item.outlet ?? "Irish broadcaster unverified", item.timeKind,
++  const details = [item.outlet ?? "Irish broadcaster unverified", item.timeKind, item.releaseFormat,
+     item.fixtureStart && "kickoff " + localTime(item.fixtureStart),
+     ...(item.alternatives ?? []).map(alt => alt.outlet + " " + localTime(alt.start)),
+     item.access && item.access !== "free-to-air" && item.access, item.stale && "older verification",
+@@ -71,7 +72,7 @@ for (const date of dates) {
+     ["New on streaming", i => i.category === "Streaming"],
+     ["Radio", i => i.category === "Radio"],
+   ]) {
+-    const rows = personal.filter(check).sort((a,b) => (a.start ?? "~").localeCompare(b.start ?? "~"));
++    const rows = groupStreamingReleases(personal.filter(check)).sort((a,b) => (a.start ?? "~").localeCompare(b.start ?? "~"));
+     if (rows.length) body.push(...(heading ? ["**" + heading + "**", ""] : []), ...rows.map(row), "");
+   }
+   if (!body.length) body.push("No verified personal picks in this edition for this date.");
+@@ -83,7 +84,7 @@ for (const date of dates) {
+   }
+   lines.push(section);
+ }
+-lines.push("**Coverage**", sources.map(s => "- " + esc(s.name) + " · " + esc(s.status) + " · " + s.count + " rows").join("\n"),
++lines.push("**Coverage**", sources.map(s => "- " + esc(s.name) + " · " + esc(s.status) + " · " + (s.candidateCount != null ? s.candidateCount + " discovery records (not proof of Irish access)" : s.count + " rows")).join("\n"),
+   "Irish streaming coverage is partial. [TVmaze](https://www.tvmaze.com/) episode data uses [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). " +
+   "Concert schedules from [Radio New Zealand Limited](https://www.rnz.co.nz/) use [CC BY-ND 3.0 NZ](https://creativecommons.org/licenses/by-nd/3.0/nz/) and its [adaptation terms](https://www.rnz.co.nz/about/legal).");
+ await writeFile(path.join(output, "notes.md"), lines.join("\n\n") + "\n");
+diff --git a/site/app.js b/site/app.js
+index c3dcc9c67e942b2da042a8f9334ac02cb1c5baaa..f3ae4ca68dcb256716c3d83d932ce8ea6f962463 100644
+--- a/site/app.js
++++ b/site/app.js
+@@ -1,5 +1,5 @@
+ import {
+-  accessAllowed, categories, clashes, displayDate, editorialMatch, followMatch, irelandDate,
++  accessAllowed, categories, clashes, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate,
+   localTime, makePreferences, monday, normalize, period, shift, stateOf, validDate, zone,
+ } from "./logic.js";
+ 
+@@ -239,7 +239,7 @@ function details(item) {
+     "Preliminary card": item.preliminaryStart && localTime(item.preliminaryStart),
+     "Main card": item.mainCardStart && localTime(item.mainCardStart),
+     "Estimated ring walk": item.ringWalkEstimate && localTime(item.ringWalkEstimate),
+-    "Release format": item.releaseFormat, "Programme status": item.broadcast ??
++    "Release format": item.releaseFormat, "Episodes": item.releaseEpisodes?.map(e => e.season != null && e.number != null ? `S${e.season} E${e.number}` : e.number != null ? `Episode ${e.number}` : "Episode number unconfirmed").join(" · "), "Programme status": item.broadcast ??
+       (item.category === "Soaps" || item.following ? "New or repeat status unverified" : null),
+     Year: item.editorial?.year, Director: item.editorial?.director, Cast: item.editorial?.cast?.join(", "),
+     "Film runtime": item.editorial?.runtime && `${item.editorial.runtime} min`,
+@@ -274,7 +274,7 @@ function row(item) {
+     <details data-item="${item.id}"${state.openItems.has(item.id) ? " open" : ""}>
+       <summary>
+         <div class="row-time"><time${item.start ? ` datetime="${escape(item.start)}"` : ""}>${escape(time)}</time>
+-        ${item.end ? `<small>${item.endConfidence === "estimated" ? "≈ " : ""}${localTime(item.end)}</small>` : ""}</div>
++        ${item.end ? `<small>${item.endConfidence === "estimated" ? "≈ " : ""}${localTime(item.end)}</small>` : item.releaseEpisodes ? `<small>${item.releaseEpisodes.length} episodes</small>` : ""}</div>
+         <div class="row-main"><strong>${escape(item.title)}</strong><span class="row-outlet">${escape(item.outlet ?? item.competition ?? "Irish availability unverified")}${unavailable ? `<span class="access-label"> · ${escape(unavailable)}</span>` : ""}</span></div>
+         <div class="row-tags">${chips(item)}${fit(item)}</div>
+         <span class="row-chevron">${icon("down", 16)}</span>
+@@ -346,8 +346,8 @@ function scheduleList(items) {
+ }
+ 
+ function streaming(items, standalone = false) {
+-  const list = items.filter(item => item.category === "Streaming" && item.date === selectedDay() &&
+-    accessAllowed(item, state.preferences) && (standalone || relevant(item)));
++  const list = groupStreamingReleases(items.filter(item => item.category === "Streaming" && item.date === selectedDay() &&
++    accessAllowed(item, state.preferences) && (standalone || relevant(item))));
+   const status = state.data?.sources.find(source => source.id === "tvmaze-web-ie")?.checks[selectedDay()];
+   const partial = !state.data?.streamingCoverage?.complete;
+   const checked = status === "ok";
+@@ -424,7 +424,7 @@ function coverageReport() {
+     </div>
+     ${channelCoverage()}
+     ${(state.data?.sources ?? []).map(source => `<details class="health-row">
+-      <summary><span><strong>${escape(source.name)}</strong><small>${escape(source.kind)} · ${source.count} listings</small></span><span class="status-chip ${source.status === "ok" ? "live" : "warning"}">${status[source.status]}</span>${icon("down", 16)}</summary>
++      <summary><span><strong>${escape(source.name)}</strong><small>${escape(source.kind)} · ${source.candidateCount != null ? `${source.candidateCount} discovery records · Irish access requires verification` : `${source.count} listings`}</small></span><span class="status-chip ${source.status === "ok" ? "live" : "warning"}">${status[source.status]}</span>${icon("down", 16)}</summary>
+       <div class="row-detail"><p>${escape(source.note)}</p><dl>
+         <div><dt>Latest attempt</dt><dd>${timeLabel(source.lastAttempt)}</dd></div>
+         <div><dt>Last successful check</dt><dd>${timeLabel(source.lastSuccess)}</dd></div>
+@@ -504,7 +504,7 @@ function render() {
+     if (state.view === "Watchlist") {
+       body.innerHTML = items.length ? scheduleList(items) : empty("bookmark", "Your watchlist is empty", "Save programmes from the schedule to find them here.");
+     } else if (state.view === "Streaming") {
+-      body.innerHTML = warning + toolbar(items.length) + streaming(items, true);
++      body.innerHTML = warning + toolbar(groupStreamingReleases(items).length) + streaming(items, true);
+     } else if (state.view === "For You") {
+       const timed = items.filter(item => item.category !== "Streaming");
+       body.innerHTML = `${warning}${!state.query && !state.category && state.range === 1 ? highlights(windowed) : ""}
+diff --git a/site/logic.js b/site/logic.js
+index 0cd329c57aee4267584f3086a9329da301e5e02b..107f6f00b43f481898151358a1e937d7942c239e 100644
+--- a/site/logic.js
++++ b/site/logic.js
+@@ -161,3 +161,26 @@ export function makePreferences(raw = {}) {
+     radio: raw?.radio === true,
+   };
+ }
++
++// Group only confirmed episodes with an explicit series identity. Do not merge
++// unrelated remakes, different platforms, dates, or unconfirmed/cancelled rows.
++export function groupStreamingReleases(items) {
++  const groups = new Map(), result = [];
++  for (const item of items) {
++    if (item.category !== "Streaming" || item.status !== "confirmed" ||
++        !item.seriesId || !item.episodeId) { result.push(item); continue; }
++    const groupKey = JSON.stringify([item.date, item.platform, item.seriesId]);
++    if (!groups.has(groupKey)) groups.set(groupKey, new Map());
++    groups.get(groupKey).set(item.episodeId, item);
++  }
++  for (const group of groups.values()) {
++    const episodes = [...group.values()].sort((a, b) => (a.season ?? 0) - (b.season ?? 0) ||
++      (a.episodeNumber ?? 0) - (b.episodeNumber ?? 0) || a.episodeId.localeCompare(b.episodeId));
++    const first = episodes[0];
++    if (episodes.length === 1) { result.push(first); continue; }
++    result.push({...first, releaseFormat: `${episodes.length} episodes released`, releaseEpisodes: episodes.map(item => ({
++      id: item.id, episodeId: item.episodeId, season: item.season, number: item.episodeNumber, url: item.url
++    }))});
++  }
++  return result.sort((a,b) => a.date.localeCompare(b.date) || (a.start ?? "~").localeCompare(b.start ?? "~") || a.title.localeCompare(b.title));
++}
+diff --git a/tests/logic.test.mjs b/tests/logic.test.mjs
+index 4b9bc8e35a64aac2c59e35130c96df162abc181f..c24ea67b05c5743c805fa4c00f6a47520e580deb 100644
+--- a/tests/logic.test.mjs
++++ b/tests/logic.test.mjs
+@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
+ import { readFile } from "node:fs/promises";
+ import test from "node:test";
+ import {
+-  accessAllowed, clashes, editorialMatch, followMatch, irelandDate, localTime,
++  accessAllowed, clashes, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
+   makePreferences, monday, stateOf, validDate,
+ } from "../site/logic.js";
+ import { createHost } from "../worker/host.js";
+@@ -88,3 +88,23 @@ test("uses the exact Irish sports package and selected radio interest", () => {
+   assert.match(editorialMatch(radio, profile, preferences, {}).why, /film/i);
+   assert.equal(editorialMatch(radio, profile, makePreferences({genres: ["Crime"]}), {}), null);
+ });
++
++test("same day same platform streaming episodes form one card without losing identities", () => {
++  const base = {category: "Streaming", title: "Synthetic Series", seriesId: "show:1", platform: "Netflix",
++    date: "2026-12-11", status: "confirmed", season: 1};
++  const first = {...base, id: "a", episodeId: "episode:1", episodeNumber: 1};
++  const second = {...base, id: "b", episodeId: "episode:2", episodeNumber: 2};
++  const [group] = groupStreamingReleases([second, first, first]);
++  assert.equal(group.id, "a");
++  assert.equal(group.releaseFormat, "2 episodes released");
++  assert.deepEqual(group.releaseEpisodes.map(x => x.episodeId), ["episode:1", "episode:2"]);
++  assert.equal(groupStreamingReleases([first, second]).length, 1);
++});
++
++test("streaming grouping does not merge different shows, dates, outlets, or unconfirmed rows", () => {
++  const base = {category: "Streaming", title: "Synthetic Series", seriesId: "show:1", platform: "Netflix",
++    date: "2026-12-11", status: "confirmed", id: "a", episodeId: "episode:1"};
++  const others = [{...base, seriesId: "show:2"}, {...base, date: "2026-12-12"},
++    {...base, platform: "Apple TV"}, {...base, status: "unverified"}, {...base, seriesId: null}];
++  assert.equal(groupStreamingReleases([base, ...others]).length, 6);
++});
+diff --git a/tests/streaming_publication_smoke.py b/tests/streaming_publication_smoke.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..d4347473815ad0cd5d89afbc04f348fd36dbffe2
+--- /dev/null
++++ b/tests/streaming_publication_smoke.py
+@@ -0,0 +1,76 @@
++"""Synthetic end-to-end Pages + portable release smoke test; requires Node.
++Run from repository root: python -m tests.streaming_publication_smoke if tests
++is a package, or python tests/streaming_publication_smoke.py.
++No network calls, real schedules, repository writes or deployment.
++"""
++from datetime import datetime, UTC
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest.mock import patch
++import json
++import shutil
++import subprocess
++import sys
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++from guide.model import listing
++from guide.refresh import published_snapshot
++from guide.streaming import discover
++from guide.config import DUBLIN
++from scripts import build as builder
++
++
++def main():
++    now = datetime.now(UTC)
++    day = now.astimezone(DUBLIN).date()
++    ds, stamp = day.isoformat(), now.isoformat()
++    raw = {"airdate": ds, "id": 1901, "season": 1, "number": 1,
++           "url": "https://www.tvmaze.com/episodes/1901/synthetic",
++           "_embedded": {"show": {"id": 500, "name": "Synthetic Discovery Only",
++                                  "webChannel": {"name": "Netflix", "country": None}}}}
++    candidates = discover([raw], day=ds)
++    # Two preferred genres satisfy the EXISTING editorial threshold; this test
++    # deliberately avoids changing scoring just to make the fixture appear.
++    confirmed = [listing("Synthetic Confirmed Series", "Streaming", "tvmaze-web-ie",
++                         f"https://www.tvmaze.com/episodes/200{n}/synthetic", day=ds,
++                         platform="Netflix", market="IE", seriesId="tvmaze:show:600",
++                         episodeId=f"tvmaze:200{n}", season=1, episodeNumber=n,
++                         genres=["Drama", "Comedy"], externalRating=9.0) for n in (1, 2)]
++    units = {k: {"source": s, "day": ds, "rows": r, "attemptedAt": stamp, "succeededAt": stamp}
++             for k, s, r in [("candidate", "tvmaze-web-global", candidates), ("confirmed", "tvmaze-web-ie", confirmed)]}
++    publication = published_snapshot(units, now, day, day)
++    publication["distribution"] = "public"
++    with TemporaryDirectory() as temp:
++        temp = Path(temp)
++        site, dist, edition = temp / "site", temp / "dist", temp / "edition"
++        shutil.copytree(ROOT / "site", site, ignore=shutil.ignore_patterns("schedule.json", "private-profile.json"))
++        schedule = site / "data/schedule.json"
++        schedule.write_text(json.dumps(publication))
++        subprocess.run([sys.executable, str(ROOT / "scripts/check_publication.py"), str(schedule)], check=True)
++        with patch.multiple(builder, ROOT=temp, SITE=site, DIST=dist):
++            builder.build(None, public=True)
++            cmd = ["node", str(ROOT / "scripts/github_edition.mjs"), str(dist), str(edition),
++                   "ireland-guide-1-1.html", "example/synthetic-guide"]
++            subprocess.run(cmd, check=True)
++            assert "Synthetic Discovery Only" not in (dist / "data/schedule.json").read_text()
++            assert "Synthetic Discovery Only" not in (edition / "ireland-guide-1-1.html").read_text()
++            assert "2 episodes released" in (edition / "notes.md").read_text()
++            assert not list(dist.rglob("*candidates*"))
++            print("PASS: public Pages build and portable GitHub edition; unconfirmed candidate absent, confirmed batch grouped, diagnostics retained.")
++            publication["listings"].append({**confirmed[0], "source": "tvmaze-web-global"})
++            schedule.write_text(json.dumps(publication))
++            try:
++                builder.build(None, public=True)
++            except ValueError as exc:
++                assert "Discovery candidates" in str(exc)
++            else:
++                raise AssertionError("Public build accepted a discovery candidate")
++            (dist / "data/schedule.json").write_text(json.dumps(publication))
++            rejected = subprocess.run(cmd, capture_output=True, text=True)
++            assert rejected.returncode != 0 and "Private provider input present" in rejected.stderr
++            print("PASS: both builders reject a deliberately contaminated candidate listing.")
++
++
++if __name__ == "__main__":
++    main()
+diff --git a/tests/test_streaming_discovery.py b/tests/test_streaming_discovery.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..85e6a84a40ebeb748ad4aa9328dd34c8f1f9c30d
+--- /dev/null
++++ b/tests/test_streaming_discovery.py
+@@ -0,0 +1,141 @@
++from datetime import UTC, date, datetime
++from unittest import TestCase
++from unittest.mock import patch
++from tempfile import TemporaryDirectory
++from pathlib import Path
++import json
++
++from guide import refresh
++from guide.model import listing, reconciled
++from guide.sources import tvmaze
++from guide.streaming import candidate_report, discover
++
++DAY = "2026-12-11"
++NOW = datetime(2026, 12, 11, 12, tzinfo=UTC)
++DATE = date.fromisoformat(DAY)
++STAMP = "2026-12-11T12:00:00Z"
++
++
++def episode(n=1, country=None, platform="Netflix", day=DAY, **changes):
++    row = {"id": 1000 + n, "airdate": day, "airtime": "", "airstamp": DAY + "T12:00:00Z",
++           "season": 1, "number": n, "url": f"https://www.tvmaze.com/episodes/{1000+n}/synthetic",
++           "_embedded": {"show": {"id": 500, "name": "Synthetic Series", "genres": ["Drama"],
++                                 "rating": {"average": 9}, "webChannel": {"name": platform, "country": country}}}}
++    row.update(changes)
++    return row
++
++
++def unit(rows, source="tvmaze-web-global", **extra):
++    return {"source": source, "day": DAY, "succeededAt": STAMP, "attemptedAt": STAMP, "rows": rows, **extra}
++
++
++class StreamingDiscoveryTests(TestCase):
++    def test_global_candidate_not_irish_listing_and_no_invented_time(self):
++        row, = discover([episode()], day=DAY)
++        self.assertEqual(row["availability"], "unverified")
++        self.assertEqual(row["discoveryMarket"], "global")
++        for field in ("start", "end", "market", "summary", "image", "category"):
++            self.assertNotIn(field, row)
++        self.assertEqual(tvmaze([episode()], market="IE", day=DAY, web=True), [])
++        with self.assertRaises(ValueError):
++            tvmaze([episode(country={"code": "GB"})], market="GB", day=DAY, web=True)
++
++    def test_scope_and_platform_filters(self):
++        records = [episode(), episode(2, {"code": "GB"}), episode(3, {"code": "US"}),
++                   episode(4, platform="Unrelated service"), episode(5, day="2026-12-12")]
++        self.assertEqual([r["episodeId"] for r in discover(records, day=DAY)], ["tvmaze:1001"])
++        self.assertEqual([r["episodeId"] for r in discover(records, day=DAY, market="GB")], ["tvmaze:1002"])
++
++    def test_bad_rows_do_not_poison_valid_ones(self):
++        missing_country = episode(2)
++        del missing_country["_embedded"]["show"]["webChannel"]["country"]
++        rows = [None, episode(3, url="https://www.tvmaze.com:bad/episode"),
++                episode(4, url="https://wrong.example/episode"),
++                episode(5, _embedded=[]), missing_country, episode()]
++        self.assertEqual(len(discover(rows, day=DAY)), 1)
++        with self.assertRaises(ValueError):
++            discover({"error": "wrong response"}, day=DAY)
++
++    def test_candidate_batch_preserves_episode_identity_and_source_evidence(self):
++        global_rows = discover([episode(), episode(2), episode()], day=DAY)
++        gb_rows = discover([episode(2, {"code": "GB"})], day=DAY, market="GB")
++        report, = candidate_report({"global": unit(global_rows), "gb": unit(gb_rows, "tvmaze-web-gb")}, DATE, DATE)
++        self.assertEqual(report["episodeCount"], 2)
++        self.assertEqual(report["irishAvailability"], "unverified")
++        self.assertEqual(len(report["episodes"][1]["discoveryEvidence"]), 2)
++
++    def test_only_exact_fresh_irish_episode_clears_review_queue(self):
++        rows = discover([episode(), episode(2)], day=DAY)
++        ie, = tvmaze([episode(country={"code": "IE"})], market="IE", day=DAY, web=True)
++        units = {"global": unit(rows)}
++        report, = candidate_report(units, DATE, DATE, [ie])
++        self.assertEqual(report["episodeCount"], 1)
++        self.assertEqual(report["episodes"][0]["episodeId"], "tvmaze:1002")
++        for wrong in ({**ie, "stale": True}, {**ie, "date": "2026-12-12"}, {**ie, "platform": "Disney+"},
++                      {**ie, "source": "verified", "rightsUrl": None}):
++            self.assertEqual(candidate_report(units, DATE, DATE, [wrong])[0]["episodeCount"], 2)
++
++    def test_irish_episode_identity_preserved_through_reconciliation(self):
++        rows = tvmaze([episode(country={"code": "IE"}), episode(2, {"code": "IE"})], market="IE", day=DAY, web=True)
++        self.assertEqual(len({r["id"] for r in rows}), 2)
++        self.assertEqual(len(reconciled(rows + [rows[0]])), 2)
++        self.assertEqual({r["episodeNumber"] for r in rows}, {1, 2})
++
++    def test_verified_corroboration_keeps_identity_and_metadata(self):
++        row, = tvmaze([episode(country={"code": "IE"})], market="IE", day=DAY, web=True)
++        verified = listing("Synthetic Series", "Streaming", "verified", "https://example.test/announcement",
++                           day=DAY, platform="Netflix", market="IE", episodeId=row["episodeId"],
++                           rightsUrl="https://example.test/irish-rights")
++        result, = reconciled([row, verified])
++        self.assertEqual(result["source"], "verified")
++        self.assertEqual(result["seriesId"], "tvmaze:show:500")
++        self.assertEqual(result["episodeNumber"], 1)
++
++    def test_discovery_cannot_enter_listings_or_reset_freshness(self):
++        rows = discover([episode()], day=DAY)
++        result = refresh.published_snapshot({"global": unit(rows)}, NOW, DATE, DATE)
++        self.assertEqual(result["listings"], [])
++        self.assertIsNone(result["lastSuccessful"])
++        health = next(s for s in result["sources"] if s["id"] == "tvmaze-web-global")
++        self.assertEqual((health["count"], health["candidateCount"], health["status"]), (0, 1, "ok"))
++
++    def test_failed_candidate_check_retains_stale_evidence_not_listing(self):
++        rows = discover([episode()], day=DAY)
++        units = {"global": unit(rows, error="HTTP 503")}
++        report, = candidate_report(units, DATE, DATE)
++        self.assertTrue(report["episodes"][0]["discoveryEvidence"][0]["stale"])
++        result = refresh.published_snapshot(units, NOW, DATE, DATE)
++        self.assertEqual(result["listings"], [])
++        self.assertEqual(next(s for s in result["sources"] if s["id"] == "tvmaze-web-global")["status"], "partial")
++
++    def test_jobs_bounded_and_scope_urls(self):
++        from datetime import timedelta
++        calls = []
++        class FakeCache:
++            def request(self, url, ttl, force=False):
++                calls.append(url)
++                return "[]"
++        plan = list(refresh.jobs(FakeCache(), DATE - timedelta(days=1), DATE + timedelta(days=13), DATE, False))
++        discovery = [job for job in plan if job.source in {"tvmaze-web-global", "tvmaze-web-gb"}]
++        self.assertEqual(len(discovery), 10)
++        for job in discovery:
++            job.run()
++        self.assertEqual(sum("country=&" in url for url in calls), 8)
++        self.assertEqual(sum("country=GB&" in url for url in calls), 2)
++
++    def test_mocked_public_refresh_separates_review_queue(self):
++        # Exercise the actual refresh path without external network access.
++        rows = discover([episode(), episode(2)], day=DAY)
++        ie = tvmaze([episode(country={"code": "IE"})], market="IE", day=DAY, web=True)
++        jobs = [refresh.Job("global", "tvmaze-web-global", DAY, 6, lambda: rows),
++                refresh.Job("ie", "tvmaze-web-ie", DAY, 6, lambda: ie)]
++        with TemporaryDirectory() as folder, patch.object(refresh, "jobs", return_value=jobs):
++            path = Path(folder)
++            result = refresh.refresh(path / "schedule.json", path / "cache", NOW, 1, False, public=True)
++            self.assertEqual(result, 0)
++            snapshot = json.loads((path / "schedule.json").read_text())
++            queue = json.loads((path / "cache/streaming-candidates.json").read_text())
++            self.assertEqual(snapshot["distribution"], "public")
++            self.assertEqual(len(snapshot["listings"]), 1)
++            self.assertEqual(queue[0]["episodes"][0]["episodeId"], "tvmaze:1002")
++            self.assertNotIn("tvmaze:1002", json.dumps(snapshot))

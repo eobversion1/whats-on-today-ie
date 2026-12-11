@@ -38,7 +38,7 @@ export function normalize(value = "") {
 }
 
 function findGroup(item, groups) {
-  const searchable = [item.title, item.competition, ...(item.teams ?? [])].map(normalize);
+  const searchable = [item.title, item.competition, ...(item.teams ?? []), ...(item.category === "Sport" ? item.sportAliases ?? [] : [])].map(normalize);
   return groups.find(group => group.some(alias => searchable.includes(normalize(alias))))?.[0];
 }
 
@@ -46,6 +46,8 @@ export function followMatch(item, profile, preferences) {
   const sport = item.category === "Sport";
   const lists = sport ? [profile.follow.Teams, profile.follow["Competitions and wrestling"]]
     : [profile.follow.Soaps, profile.follow.News, profile.follow.Comedy];
+  const top = findGroup(item, (preferences.priorityFollows ?? []).map(name => [name]));
+  if (top) return top;
   const found = findGroup(item, lists.flat());
   if (found && !preferences.unfollowed.includes(found)) return found;
   return findGroup(item, preferences.extraFollows.map(name => [name]));
@@ -54,41 +56,62 @@ export function followMatch(item, profile, preferences) {
 export function editorialMatch(item, profile, preferences, editorial) {
   if (["cancelled", "rescheduled"].includes(item.status)) return null;
   const title = normalize(item.title);
-  const known = editorial[title];
-  const favourite = [...profile.favouriteFilms, ...profile.favouriteTV, ...preferences.favouriteFilms, ...preferences.favouriteTV]
+  const curated = editorial[title];
+  const metadata = item.tmdb;
+  // Enrichment is entity-specific; do not combine contradictory curated remake years.
+  const known = metadata ? {...metadata, ...(curated && (!curated.year || curated.year === metadata.year) ? curated : {})} : curated;
+  const mediaType = item.mediaType ?? metadata?.mediaType ?? (item.category === "Films" ? "movie" : item.category === "TV" ? "tv" : null);
+  const favourites = mediaType === "movie" ? [...profile.favouriteFilms, ...preferences.favouriteFilms]
+    : mediaType === "tv" ? [...profile.favouriteTV, ...preferences.favouriteTV] : [];
+  const favourite = favourites
     .some(name => {
       const [series, season] = name.split(" — Season ");
       return normalize(series) === title && (!season || Number(season) === item.season);
     });
-  if (favourite) return {fit: 5, why: "One of your selected favourites.", ...known};
+  if (favourite) return {...known, fit: 5, why: "One of your selected favourites."};
   if (item.category === "Sport") {
-    return item.significance >= 3 && item.market === "IE"
+    const secondary = ["highlights", "replay", "studio", "preview", "documentary"].includes(item.sportKind);
+    if (item.stale || item.status === "unverified") return null;
+    if (item.sportKind === "live-event" && followMatch(item, profile, preferences)) {
+      const top = preferences.priorityFollows ?? [];
+      const preferred = top.length === 0 || !!findGroup(item, top.map(name => [name]));
+      return {fit: preferred ? 5 : 4.5, why: preferred && top.length ? "Top-priority team or competition with a verified live coverage listing." : "Followed team or competition with a verified live coverage listing."};
+    }
+    return !secondary && item.significance >= 3 && item.market === "IE"
       ? {fit: 4.5, why: "A major event with an Irish viewing option."} : null;
   }
   if (item.category === "Radio") {
     const pick = Object.entries(profile.radioPicks ?? {}).find(([name]) => normalize(name) === title);
     const genres = preferences.genres ?? profile.genres;
-    if (pick && genres.includes(pick[1][0])) return {why: pick[1][1]};
-    if (profile.priorityRadioStations?.includes(item.channel)) {
+    if (pick && genres.some(name => normalize(name) === normalize(pick[1][0]))) return {fit: 4.3, why: pick[1][1]};
+    const priority = preferences.priorityRadioStations ?? profile.priorityRadioStations ?? [];
+    if (priority.includes(item.channel)) {
       const match = (item.genres ?? []).find(genre => genres.some(name => normalize(name) === normalize(genre)));
-      if (match) return {why: `Matches your interest in ${match} on a priority station.`};
+      if (match) return {fit: 4, why: `Matches your interest in ${match} on a priority station.`};
+      // Explicitly followed stations remain browsable, but routine schedules do not become headline picks.
+      if (preferences.priorityRadioStations?.includes(item.channel) && !pick) return {fit: 3, why: "One of your priority radio stations."};
     }
     return null;
   }
   if (item.category === "Soaps" && !known) return null;
-  const genres = [...new Set([...(item.genres ?? []), ...(known?.genres ?? [])].map(normalize))];
+  const genres = [...new Set([...(item.genres ?? []), ...(known?.genres ?? []), ...(metadata?.genres ?? [])].map(normalize))];
   const wanted = preferences.genres ?? profile.genres;
   const matches = genres.filter(genre => wanted.some(name => normalize(name) === genre));
-  const acclaimed = Number(item.externalRating) >= 8.2;
-  const director = known?.director && [...profile.directors, ...preferences.directors].includes(known.director);
-  const benefit = matches.length > 0 && (known?.reputation || acclaimed || director);
-  if (!benefit) return null;
+  const tmdbAcclaimed = Number(metadata?.voteCount) >= 100 && Number(metadata?.rating) >= 8.0;
+  const acclaimed = Number(item.externalRating) >= 8.2 || tmdbAcclaimed;
+  const director = known?.director && [...profile.directors, ...preferences.directors].some(name => known.director.split(", ").some(d => normalize(d) === normalize(name)));
+  const actor = (Array.isArray(known?.cast) ? known.cast : []).find(actor => (preferences.actors ?? []).some(name => normalize(name) === normalize(actor)));
+  const benefit = matches.length > 0 && (known?.reputation || acclaimed || director || actor);
+  if (!benefit && !director && !actor) return null;
 
-  const score = 2 + Math.min(matches.length, 2) * 0.5 + (known?.reputation ?? 1) * 0.5 +
-    (director ? 0.5 : 0) + (item.broadcast === "Premiere" ? 0.5 : 0) +
+  const score = 2 + Math.min(matches.length, 2) * 0.5 + (known?.reputation ?? (tmdbAcclaimed ? 2 : 1)) * 0.5 +
+    (director ? 0.5 : 0) + (actor ? 0.5 : 0) + (item.broadcast === "Premiere" ? 0.5 : 0) +
     (preferences.saved.includes(item.id) ? 0.5 : 0);
-  if (score < 3.5) return null;
-  return { ...known, fit: Math.min(score, 5), why: known?.why ?? `Matches your interest in ${matches.join(" and ")} and has a strong TVmaze audience rating.` };
+  const fit = Math.max(score, director ? 4.1 : actor ? 3.8 : 0);
+  if (fit < 3.5) return null;
+  const why = director ? "Features one of your favourite directors." : actor ? `Features ${actor}, one of your favourite actors.`
+    : known?.why ?? `Matches your interest in ${matches.join(" and ")}${tmdbAcclaimed ? " and has a strong TMDB audience rating" : Number(item.externalRating) >= 8.2 ? " and has a strong TVmaze audience rating" : ""}.`;
+  return {...known, fit: Math.min(fit, 5), why};
 }
 
 export function accessAllowed(item, preferences) {
@@ -103,11 +126,22 @@ export function accessAllowed(item, preferences) {
   return true;
 }
 
+// A retained or offline edition must age even when no new build is available.
+export function isStale(item, now) {
+  if (item.stale === true) return true;
+  if (!("verifiedAt" in item) && !("retrievedAt" in item)) return false;
+  const stamp = Date.parse(item.verifiedAt || item.retrievedAt);
+  const age = now.valueOf() - stamp;
+  const maxHours = Math.min(48, Math.max(1, item.maxAgeHours ?? 36));
+  return !Number.isFinite(age) || age < -5000 || age > maxHours * 3600000;
+}
+
 export function stateOf(item, now) {
   if (item.status === "cancelled") return "Cancelled";
   if (item.status === "rescheduled") return "Rescheduled";
   if (item.status === "announced") return "Time TBC";
   if (item.status === "unverified") return "Unconfirmed";
+  if (isStale(item, now)) return "Older verification";
   if (item.category === "Streaming") return item.broadcast || "New release";
   if (!item.start) return "Time TBC";
   const start = Date.parse(item.start);
@@ -133,7 +167,7 @@ export function period(item) {
 
 export function clashes(items, now) {
   const ordered = items.filter(item => item.start && item.end && item.status === "confirmed" &&
-    item.category !== "Streaming" && !item.stale && Date.parse(item.end) > now.valueOf())
+    item.category !== "Streaming" && !isStale(item, now) && Date.parse(item.end) > now.valueOf())
     .sort((a, b) => a.start.localeCompare(b.start));
   const pairs = [];
   for (const [index, first] of ordered.entries()) {
@@ -148,16 +182,130 @@ export function clashes(items, now) {
 
 export function makePreferences(raw = {}) {
   const list = (key) => Array.isArray(raw?.[key]) ? [...new Set(raw[key].filter(value =>
-    typeof value === "string" && value.trim() && value.length <= 160))].slice(0, 1000) : [];
+    typeof value === "string" && value.trim() && value.length <= 160).map(value => value.trim()))].slice(0, 1000) : [];
   return {
-    favouriteFilms: list("favouriteFilms"), favouriteTV: list("favouriteTV"), directors: list("directors"),
+    favouriteFilms: list("favouriteFilms"), favouriteTV: list("favouriteTV"), directors: list("directors"), actors: list("actors"),
+    priorityRadioStations: Array.isArray(raw?.priorityRadioStations) ? list("priorityRadioStations").filter(isRadioChannel) : null,
     theme: raw?.theme === "light" ? "light" : "dark",
     accessOnly: raw?.accessOnly === true,
-    unfollowed: list("unfollowed"), extraFollows: list("extraFollows"),
+    unfollowed: list("unfollowed"), extraFollows: list("extraFollows"), priorityFollows: list("priorityFollows"),
     availableChannels: list("availableChannels"), excludedChannels: list("excludedChannels"),
     subscriptions: list("subscriptions"), saved: list("saved"), hidden: list("hidden"),
     genres: Array.isArray(raw?.genres) ? list("genres") : null,
     categories: Array.isArray(raw?.categories) ? list("categories").filter(value => categories.includes(value)) : categories,
     radio: raw?.radio === true,
   };
+}
+
+export function isRadioChannel(id) {
+  return typeof id === "string" && (/^(bbc-radio-|rte-radio-|christmas-fm(?:-|$))/.test(id) ||
+    ["rte-lyric", "rte-gold", "gold", "classic-fm", "talksport", "lbc", "times-radio", "rnz-concert"].includes(id));
+}
+
+// A taste profile changes only explicitly supplied taste fields, not access,
+// watchlists, hidden items, subscriptions or appearance. Old backups stay valid.
+export const tasteFields = ["favouriteFilms", "favouriteTV", "directors", "actors", "extraFollows",
+  "unfollowed", "genres", "categories", "priorityRadioStations", "priorityFollows", "radio"];
+export const editableTasteLists = ["favouriteFilms", "favouriteTV", "directors", "actors", "extraFollows", "priorityFollows", "genres"];
+export function importPreferences(raw, current, tasteOnly = false) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error("Invalid preferences object");
+  const keys = tasteOnly ? tasteFields : Object.keys(makePreferences());
+  const supplied = keys.filter(key => Object.hasOwn(raw, key));
+  if (!supplied.length) throw Error("No supported preference fields");
+  const defaults = makePreferences();
+  for (const key of supplied) {
+    const value = raw[key];
+    const nullable = ["genres", "priorityRadioStations"].includes(key);
+    if (Array.isArray(defaults[key]) || nullable) {
+      if (!(nullable && value === null) && (!Array.isArray(value) || value.length > 1000 ||
+          value.some(entry => typeof entry !== "string" || !entry.trim() || entry.length > 160))) throw Error("Invalid preference list");
+    } else if (typeof defaults[key] === "boolean" && typeof value !== "boolean") throw Error("Invalid preference flag");
+    else if (key === "theme" && !["dark", "light"].includes(value)) throw Error("Invalid theme");
+  }
+  if (!tasteOnly) return makePreferences(raw);
+  return makePreferences({...current, ...Object.fromEntries(supplied.map(key => [key, raw[key]]))});
+}
+
+// Group only confirmed episodes with an explicit series identity. Do not merge
+// unrelated remakes, different platforms, dates, or unconfirmed/cancelled rows.
+export function groupStreamingReleases(items) {
+  const groups = new Map(), result = [];
+  for (const item of items) {
+    if (item.category !== "Streaming" || item.status !== "confirmed" ||
+        !item.seriesId || !item.episodeId) { result.push(item); continue; }
+    const groupKey = JSON.stringify([item.date, item.platform, item.seriesId]);
+    if (!groups.has(groupKey)) groups.set(groupKey, new Map());
+    groups.get(groupKey).set(item.episodeId, item);
+  }
+  for (const group of groups.values()) {
+    const episodes = [...group.values()].sort((a, b) => (a.season ?? 0) - (b.season ?? 0) ||
+      (a.episodeNumber ?? 0) - (b.episodeNumber ?? 0) || a.episodeId.localeCompare(b.episodeId));
+    const first = episodes[0];
+    if (episodes.length === 1) { result.push(first); continue; }
+    result.push({...first, releaseFormat: `${episodes.length} episodes released`, releaseEpisodes: episodes.map(item => ({
+      id: item.id, episodeId: item.episodeId, season: item.season, number: item.episodeNumber, url: item.url
+    }))});
+  }
+  return result.sort((a,b) => a.date.localeCompare(b.date) || (a.start ?? "~").localeCompare(b.start ?? "~") || a.title.localeCompare(b.title));
+}
+
+const sportKinds = {"live-event": "Live event (verified listing)", "live-labelled-event": "Live-labelled event (not independently verified)",
+  fixture: "Fixture or race time", highlights: "Highlights", replay: "Replay", studio: "Studio / discussion",
+  preview: "Preview", documentary: "Documentary / feature", "event-unverified": "Event coverage — live status unverified", other: "Unclassified sports programme"};
+
+export function sportCoverageLabel(item) {
+  return item.category === "Sport" && Object.hasOwn(sportKinds, item.sportKind) ? sportKinds[item.sportKind] : "";
+}
+
+// A magazine-style edition is a selection of existing eligible listings, not a
+// second ingestion pipeline. Explicit category browsing remains independent.
+export function editorialEdition(items, day, now, preferences) {
+  const clock = now.valueOf();
+  const tomorrow = shift(day, 1);
+  const eligible = item => item.publicationEligible !== false && item.status === "confirmed" &&
+    !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
+    (preferences.categories.includes(item.category) || item.following) &&
+    (item.category !== "Radio" || preferences.radio) &&
+    (["IE", "GB"].includes(item.market) || (item.category === "Radio" && item.access === "online radio")) &&
+    !["UK-only", "Irish online access unverified", "unverified"].includes(item.access) &&
+    (item.category === "Streaming" ? item.market === "IE" && !!item.platform : !!item.start &&
+      (Date.parse(item.start) >= clock || (item.endConfidence === "confirmed" && Date.parse(item.end) > clock)));
+  const fit = item => Number(item.editorial?.fit) || 0;
+  const live = item => item.category === "Sport" && item.sportKind === "live-event" && item.market === "IE" && !!(item.channel || item.platform);
+  const score = item => fit(item) + (live(item) ? 2 : 0) + (item.market === "IE" ? .4 : 0) +
+    (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
+  const ranked = groupStreamingReleases(items.filter(eligible)).sort((a,b) => score(b)-score(a) ||
+    (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
+  const today = ranked.filter(item => item.date === day || (day === irelandDate(now) && item.category !== "Streaming" &&
+    item.start && Date.parse(item.start) < clock && item.endConfidence === "confirmed" && Date.parse(item.end) > clock));
+  const used = new Set();
+  const contentKey = item => JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date] : "",
+    item.category === "Streaming" ? item.seriesId || item.tmdb?.id || normalize(item.title) :
+      item.eventId || item.episodeId || item.programmeId || (normalize(item.title) + "|" + (item.tmdb?.year ?? item.editorial?.year ?? ""))]);
+  function pick(rows, count) {
+    const result = [];
+    for (const item of rows) {
+      const key = contentKey(item);
+      if (used.has(key)) continue;
+      used.add(key);
+      result.push(item);
+      if (result.length === count) break;
+    }
+    return result;
+  }
+  const recommended = item => fit(item) >= 3.5 && (item.category !== "Sport" || live(item));
+  const lead = pick(today.filter(item => recommended(item) && !["News", "Soaps"].includes(item.category)), 1)[0] ?? null;
+  const definitions = [
+    ["Sport", "Live sport", item => live(item) && (recommended(item) || item.following), 3],
+    ["Films", "Films worth watching", item => item.category === "Films" && recommended(item), 3],
+    ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],
+    ["Streaming", "New on streaming", item => item.category === "Streaming" && recommended(item), 3],
+    ["Radio", "Radio picks", item => item.category === "Radio" && recommended(item), 3],
+    ["News", "News & current affairs", item => item.category === "News" && item.following, 3],
+    ["Soaps", "Soaps you follow", item => item.category === "Soaps" && item.following, 3],
+  ];
+  const sections = definitions.map(([view, title, predicate, count]) => ({view, title,
+    items: pick(today.filter(predicate), count)})).filter(section => section.items.length);
+  const upcoming = pick(ranked.filter(item => item.date === tomorrow && recommended(item)), 3);
+  return {lead, sections, upcoming};
 }

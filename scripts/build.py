@@ -4,8 +4,16 @@ import base64
 import json
 import mimetypes
 import shutil
+import sys
 import tarfile
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+if __package__:
+    from .publication_policy import check_public
+else:
+    from publication_policy import check_public
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "site"
@@ -25,15 +33,19 @@ def build(archive, public=False):
         raise SystemExit("Run python -m guide.refresh before building.")
     if public:
         data = json.loads(source.read_text())
-        if data.get("distribution") != "public":
-            raise ValueError("Build public Pages from a fresh --public refresh")
-        if any(s["id"] in {"xmltv", "virgin", "sportsdb"} and s["status"] != "unsupported" for s in data["sources"]):
-            raise ValueError("Public build contains a restricted source")
+        check_public(data)
+        if data.get("quality", {}).get("status") == "rejected":
+            raise ValueError("Refresh rejected; retain previous deployment")
+        has_tmdb = any(item.get("tmdb") for item in data["listings"])
+        if has_tmdb:
+            logo = SITE / "tmdb-logo.png"
+            if not logo.is_file() or not logo.read_bytes().startswith(b"\x89PNG\r\n\x1a\n") or logo.stat().st_size > 512 * 1024:
+                raise ValueError("TMDB metadata requires approved attribution logo")
     dist = DIST
     if dist.exists():
         shutil.rmtree(dist)
     if public:
-        for name in PUBLIC_FILES:
+        for name in (*PUBLIC_FILES, *(("tmdb-logo.png",) if has_tmdb else ())):
             destination = dist / name
             destination.parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(SITE / name, destination)

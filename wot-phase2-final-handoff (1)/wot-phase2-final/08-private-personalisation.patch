@@ -1,0 +1,603 @@
+diff --git a/.gitignore b/.gitignore
+index 9e3264c..17e5aea 100644
+--- a/.gitignore
++++ b/.gitignore
+@@ -11,3 +11,7 @@ site/data/private-profile.json
+ playwright-report/
+ .DS_Store
+ dist-build.tar.gz
++
++# Personal viewing-profile downloads and browser backup exports must never be committed.
++private-viewing-taste-profile.json
++whats-on-today-preferences.json
+diff --git a/README.md b/README.md
+index c689caa..162553f 100644
+--- a/README.md
++++ b/README.md
+@@ -2,7 +2,7 @@
+ 
+ A personal viewing guide for the Republic of Ireland. Open the guide to see dated, attributable broadcasts, selected sport and editorial picks. Programme times use Europe/Dublin. Views include a chronological schedule, Now & Next, highlights, a watchlist and source health.
+ 
+-[Open the public daily edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide). The release includes the web-readable schedule and an offline HTML download. Viewer-specific preferences and watchlists stay on the device. Settings → Import preferences can load a personal backup.
++[Open the public daily edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide). The release includes the web-readable schedule and an offline HTML download. Viewer-specific preferences and watchlists stay on the device. Settings → Import taste profile applies selected interests without replacing device-specific access or saved items. Import full backup restores a complete preference backup.
+ 
+ ## Run locally
+ 
+@@ -19,7 +19,7 @@ Supply an authorised XMLTV file through GUIDE_XMLTV_PATH and its public provenan
+ 
+ ## Personalise
+ 
+-Settings includes individual programme and team follows, genres, categories, accessible channels, subscriptions and the light theme. The bookmark button saves a listing to the watchlist. Settings are local to the browser. The backup controls import and export preferences as JSON. Android browsers can install the guide via the browser menu. Previously opened snapshots remain available offline with their existing verification times.
++Settings includes top-priority and ordinary programme/team/competition follows, favourite films and TV series, actors and directors, editable genres, priority radio stations, categories, accessible channels, subscriptions and appearance. The bookmark button saves a listing to the watchlist. Settings are local to the browser. Export preferences creates a full JSON backup. Import taste profile replaces only the supplied taste fields, retaining access settings, theme, hidden items and watchlist. Import full backup replaces the complete settings object. Keep personal backups outside the public repository. Android browsers can install the guide via the browser menu. Previously opened snapshots remain available offline with their existing verification times.
+ 
+ ## Tests
+ 
+@@ -28,7 +28,7 @@ python -m unittest discover -s tests -v
+ node tests/logic.test.mjs
+ ```
+ 
+-The optional Chromium smoke test uses Playwright and a running server. It exercises the real soaps and films present in the launch snapshot. Fixtures under tests/fixtures are synthetic and never staged into a deployment.
++The optional preference smoke test uses Playwright and Chromium with a synthetic local public build (`python tests/preferences_browser_smoke.py`; use `--publication-only` without a browser). The older optional Chromium smoke test uses Playwright and a running server. It exercises the real soaps and films present in the launch snapshot. Fixtures under tests/fixtures are synthetic and never staged into a deployment.
+ 
+ ## Deploy independently
+ 
+diff --git a/site/app.js b/site/app.js
+index c658e45..b6ba8eb 100644
+--- a/site/app.js
++++ b/site/app.js
+@@ -1,6 +1,6 @@
+ import {
+   accessAllowed, categories, clashes, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale,
+-  localTime, makePreferences, sportCoverageLabel, monday, normalize, period, shift, stateOf, validDate, zone,
++  localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, period, shift, stateOf, validDate, zone,
+ } from "./logic.js";
+ 
+ const paths = {
+@@ -190,8 +190,8 @@ function selectedWindow(items) {
+ }
+ 
+ function relevant(item) {
+-  if (item.following) return true;
+-  return item.editorial && state.preferences.categories.includes(item.category) && !state.preferences.hidden.includes(item.id);
++  if (state.preferences.hidden.includes(item.id)) return false;
++  return item.following || (item.editorial && state.preferences.categories.includes(item.category));
+ }
+ 
+ function filterItems(items) {
+@@ -294,7 +294,7 @@ function row(item) {
+ function highlights(items) {
+   const day = items.filter(item => item.date === selectedDay());
+   const picked = day.filter(item => !item.stale && ["confirmed", "announced"].includes(item.status) && item.editorial?.fit >= 3.5 &&
+-    !state.preferences.hidden.includes(item.id) &&
++    (item.category !== "Radio" || state.preferences.radio) && !state.preferences.hidden.includes(item.id) &&
+     (state.preferences.categories.includes(item.category) || item.following) && accessAllowed(item, state.preferences))
+     .sort((a, b) => scoreHighlight(b) - scoreHighlight(a) || (a.start ?? "").localeCompare(b.start ?? ""))
+     .filter((item, index, list) => list.findIndex(other => normalize(other.title) === normalize(item.title)) === index)
+@@ -368,7 +368,7 @@ function streaming(items, standalone = false) {
+ }
+ 
+ function nowNext(items) {
+-  const ongoing = items.filter(item => item.category !== "Streaming" && relevant(item) &&
++  const ongoing = items.filter(item => item.category !== "Streaming" && (item.category !== "Radio" || state.preferences.radio) && relevant(item) &&
+     accessAllowed(item, state.preferences) && !item.stale && item.market !== "unverified");
+   const now = ongoing.filter(item => stateOf(item, state.now) === "On now")
+     .sort((a, b) => (b.editorial?.fit ?? 0) - (a.editorial?.fit ?? 0))[0];
+@@ -459,7 +459,11 @@ function check(label, key, value, checked) {
+ function settings() {
+   const prefs = state.preferences;
+   const section = (title, inner) => `<details class="settings-section"><summary><strong>${title}</strong>${icon("down", 16)}</summary><div class="settings-inner">${inner}</div></details>`;
+-  const followSections = Object.entries(state.profile.follow).map(([title, groups]) =>
++  const listEditor = (key, label, values = prefs[key] ?? [], hint = "") => `<form data-taste-list="${key}"><label for="taste-${key}">${escape(label)}</label><div class="add-follow"><input id="taste-${key}" maxlength="160" required><button type="submit" class="action">Add</button></div></form>
++    ${hint ? `<p class="secondary">${escape(hint)}</p>` : ""}<div class="extra-follows">${values.map(name => `<button type="button" data-remove-taste="${key}" data-value="${escape(name)}" class="filter-button" aria-label="Remove ${escape(name)}">${escape(name)} ${icon("close", 13)}</button>`).join("")}</div>`;
++  const radioStations = Object.entries(state.channels).filter(([id]) => isRadioChannel(id));
++  const priorityRadio = prefs.priorityRadioStations ?? state.profile.priorityRadioStations ?? [];
++  const followSections = Object.entries(state.profile.follow).filter(([, groups]) => groups.length).map(([title, groups]) =>
+     section(title, `<div class="settings-options">${groups.map(([name]) => check(name, "follows", name, !prefs.unfollowed.includes(name))).join("")}</div>`)
+   ).join("");
+   return `<div class="settings">
+@@ -471,18 +475,24 @@ function settings() {
+     </section>
+     <h2>Followed programmes, teams & competitions</h2>
+     ${followSections}
+-    ${section("Add a follow", `<form id="follow-form"><label for="follow-name">Programme, team or competition name</label><div class="add-follow"><input id="follow-name" maxlength="160" required><button type="submit" class="action">Follow</button></div></form>
+-      <div class="extra-follows">${prefs.extraFollows.map(name => `<button type="button" data-unfollow="${escape(name)}" class="filter-button">${escape(name)} ${icon("close", 13)}</button>`).join("")}</div>`)}
++    ${section("Top-priority follows", listEditor("priorityFollows", "Top-priority team, programme or competition", prefs.priorityFollows, "Verified live events matching these follows rank above ordinary sports follows."))}
++    ${section("My other follows", listEditor("extraFollows", "Programme, team or competition name"))}
+     <h2>Personalisation</h2>
+     ${section("Preferred categories", `<div class="settings-options">${categories.map(name => check(name, "categories", name, prefs.categories.includes(name))).join("")}</div>`)}
+-    ${section("Preferred genres", `<div class="settings-options">${state.profile.genres.map(name => check(name, "genres", name, (prefs.genres ?? state.profile.genres).includes(name))).join("")}</div>`)}
++    ${section("Favourite films", listEditor("favouriteFilms", "Film title"))}
++    ${section("Favourite television", listEditor("favouriteTV", "Series title", prefs.favouriteTV, "For a particular season, enter Series title — Season 1."))}
++    ${section("Favourite directors", listEditor("directors", "Director name"))}
++    ${section("Favourite actors", listEditor("actors", "Actor name"))}
++    ${section("Preferred genres", listEditor("genres", "Add genre or interest", prefs.genres ?? state.profile.genres, "Use genre names such as Crime, Science Fiction or Film music. Recommendations depend on available metadata."))}
++    ${section("Priority radio stations", `<p class="secondary">Choose stations to prioritise when schedules are available. This does not establish Irish listening rights.</p><div class="settings-options">${radioStations.map(([id, [name]]) => check(name, "priorityRadioStations", id, priorityRadio.includes(id))).join("")}</div>`)}
+     ${section("Accessible channels", `<div class="settings-options">${Object.entries(state.channels).map(([id, [name, access]]) => check(name, access === "free-to-air" ? "includedChannels" : "availableChannels", id,
+       access === "free-to-air" ? !prefs.excludedChannels.includes(id) : prefs.availableChannels.includes(id))).join("")}</div>`)}
+     ${section("Subscriptions", `<div class="settings-options">${state.profile.services.map(name => check(name, "subscriptions", name, prefs.subscriptions.includes(name))).join("")}</div>`)}
+     <section class="settings-section display-settings">
+-      <h2>Preference backup</h2><p class="secondary">Settings and saves stay in this browser.</p>
++      <h2>Preference backup</h2><p class="secondary">Settings and saves stay in this browser. Import a taste profile to change only the supplied interests, keeping your subscriptions, accessible channels, appearance and watchlist. A full backup import replaces all settings. Export first if needed.</p>
+       <div class="backup-actions"><button type="button" class="action" data-export>Export preferences</button>
+-      <label class="action file-label">Import preferences <input type="file" accept=".json,application/json" id="import"></label>
++      <label class="action file-label">Import taste profile <input aria-label="Import taste profile" type="file" accept=".json,application/json" id="import-taste"></label>
++      <label class="action file-label">Import full backup <input aria-label="Import full backup" type="file" accept=".json,application/json" id="import"></label>
+       ${prefs.hidden.length ? '<button data-restore-hidden type="button" class="text-button">Restore hidden recommendations</button>' : ""}</div>
+     </section>
+   </div>`;
+@@ -597,8 +607,9 @@ document.addEventListener("click", event => {
+     savePreferences();
+     announce("Recommendation hidden");
+     render();
+-  } else if (data.unfollow) {
+-    modifyList("extraFollows", data.unfollow, false);
++  } else if (editableTasteLists.includes(data.removeTaste)) {
++    if (data.removeTaste === "genres" && !state.preferences.genres) state.preferences.genres = [...state.profile.genres];
++    modifyList(data.removeTaste, data.value, false);
+     savePreferences();
+     render();
+   } else if (Object.hasOwn(data, "restoreHidden")) {
+@@ -641,34 +652,40 @@ document.addEventListener("change", async event => {
+     else if (pref === "follows") modifyList("unfollowed", value, !checked);
+     else if (pref === "includedChannels") modifyList("excludedChannels", value, !checked);
+     else {
+-      if (pref === "genres" && !state.preferences.genres) state.preferences.genres = [...state.profile.genres];
++      if (pref === "priorityRadioStations" && !state.preferences.priorityRadioStations) state.preferences.priorityRadioStations = [...(state.profile.priorityRadioStations ?? [])];
+       modifyList(pref, value, checked);
+     }
+     savePreferences();
+-  } else if (target.id === "import") {
++  } else if (["import", "import-taste"].includes(target.id)) {
+     try {
+       const file = target.files[0];
+       if (!file || file.size > 200000) throw new Error();
+       const raw = JSON.parse(await file.text());
+-      if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error();
+-      state.preferences = makePreferences(raw);
++      const tasteOnly = target.id === "import-taste";
++      state.preferences = importPreferences(raw, state.preferences, tasteOnly);
+       savePreferences();
+       render();
+-      announce("Preferences restored");
++      announce(tasteOnly ? "Taste profile applied; access settings and watchlist retained" : "Preferences restored");
+     } catch {
++      target.value = "";
+       announce("Could not import that preferences file.");
+     }
+   }
+ });
+ 
+ document.addEventListener("submit", event => {
+-  if (event.target.id !== "follow-form") return;
++  const key = event.target.dataset.tasteList;
++  if (!editableTasteLists.includes(key)) return;
+   event.preventDefault();
+-  const name = $("#follow-name").value.trim();
+-  if (!name) return;
+-  modifyList("extraFollows", name, true);
++  const input = $("#taste-" + key);
++  const name = input.value.trim();
++  if (!name || name.length > 160) return;
++  if (key === "genres" && !state.preferences.genres) state.preferences.genres = [...state.profile.genres];
++  if (state.preferences[key].length >= 1000) { announce("Preference list limit reached."); return; }
++  if (!state.preferences[key].some(value => normalize(value) === normalize(name))) modifyList(key, name, true);
+   savePreferences();
+   render();
++  $("#taste-" + key)?.focus({preventScroll: true});
+ });
+ 
+ window.addEventListener("popstate", () => navigate({...readNavigation(), range: 1, query: "", category: ""}, false));
+@@ -725,7 +742,7 @@ function tick() {
+ renderHeader();
+ start();
+ setInterval(tick, 30000);
+-setInterval(() => refreshSchedule().then(render), 300000);
++setInterval(() => refreshSchedule().then(() => { if (state.view !== "Settings") render(); }), 300000);
+ document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+ window.addEventListener("online", () => refreshSchedule().then(render));
+ window.addEventListener("offline", render);
+diff --git a/site/data/public-defaults.json b/site/data/public-defaults.json
+index a19d67a..f5a6b09 100644
+--- a/site/data/public-defaults.json
++++ b/site/data/public-defaults.json
+@@ -17,7 +17,7 @@
+   "favouriteFilms": [],
+   "directors": [],
+   "genres": ["Drama", "Comedy", "Crime", "Documentary", "History", "Film music", "Classical music", "Ambient music", "Sport"],
+-  "services": ["RTÉ Player", "TG4 Player", "Virgin Media Play", "Netflix", "Disney+", "Prime Video", "Apple TV", "NOW", "MUBI", "Paramount+", "HBO Max", "NOW Sports Extra Membership", "Sky Ireland Sports Extra", "Sky Ireland Sports subscription"],
++  "services": ["RTÉ Player", "TG4 Player", "Virgin Media Play", "Netflix", "Disney+", "Prime Video", "Apple TV", "NOW", "MUBI", "Paramount+", "HBO Max", "NOW Sports Extra Membership", "Sky Ireland Sports Extra", "Sky Ireland Sports subscription", "NBA League Pass"],
+   "priorityRadioStations": ["rte-lyric", "bbc-radio-3-unwind"],
+   "radioPicks": {
+     "Music Alive": ["Classical music", "A concert broadcast on RNZ Concert."],
+diff --git a/site/logic.js b/site/logic.js
+index 4bea6af..7c9c1aa 100644
+--- a/site/logic.js
++++ b/site/logic.js
+@@ -46,6 +46,8 @@ export function followMatch(item, profile, preferences) {
+   const sport = item.category === "Sport";
+   const lists = sport ? [profile.follow.Teams, profile.follow["Competitions and wrestling"]]
+     : [profile.follow.Soaps, profile.follow.News, profile.follow.Comedy];
++  const top = findGroup(item, (preferences.priorityFollows ?? []).map(name => [name]));
++  if (top) return top;
+   const found = findGroup(item, lists.flat());
+   if (found && !preferences.unfollowed.includes(found)) return found;
+   return findGroup(item, preferences.extraFollows.map(name => [name]));
+@@ -58,17 +60,22 @@ export function editorialMatch(item, profile, preferences, editorial) {
+   const metadata = item.tmdb;
+   // Enrichment is entity-specific; do not combine contradictory curated remake years.
+   const known = metadata ? {...metadata, ...(curated && (!curated.year || curated.year === metadata.year) ? curated : {})} : curated;
+-  const favourite = [...profile.favouriteFilms, ...profile.favouriteTV, ...preferences.favouriteFilms, ...preferences.favouriteTV]
++  const mediaType = item.mediaType ?? metadata?.mediaType ?? (item.category === "Films" ? "movie" : item.category === "TV" ? "tv" : null);
++  const favourites = mediaType === "movie" ? [...profile.favouriteFilms, ...preferences.favouriteFilms]
++    : mediaType === "tv" ? [...profile.favouriteTV, ...preferences.favouriteTV] : [];
++  const favourite = favourites
+     .some(name => {
+       const [series, season] = name.split(" — Season ");
+       return normalize(series) === title && (!season || Number(season) === item.season);
+     });
+-  if (favourite) return {fit: 5, why: "One of your selected favourites.", ...known};
++  if (favourite) return {...known, fit: 5, why: "One of your selected favourites."};
+   if (item.category === "Sport") {
+     const secondary = ["highlights", "replay", "studio", "preview", "documentary"].includes(item.sportKind);
+     if (item.stale || item.status === "unverified") return null;
+     if (item.sportKind === "live-event" && followMatch(item, profile, preferences)) {
+-      return {fit: 5, why: "Followed team or competition with a verified live coverage listing."};
++      const top = preferences.priorityFollows ?? [];
++      const preferred = top.length === 0 || !!findGroup(item, top.map(name => [name]));
++      return {fit: preferred ? 5 : 4.5, why: preferred && top.length ? "Top-priority team or competition with a verified live coverage listing." : "Followed team or competition with a verified live coverage listing."};
+     }
+     return !secondary && item.significance >= 3 && item.market === "IE"
+       ? {fit: 4.5, why: "A major event with an Irish viewing option."} : null;
+@@ -76,10 +83,13 @@ export function editorialMatch(item, profile, preferences, editorial) {
+   if (item.category === "Radio") {
+     const pick = Object.entries(profile.radioPicks ?? {}).find(([name]) => normalize(name) === title);
+     const genres = preferences.genres ?? profile.genres;
+-    if (pick && genres.includes(pick[1][0])) return {why: pick[1][1]};
+-    if (profile.priorityRadioStations?.includes(item.channel)) {
++    if (pick && genres.some(name => normalize(name) === normalize(pick[1][0]))) return {fit: 4.3, why: pick[1][1]};
++    const priority = preferences.priorityRadioStations ?? profile.priorityRadioStations ?? [];
++    if (priority.includes(item.channel)) {
+       const match = (item.genres ?? []).find(genre => genres.some(name => normalize(name) === normalize(genre)));
+-      if (match) return {why: `Matches your interest in ${match} on a priority station.`};
++      if (match) return {fit: 4, why: `Matches your interest in ${match} on a priority station.`};
++      // Explicitly followed stations remain browsable, but routine schedules do not become headline picks.
++      if (preferences.priorityRadioStations?.includes(item.channel) && !pick) return {fit: 3, why: "One of your priority radio stations."};
+     }
+     return null;
+   }
+@@ -90,14 +100,18 @@ export function editorialMatch(item, profile, preferences, editorial) {
+   const tmdbAcclaimed = Number(metadata?.voteCount) >= 100 && Number(metadata?.rating) >= 8.0;
+   const acclaimed = Number(item.externalRating) >= 8.2 || tmdbAcclaimed;
+   const director = known?.director && [...profile.directors, ...preferences.directors].some(name => known.director.split(", ").some(d => normalize(d) === normalize(name)));
+-  const benefit = matches.length > 0 && (known?.reputation || acclaimed || director);
+-  if (!benefit) return null;
++  const actor = (Array.isArray(known?.cast) ? known.cast : []).find(actor => (preferences.actors ?? []).some(name => normalize(name) === normalize(actor)));
++  const benefit = matches.length > 0 && (known?.reputation || acclaimed || director || actor);
++  if (!benefit && !director && !actor) return null;
+ 
+   const score = 2 + Math.min(matches.length, 2) * 0.5 + (known?.reputation ?? (tmdbAcclaimed ? 2 : 1)) * 0.5 +
+-    (director ? 0.5 : 0) + (item.broadcast === "Premiere" ? 0.5 : 0) +
++    (director ? 0.5 : 0) + (actor ? 0.5 : 0) + (item.broadcast === "Premiere" ? 0.5 : 0) +
+     (preferences.saved.includes(item.id) ? 0.5 : 0);
+-  if (score < 3.5) return null;
+-  return { ...known, fit: Math.min(score, 5), why: known?.why ?? (director ? `Matches your interest in ${matches.join(" and ")} and a favourite director.` : `Matches your interest in ${matches.join(" and ")}${tmdbAcclaimed ? " and has a strong TMDB audience rating" : Number(item.externalRating) >= 8.2 ? " and has a strong TVmaze audience rating" : ""}.`) };
++  const fit = Math.max(score, director ? 4.1 : actor ? 3.8 : 0);
++  if (fit < 3.5) return null;
++  const why = director ? "Features one of your favourite directors." : actor ? `Features ${actor}, one of your favourite actors.`
++    : known?.why ?? `Matches your interest in ${matches.join(" and ")}${tmdbAcclaimed ? " and has a strong TMDB audience rating" : Number(item.externalRating) >= 8.2 ? " and has a strong TVmaze audience rating" : ""}.`;
++  return {...known, fit: Math.min(fit, 5), why};
+ }
+ 
+ export function accessAllowed(item, preferences) {
+@@ -168,12 +182,13 @@ export function clashes(items, now) {
+ 
+ export function makePreferences(raw = {}) {
+   const list = (key) => Array.isArray(raw?.[key]) ? [...new Set(raw[key].filter(value =>
+-    typeof value === "string" && value.trim() && value.length <= 160))].slice(0, 1000) : [];
++    typeof value === "string" && value.trim() && value.length <= 160).map(value => value.trim()))].slice(0, 1000) : [];
+   return {
+-    favouriteFilms: list("favouriteFilms"), favouriteTV: list("favouriteTV"), directors: list("directors"),
++    favouriteFilms: list("favouriteFilms"), favouriteTV: list("favouriteTV"), directors: list("directors"), actors: list("actors"),
++    priorityRadioStations: Array.isArray(raw?.priorityRadioStations) ? list("priorityRadioStations").filter(isRadioChannel) : null,
+     theme: raw?.theme === "light" ? "light" : "dark",
+     accessOnly: raw?.accessOnly === true,
+-    unfollowed: list("unfollowed"), extraFollows: list("extraFollows"),
++    unfollowed: list("unfollowed"), extraFollows: list("extraFollows"), priorityFollows: list("priorityFollows"),
+     availableChannels: list("availableChannels"), excludedChannels: list("excludedChannels"),
+     subscriptions: list("subscriptions"), saved: list("saved"), hidden: list("hidden"),
+     genres: Array.isArray(raw?.genres) ? list("genres") : null,
+@@ -182,6 +197,35 @@ export function makePreferences(raw = {}) {
+   };
+ }
+ 
++export function isRadioChannel(id) {
++  return typeof id === "string" && (/^(bbc-radio-|rte-radio-|christmas-fm(?:-|$))/.test(id) ||
++    ["rte-lyric", "rte-gold", "gold", "classic-fm", "talksport", "lbc", "times-radio", "rnz-concert"].includes(id));
++}
++
++// A taste profile changes only explicitly supplied taste fields, not access,
++// watchlists, hidden items, subscriptions or appearance. Old backups stay valid.
++export const tasteFields = ["favouriteFilms", "favouriteTV", "directors", "actors", "extraFollows",
++  "unfollowed", "genres", "categories", "priorityRadioStations", "priorityFollows", "radio"];
++export const editableTasteLists = ["favouriteFilms", "favouriteTV", "directors", "actors", "extraFollows", "priorityFollows", "genres"];
++export function importPreferences(raw, current, tasteOnly = false) {
++  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw Error("Invalid preferences object");
++  const keys = tasteOnly ? tasteFields : Object.keys(makePreferences());
++  const supplied = keys.filter(key => Object.hasOwn(raw, key));
++  if (!supplied.length) throw Error("No supported preference fields");
++  const defaults = makePreferences();
++  for (const key of supplied) {
++    const value = raw[key];
++    const nullable = ["genres", "priorityRadioStations"].includes(key);
++    if (Array.isArray(defaults[key]) || nullable) {
++      if (!(nullable && value === null) && (!Array.isArray(value) || value.length > 1000 ||
++          value.some(entry => typeof entry !== "string" || !entry.trim() || entry.length > 160))) throw Error("Invalid preference list");
++    } else if (typeof defaults[key] === "boolean" && typeof value !== "boolean") throw Error("Invalid preference flag");
++    else if (key === "theme" && !["dark", "light"].includes(value)) throw Error("Invalid theme");
++  }
++  if (!tasteOnly) return makePreferences(raw);
++  return makePreferences({...current, ...Object.fromEntries(supplied.map(key => [key, raw[key]]))});
++}
++
+ // Group only confirmed episodes with an explicit series identity. Do not merge
+ // unrelated remakes, different platforms, dates, or unconfirmed/cancelled rows.
+ export function groupStreamingReleases(items) {
+diff --git a/tests/logic.test.mjs b/tests/logic.test.mjs
+index eec426f..12b5c1a 100644
+--- a/tests/logic.test.mjs
++++ b/tests/logic.test.mjs
+@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
+ import test from "node:test";
+ import {
+   accessAllowed, clashes, isStale, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
+-  makePreferences, monday, stateOf, validDate,
++  makePreferences, importPreferences, isRadioChannel, monday, stateOf, validDate,
+ } from "../site/logic.js";
+ import { createHost } from "../worker/host.js";
+ 
+@@ -150,3 +150,93 @@ test("aged retained broadcasts do not generate viewing clashes", () => {
+     endConfidence: "confirmed", verifiedAt: "2026-12-11T06:00:00Z", maxAgeHours: 12};
+   assert.deepEqual(clashes([item, {...item, id: "b"}], later("2026-12-11T19:00:00Z")), []);
+ });
++
++
++test("taste import updates only supplied taste fields and preserves device-specific settings", () => {
++  const current = makePreferences({theme: "light", accessOnly: true, subscriptions: ["Synthetic service"],
++    availableChannels: ["film4"], excludedChannels: ["rte-one"], saved: ["a"], hidden: ["b"], directors: ["Original director"],
++    favouriteTV: ["Existing series"], actors: ["Original actor"]});
++  const imported = importPreferences({favouriteFilms: [" Synthetic Film "], priorityFollows: ["Synthetic Team"],
++    radio: true, priorityRadioStations: ["bbc-radio-3-unwind"], subscriptions: ["Wrong service"], saved: [], theme: "dark"}, current, true);
++  assert.deepEqual(imported.favouriteFilms, ["Synthetic Film"]);
++  assert.deepEqual(imported.priorityFollows, ["Synthetic Team"]);
++  assert.deepEqual(imported.priorityRadioStations, ["bbc-radio-3-unwind"]);
++  assert.equal(imported.radio, true);
++  for (const key of ["theme", "accessOnly", "subscriptions", "availableChannels", "excludedChannels", "saved", "hidden", "directors", "favouriteTV", "actors"]) {
++    assert.deepEqual(imported[key], current[key], key);
++  }
++  assert.deepEqual(current.favouriteFilms, []);
++});
++
++test("full backup round-trips and legacy backups receive compatible defaults", () => {
++  const prefs = makePreferences({theme: "light", actors: ["Synthetic Actor"], priorityFollows: ["Synthetic Team"],
++    priorityRadioStations: [], genres: [], favouriteFilms: ["Synthetic Film"], saved: ["a"], radio: true});
++  assert.deepEqual(importPreferences(JSON.parse(JSON.stringify(prefs)), makePreferences(), false), prefs);
++  const legacy = importPreferences({theme: "light", favouriteTV: ["Synthetic Series"], radio: false}, prefs);
++  assert.equal(legacy.theme, "light");
++  assert.deepEqual(legacy.actors, []);
++  assert.deepEqual(legacy.priorityFollows, []);
++  assert.equal(legacy.priorityRadioStations, null);
++  assert.deepEqual(legacy.saved, []);
++});
++
++test("invalid or unrelated imports are rejected without changing the existing profile", () => {
++  const original = makePreferences({theme: "light", extraFollows: ["Original"]});
++  for (const raw of [null, [], {}, {unknown: 1}, {radio: "false"}, {actors: "Name"}, {genres: [1]},
++      {favouriteFilms: [" "]}, {directors: ["x".repeat(161)]}, {theme: "invalid"}, {extraFollows: Array(1001).fill("x")}]) {
++    assert.throws(() => importPreferences(raw, original));
++  }
++  assert.throws(() => importPreferences({subscriptions: ["Example"]}, original, true));
++  assert.equal(original.theme, "light");
++  assert.deepEqual(original.extraFollows, ["Original"]);
++});
++
++test("film favourites do not match an unrelated television series of the same name", () => {
++  const prefs = makePreferences({favouriteFilms: ["Synthetic Title"], favouriteTV: ["Synthetic Series — Season 1"]});
++  assert.equal(editorialMatch({category: "Films", title: "Synthetic Title"}, profile, prefs, {}).fit, 5);
++  assert.equal(editorialMatch({category: "TV", title: "Synthetic Title"}, profile, prefs, {}), null);
++  assert.equal(editorialMatch({category: "Streaming", mediaType: "movie", title: "Synthetic Title"}, profile, prefs, {}).fit, 5);
++  assert.equal(editorialMatch({category: "Streaming", title: "Synthetic Title"}, profile, prefs, {}), null);
++  assert.equal(editorialMatch({category: "Streaming", mediaType: "tv", title: "Synthetic Series", season: 1}, profile, prefs, {}).fit, 5);
++  assert.equal(editorialMatch({category: "Streaming", mediaType: "tv", title: "Synthetic Series", season: 2}, profile, prefs, {}), null);
++});
++
++test("verified cast and director evidence can rank personal favourites without unrelated genre or rating claims", () => {
++  const item = {category: "Films", title: "Synthetic Feature", status: "confirmed", tmdb: {mediaType: "movie", year: 2001,
++    cast: ["Synthetic Actor"], director: "Synthetic Director", genres: ["Drama"]}};
++  const prefs = makePreferences({actors: ["synthetic actor"], genres: []});
++  const result = editorialMatch(item, profile, prefs, {});
++  assert.equal(result.fit, 3.8);
++  assert.match(result.why, /Synthetic Actor/);
++  assert.doesNotMatch(result.why, /rating/);
++  assert.equal(editorialMatch({...item, tmdb: undefined}, profile, prefs, {}), null);
++  assert.equal(editorialMatch(item, profile, makePreferences({actors: ["Actor"], genres: []}), {}), null);
++  assert.equal(editorialMatch(item, profile, makePreferences({directors: ["synthetic director"], genres: []}), {}).fit, 4.1);
++});
++
++test("top priority team follows outrank secondary follows without changing access rights", () => {
++  const prefs = makePreferences({priorityFollows: ["Synthetic Primary"], extraFollows: ["Synthetic Secondary"], accessOnly: true});
++  const item = {category: "Sport", title: "Synthetic match", sportKind: "live-event", status: "confirmed", market: "IE", access: "additional subscription", channel: "synthetic-sports"};
++  const primary = {...item, sportAliases: ["Synthetic Primary"]};
++  const secondary = {...item, sportAliases: ["Synthetic Secondary"]};
++  assert.equal(followMatch(primary, profile, prefs), "Synthetic Primary");
++  assert.equal(editorialMatch(primary, profile, prefs, {}).fit, 5);
++  assert.equal(editorialMatch(secondary, profile, prefs, {}).fit, 4.5);
++  assert.equal(accessAllowed(primary, prefs), false);
++  assert.equal(editorialMatch({...primary, sportKind: "highlights"}, profile, prefs, {}), null);
++});
++
++test("selected radio stations make routine schedules browsable without making them headline picks", () => {
++  const station = "rte-gold";
++  const item = {category: "Radio", title: "Synthetic overnight music", channel: station};
++  const prefs = makePreferences({priorityRadioStations: [station], radio: true, genres: ["Film music"]});
++  assert.equal(editorialMatch(item, profile, prefs, {}).fit, 3);
++  assert.equal(editorialMatch({...item, genres: ["Film music"]}, profile, prefs, {}).fit, 4);
++  assert.equal(editorialMatch(item, profile, makePreferences({priorityRadioStations: []}), {}), null);
++  const pick = {category: "Radio", title: "Cinematic Soundtracks", channel: "bbc-radio-3-unwind"};
++  assert.equal(editorialMatch(pick, profile, prefs, {}).fit, 4.3);
++  assert.equal(editorialMatch(pick, profile, makePreferences({genres: ["Crime"]}), {}), null);
++  assert.equal(isRadioChannel("christmas-fm-classical"), true);
++  assert.equal(isRadioChannel("film4"), false);
++  assert.deepEqual(makePreferences({priorityRadioStations: [station, "film4", station]}).priorityRadioStations, [station]);
++});
+diff --git a/tests/preferences_browser_smoke.py b/tests/preferences_browser_smoke.py
+new file mode 100644
+index 0000000..bf36cf8
+--- /dev/null
++++ b/tests/preferences_browser_smoke.py
+@@ -0,0 +1,146 @@
++"""Synthetic browser + privacy checks for private preference import/edit/export.
++
++Run explicitly: python tests/preferences_browser_smoke.py
++Requires Playwright and local Chromium for browser checks. Pass --publication-only
++to check public output exclusion without launching a browser. No real private data used.
++"""
++from datetime import datetime, UTC, timedelta
++from functools import partial
++from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from threading import Thread
++from unittest.mock import patch
++import json
++import os
++import shutil
++import subprocess
++import sys
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++from guide.config import DUBLIN
++from guide.model import listing
++from guide.refresh import published_snapshot
++from scripts import build as builder
++
++
++class QuietHandler(SimpleHTTPRequestHandler):
++    def log_message(self, *_):
++        pass
++
++
++def main():
++    now = datetime.now(UTC)
++    day = now.astimezone(DUBLIN).date()
++    start = now + timedelta(minutes=2)
++    if start.astimezone(DUBLIN).date() != day:
++        start = now - timedelta(minutes=1)
++    finish = start + timedelta(hours=1)
++    timing = dict(start=start.isoformat(), end=finish.isoformat(), endConfidence="confirmed")
++    stamp = now.isoformat()
++    source = "https://example.test/synthetic-preferences"
++    records = [listing("Synthetic Film", "Films", "tvmaze-gb", source, channel="film4", **timing),
++               listing("Synthetic Radio Concert", "Radio", "tvmaze-gb", source, channel="rte-gold", genres=["Classical music"], **timing)]
++    data = published_snapshot({"test": {"source": "tvmaze-gb", "day": day.isoformat(), "rows": records,
++                                          "attemptedAt": stamp, "succeededAt": stamp}}, now, day, day + timedelta(days=1))
++    data["distribution"] = "public"
++    initial = {"theme": "light", "subscriptions": ["Netflix"], "saved": [records[0]["id"]], "availableChannels": ["film4"], "hidden": ["synthetic-hidden"]}
++    taste = {"favouriteFilms": ["Synthetic Film"], "priorityFollows": ["Synthetic Primary"], "extraFollows": ["Synthetic Secondary"],
++             "priorityRadioStations": ["rte-gold"], "genres": ["Classical music"], "radio": True}
++    private_marker = "SYNTHETIC_PRIVATE_NEVER_PUBLISH"
++    with TemporaryDirectory() as temp:
++        temp = Path(temp)
++        site, dist, edition = temp / "site", temp / "dist", temp / "edition"
++        shutil.copytree(ROOT / "site", site, ignore=shutil.ignore_patterns("schedule.json", "private-profile.json"))
++        (site / "data/schedule.json").write_text(json.dumps(data))
++        (site / "data/private-profile.json").write_text(json.dumps({"favouriteFilms": [private_marker]}))
++        with patch.multiple(builder, ROOT=temp, SITE=site, DIST=dist):
++            builder.build(None, public=True)
++        subprocess.run(["node", str(ROOT / "scripts/github_edition.mjs"), str(dist), str(edition),
++                        "ireland-guide-1-1.html", "example/synthetic-guide"], check=True)
++        assert not (dist / "data/private-profile.json").exists()
++        for path in [*dist.rglob("*.json"), *dist.rglob("*.js"), *dist.rglob("*.html"), *edition.glob("*")]:
++            assert private_marker not in path.read_text(), path
++        print("PASS: private profile marker absent from public Pages and portable edition.", flush=True)
++        if "--publication-only" in sys.argv:
++            return
++        from playwright.sync_api import expect, sync_playwright
++        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(QuietHandler, directory=str(dist)))
++        thread = Thread(target=server.serve_forever, daemon=True)
++        thread.start()
++        base = f"http://127.0.0.1:{server.server_port}"
++        try:
++            with sync_playwright() as runtime:
++                browser = runtime.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN", "/usr/bin/chromium"), args=["--no-sandbox"])
++                for width in (1280, 393):
++                    ctx = browser.new_context(viewport={"width": width, "height": 900}, accept_downloads=True)
++                    page = ctx.new_page()
++                    errors, requests = [], []
++                    page.on("pageerror", lambda e: errors.append(str(e)))
++                    page.on("request", lambda r: requests.append((r.method, r.url)))
++                    page.add_init_script(f"if (!localStorage.getItem('wot-ie-preferences-v1')) localStorage.setItem('wot-ie-preferences-v1', {json.dumps(json.dumps(initial))})")
++                    page.goto(base + "/?view=settings")
++                    expect(page.get_by_role("heading", name="Preference backup")).to_be_visible()
++                    def getprefs():
++                        return page.evaluate("JSON.parse(localStorage.getItem('wot-ie-preferences-v1'))")
++                    def upload(selector, obj):
++                        page.locator(selector).set_input_files({"name": "synthetic.json", "mimeType": "application/json", "buffer": json.dumps(obj).encode()})
++                    upload("#import-taste", taste)
++                    page.wait_for_function("JSON.parse(localStorage.getItem('wot-ie-preferences-v1')).radio === true")
++                    for key in ("subscriptions", "saved", "availableChannels", "theme", "hidden"):
++                        assert getprefs()[key] == initial[key], (key, getprefs())
++                    page.locator("summary").filter(has_text="Favourite actors").click()
++                    page.locator("#taste-actors").fill("Synthetic Actor")
++                    page.locator('form[data-taste-list="actors"] button').click()
++                    expect(page.get_by_role("button", name="Remove Synthetic Actor", exact=True)).to_be_visible()
++                    page.locator("#taste-actors").fill("synthetic actor")
++                    page.locator('form[data-taste-list="actors"] button').click()
++                    assert getprefs()["actors"] == ["Synthetic Actor"]
++                    page.get_by_role("button", name="Remove Synthetic Actor", exact=True).click()
++                    assert getprefs()["actors"] == []
++                    page.locator("summary").filter(has_text="Favourite directors").click()
++                    page.locator("#taste-directors").fill("Synthetic Director")
++                    page.locator('form[data-taste-list="directors"] button').click()
++                    assert getprefs()["directors"] == ["Synthetic Director"]
++                    page.locator("summary").filter(has_text="Preferred genres").click()
++                    page.locator("#taste-genres").fill("Synthetic Genre")
++                    page.locator('form[data-taste-list="genres"] button').click()
++                    assert "Synthetic Genre" in getprefs()["genres"]
++                    page.reload()
++                    expect(page.get_by_role("heading", name="Preference backup")).to_be_visible()
++                    assert getprefs()["directors"] == ["Synthetic Director"]
++                    page.locator("summary").filter(has_text="Priority radio stations").click()
++                    expect(page.locator('input[data-pref="priorityRadioStations"][value="rte-gold"]')).to_be_checked()
++                    page.locator('input[data-pref="priorityRadioStations"][value="bbc-radio-3-unwind"]').check()
++                    assert "bbc-radio-3-unwind" in getprefs()["priorityRadioStations"]
++                    prior = getprefs()
++                    upload("#import-taste", {"actors": 123})
++                    expect(page.locator("#announcement")).to_contain_text("Could not import")
++                    assert getprefs() == prior
++                    with page.expect_download() as downloaded:
++                        page.get_by_role("button", name="Export preferences").click()
++                    assert json.loads(Path(downloaded.value.path()).read_text()) == prior
++                    page.get_by_role("button", name="For You", exact=True).click()
++                    expect(page.locator(".listing").filter(has_text="Synthetic Film").first).to_be_visible()
++                    expect(page.locator(".listing").filter(has_text="Synthetic Radio Concert").first).to_be_visible()
++                    page.get_by_role("button", name="Settings", exact=True).click()
++                    page.locator('input[data-pref="toggle"][value="radio"]').uncheck()
++                    page.get_by_role("button", name="For You", exact=True).click()
++                    expect(page.locator(".highlight-card").filter(has_text="Synthetic Radio Concert")).to_have_count(0)
++                    expect(page.locator(".listing").filter(has_text="Synthetic Radio Concert")).to_have_count(0)
++                    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
++                    assert not errors, errors
++                    assert all(method == "GET" and url.startswith(base) for method, url in requests), requests
++                    assert not any("private-profile.json" in url or "Synthetic%20Actor" in url for _, url in requests)
++                    ctx.close()
++                    print(f"PASS: {width}px browser taste import, edit/remove, duplicate protection, persistence, invalid import, export, radio toggle, recommendations, no overflow or profile network requests.")
++                browser.close()
++        finally:
++            server.shutdown()
++            server.server_close()
++            thread.join(timeout=2)
++
++
++if __name__ == "__main__":
++    main()

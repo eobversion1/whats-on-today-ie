@@ -1,0 +1,713 @@
+diff --git a/.github/workflows/refresh.yml b/.github/workflows/refresh.yml
+index 2e0da4f..45680ee 100644
+--- a/.github/workflows/refresh.yml
++++ b/.github/workflows/refresh.yml
+@@ -34,6 +34,7 @@ jobs:
+         with:
+           path: |
+             .cache/public/units.json
++            .cache/public/quality-reference.json
+             .cache/public/tmdb-metadata.json
+           key: public-guide-v1-${{ github.run_id }}-${{ github.run_attempt }}
+           restore-keys: public-guide-v1-
+diff --git a/DATA_SOURCES.md b/DATA_SOURCES.md
+index 0852bbd..47c3ce7 100644
+--- a/DATA_SOURCES.md
++++ b/DATA_SOURCES.md
+@@ -69,3 +69,7 @@ The owner supplied the Irish all-release ICS snapshot from `https://filmcalendar
+ ## Sports classification (increment 6)
+ 
+ The shared offline classifier (`guide/sport.py`) derives descriptive coverage types and scoped team/competition aliases from existing listings. It uses exact team aliases in recognised NFL, NBA and rugby competitions, including a leading continuation of an explicitly truncated title. It does not infer a fixture from an incidental synopsis mention. Explicit highlights, previews, studio programmes, documentaries and replays take precedence over a live label; a provider-labelled live event is not independently verified coverage. Existing broadcast/fixture times, rights, source eligibility, IDs and status are not changed. No new source or network request is introduced. Sky samples remain offline-only; the current permitted refresh also uses the classifier. Review uncertain coverage rather than assuming it is a replay or live match.
++
++## Release quality and retained editions
++
++The refresh gates require at least one fresh, confirmed, remaining network-backed listing (not a manual announcement or discovery candidate). Successful empty sport/streaming checks are not outages by themselves. A compact, distribution-scoped accepted coverage reference compares remaining broadcasts on the same near-term dates (today/tomorrow, including an ongoing overnight broadcast), rather than comparing different days. The conservative initial thresholds reject loss of at least 75% of four or more expected rows or loss of at least two thirds of three or more channels when a relevant feed has failed, or when established linear/radio coverage collapses. The reference expires after 36 hours, with a diagnostic warning; this avoids permanently locking the pipeline after an extended outage. A rejected refresh leaves the existing schedule and accepted unit/reference cache unchanged and exits nonzero before deployment. GitHub Actions restores the reference alongside its existing public cache. It describes the accepted build, not a separately verified Pages deployment. A small or partial first edition can still pass; the gate does not establish comprehensive coverage, independently verify provider claims, or detect all gradual degradation. Metadata/discovery-only successes cannot make stale programme rows fresh. Cached rows retain their verification timestamps and age limits; the browser recalculates age even in retained and offline editions. Manual announcements require their own explicit verification timestamp and expire after 36 hours. Production calibration remains necessary.
+diff --git a/guide/model.py b/guide/model.py
+index c1f6b69..0516398 100644
+--- a/guide/model.py
++++ b/guide/model.py
+@@ -130,6 +130,7 @@ def reconciled(entries):
+             if first and first.get("channel") != channel:
+                 first.setdefault("alternatives", []).append({
+                     **{name: item[name] for name in ("channel", "outlet", "start", "end", "url", "access", "market", "source")},
++                    **{name: item[name] for name in ("verifiedAt", "retrievedAt", "maxAgeHours", "stale", "endConfidence") if name in item},
+                     **({"publicationEligible": False} if item.get("publicationEligible") is False else {}),
+                     **({"corroboration": item["corroboration"]} if item.get("corroboration") else {}),
+                 })
+diff --git a/guide/quality.py b/guide/quality.py
+new file mode 100644
+index 0000000..a404d2e
+--- /dev/null
++++ b/guide/quality.py
+@@ -0,0 +1,135 @@
++"""Conservative release gates, independent of provider eligibility and metadata.
++
++Compare the *same* remaining dates, not yesterday's sport with today's sport.
++A reference contains only timing, classification and source identifiers, not titles.
++"""
++from collections import defaultdict
++from datetime import date, timedelta
++
++from .config import DUBLIN
++from .model import CATEGORIES, STATES, iso, utc
++from .streaming import DISCOVERY_SOURCES
++
++REFERENCE_HOURS = 36
++LINEAR = {"TV", "Films", "News", "Soaps", "Radio"}
++
++
++def fresh(row, now):
++    if row.get("stale") or row.get("publicationEligible") is False:
++        return False
++    try:
++        stamp = utc(row.get("verifiedAt") or row["retrievedAt"])
++        hours = row.get("maxAgeHours", 36)
++        return 0 <= (now - stamp).total_seconds() <= min(48, max(1, hours)) * 3600
++    except (KeyError, TypeError, ValueError, OverflowError):
++        return False
++
++
++def current(row, now):
++    today = now.astimezone(DUBLIN).date().isoformat()
++    return row["date"] >= today or bool(row.get("end") and utc(row["end"]) > now)
++
++
++def network(row):
++    return (row.get("source") not in DISCOVERY_SOURCES | {"verified", None}
++            and row.get("status") == "confirmed")
++
++
++def remaining(row, now):
++    # A broadcast without a known end is not assumed to be on air.
++    return current(row, now) and (not row.get("start") or utc(row.get("end") or row["start"]) > now)
++
++
++def reference(document, now):
++    return {"version": 1, "at": iso(now), "distribution": document.get("distribution", "private"),
++            "rows": [{k: row.get(k) for k in ("source", "category", "date", "start", "end", "channel")}
++                     for row in document["listings"] if network(row) and fresh(row, now) and remaining(row, now)]}
++
++
++def groups(rows, now):
++    tomorrow = (now.astimezone(DUBLIN).date() + timedelta(days=1)).isoformat()
++    result = defaultdict(list)
++    for row in rows:
++        if row["date"] <= tomorrow and remaining(row, now):
++            result[(row["date"], row["category"])].append(row)
++    return result
++
++
++def assess(document, now, previous=None):
++    rows = document["listings"]
++    usable = [row for row in rows if network(row) and fresh(row, now) and remaining(row, now)]
++    stale = sum(not fresh(row, now) for row in rows if remaining(row, now))
++    errors, warnings, losses = [], [], []
++    if not usable:
++        errors.append("No fresh confirmed network-backed current or upcoming listings.")
++    feeds = {s["id"]: s for s in document["sources"]}
++    failed = {k for k, s in feeds.items() if s["status"] in {"failed", "partial"} and k not in DISCOVERY_SOURCES}
++    if failed:
++        warnings.append("One or more listing feeds failed or returned partial coverage.")
++    if stale:
++        warnings.append("Some current or upcoming listings have older verification.")
++    ref_at = None
++    if previous and previous.get("version") == 1 and previous.get("distribution") == document.get("distribution", "private"):
++        age = (now - utc(previous["at"])).total_seconds() / 3600
++        if 0 <= age <= REFERENCE_HOURS:
++            ref_at = previous["at"]
++            old = groups(previous["rows"], now)
++            new = groups(usable, now)
++            for (day, category), before in sorted(old.items()):
++                if not document["range"][0] <= day <= document["range"][1]:
++                    continue
++                after = new[(day, category)]
++                # At least four expected rows, at least 75% loss. A healthy empty
++                # sport/streaming check is not a failure; require outage evidence.
++                sources = {r["source"] for r in before}
++                outage = any(feeds.get(s, {}).get("checks", {}).get(day) in {"failed", "partial"}
++                             or feeds.get(s, {}).get("status") in {"failed", "unsupported"}
++                             or s not in feeds for s in sources)
++                linear_collapse = category in LINEAR and len(before) >= 4
++                channels_before = {r["channel"] for r in before if r.get("channel")}
++                channels_after = {r["channel"] for r in after if r.get("channel")}
++                lost_channels = len(channels_before - channels_after)
++                row_collapse = len(before) >= 4 and len(after) * 4 <= len(before)
++                channel_collapse = len(channels_before) >= 3 and lost_channels * 3 >= 2 * len(channels_before)
++                if (row_collapse or channel_collapse) and (outage or linear_collapse):
++                    losses.append({"date": day, "category": category, "before": len(before), "after": len(after),
++                                   "channelsBefore": len(channels_before), "channelsAfter": len(channels_after)})
++            if losses:
++                errors.append("Material loss of same-date near-term coverage versus the last accepted reference.")
++        else:
++            warnings.append("Previous comparison reference expired; coverage comparison unavailable.")
++    if ref_at is None:
++        warnings.append("No comparable recent accepted coverage reference.")
++    return {"status": "rejected" if errors else "partial" if failed or stale else "accepted",
++            "freshNetworkRows": len(usable), "staleRows": stale,
++            "lastFreshVerification": max((r.get("verifiedAt") or r["retrievedAt"] for r in usable), default=None),
++            "referenceAt": ref_at, "degradedGroups": losses, "errors": errors, "warnings": warnings}
++
++
++def validate(document, now):
++    if document.get("market") != "IE" or document.get("timezone") != "Europe/Dublin" or document.get("schemaVersion") != 1:
++        raise ValueError("Unexpected schedule format")
++    rows = document["listings"]
++    if len({r["id"] for r in rows}) != len(rows):
++        raise ValueError("Listing identifiers must be unique")
++    if any(r["category"] not in CATEGORIES or r.get("status") not in STATES for r in rows):
++        raise ValueError("Unexpected listing category or status")
++    start, end = map(date.fromisoformat, document["range"])
++    if start > end:
++        raise ValueError("Invalid snapshot date range")
++    for row in rows:
++        day = date.fromisoformat(row["date"])
++        if not start <= day <= end:
++            raise ValueError("Listing outside snapshot date range")
++        if row.get("start") and utc(row["start"]).astimezone(DUBLIN).date() != day:
++            raise ValueError("Incorrect local listing date")
++        if row.get("end") and (not row.get("start") or utc(row["end"]) <= utc(row["start"])):
++            raise ValueError("Invalid broadcast duration")
++    if document.get("quality", {}).get("status") == "rejected":
++        raise ValueError("Refresh rejected; retain previous deployment")
++    if utc(document["attemptedAt"]) > now + timedelta(minutes=5):
++        raise ValueError("Snapshot timestamp is in the future")
++    result = assess(document, now)
++    if result["errors"]:
++        raise ValueError(result["errors"][0])
++    return result
+diff --git a/guide/refresh.py b/guide/refresh.py
+index 52b367d..f76da13 100644
+--- a/guide/refresh.py
++++ b/guide/refresh.py
+@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
+ from urllib.request import Request, urlopen
+ from urllib.robotparser import RobotFileParser
+ 
+-from . import sources, radio, licensed_feed, streaming, tmdb, sport
++from . import sources, radio, licensed_feed, streaming, tmdb, sport, quality
+ from xml.etree.ElementTree import ParseError
+ from .config import DATA, DUBLIN, ROOT
+ from .model import iso, reconciled, source_url, utc
+@@ -232,20 +232,20 @@ def jobs(cache, start, end, today, force):
+ 
+ def run_job(job, previous, now, force):
+     good = previous.get("succeededAt")
+-    if good and not previous.get("error") and not force and now - utc(good) < timedelta(hours=job.ttl):
+-        return previous
++    if good and not previous.get("error") and not force and timedelta(0) <= now - utc(good) < timedelta(hours=job.ttl):
++        return {**previous, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
+     attempted = iso(now)
+     try:
+         rows = list(job.run())
+         if not rows and not job.allow_empty:
+             raise ValueError("No programme rows found")
+         LOG.info("%s: %s usable rows", job.name, len(rows))
+-        return {"source": job.source, "day": job.day, "rows": rows, "attemptedAt": attempted, "succeededAt": attempted}
++        return {"source": job.source, "day": job.day, "rows": rows, "attemptedAt": attempted, "succeededAt": attempted, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
+     except (OSError, ParseError, ValueError, KeyError, TypeError, ArithmeticError, AttributeError) as error:
+         # Keep network error text short and avoid including credentials or local paths.
+         explanation = f"HTTP {error.code}" if isinstance(error, HTTPError) else type(error).__name__
+         LOG.warning("%s: %s", job.name, explanation)
+-        return {**previous, "source": job.source, "day": job.day, "attemptedAt": attempted, "error": explanation}
++        return {**previous, "source": job.source, "day": job.day, "attemptedAt": attempted, "error": explanation, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
+ 
+ 
+ def published_snapshot(units, now, start, end):
+@@ -268,9 +268,11 @@ def published_snapshot(units, now, start, end):
+                 dates.update({day} if day else (item["date"] for item in records))
+             for item in records:
+                 if start.isoformat() <= item["date"] <= end.isoformat():
+-                    verified = item.get("verifiedAt") or old
+-                    stale = bool(error) or bool(item.get("verifiedAt") and now - utc(verified) > timedelta(hours=36))
+-                    selected_rows.append({**item, "retrievedAt": old, "verifiedAt": verified, "stale": stale})
++                    verified = item.get("verifiedAt") if source == "verified" else item.get("verifiedAt") or old
++                    age_limit = 36 if source == "verified" else unit.get("maxAgeHours", 36)
++                    enriched = {**item, "retrievedAt": old, "verifiedAt": verified, "maxAgeHours": age_limit}
++                    stale = bool(error) or (source == "verified" and not verified) or not quality.fresh(enriched, now)
++                    selected_rows.append({**enriched, "stale": stale})
+         discovery = source in streaming.DISCOVERY_SOURCES
+         if not discovery:
+             rows.extend(selected_rows)
+@@ -319,12 +321,28 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
+     document = published_snapshot(results, now, start, end)
+     if public:
+         document["distribution"] = "public"
+-    if not document["listings"]:
+-        if output.exists():
+-            # A missing CI cache or an outage must never overwrite a previously usable publication.
+-            LOG.error("All new feeds failed and no cached rows can be published. Preserving %s.", output.name)
+-            return 1
+-        LOG.warning("No verified cache exists. Publishing diagnostics with empty, failed coverage.")
++    reference_path = cache_dir / "quality-reference.json"
++    previous_reference = read_json(reference_path, None)
++    if previous_reference is None and previous:
++        # Upgrade from the old cache. Use its actual check time, never today's time.
++        previous_snapshot = published_snapshot({k: v for k, v in previous.items()
++                                                if not public or v.get("source") in PUBLIC_SOURCES and k != "verified:extra"}, now, start, end)
++        if public:
++            previous_snapshot["distribution"] = "public"
++        if previous_snapshot["lastSuccessful"]:
++            previous_reference = quality.reference(previous_snapshot, now)
++            previous_reference["at"] = previous_snapshot["lastSuccessful"]
++    document["quality"] = quality.assess(document, now, previous_reference)
++    if document["quality"]["errors"]:
++        LOG.error("Release rejected: %s", "; ".join(document["quality"]["errors"]))
++        for loss in document["quality"]["degradedGroups"]:
++            LOG.error("Coverage loss: %s", loss)
++        # Do not replace either accepted reference or output on rejection.
++        return 1
++    quality.validate(document, now)
++    if public:
++        from scripts.publication_policy import check_public
++        check_public(document)
+     # The candidate queue lives outside site/ and is never part of PUBLIC_FILES.
+     write_json(cache_dir / "streaming-candidates.json", streaming.candidate_report(results, start, end, document["listings"]))
+     write_json(state_path, results)
+@@ -332,6 +350,7 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
+                                                 site=DATA.parent, read_json=read_json, write_json=write_json)}
+     LOG.info("TMDB metadata: %s", document["metadata"]["tmdb"])
+     write_json(output, document)
++    write_json(reference_path, quality.reference(document, now))
+     cutoff = now.timestamp() - 3 * 86400
+     for cached_path in (cache_dir / "http").glob("*.json"):
+         if cached_path.stat().st_mtime < cutoff:
+diff --git a/scripts/build.py b/scripts/build.py
+index 029d6fe..e2be85b 100644
+--- a/scripts/build.py
++++ b/scripts/build.py
+@@ -31,6 +31,8 @@ def build(archive, public=False):
+     if public:
+         data = json.loads(source.read_text())
+         check_public(data)
++        if data.get("quality", {}).get("status") == "rejected":
++            raise ValueError("Refresh rejected; retain previous deployment")
+         has_tmdb = any(item.get("tmdb") for item in data["listings"])
+         if has_tmdb:
+             logo = SITE / "tmdb-logo.png"
+diff --git a/scripts/check_publication.py b/scripts/check_publication.py
+index 5bcc3b7..dce52b4 100644
+--- a/scripts/check_publication.py
++++ b/scripts/check_publication.py
+@@ -1,9 +1,11 @@
+ """Reject unusable releases and report source health to the operator."""
+ import json
+ import sys
+-from datetime import datetime
++from datetime import UTC, datetime
+ from pathlib import Path
+-from zoneinfo import ZoneInfo
++
++sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
++from guide.quality import validate
+ 
+ if __package__:
+     from .publication_policy import check_public
+@@ -13,18 +15,13 @@ else:
+ 
+ def check(path):
+     data = json.loads(path.read_text())
+-    today = datetime.now(ZoneInfo("Europe/Dublin")).date().isoformat()
+     rows = data["listings"]
+     if data.get("distribution") == "public":
+         check_public(data)
+-    if data["market"] != "IE" or data["timezone"] != "Europe/Dublin" or data["schemaVersion"] != 1:
+-        raise ValueError("Unexpected schedule format")
+-    if len({item["id"] for item in rows}) != len(rows):
+-        raise ValueError("Listing identifiers must be unique")
+-    if not any(item["date"] >= today for item in rows):
+-        raise ValueError("No current or upcoming rows. Retain the previous deployment.")
+-    if not any(item["source"] != "verified" and item["date"] >= today for item in rows):
+-        raise ValueError("Only manual announcements remain. Retain the last network-backed release.")
++    result = validate(data, datetime.now(UTC))
++    print(f'Quality: {data.get("quality", result)["status"]}; {result["freshNetworkRows"]} fresh network-backed rows; {result["staleRows"]} older rows.')
++    for warning in data.get("quality", result)["warnings"]:
++        print(f'- {warning}')
+     print(f'{len(rows)} dated listings. Snapshot generated {data["attemptedAt"]}.')
+     for source in data["sources"]:
+         print(f'- {source["name"]} — {source["status"]}, {source["count"]} rows')
+diff --git a/scripts/github_edition.mjs b/scripts/github_edition.mjs
+index 23611f6..ef0fd8d 100644
+--- a/scripts/github_edition.mjs
++++ b/scripts/github_edition.mjs
+@@ -27,6 +27,7 @@ if (guide.schedule.distribution !== "public" || listings.some(item => !eligible(
+     sources.some(source => !allowed.has(source.id) && !discovery.has(source.id) && source.status !== "unsupported")) {
+   throw Error("Private provider input present. Use the independent GitHub runner snapshot.");
+ }
++if (guide.schedule.quality?.status === "rejected") throw Error("Refresh rejected; retain previous deployment");
+ const releaseURL = 'https://github.com/' + repo + '/releases/tag/public-guide';
+ const assetURL = 'https://github.com/' + repo + '/releases/download/public-guide/' + asset;
+ const embed = JSON.stringify(guide).replaceAll("<", "\\u003c");
+@@ -71,6 +72,7 @@ function row(item) {
+ }
+ const lines = [
+   "Checked " + displayDate(day) + " at " + localTime(attemptedAt) + " Irish time. All times use Europe/Dublin.",
++  ...(guide.schedule.quality ? ["Release quality: " + esc(guide.schedule.quality.status) + " · " + guide.schedule.quality.freshNetworkRows + " fresh network-backed listings at build time. " + esc((guide.schedule.quality.warnings ?? []).join(" "))] : []),
+   "[Download the interactive guide](" + assetURL + ") for search, filters, settings, radio and all " + listings.length +
+     " listings. Open the downloaded HTML file in a browser. This release page carries the latest edition.",
+ ];
+diff --git a/site/app.js b/site/app.js
+index a3747d1..c658e45 100644
+--- a/site/app.js
++++ b/site/app.js
+@@ -1,5 +1,5 @@
+ import {
+-  accessAllowed, categories, clashes, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate,
++  accessAllowed, categories, clashes, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale,
+   localTime, makePreferences, sportCoverageLabel, monday, normalize, period, shift, stateOf, validDate, zone,
+ } from "./logic.js";
+ 
+@@ -126,10 +126,12 @@ function navigate(changes, push = true) {
+ }
+ 
+ function dataFreshness() {
+-  const last = state.data?.lastSuccessful;
++  const quality = state.data?.quality;
++  const last = quality ? quality.lastFreshVerification : state.data?.lastSuccessful;
+   const old = last && state.now.valueOf() - Date.parse(last) > 12 * 60 * 60 * 1000;
+   if (!last) return {text: "Update unavailable", tone: "amber"};
+   if (!navigator.onLine || old) return {text: `Last checked ${shortDate.format(new Date(last))}, ${localTime(last)}`, tone: "amber"};
++  if (quality?.status === "partial") return {text: `Partial update ${localTime(last)}`, tone: "amber"};
+   return {text: `Updated ${localTime(last)}`, tone: "mint"};
+ }
+ 
+@@ -169,12 +171,13 @@ function renderHeader() {
+ }
+ 
+ function decorated() {
+-  return (state.data?.listings ?? []).map(item => {
++  return (state.data?.listings ?? []).map(raw => {
++    const item = {...raw, stale: isStale(raw, state.now)};
+     const following = followMatch(item, state.profile, state.preferences);
+     const editorial = editorialMatch(item, state.profile, state.preferences, state.editorial);
+     if (item.channel && !accessAllowed(item, state.preferences)) {
+       const alternative = item.alternatives?.find(offer => accessAllowed(offer, state.preferences));
+-      if (alternative) return {...item, ...alternative, alternatives: [], following, editorial};
++      if (alternative) return {...item, ...alternative, stale: isStale(alternative, state.now) || item.stale, alternatives: [], following, editorial};
+     }
+     return {...item, following, editorial};
+   });
+@@ -290,7 +293,7 @@ function row(item) {
+ 
+ function highlights(items) {
+   const day = items.filter(item => item.date === selectedDay());
+-  const picked = day.filter(item => ["confirmed", "announced"].includes(item.status) && item.editorial?.fit >= 3.5 &&
++  const picked = day.filter(item => !item.stale && ["confirmed", "announced"].includes(item.status) && item.editorial?.fit >= 3.5 &&
+     !state.preferences.hidden.includes(item.id) &&
+     (state.preferences.categories.includes(item.category) || item.following) && accessAllowed(item, state.preferences))
+     .sort((a, b) => scoreHighlight(b) - scoreHighlight(a) || (a.start ?? "").localeCompare(b.start ?? ""))
+@@ -425,6 +428,7 @@ function coverageReport() {
+       <div><span>Data age</span><strong>${age === null ? "—" : age < 60 ? age + " min" : Math.floor(age / 60) + " hrs"}</strong></div>
+       <div><span>Valid listings</span><strong>${state.data?.listings.length ?? 0}</strong></div>
+     </div>
++    ${state.data?.quality ? `<p class="secondary">Release quality: ${escape(state.data.quality.status)} · ${state.data.quality.freshNetworkRows ?? 0} fresh network-backed listings at build time. ${escape((state.data.quality.warnings ?? []).join(" "))}</p>` : ""}
+     ${state.data?.metadata?.tmdb ? `<p class="secondary">TMDB metadata: ${escape(state.data.metadata.tmdb.status)} · ${state.data.metadata.tmdb.enrichedListings ?? 0} enriched listings${state.data.metadata.tmdb.reason ? ` · ${escape(state.data.metadata.tmdb.reason)}` : ""}. Schedule coverage is independent of metadata.</p>` : ""}
+     ${channelCoverage()}
+     ${(state.data?.sources ?? []).map(source => `<details class="health-row">
+diff --git a/site/logic.js b/site/logic.js
+index 80083cd..4bea6af 100644
+--- a/site/logic.js
++++ b/site/logic.js
+@@ -112,11 +112,22 @@ export function accessAllowed(item, preferences) {
+   return true;
+ }
+ 
++// A retained or offline edition must age even when no new build is available.
++export function isStale(item, now) {
++  if (item.stale === true) return true;
++  if (!("verifiedAt" in item) && !("retrievedAt" in item)) return false;
++  const stamp = Date.parse(item.verifiedAt || item.retrievedAt);
++  const age = now.valueOf() - stamp;
++  const maxHours = Math.min(48, Math.max(1, item.maxAgeHours ?? 36));
++  return !Number.isFinite(age) || age < -5000 || age > maxHours * 3600000;
++}
++
+ export function stateOf(item, now) {
+   if (item.status === "cancelled") return "Cancelled";
+   if (item.status === "rescheduled") return "Rescheduled";
+   if (item.status === "announced") return "Time TBC";
+   if (item.status === "unverified") return "Unconfirmed";
++  if (isStale(item, now)) return "Older verification";
+   if (item.category === "Streaming") return item.broadcast || "New release";
+   if (!item.start) return "Time TBC";
+   const start = Date.parse(item.start);
+@@ -142,7 +153,7 @@ export function period(item) {
+ 
+ export function clashes(items, now) {
+   const ordered = items.filter(item => item.start && item.end && item.status === "confirmed" &&
+-    item.category !== "Streaming" && !item.stale && Date.parse(item.end) > now.valueOf())
++    item.category !== "Streaming" && !isStale(item, now) && Date.parse(item.end) > now.valueOf())
+     .sort((a, b) => a.start.localeCompare(b.start));
+   const pairs = [];
+   for (const [index, first] of ordered.entries()) {
+diff --git a/tests/logic.test.mjs b/tests/logic.test.mjs
+index 44fb3ea..eec426f 100644
+--- a/tests/logic.test.mjs
++++ b/tests/logic.test.mjs
+@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
+ import { readFile } from "node:fs/promises";
+ import test from "node:test";
+ import {
+-  accessAllowed, clashes, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
++  accessAllowed, clashes, isStale, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
+   makePreferences, monday, stateOf, validDate,
+ } from "../site/logic.js";
+ import { createHost } from "../worker/host.js";
+@@ -134,3 +134,19 @@ test("verified followed live sport is prioritised; stale and secondary coverage
+     assert.equal(editorialMatch({...item, ...changes}, profile, prefs, {}), null);
+   }
+ });
++
++
++test("retained offline broadcasts age without a new refresh", () => {
++  const item = {status: "confirmed", start: "2026-12-11T20:00:00Z", end: "2026-12-11T21:00:00Z",
++    endConfidence: "confirmed", verifiedAt: "2026-12-11T06:00:00Z", maxAgeHours: 12, stale: false};
++  assert.equal(isStale(item, later("2026-12-11T17:59:00Z")), false);
++  assert.equal(stateOf(item, later("2026-12-11T20:10:00Z")), "Older verification");
++  assert.equal(isStale({...item, stale: true}, later("2026-12-11T07:00:00Z")), true);
++  assert.equal(isStale({...item, verifiedAt: null, retrievedAt: null}, later("2026-12-11T07:00:00Z")), true);
++});
++
++test("aged retained broadcasts do not generate viewing clashes", () => {
++  const item = {id: "a", status: "confirmed", start: "2026-12-11T20:00:00Z", end: "2026-12-11T21:00:00Z",
++    endConfidence: "confirmed", verifiedAt: "2026-12-11T06:00:00Z", maxAgeHours: 12};
++  assert.deepEqual(clashes([item, {...item, id: "b"}], later("2026-12-11T19:00:00Z")), []);
++});
+diff --git a/tests/sky_publication_smoke.py b/tests/sky_publication_smoke.py
+index 7cd74f3..57ce12b 100644
+--- a/tests/sky_publication_smoke.py
++++ b/tests/sky_publication_smoke.py
+@@ -1,5 +1,5 @@
+ """Synthetic end-to-end publication rejection tests; no restricted source data or requests."""
+-from datetime import datetime, UTC
++from datetime import datetime, UTC, timedelta
+ from pathlib import Path
+ from tempfile import TemporaryDirectory
+ from unittest.mock import patch
+@@ -18,10 +18,10 @@ from scripts import build as builder
+ 
+ def main():
+     now = datetime.now(UTC)
+-    day = now.astimezone(DUBLIN).date()
++    day = (now+timedelta(minutes=30)).astimezone(DUBLIN).date()
+     stamp = now.isoformat()
+     allowed = listing('Synthetic authorised listing', 'TV', 'tvmaze-ie', 'https://example.test/allowed',
+-                      start=day.isoformat()+'T20:00:00Z', channel='rte-one')
++                      start=(now+timedelta(minutes=30)).isoformat(), channel='rte-one')
+     data = published_snapshot({'test': {'source': 'tvmaze-ie', 'day': day.isoformat(), 'rows': [allowed],
+                                          'attemptedAt': stamp, 'succeededAt': stamp}}, now, day, day)
+     data['distribution'] = 'public'
+@@ -39,6 +39,19 @@ def main():
+             builder.build(None, public=True)
+             subprocess.run(cmd, check=True)
+             print('PASS: clean public Pages build and portable edition still work.')
++            rejected_quality = {**data, 'quality': {'status': 'rejected'}}
++            schedule.write_text(json.dumps(rejected_quality))
++            assert subprocess.run(validate, capture_output=True).returncode != 0
++            try:
++                builder.build(None, public=True)
++            except ValueError as exc:
++                assert 'Refresh rejected' in str(exc)
++            else:
++                raise AssertionError('Pages accepted rejected quality status')
++            (dist/'data/schedule.json').write_text(json.dumps(rejected_quality))
++            assert subprocess.run(cmd, capture_output=True).returncode != 0
++            print('PASS: validator, Pages and portable edition reject an explicitly failed quality gate.')
++
+             blocked = {**allowed, 'id': 'synthetic-restricted', 'source': 'sky-epg', 'publicationEligible': False}
+             bbc = {**blocked, 'source': 'bbc-rms', 'id': 'synthetic-bbc'}
+             film = {**blocked, 'source': 'film-calendar', 'id': 'synthetic-film-calendar'}
+diff --git a/tests/test_quality.py b/tests/test_quality.py
+new file mode 100644
+index 0000000..3fbddcd
+--- /dev/null
++++ b/tests/test_quality.py
+@@ -0,0 +1,165 @@
++"""Deterministic release-quality, outage and recovery tests; no network."""
++from datetime import UTC, datetime, timedelta
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import TestCase
++from unittest.mock import patch
++from urllib.error import URLError
++import json
++
++from guide import quality, refresh
++from guide.model import iso, listing
++
++NOW = datetime(2026, 12, 11, 12, tzinfo=UTC)
++DAY = '2026-12-11'
++TOMORROW = '2026-12-12'
++URL = 'https://example.test/synthetic'
++
++
++def row(index=0, *, source='tvmaze-ie', category='TV', day=DAY, channel='rte-one', **extra):
++    start = datetime.fromisoformat(day + 'T13:00:00+00:00') + timedelta(minutes=10 * index)
++    if category == 'Streaming':
++        item = listing(f'Synthetic {index}', category, source, URL, day=day, platform='Example', market='IE')
++    else:
++        item = listing(f'Synthetic {index}', category, source, URL, start=iso(start), end=iso(start + timedelta(minutes=10)), channel=channel)
++    return {**item, 'verifiedAt': iso(NOW), 'retrievedAt': iso(NOW), 'maxAgeHours': 12, 'stale': False, **extra}
++
++
++def document(rows, *, status='ok', checks=None, sources=None, now=NOW, **extra):
++    feeds = sources or [{'id': 'tvmaze-ie', 'status': status, 'checks': checks or {DAY: status, TOMORROW: status}}]
++    return {'market':'IE','timezone':'Europe/Dublin','schemaVersion':1,'distribution':'public',
++            'range':[DAY,TOMORROW], 'attemptedAt':iso(now), 'listings':rows, 'sources':feeds, **extra}
++
++
++class QualityTests(TestCase):
++    def baseline(self, rows):
++        return quality.reference(document(rows), NOW)
++
++    def test_empty_snapshot_rejected(self):
++        self.assertEqual(quality.assess(document([]), NOW)['status'], 'rejected')
++
++    def test_manual_announcements_alone_not_enough(self):
++        self.assertEqual(quality.assess(document([row(source='verified')]), NOW)['status'], 'rejected')
++
++    def test_unverified_cancelled_or_announced_not_enough(self):
++        for status in ('cancelled', 'rescheduled', 'unverified', 'announced'):
++            self.assertEqual(quality.assess(document([row(status=status)]), NOW)['status'], 'rejected')
++
++    def test_discovery_only_not_enough(self):
++        self.assertEqual(quality.assess(document([row(source='tvmaze-web-global')]), NOW)['status'], 'rejected')
++
++    def test_future_or_expired_verification_rejected(self):
++        for stamp in ('2026-12-11T12:01:00Z', '2026-12-10T12:00:00Z', None, 'nonsense'):
++            self.assertFalse(quality.fresh(row(verifiedAt=stamp, retrievedAt=stamp), NOW))
++
++    def test_expired_today_broadcast_not_enough(self):
++        item = row(start='2026-12-11T08:00:00Z', end='2026-12-11T09:00:00Z')
++        self.assertEqual(quality.assess(document([item]), NOW)['status'], 'rejected')
++
++    def test_overnight_in_progress_counts(self):
++        item = row(day='2026-12-10', start='2026-12-10T23:00:00Z', end='2026-12-11T13:00:00Z')
++        self.assertEqual(quality.assess(document([item]), NOW)['freshNetworkRows'], 1)
++
++    def test_initial_sparse_but_fresh_edition_accepted_with_warning(self):
++        result = quality.assess(document([row()]), NOW)
++        self.assertEqual(result['status'], 'accepted')
++        self.assertTrue(result['warnings'])
++        self.assertIsNone(result['referenceAt'])
++
++    def test_partial_outage_keeps_small_degradation_visible(self):
++        original = [row(i) for i in range(5)]
++        result = quality.assess(document(original[:4], status='partial'), NOW, self.baseline(original))
++        self.assertEqual(result['status'], 'partial')
++        self.assertEqual(result['degradedGroups'], [])
++
++    def test_silent_linear_collapse_blocks_despite_healthy_other_feed(self):
++        original = [row(i) for i in range(8)]
++        candidate = document([row(0), row(2, day=TOMORROW)])
++        result = quality.assess(candidate, NOW, self.baseline(original))
++        self.assertEqual(result['status'], 'rejected')
++        self.assertEqual((result['degradedGroups'][0]['before'], result['degradedGroups'][0]['after']), (8, 1))
++
++    def test_legitimate_empty_streaming_or_sport_does_not_block(self):
++        for category in ('Sport', 'Streaming'):
++            original = [row(i, category=category) for i in range(6)]
++            result = quality.assess(document([row(1, day=TOMORROW)]), NOW, self.baseline(original))
++            self.assertEqual(result['status'], 'accepted')
++
++    def test_sport_collapse_with_failed_check_blocks(self):
++        original = [row(i, category='Sport') for i in range(6)]
++        result = quality.assess(document([row(1, day=TOMORROW)], status='partial'), NOW, self.baseline(original))
++        self.assertEqual(result['status'], 'rejected')
++
++    def test_compare_same_dates_and_ignore_finished_airings(self):
++        original = [row(i) for i in range(6)]
++        later = NOW + timedelta(hours=4)
++        result = quality.assess(document([row(1, day=TOMORROW)], now=later), later, self.baseline(original))
++        self.assertEqual(result['status'], 'accepted')
++
++    def test_channel_loss_detected_even_when_row_count_recovered(self):
++        original = [row(i, channel=c) for i,c in enumerate(['rte-one','rte2','tg4','rte-one'])]
++        current = [row(i) for i in range(4)]
++        result = quality.assess(document(current), NOW, self.baseline(original))
++        self.assertEqual(result['status'], 'rejected')
++        self.assertEqual(result['degradedGroups'][0]['channelsBefore'], 3)
++
++    def test_ignore_reference_from_other_distribution(self):
++        ref = self.baseline([row(i) for i in range(8)])
++        ref['distribution'] = 'private'
++        self.assertEqual(quality.assess(document([row()]), NOW, ref)['status'], 'accepted')
++
++    def test_expired_reference_does_not_permanently_block(self):
++        ref = self.baseline([row(i) for i in range(8)])
++        ref['at'] = iso(NOW-timedelta(hours=37))
++        self.assertEqual(quality.assess(document([row()]), NOW, ref)['status'], 'accepted')
++
++    def test_validation_duplicate_invalid_times_and_rejected_status(self):
++        invalid = [document([row(), row()]), document([row(end='2026-12-11T12:00:00Z')]),
++                   document([row(date=TOMORROW)]), document([row()], quality={'status':'rejected'})]
++        for candidate in invalid:
++            with self.assertRaises(ValueError):
++                quality.validate(candidate, NOW)
++
++    def test_reference_never_copies_title_or_metadata(self):
++        ref = self.baseline([row()])
++        self.assertNotIn('Synthetic', json.dumps(ref))
++        self.assertNotIn('example.test', json.dumps(ref))
++
++    def test_cached_error_retains_stale_data_but_not_freshness(self):
++        unit = {'source':'tvmaze-ie','day':DAY,'rows':[row()], 'succeededAt':iso(NOW),'error':'HTTP 503'}
++        snapshot = refresh.published_snapshot({'x':unit}, NOW, NOW.date(), NOW.date())
++        self.assertTrue(snapshot['listings'][0]['stale'])
++        self.assertEqual(quality.assess(snapshot, NOW)['status'], 'rejected')
++
++    def test_manual_reloading_does_not_renew_verification(self):
++        old = row(source='verified', verifiedAt=iso(NOW-timedelta(days=2)))
++        unit = {'source':'verified','day':DAY,'rows':[old], 'succeededAt':iso(NOW)}
++        snapshot = refresh.published_snapshot({'x':unit}, NOW, NOW.date(), NOW.date())
++        self.assertTrue(snapshot['listings'][0]['stale'])
++        self.assertEqual(snapshot['listings'][0]['verifiedAt'], old['verifiedAt'])
++
++    def test_rejected_refresh_preserves_output_cache_reference_and_recovery(self):
++        original = [row(i) for i in range(8)]
++        future = [row(0, day=TOMORROW)]
++        def fail():
++            raise URLError('synthetic outage')
++        def plan(run):
++            return [refresh.Job('ie:today','tvmaze-ie',DAY,3,run),
++                    refresh.Job('ie:tomorrow','tvmaze-ie',TOMORROW,3,lambda:future)]
++        with TemporaryDirectory() as folder, patch.object(refresh.tmdb,'apply',return_value={'status':'disabled'}):
++            path = Path(folder); out = path/'schedule.json'; cache = path/'cache'
++            with patch.object(refresh,'jobs',return_value=plan(lambda:original)):
++                self.assertEqual(refresh.refresh(out,cache,NOW,2,True,public=True),0)
++            before = out.read_bytes(); ref = (cache/'quality-reference.json').read_bytes(); units = (cache/'units.json').read_bytes()
++            with patch.object(refresh,'jobs',return_value=plan(fail)):
++                self.assertEqual(refresh.refresh(out,cache,NOW+timedelta(minutes=1),2,True,public=True),1)
++                self.assertEqual(out.read_bytes(),before)
++                self.assertEqual((cache/'quality-reference.json').read_bytes(),ref)
++                self.assertEqual((cache/'units.json').read_bytes(),units)
++                out.unlink()  # new CI runner, restored cache but no previous output
++                self.assertEqual(refresh.refresh(out,cache,NOW+timedelta(minutes=2),2,True,public=True),1)
++                self.assertFalse(out.exists())
++            with patch.object(refresh,'jobs',return_value=plan(lambda:original)):
++                self.assertEqual(refresh.refresh(out,cache,NOW+timedelta(minutes=3),2,True,public=True),0)
++                self.assertEqual(json.loads(out.read_text())['quality']['status'],'accepted')
++                self.assertNotEqual((cache/'quality-reference.json').read_bytes(),ref)
+diff --git a/tests/tmdb_publication_smoke.py b/tests/tmdb_publication_smoke.py
+index b7a3846..1c59ddf 100644
+--- a/tests/tmdb_publication_smoke.py
++++ b/tests/tmdb_publication_smoke.py
+@@ -1,5 +1,5 @@
+ """Local synthetic publication test: never uses real TMDB data, logo or credentials."""
+-from datetime import datetime, UTC
++from datetime import datetime, UTC, timedelta
+ from pathlib import Path
+ from tempfile import TemporaryDirectory
+ from unittest.mock import patch
+@@ -18,10 +18,10 @@ from scripts import build as builder
+ 
+ def main():
+     now = datetime.now(UTC)
+-    day = now.astimezone(DUBLIN).date()
++    day = (now+timedelta(minutes=30)).astimezone(DUBLIN).date()
+     stamp = now.isoformat()
+     record = listing('Synthetic Film', 'Films', 'tvmaze-gb', 'https://example.test/fixture',
+-                     start=day.isoformat()+'T20:00:00Z', channel='film4', releaseYear=1998)
++                     start=(now+timedelta(minutes=30)).isoformat(), channel='film4', releaseYear=1998)
+     publication = published_snapshot({'test': {'source': 'tvmaze-gb', 'day': day.isoformat(), 'rows': [record],
+                                                  'attemptedAt': stamp, 'succeededAt': stamp}}, now, day, day)
+     publication['distribution'] = 'public'

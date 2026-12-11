@@ -1,0 +1,141 @@
+from datetime import UTC, date, datetime
+from unittest import TestCase
+from unittest.mock import patch
+from tempfile import TemporaryDirectory
+from pathlib import Path
+import json
+
+from guide import refresh
+from guide.model import listing, reconciled
+from guide.sources import tvmaze
+from guide.streaming import candidate_report, discover
+
+DAY = "2026-12-11"
+NOW = datetime(2026, 12, 11, 12, tzinfo=UTC)
+DATE = date.fromisoformat(DAY)
+STAMP = "2026-12-11T12:00:00Z"
+
+
+def episode(n=1, country=None, platform="Netflix", day=DAY, **changes):
+    row = {"id": 1000 + n, "airdate": day, "airtime": "", "airstamp": DAY + "T12:00:00Z",
+           "season": 1, "number": n, "url": f"https://www.tvmaze.com/episodes/{1000+n}/synthetic",
+           "_embedded": {"show": {"id": 500, "name": "Synthetic Series", "genres": ["Drama"],
+                                 "rating": {"average": 9}, "webChannel": {"name": platform, "country": country}}}}
+    row.update(changes)
+    return row
+
+
+def unit(rows, source="tvmaze-web-global", **extra):
+    return {"source": source, "day": DAY, "succeededAt": STAMP, "attemptedAt": STAMP, "rows": rows, **extra}
+
+
+class StreamingDiscoveryTests(TestCase):
+    def test_global_candidate_not_irish_listing_and_no_invented_time(self):
+        row, = discover([episode()], day=DAY)
+        self.assertEqual(row["availability"], "unverified")
+        self.assertEqual(row["discoveryMarket"], "global")
+        for field in ("start", "end", "market", "summary", "image", "category"):
+            self.assertNotIn(field, row)
+        self.assertEqual(tvmaze([episode()], market="IE", day=DAY, web=True), [])
+        with self.assertRaises(ValueError):
+            tvmaze([episode(country={"code": "GB"})], market="GB", day=DAY, web=True)
+
+    def test_scope_and_platform_filters(self):
+        records = [episode(), episode(2, {"code": "GB"}), episode(3, {"code": "US"}),
+                   episode(4, platform="Unrelated service"), episode(5, day="2026-12-12")]
+        self.assertEqual([r["episodeId"] for r in discover(records, day=DAY)], ["tvmaze:1001"])
+        self.assertEqual([r["episodeId"] for r in discover(records, day=DAY, market="GB")], ["tvmaze:1002"])
+
+    def test_bad_rows_do_not_poison_valid_ones(self):
+        missing_country = episode(2)
+        del missing_country["_embedded"]["show"]["webChannel"]["country"]
+        rows = [None, episode(3, url="https://www.tvmaze.com:bad/episode"),
+                episode(4, url="https://wrong.example/episode"),
+                episode(5, _embedded=[]), missing_country, episode()]
+        self.assertEqual(len(discover(rows, day=DAY)), 1)
+        with self.assertRaises(ValueError):
+            discover({"error": "wrong response"}, day=DAY)
+
+    def test_candidate_batch_preserves_episode_identity_and_source_evidence(self):
+        global_rows = discover([episode(), episode(2), episode()], day=DAY)
+        gb_rows = discover([episode(2, {"code": "GB"})], day=DAY, market="GB")
+        report, = candidate_report({"global": unit(global_rows), "gb": unit(gb_rows, "tvmaze-web-gb")}, DATE, DATE)
+        self.assertEqual(report["episodeCount"], 2)
+        self.assertEqual(report["irishAvailability"], "unverified")
+        self.assertEqual(len(report["episodes"][1]["discoveryEvidence"]), 2)
+
+    def test_only_exact_fresh_irish_episode_clears_review_queue(self):
+        rows = discover([episode(), episode(2)], day=DAY)
+        ie, = tvmaze([episode(country={"code": "IE"})], market="IE", day=DAY, web=True)
+        units = {"global": unit(rows)}
+        report, = candidate_report(units, DATE, DATE, [ie])
+        self.assertEqual(report["episodeCount"], 1)
+        self.assertEqual(report["episodes"][0]["episodeId"], "tvmaze:1002")
+        for wrong in ({**ie, "stale": True}, {**ie, "date": "2026-12-12"}, {**ie, "platform": "Disney+"},
+                      {**ie, "source": "verified", "rightsUrl": None}):
+            self.assertEqual(candidate_report(units, DATE, DATE, [wrong])[0]["episodeCount"], 2)
+
+    def test_irish_episode_identity_preserved_through_reconciliation(self):
+        rows = tvmaze([episode(country={"code": "IE"}), episode(2, {"code": "IE"})], market="IE", day=DAY, web=True)
+        self.assertEqual(len({r["id"] for r in rows}), 2)
+        self.assertEqual(len(reconciled(rows + [rows[0]])), 2)
+        self.assertEqual({r["episodeNumber"] for r in rows}, {1, 2})
+
+    def test_verified_corroboration_keeps_identity_and_metadata(self):
+        row, = tvmaze([episode(country={"code": "IE"})], market="IE", day=DAY, web=True)
+        verified = listing("Synthetic Series", "Streaming", "verified", "https://example.test/announcement",
+                           day=DAY, platform="Netflix", market="IE", episodeId=row["episodeId"],
+                           rightsUrl="https://example.test/irish-rights")
+        result, = reconciled([row, verified])
+        self.assertEqual(result["source"], "verified")
+        self.assertEqual(result["seriesId"], "tvmaze:show:500")
+        self.assertEqual(result["episodeNumber"], 1)
+
+    def test_discovery_cannot_enter_listings_or_reset_freshness(self):
+        rows = discover([episode()], day=DAY)
+        result = refresh.published_snapshot({"global": unit(rows)}, NOW, DATE, DATE)
+        self.assertEqual(result["listings"], [])
+        self.assertIsNone(result["lastSuccessful"])
+        health = next(s for s in result["sources"] if s["id"] == "tvmaze-web-global")
+        self.assertEqual((health["count"], health["candidateCount"], health["status"]), (0, 1, "ok"))
+
+    def test_failed_candidate_check_retains_stale_evidence_not_listing(self):
+        rows = discover([episode()], day=DAY)
+        units = {"global": unit(rows, error="HTTP 503")}
+        report, = candidate_report(units, DATE, DATE)
+        self.assertTrue(report["episodes"][0]["discoveryEvidence"][0]["stale"])
+        result = refresh.published_snapshot(units, NOW, DATE, DATE)
+        self.assertEqual(result["listings"], [])
+        self.assertEqual(next(s for s in result["sources"] if s["id"] == "tvmaze-web-global")["status"], "partial")
+
+    def test_jobs_bounded_and_scope_urls(self):
+        from datetime import timedelta
+        calls = []
+        class FakeCache:
+            def request(self, url, ttl, force=False):
+                calls.append(url)
+                return "[]"
+        plan = list(refresh.jobs(FakeCache(), DATE - timedelta(days=1), DATE + timedelta(days=13), DATE, False))
+        discovery = [job for job in plan if job.source in {"tvmaze-web-global", "tvmaze-web-gb"}]
+        self.assertEqual(len(discovery), 10)
+        for job in discovery:
+            job.run()
+        self.assertEqual(sum("country=&" in url for url in calls), 8)
+        self.assertEqual(sum("country=GB&" in url for url in calls), 2)
+
+    def test_mocked_public_refresh_separates_review_queue(self):
+        # Exercise the actual refresh path without external network access.
+        rows = discover([episode(), episode(2)], day=DAY)
+        ie = tvmaze([episode(country={"code": "IE"})], market="IE", day=DAY, web=True)
+        jobs = [refresh.Job("global", "tvmaze-web-global", DAY, 6, lambda: rows),
+                refresh.Job("ie", "tvmaze-web-ie", DAY, 6, lambda: ie)]
+        with TemporaryDirectory() as folder, patch.object(refresh, "jobs", return_value=jobs):
+            path = Path(folder)
+            result = refresh.refresh(path / "schedule.json", path / "cache", NOW, 1, False, public=True)
+            self.assertEqual(result, 0)
+            snapshot = json.loads((path / "schedule.json").read_text())
+            queue = json.loads((path / "cache/streaming-candidates.json").read_text())
+            self.assertEqual(snapshot["distribution"], "public")
+            self.assertEqual(len(snapshot["listings"]), 1)
+            self.assertEqual(queue[0]["episodes"][0]["episodeId"], "tvmaze:1002")
+            self.assertNotIn("tvmaze:1002", json.dumps(snapshot))

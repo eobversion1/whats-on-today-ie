@@ -1,0 +1,411 @@
+Phase 2 cumulative verification against reconstructed original baseline 56fa099 (original upstream 3b2379c2e74ff305003bca7051097c9bf7cebdc6).
+PASS: 01-tvmaze-discovery.patch applies in sequence.
+PASS: 02-tmdb-enrichment.patch applies in sequence.
+PASS: 03-sky-epg-offline.patch applies in sequence.
+PASS: 04-bbc-rms-offline.patch applies in sequence.
+PASS: 05-film-calendar-offline.patch applies in sequence.
+PASS: 06-sports-classification.patch applies in sequence.
+PASS: 07-refresh-quality.patch applies in sequence.
+PASS: 08-private-personalisation.patch applies in sequence.
+PASS: 09-editorial-edition.patch applies in sequence.
+--- Python ---
+test_bad_image_template_not_retained (test_bbc_rms.BBCParserTests.test_bad_image_template_not_retained) ... ok
+test_conflicting_slot_rejected (test_bbc_rms.BBCParserTests.test_conflicting_slot_rejected) ... ok
+test_duration_and_invalid_time (test_bbc_rms.BBCParserTests.test_duration_and_invalid_time) ... ok
+test_full_coverage_and_partial_gap (test_bbc_rms.BBCParserTests.test_full_coverage_and_partial_gap) ... ok
+test_inclusive_supported_horizon (test_bbc_rms.BBCParserTests.test_inclusive_supported_horizon) ... ok
+test_irish_dst_day_lengths (test_bbc_rms.BBCParserTests.test_irish_dst_day_lengths) ... ok
+test_malformed_and_empty_responses (test_bbc_rms.BBCParserTests.test_malformed_and_empty_responses) ... ok
+test_midnight_and_adjacent_fetch_deduplication (test_bbc_rms.BBCParserTests.test_midnight_and_adjacent_fetch_deduplication) ... ok
+test_null_playable_retains_broadcast_and_descriptions (test_bbc_rms.BBCParserTests.test_null_playable_retains_broadcast_and_descriptions) ... ok
+test_optional_metadata_missing_or_bad (test_bbc_rms.BBCParserTests.test_optional_metadata_missing_or_bad) ... ok
+test_original_network_does_not_override_broadcast (test_bbc_rms.BBCParserTests.test_original_network_does_not_override_broadcast) ... ok
+test_overlap_report_and_mixed_service_rejection (test_bbc_rms.BBCParserTests.test_overlap_report_and_mixed_service_rejection) ... ok
+test_publication_policy_blocks_bbc_rows_and_nested_provenance (test_bbc_rms.BBCParserTests.test_publication_policy_blocks_bbc_rows_and_nested_provenance) ... ok
+test_reject_wrong_service_or_network (test_bbc_rms.BBCParserTests.test_reject_wrong_service_or_network) ... ok
+test_repeat_airings_and_distinct_stations_retained (test_bbc_rms.BBCParserTests.test_repeat_airings_and_distinct_stations_retained) ... ok
+test_required_fields (test_bbc_rms.BBCParserTests.test_required_fields) ... ok
+test_service_mapping_and_restricted_fields (test_bbc_rms.BBCParserTests.test_service_mapping_and_restricted_fields) ... ok
+test_wrong_date_or_stale_response (test_bbc_rms.BBCParserTests.test_wrong_date_or_stale_response) ... ok
+test_both_release_retained_without_claim_of_platform (test_film_calendar.FilmCalendarTests.test_both_release_retained_without_claim_of_platform) ... ok
+test_cancelled_and_tentative (test_film_calendar.FilmCalendarTests.test_cancelled_and_tentative) ... ok
+test_date_window_and_empty_calendar (test_film_calendar.FilmCalendarTests.test_date_window_and_empty_calendar) ... ok
+test_duplicate_and_conflict (test_film_calendar.FilmCalendarTests.test_duplicate_and_conflict) ... ok
+test_exact_tmdb_identity_and_date_only (test_film_calendar.FilmCalendarTests.test_exact_tmdb_identity_and_date_only) ... ok
+test_explicit_single_day_end (test_film_calendar.FilmCalendarTests.test_explicit_single_day_end) ... ok
+test_folded_url (test_film_calendar.FilmCalendarTests.test_folded_url) ... ok
+test_folded_utf8_and_escaped_text (test_film_calendar.FilmCalendarTests.test_folded_utf8_and_escaped_text) ... ok
+test_incomplete_or_nested_components (test_film_calendar.FilmCalendarTests.test_incomplete_or_nested_components) ... ok
+test_invalid_or_timed_date (test_film_calendar.FilmCalendarTests.test_invalid_or_timed_date) ... ok
+test_invalid_stamp_and_duplicate_field (test_film_calendar.FilmCalendarTests.test_invalid_stamp_and_duplicate_field) ... ok
+test_invalid_uid_or_release_type (test_film_calendar.FilmCalendarTests.test_invalid_uid_or_release_type) ... ok
+test_production_source_not_enabled (test_film_calendar.FilmCalendarTests.test_production_source_not_enabled) ... ok
+test_provider_alias (test_film_calendar.FilmCalendarTests.test_provider_alias) ... ok
+test_recurrence_not_supported (test_film_calendar.FilmCalendarTests.test_recurrence_not_supported) ... ok
+test_separate_theatrical_and_digital_identity (test_film_calendar.FilmCalendarTests.test_separate_theatrical_and_digital_identity) ... ok
+test_unknown_provider_not_inferred_from_synopsis (test_film_calendar.FilmCalendarTests.test_unknown_provider_not_inferred_from_synopsis) ... ok
+test_wrong_region (test_film_calendar.FilmCalendarTests.test_wrong_region) ... ok
+test_wrong_url_or_id (test_film_calendar.FilmCalendarTests.test_wrong_url_or_id) ... ok
+test_cancelled_episode_replaces_old_broadcast (test_guide.ScheduleTests.test_cancelled_episode_replaces_old_broadcast) ... ok
+test_changed_soap_time_comes_from_source (test_guide.ScheduleTests.test_changed_soap_time_comes_from_source) ... ok
+test_coverage_start_reconciles_with_fixture_and_cancellation (test_guide.ScheduleTests.test_coverage_start_reconciles_with_fixture_and_cancellation) ... ok
+test_duplicate_and_simulcast (test_guide.ScheduleTests.test_duplicate_and_simulcast) ... ok
+test_failure_retains_rows_but_marks_stale (test_guide.ScheduleTests.test_failure_retains_rows_but_marks_stale) ... synthetic: URLError
+ok
+test_news_alias_and_unknown_start (test_guide.ScheduleTests.test_news_alias_and_unknown_start) ... ok
+test_no_assumption_of_friday_broadcast (test_guide.ScheduleTests.test_no_assumption_of_friday_broadcast) ... ok
+test_reschedule_replaces_old_fixture (test_guide.ScheduleTests.test_reschedule_replaces_old_fixture) ... ok
+test_unverified_fixture_does_not_expose_a_broadcaster (test_guide.ScheduleTests.test_unverified_fixture_does_not_expose_a_broadcaster) ... ok
+test_us_airing_does_not_confirm_irish_streaming (test_guide.ScheduleTests.test_us_airing_does_not_confirm_irish_streaming) ... ok
+test_web_release_requires_irish_market_and_no_time (test_guide.ScheduleTests.test_web_release_requires_irish_market_and_no_time) ... ok
+test_without_history_failure_is_distinct_from_empty_success (test_guide.ScheduleTests.test_without_history_failure_is_distinct_from_empty_success) ... ok
+test_clock_changes (test_guide.TimeTests.test_clock_changes) ... ok
+test_winter_and_summer_overnight (test_guide.TimeTests.test_winter_and_summer_overnight) ... ok
+test_rnz_keeps_new_zealand_instant (test_migration.MigrationTests.test_rnz_keeps_new_zealand_instant) ... ok
+test_summer_and_winter_scheduled_utc_hour (test_migration.MigrationTests.test_summer_and_winter_scheduled_utc_hour) ... ok
+test_typographic_apostrophes_in_news_titles (test_migration.MigrationTests.test_typographic_apostrophes_in_news_titles) ... ok
+test_xmltv_identifies_exact_outlet_and_radio (test_migration.MigrationTests.test_xmltv_identifies_exact_outlet_and_radio) ... ok
+test_cached_error_retains_stale_data_but_not_freshness (test_quality.QualityTests.test_cached_error_retains_stale_data_but_not_freshness) ... ok
+test_channel_loss_detected_even_when_row_count_recovered (test_quality.QualityTests.test_channel_loss_detected_even_when_row_count_recovered) ... ok
+test_compare_same_dates_and_ignore_finished_airings (test_quality.QualityTests.test_compare_same_dates_and_ignore_finished_airings) ... ok
+test_discovery_only_not_enough (test_quality.QualityTests.test_discovery_only_not_enough) ... ok
+test_empty_snapshot_rejected (test_quality.QualityTests.test_empty_snapshot_rejected) ... ok
+test_expired_reference_does_not_permanently_block (test_quality.QualityTests.test_expired_reference_does_not_permanently_block) ... ok
+test_expired_today_broadcast_not_enough (test_quality.QualityTests.test_expired_today_broadcast_not_enough) ... ok
+test_future_or_expired_verification_rejected (test_quality.QualityTests.test_future_or_expired_verification_rejected) ... ok
+test_ignore_reference_from_other_distribution (test_quality.QualityTests.test_ignore_reference_from_other_distribution) ... ok
+test_initial_sparse_but_fresh_edition_accepted_with_warning (test_quality.QualityTests.test_initial_sparse_but_fresh_edition_accepted_with_warning) ... ok
+test_legitimate_empty_streaming_or_sport_does_not_block (test_quality.QualityTests.test_legitimate_empty_streaming_or_sport_does_not_block) ... ok
+test_manual_announcements_alone_not_enough (test_quality.QualityTests.test_manual_announcements_alone_not_enough) ... ok
+test_manual_reloading_does_not_renew_verification (test_quality.QualityTests.test_manual_reloading_does_not_renew_verification) ... ok
+test_overnight_in_progress_counts (test_quality.QualityTests.test_overnight_in_progress_counts) ... ok
+test_partial_outage_keeps_small_degradation_visible (test_quality.QualityTests.test_partial_outage_keeps_small_degradation_visible) ... ok
+test_reference_never_copies_title_or_metadata (test_quality.QualityTests.test_reference_never_copies_title_or_metadata) ... ok
+test_rejected_refresh_preserves_output_cache_reference_and_recovery (test_quality.QualityTests.test_rejected_refresh_preserves_output_cache_reference_and_recovery) ... ie:today: URLError
+Release rejected: Material loss of same-date near-term coverage versus the last accepted reference.
+Coverage loss: {'date': '2026-12-11', 'category': 'TV', 'before': 8, 'after': 0, 'channelsBefore': 1, 'channelsAfter': 0}
+ie:today: URLError
+Release rejected: Material loss of same-date near-term coverage versus the last accepted reference.
+Coverage loss: {'date': '2026-12-11', 'category': 'TV', 'before': 8, 'after': 0, 'channelsBefore': 1, 'channelsAfter': 0}
+ok
+test_silent_linear_collapse_blocks_despite_healthy_other_feed (test_quality.QualityTests.test_silent_linear_collapse_blocks_despite_healthy_other_feed) ... ok
+test_sport_collapse_with_failed_check_blocks (test_quality.QualityTests.test_sport_collapse_with_failed_check_blocks) ... ok
+test_unverified_cancelled_or_announced_not_enough (test_quality.QualityTests.test_unverified_cancelled_or_announced_not_enough) ... ok
+test_validation_duplicate_invalid_times_and_rejected_status (test_quality.QualityTests.test_validation_duplicate_invalid_times_and_rejected_status) ... ok
+test_adult_unknown_renamed_or_nonbroadcast_services_are_ignored (test_sky_epg.DirectoryTests.test_adult_unknown_renamed_or_nonbroadcast_services_are_ignored) ... ok
+test_duplicate_invalid_directory (test_sky_epg.DirectoryTests.test_duplicate_invalid_directory) ... ok
+test_generic_sky_sports_alias_not_overwritten (test_sky_epg.DirectoryTests.test_generic_sky_sports_alias_not_overwritten) ... ok
+test_region_explicit_and_never_uses_uk_instead_of_irish (test_sky_epg.DirectoryTests.test_region_explicit_and_never_uses_uk_instead_of_irish) ... ok
+test_seed_channel_ids_exist_and_are_unique (test_sky_epg.DirectoryTests.test_seed_channel_ids_exist_and_are_unique) ... ok
+test_active_restricted_source_diagnostics_rejected (test_sky_epg.PublicationTests.test_active_restricted_source_diagnostics_rejected) ... ok
+test_duplicate_slot_cannot_erase_ineligibility (test_sky_epg.PublicationTests.test_duplicate_slot_cannot_erase_ineligibility) ... ok
+test_eligible_record_passes (test_sky_epg.PublicationTests.test_eligible_record_passes) ... ok
+test_reconciled_alternatives_preserve_provenance (test_sky_epg.PublicationTests.test_reconciled_alternatives_preserve_provenance) ... ok
+test_rejects_restricted_top_level_and_nested_source (test_sky_epg.PublicationTests.test_rejects_restricted_top_level_and_nested_source) ... ok
+test_adjacent_dates_deduplicate_cross_midnight_event (test_sky_epg.ScheduleTests.test_adjacent_dates_deduplicate_cross_midnight_event) ... ok
+test_boundary_rows_have_actual_irish_dates_and_stable_identity (test_sky_epg.ScheduleTests.test_boundary_rows_have_actual_irish_dates_and_stable_identity) ... ok
+test_conflicting_slot_is_not_silently_discarded (test_sky_epg.ScheduleTests.test_conflicting_slot_is_not_silently_discarded) ... ok
+test_dst_civil_day_coverage_23_and_25_hours (test_sky_epg.ScheduleTests.test_dst_civil_day_coverage_23_and_25_hours) ... ok
+test_gap_and_overlap_reported_not_assumed_complete (test_sky_epg.ScheduleTests.test_gap_and_overlap_reported_not_assumed_complete) ... ok
+test_live_highlights_studio_and_typo_classification (test_sky_epg.ScheduleTests.test_live_highlights_studio_and_typo_classification) ... ok
+test_not_registered_for_fetch_or_production_snapshot (test_sky_epg.ScheduleTests.test_not_registered_for_fetch_or_production_snapshot) ... ok
+test_provider_flags_are_not_promoted_to_verified_claims (test_sky_epg.ScheduleTests.test_provider_flags_are_not_promoted_to_verified_claims) ... ok
+test_radio_without_programme_uuid_uses_event_and_service (test_sky_epg.ScheduleTests.test_radio_without_programme_uuid_uses_event_and_service) ... ok
+test_same_programme_uuid_different_airings_survive (test_sky_epg.ScheduleTests.test_same_programme_uuid_different_airings_survive) ... ok
+test_wrong_date_sid_empty_bad_duration_and_stale_payload (test_sky_epg.ScheduleTests.test_wrong_date_sid_empty_bad_duration_and_stale_payload) ... ok
+test_ambiguous_live_at_is_not_a_match (test_sport.SportTests.test_ambiguous_live_at_is_not_a_match) ... ok
+test_cancelled_status_preserved (test_sport.SportTests.test_cancelled_status_preserved) ... ok
+test_exact_team_alias_not_substring (test_sport.SportTests.test_exact_team_alias_not_substring) ... ok
+test_existing_participants_preserved (test_sport.SportTests.test_existing_participants_preserved) ... ok
+test_explicit_replay_and_documentary (test_sport.SportTests.test_explicit_replay_and_documentary) ... ok
+test_fixture_not_broadcast (test_sport.SportTests.test_fixture_not_broadcast) ... ok
+test_live_studio_and_preview (test_sport.SportTests.test_live_studio_and_preview) ... ok
+test_multi_league_highlights_not_live (test_sport.SportTests.test_multi_league_highlights_not_live) ... ok
+test_named_session_without_team_pair (test_sport.SportTests.test_named_session_without_team_pair) ... ok
+test_nba_pair (test_sport.SportTests.test_nba_pair) ... ok
+test_nfl_abbreviated_pair (test_sport.SportTests.test_nfl_abbreviated_pair) ... ok
+test_no_team_inference_without_competition (test_sport.SportTests.test_no_team_inference_without_competition) ... ok
+test_non_sport_unchanged (test_sport.SportTests.test_non_sport_unchanged) ... ok
+test_repeat_airings_keep_distinct_identity (test_sport.SportTests.test_repeat_airings_keep_distinct_identity) ... ok
+test_rugby_truncated_title (test_sport.SportTests.test_rugby_truncated_title) ... ok
+test_snapshot_applies_classifier (test_sport.SportTests.test_snapshot_applies_classifier) ... ok
+test_truncated_description_requires_continuation (test_sport.SportTests.test_truncated_description_requires_continuation) ... ok
+test_typo_highlights (test_sport.SportTests.test_typo_highlights) ... ok
+test_unverified_source_never_becomes_confirmed (test_sport.SportTests.test_unverified_source_never_becomes_confirmed) ... ok
+test_verified_coverage_keeps_rights_and_times (test_sport.SportTests.test_verified_coverage_keeps_rights_and_times) ... ok
+test_bad_rows_do_not_poison_valid_ones (test_streaming_discovery.StreamingDiscoveryTests.test_bad_rows_do_not_poison_valid_ones) ... ok
+test_candidate_batch_preserves_episode_identity_and_source_evidence (test_streaming_discovery.StreamingDiscoveryTests.test_candidate_batch_preserves_episode_identity_and_source_evidence) ... ok
+test_discovery_cannot_enter_listings_or_reset_freshness (test_streaming_discovery.StreamingDiscoveryTests.test_discovery_cannot_enter_listings_or_reset_freshness) ... ok
+test_failed_candidate_check_retains_stale_evidence_not_listing (test_streaming_discovery.StreamingDiscoveryTests.test_failed_candidate_check_retains_stale_evidence_not_listing) ... ok
+test_global_candidate_not_irish_listing_and_no_invented_time (test_streaming_discovery.StreamingDiscoveryTests.test_global_candidate_not_irish_listing_and_no_invented_time) ... ok
+test_irish_episode_identity_preserved_through_reconciliation (test_streaming_discovery.StreamingDiscoveryTests.test_irish_episode_identity_preserved_through_reconciliation) ... ok
+test_jobs_bounded_and_scope_urls (test_streaming_discovery.StreamingDiscoveryTests.test_jobs_bounded_and_scope_urls) ... ok
+test_mocked_public_refresh_separates_review_queue (test_streaming_discovery.StreamingDiscoveryTests.test_mocked_public_refresh_separates_review_queue) ... ok
+test_only_exact_fresh_irish_episode_clears_review_queue (test_streaming_discovery.StreamingDiscoveryTests.test_only_exact_fresh_irish_episode_clears_review_queue) ... ok
+test_scope_and_platform_filters (test_streaming_discovery.StreamingDiscoveryTests.test_scope_and_platform_filters) ... ok
+test_verified_corroboration_keeps_identity_and_metadata (test_streaming_discovery.StreamingDiscoveryTests.test_verified_corroboration_keeps_identity_and_metadata) ... ok
+test_ambiguous_search_rejected (test_tmdb.TMDBTests.test_ambiguous_search_rejected) ... ok
+test_cache_shared_by_airings_and_does_not_change_schedule (test_tmdb.TMDBTests.test_cache_shared_by_airings_and_does_not_change_schedule) ... ok
+test_client_does_not_expose_http_exception_body (test_tmdb.TMDBTests.test_client_does_not_expose_http_exception_body) ... ok
+test_client_header_no_token_in_url_and_budget (test_tmdb.TMDBTests.test_client_header_no_token_in_url_and_budget) ... ok
+test_client_rejects_credential_echo (test_tmdb.TMDBTests.test_client_rejects_credential_echo) ... ok
+test_imdb_match_rechecked (test_tmdb.TMDBTests.test_imdb_match_rechecked) ... ok
+test_incomplete_search_rejected (test_tmdb.TMDBTests.test_incomplete_search_rejected) ... ok
+test_invalid_poster_not_propagated (test_tmdb.TMDBTests.test_invalid_poster_not_propagated) ... ok
+test_missing_logo_and_opt_in_gate (test_tmdb.TMDBTests.test_missing_logo_and_opt_in_gate) ... ok
+test_missing_original_year_and_id_rejected (test_tmdb.TMDBTests.test_missing_original_year_and_id_rejected) ... ok
+test_rate_limit_stops_batch_and_preserves_rows (test_tmdb.TMDBTests.test_rate_limit_stops_batch_and_preserves_rows) ... ok
+test_remake_mismatch_rejected (test_tmdb.TMDBTests.test_remake_mismatch_rejected) ... ok
+test_stable_id_and_title (test_tmdb.TMDBTests.test_stable_id_and_title) ... ok
+test_title_year_and_credits (test_tmdb.TMDBTests.test_title_year_and_credits) ... ok
+test_tv_uses_series_year_not_episode_date (test_tmdb.TMDBTests.test_tv_uses_series_year_not_episode_date) ... ok
+
+----------------------------------------------------------------------
+Ran 143 tests in 0.039s
+
+OK
+--- JavaScript ---
+TAP version 13
+# Subtest: Irish civil dates and 24-hour times across daylight saving
+ok 1 - Irish civil dates and 24-hour times across daylight saving
+  ---
+  duration_ms: 1.120423
+  type: 'test'
+  ...
+# Subtest: followed soaps bypass artistic thresholds and can be individually disabled
+ok 2 - followed soaps bypass artistic thresholds and can be individually disabled
+  ---
+  duration_ms: 1.366594
+  type: 'test'
+  ...
+# Subtest: a favourite season does not promote unrelated seasons
+ok 3 - a favourite season does not promote unrelated seasons
+  ---
+  duration_ms: 0.214494
+  type: 'test'
+  ...
+# Subtest: Irish subscriptions and UK provider-dependent stations are filtered explicitly
+ok 4 - Irish subscriptions and UK provider-dependent stations are filtered explicitly
+  ---
+  duration_ms: 0.158189
+  type: 'test'
+  ...
+# Subtest: active, cancelled, and estimated programmes are distinguished
+ok 5 - active, cancelled, and estimated programmes are distinguished
+  ---
+  duration_ms: 0.241034
+  type: 'test'
+  ...
+# Subtest: clash detection excludes streaming and cancellations and marks estimates
+ok 6 - clash detection excludes streaming and cancellations and marks estimates
+  ---
+  duration_ms: 0.919589
+  type: 'test'
+  ...
+# Subtest: malformed preference imports are reduced to supported keys
+ok 7 - malformed preference imports are reduced to supported keys
+  ---
+  duration_ms: 0.598363
+  type: 'test'
+  ...
+# Subtest: private hosted writer rejects cross-origin and invalid snapshots
+ok 8 - private hosted writer rejects cross-origin and invalid snapshots
+  ---
+  duration_ms: 18.393342
+  type: 'test'
+  ...
+# Subtest: uses the exact Irish sports package and selected radio interest
+ok 9 - uses the exact Irish sports package and selected radio interest
+  ---
+  duration_ms: 0.52987
+  type: 'test'
+  ...
+# Subtest: same day same platform streaming episodes form one card without losing identities
+ok 10 - same day same platform streaming episodes form one card without losing identities
+  ---
+  duration_ms: 0.482249
+  type: 'test'
+  ...
+# Subtest: streaming grouping does not merge different shows, dates, outlets, or unconfirmed rows
+ok 11 - streaming grouping does not merge different shows, dates, outlets, or unconfirmed rows
+  ---
+  duration_ms: 0.207133
+  type: 'test'
+  ...
+# Subtest: TMDB enrichment improves film recommendations without relabelling its rating as TVmaze
+ok 12 - TMDB enrichment improves film recommendations without relabelling its rating as TVmaze
+  ---
+  duration_ms: 0.351081
+  type: 'test'
+  ...
+# Subtest: sport aliases support local team follows without substring matching
+ok 13 - sport aliases support local team follows without substring matching
+  ---
+  duration_ms: 0.302497
+  type: 'test'
+  ...
+# Subtest: verified followed live sport is prioritised; stale and secondary coverage are not
+ok 14 - verified followed live sport is prioritised; stale and secondary coverage are not
+  ---
+  duration_ms: 0.17821
+  type: 'test'
+  ...
+# Subtest: retained offline broadcasts age without a new refresh
+ok 15 - retained offline broadcasts age without a new refresh
+  ---
+  duration_ms: 0.115524
+  type: 'test'
+  ...
+# Subtest: aged retained broadcasts do not generate viewing clashes
+ok 16 - aged retained broadcasts do not generate viewing clashes
+  ---
+  duration_ms: 0.100231
+  type: 'test'
+  ...
+# Subtest: taste import updates only supplied taste fields and preserves device-specific settings
+ok 17 - taste import updates only supplied taste fields and preserves device-specific settings
+  ---
+  duration_ms: 0.490761
+  type: 'test'
+  ...
+# Subtest: full backup round-trips and legacy backups receive compatible defaults
+ok 18 - full backup round-trips and legacy backups receive compatible defaults
+  ---
+  duration_ms: 0.274745
+  type: 'test'
+  ...
+# Subtest: invalid or unrelated imports are rejected without changing the existing profile
+ok 19 - invalid or unrelated imports are rejected without changing the existing profile
+  ---
+  duration_ms: 0.563802
+  type: 'test'
+  ...
+# Subtest: film favourites do not match an unrelated television series of the same name
+ok 20 - film favourites do not match an unrelated television series of the same name
+  ---
+  duration_ms: 0.338651
+  type: 'test'
+  ...
+# Subtest: verified cast and director evidence can rank personal favourites without unrelated genre or rating claims
+ok 21 - verified cast and director evidence can rank personal favourites without unrelated genre or rating claims
+  ---
+  duration_ms: 0.248376
+  type: 'test'
+  ...
+# Subtest: top priority team follows outrank secondary follows without changing access rights
+ok 22 - top priority team follows outrank secondary follows without changing access rights
+  ---
+  duration_ms: 0.236808
+  type: 'test'
+  ...
+# Subtest: selected radio stations make routine schedules browsable without making them headline picks
+ok 23 - selected radio stations make routine schedules browsable without making them headline picks
+  ---
+  duration_ms: 0.275757
+  type: 'test'
+  ...
+# Subtest: magazine favours verified live sport then offers distinct category sections
+ok 24 - magazine favours verified live sport then offers distinct category sections
+  ---
+  duration_ms: 0.785536
+  type: 'test'
+  ...
+# Subtest: magazine never promotes cancelled, stale, finished, private or uncertain records
+ok 25 - magazine never promotes cancelled, stale, finished, private or uncertain records
+  ---
+  duration_ms: 0.282006
+  type: 'test'
+  ...
+# Subtest: magazine preserves provider-dependent UK listings without inventing access
+ok 26 - magazine preserves provider-dependent UK listings without inventing access
+  ---
+  duration_ms: 0.240914
+  type: 'test'
+  ...
+# Subtest: magazine respects hidden picks, radio preference and category settings
+ok 27 - magazine respects hidden picks, radio preference and category settings
+  ---
+  duration_ms: 0.215866
+  type: 'test'
+  ...
+# Subtest: magazine groups simultaneous streaming episodes, not separate platforms or dates
+ok 28 - magazine groups simultaneous streaming episodes, not separate platforms or dates
+  ---
+  duration_ms: 0.281335
+  type: 'test'
+  ...
+# Subtest: magazine includes a relevant overnight broadcast and next-day event, not distant fixtures
+ok 29 - magazine includes a relevant overnight broadcast and next-day event, not distant fixtures
+  ---
+  duration_ms: 0.877936
+  type: 'test'
+  ...
+# Subtest: magazine deduplicates repeat picks while retaining separate identified films
+ok 30 - magazine deduplicates repeat picks while retaining separate identified films
+  ---
+  duration_ms: 0.209797
+  type: 'test'
+  ...
+1..30
+# tests 30
+# suites 0
+# pass 30
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 46.431311
+PASS: JavaScript syntax.
+--- Publication smoke tests ---
+Quality: accepted; 2 fresh network-backed rows; 0 older rows.
+- No comparable recent accepted coverage reference.
+2 dated listings. Snapshot generated 2026-12-11T18:46:13Z.
+- Virgin Media Television — unsupported, 0 rows
+- TVmaze Ireland — unsupported, 0 rows
+- TVmaze UK — unsupported, 0 rows
+- TVmaze Irish web — ok, 2 rows
+- TVmaze global discovery — ok, 0 rows
+- TVmaze UK web discovery — unsupported, 0 rows
+- TheSportsDB — unsupported, 0 rows
+- Jolpica F1 — unsupported, 0 rows
+- Radio New Zealand Limited — unsupported, 0 rows
+- Authorised XMLTV — unsupported, 0 rows
+- Verified announcements — unsupported, 0 rows
+PASS: public Pages build and portable GitHub edition; unconfirmed candidate absent, confirmed batch grouped, diagnostics retained.
+PASS: both builders reject a deliberately contaminated candidate listing.
+PASS: public and portable metadata publication requires logo; approved-asset mechanism tested with synthetic PNG stand-in, offline embedding and notice verified.
+PASS: disabled metadata does not require logo, leaves ordinary publication working.
+Quality: accepted; 1 fresh network-backed rows; 0 older rows.
+- No comparable recent accepted coverage reference.
+1 dated listings. Snapshot generated 2026-12-11T18:46:15Z.
+- Virgin Media Television — unsupported, 0 rows
+- TVmaze Ireland — ok, 1 rows
+- TVmaze UK — unsupported, 0 rows
+- TVmaze Irish web — unsupported, 0 rows
+- TVmaze global discovery — unsupported, 0 rows
+- TVmaze UK web discovery — unsupported, 0 rows
+- TheSportsDB — unsupported, 0 rows
+- Jolpica F1 — unsupported, 0 rows
+- Radio New Zealand Limited — unsupported, 0 rows
+- Authorised XMLTV — unsupported, 0 rows
+- Verified announcements — unsupported, 0 rows
+PASS: clean public Pages build and portable edition still work.
+PASS: validator, Pages and portable edition reject an explicitly failed quality gate.
+PASS: validator, Pages and portable edition reject top-level Film Calendar row.
+PASS: validator, Pages and portable edition reject nested Film Calendar corroboration.
+PASS: validator, Pages and portable edition reject nested Film Calendar alternative.
+PASS: validator, Pages and portable edition reject top-level Sky row.
+PASS: validator, Pages and portable edition reject top-level BBC row.
+PASS: validator, Pages and portable edition reject nested BBC corroboration.
+PASS: validator, Pages and portable edition reject nested BBC alternative.
+PASS: validator, Pages and portable edition reject nested corroboration.
+PASS: validator, Pages and portable edition reject nested alternative.
+PASS: validator, Pages and portable edition reject missing alternative provenance.
+PASS: validator, Pages and portable edition reject explicitly blocked authorised-source row.
+PASS: private profile marker absent from public Pages and portable edition.
+PASS: synthetic editorial edition built as public Pages and portable HTML.
+PASS: cumulative smoke checks.
+--- Browser limitations ---
+The local Chromium test attempted file:// navigation but failed with ERR_BLOCKED_BY_ADMINISTRATOR before rendering. Browser UI/layout checks are NOT passed.
+PASS: all 66 tracked files match the clean nine-patch reconstruction byte-for-byte.
+PASS: combined one-step patch reconstructs the same 66 tracked files as the verified sequential patches.
