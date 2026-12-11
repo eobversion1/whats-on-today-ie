@@ -398,3 +398,9 @@ button.now-item:hover strong { color: var(--accent); }
 .planner-announced {display:grid;gap:8px;margin-top:12px;}
 .coverage-window {margin:8px 0 12px;}
 @media(max-width:480px){.planner-day{padding:10px}.planner-day .edition-grid{grid-template-columns:minmax(0,1fr);}.date-actions{flex-wrap:wrap;}}
+
+/* Patch 12: live personal schedule */
+.elapsed-pick { opacity: .48; }
+.elapsed-pick:hover, .elapsed-pick:focus-within { opacity: .85; }
+.schedule-now { display:flex; align-items:center; gap: .75rem; color:#e05252; font-size:.75rem; font-weight:700; letter-spacing:.06em; margin: .7rem 0; }
+.schedule-now::before, .schedule-now::after { content:""; flex:1; height:2px; background:currentColor; }

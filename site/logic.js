@@ -218,12 +218,12 @@ export function personalRelevant(item, preferences) {
 
 // Small, diverse daily listening selections. Use only actual dated rows,
 // never invent a programme from a station's name or a generic schedule.
-export function curatedRadioPicks(items, preferences, now) {
+export function curatedRadioPicks(items, preferences, now, retainElapsed = false) {
   const others = items.filter(item => item.category !== "Radio");
   if (!preferences.radio) return others;
   const eligible = items.filter(item => item.category === "Radio" &&
     personalRelevant(item, preferences) && accessAllowed(item, preferences) && !isStale(item, now) &&
-    item.start && (Date.parse(item.start) >= now.valueOf() ||
+    item.start && (retainElapsed || Date.parse(item.start) >= now.valueOf() ||
       item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf()));
   const dates = [...new Set(eligible.map(item => item.date))];
   const picks = [];
@@ -409,7 +409,7 @@ export function sportCoverageLabel(item) {
 const soapOutlets = new Map([
   ["coronation street", ["itv1"]],
   ["emmerdale", ["itv1", "utv"]],
-  ["eastenders", ["bbc-one-ni", "bbc-one"]],
+  ["eastenders", ["bbc-one"]],
   ["fair city", ["rte-one"]],
   ["ros na run", ["tg4"]],
 ]);
@@ -486,7 +486,7 @@ export function curatedBroadcasts(items, preferences, now) {
     const available = options.filter(x => eligible(x));
     const preferred = outlets.map(ch => available.find(x => x.channel === ch && !isStale(x, now))).find(Boolean);
     if (preferred) expanded.push({...preferred, alternatives: []});
-    else if (name !== "coronation street" && eligible(item)) expanded.push(item);
+    else if (!["coronation street","eastenders"].includes(name) && eligible(item)) expanded.push(item);
     // Do not substitute a different broadcaster for the explicit ITV1 rule.
   }
   const preferredByDay = new Map();
@@ -630,20 +630,20 @@ export function curatedBroadcasts(items, preferences, now) {
     (a.start ?? a.date).localeCompare(b.start ?? b.date) || a.id.localeCompare(b.id));
 }
 
-export function editorialEdition(items, day, now, preferences) {
+export function editorialEdition(items, day, now, preferences, retainElapsed = false) {
   const clock = now.valueOf();
   const radioScheduleOnly = item => item.category === "Radio" &&
     item.source === "bbc-rms-authorised" && item.access === "Irish online access unverified" &&
     !preferences.accessOnly && (Number(item.editorial?.fit) || 0) >= 3;
   const eligible = item => item.date === day && item.publicationEligible !== false && item.status === "confirmed" &&
-    (item.category !== "Sport" || liveSportRemaining(item, now)) &&
+    (item.category !== "Sport" || (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now))) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
     (preferences.categories.includes(item.category) || item.following) &&
     (item.category !== "Radio" || preferences.radio) &&
     (["IE", "GB"].includes(item.market) || (item.category === "Radio" && item.access === "online radio")) &&
     (!["UK-only", "Irish online access unverified", "unverified"].includes(item.access) || radioScheduleOnly(item)) &&
     (item.category === "Streaming" ? item.market === "IE" && !!item.platform : !!item.start &&
-      (Date.parse(item.start) >= clock || (item.endConfidence === "confirmed" && Date.parse(item.end) > clock)));
+      (retainElapsed || Date.parse(item.start) >= clock || (item.endConfidence === "confirmed" && Date.parse(item.end) > clock)));
   const fit = item => Number(item.editorial?.fit) || 0;
   const live = item => item.category === "Sport" && item.sportKind === "live-event" && item.market === "IE" && !!(item.channel || item.platform);
   const followedSchedule = item => liveSportEligible(item) && item.sportKind === "live-labelled-event" && !!item.following;
@@ -652,7 +652,7 @@ export function editorialEdition(items, day, now, preferences) {
   const premium = item => wrestling(item) && premiumWrestling(item);
   const score = item => (premium(item) ? 20 : 0) + fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
-  const ranked = groupStreamingReleases(curatedRadioPicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now)).sort((a,b) => score(b)-score(a) ||
+  const ranked = groupStreamingReleases(curatedRadioPicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = ranked.filter(item => item.date === day);
   const used = new Set();
