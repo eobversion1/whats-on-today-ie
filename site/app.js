@@ -1,7 +1,7 @@
 import {
-  accessAllowed, accessLabel, compactAccessLabel, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
+  accessAllowed, accessLabel, compactAccessLabel, playerLinks, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=36";
+} from "./logic.js?v=37";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -272,7 +272,7 @@ function details(item) {
      <dl>${fields.map(([name, value]) => `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
      ${item.alternatives?.length ? `<div class="alternatives"><strong>Alternative broadcasts</strong><ul>${item.alternatives.map(offer => `<li>${escape(localTime(offer.start))} · ${link(offer.url, offer.outlet) || escape(offer.outlet)} · ${escape(offer.access)}</li>`).join("")}</ul></div>` : ""}
      <div class="details-actions">${link(item.url, sourceNames[item.source] ?? "Listing source")}
-     ${link(item.tmdb?.url, "TMDB metadata")} ${link(item.rightsUrl, "Irish availability")} ${link(item.watchUrl, "Watch or listen")}
+     ${playerLinks(item,state.now).map(p=>link(p.url,p.label)).join(" ")} ${link(item.tmdb?.url, "TMDB metadata")} ${link(item.rightsUrl, "Irish availability")}
      ${(item.corroboration ?? []).map(source => link(source.url, sourceNames[source.source] ?? "Additional source")).join(" ")}
      ${item.editorial && !item.following ? `<button class="text-button quiet" data-hide="${item.id}" type="button">Hide recommendation</button>` : ""}
      </div></div>`;

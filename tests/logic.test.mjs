@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, accessLabel, compactAccessLabel, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  accessAllowed, accessLabel, compactAccessLabel, playerLinks, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -921,4 +921,15 @@ test("weekly planner keeps remaining daily highlights and multiple recommended s
   assert.ok(!picks.some(i=>i.id==="ended"));
   assert.ok(picks.some(i=>i.id==="later-film"));
   assert.equal(picks.filter(i=>i.category==="Streaming").length,2);
+});
+
+test("official playback entry points are distinct from confirmed catch-up or rights",()=>{
+  const base=pickRow("player",{category:"TV",channel:"rte-one"});
+  assert.deepEqual(playerLinks(base,editionNow),[{url:"https://www.rte.ie/player/",label:"Open RTÉ Player"}]);
+  assert.deepEqual(playerLinks({...base,market:"GB",channel:"bbc-one-ni"},editionNow),[]);
+  assert.deepEqual(playerLinks({...base,status:"announced"},editionNow),[]);
+  const radio={...base,category:"Radio",channel:"gold",market:"GB",end:"2026-12-11T17:00:00Z"};
+  assert.equal(playerLinks(radio,editionNow).length,2);
+  assert.equal(playerLinks({...radio,endConfidence:"estimated"},editionNow).length,1);
+  assert.equal(playerLinks({...base,category:"Streaming",platform:"Netflix",channel:null,watchUrl:"https://www.netflix.com/ie/title/123"},editionNow)[0].label,"Open title on Netflix");
 });

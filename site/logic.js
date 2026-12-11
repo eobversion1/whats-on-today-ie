@@ -397,6 +397,43 @@ export function compactAccessLabel(item) {
   if (item.market === "unverified") return "";
   return ["subscription","additional subscription","PPV"].includes(item.access) ? accessLabel(item) : "";
 }
+// Official player entry points, not episode-level catch-up guarantees.
+const officialPlayers = {
+  "rte-one":["RTÉ Player","https://www.rte.ie/player/"],
+  "rte2":["RTÉ Player","https://www.rte.ie/player/"],
+  "rte-news":["RTÉ Player","https://www.rte.ie/player/"],
+  "rte-one-plus-1":["RTÉ Player","https://www.rte.ie/player/"],
+  "tg4":["TG4 Player","https://www.tg4.ie/en/player/"],
+  "vm-one":["Virgin Media Play","https://www.virginmediatelevision.ie/"],
+  "vm-two":["Virgin Media Play","https://www.virginmediatelevision.ie/"],
+  "vm-three":["Virgin Media Play","https://www.virginmediatelevision.ie/"],
+  "vm-four":["Virgin Media Play","https://www.virginmediatelevision.ie/"],
+  "rte-gold":["RTÉ Gold","https://www.rte.ie/radio/gold/"],
+  "rte-radio-1":["RTÉ Radio 1","https://www.rte.ie/radio/radio1/"],
+  "rte-lyric":["RTÉ Lyric FM","https://www.rte.ie/radio/lyricfm/"],
+  "rte-radio-2fm":["RTÉ Listen","https://www.rte.ie/radio/"],
+  "rte-radio-rnag":["RTÉ Listen","https://www.rte.ie/radio/"],
+  "gold":["Gold Radio","https://www.globalplayer.com/live/gold/uk/"],
+  "christmas-fm":["Christmas FM","https://play.christmasfm.com/"],
+  "christmas-fm-classics":["Christmas FM Classics","https://play.christmasfm.com/classics/"],
+  "christmas-fm-classical":["Christmas FM Classical","https://play.christmasfm.com/play-christmas-fm-classical/"],
+};
+export function playerLinks(item,now) {
+  if (item.status!=="confirmed") return [];
+  const ended=!!item.end && item.endConfidence==="confirmed" && Date.parse(item.end)<=now.valueOf();
+  const result=[];
+  // A programme URL need not prove playback or territorial rights.
+  if (item.watchUrl && (item.market==="IE" || item.channel==="gold"))
+    result.push({url:item.watchUrl,label:item.category==="Streaming"?"Open title on "+item.platform:"Programme or station page"});
+  const player=officialPlayers[item.channel];
+  if (player && (item.market==="IE" || item.channel==="gold")) {
+    if (!result.some(x=>x.url===player[1]))
+      result.push({url:player[1],label:"Open "+player[0]});
+    if (ended && item.channel==="gold")
+      result.push({url:"https://www.globalplayer.com/catchup/gold/uk/",label:"Browse Gold Radio catch-up"});
+  }
+  return result;
+}
 export function accessAllowed(item, preferences) {
   if (!preferences.accessOnly) return true;
   if (item.access === "Irish online access unverified" || item.market === "unverified" || item.access === "UK-only" || item.access === "PPV") return false;
