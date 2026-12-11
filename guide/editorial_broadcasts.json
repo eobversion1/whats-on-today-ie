@@ -278,5 +278,87 @@
     "url": "https://christmasfm.com/about-us/schedule/",
     "watchUrl": "https://play.christmasfm.com/",
     "verifiedAt": "2026-12-11T23:12:07Z"
+  },
+  {
+    "category": "Streaming",
+    "day": "2026-12-11",
+    "market": "IE",
+    "access": "subscription",
+    "broadcast": "Premiere",
+    "significance": 4,
+    "releaseYear": 2026,
+    "verifiedAt": "2026-12-11T23:21:03Z",
+    "title": "Bad Day",
+    "platform": "Netflix",
+    "url": "https://media.netflix.com/en/only-on-netflix/81481306",
+    "rightsUrl": "https://evoke.ie/2026/12/01/entertainment/tv/film-tv-december-2026",
+    "genres": [
+      "Comedy",
+      "Action"
+    ],
+    "mediaType": "movie",
+    "releaseFormat": "New film"
+  },
+  {
+    "category": "Streaming",
+    "day": "2026-12-11",
+    "market": "IE",
+    "access": "subscription",
+    "broadcast": "Premiere",
+    "significance": 4,
+    "releaseYear": 2026,
+    "verifiedAt": "2026-12-11T23:21:03Z",
+    "title": "Jean-Michel Basquiat",
+    "platform": "Netflix",
+    "url": "https://media.netflix.com/en/only-on-netflix/82820725",
+    "rightsUrl": "https://www.netflix.com/ie/title/82820725",
+    "watchUrl": "https://www.netflix.com/ie/title/82820725",
+    "genres": [
+      "Documentary",
+      "History"
+    ],
+    "mediaType": "movie",
+    "releaseFormat": "New documentary"
+  },
+  {
+    "category": "Streaming",
+    "day": "2026-12-11",
+    "market": "IE",
+    "access": "subscription",
+    "broadcast": "Premiere",
+    "significance": 4,
+    "releaseYear": 2026,
+    "verifiedAt": "2026-12-11T23:21:03Z",
+    "title": "Proxies",
+    "platform": "Netflix",
+    "url": "https://about.netflix.com/en/news/proxies-is-coming-to-netflix-on-december-11",
+    "rightsUrl": "https://www.netflix.com/ie/browse/genre/5824",
+    "genres": [
+      "Crime",
+      "Thriller"
+    ],
+    "mediaType": "movie",
+    "releaseFormat": "New film"
+  },
+  {
+    "category": "Streaming",
+    "day": "2026-12-11",
+    "market": "IE",
+    "access": "subscription",
+    "broadcast": "Premiere",
+    "significance": 4,
+    "releaseYear": 2026,
+    "verifiedAt": "2026-12-11T23:21:03Z",
+    "title": "TIMBERLAKE",
+    "platform": "Apple TV",
+    "url": "https://www.apple.com/tv-pr/news/2026/11/apple-tv-announces-new-four-part-documentary-event-timberlake-directed-by-academy-award-winner-fisher-stevens/",
+    "rightsUrl": "https://tv.apple.com/ie/show/timberlake/umc.cmc.4v3f5oodan8l5jvjcj6lo8j34",
+    "watchUrl": "https://tv.apple.com/ie/show/timberlake/umc.cmc.4v3f5oodan8l5jvjcj6lo8j34",
+    "genres": [
+      "Documentary",
+      "Music"
+    ],
+    "mediaType": "tv",
+    "releaseFormat": "Docuseries premiere"
   }
 ]
