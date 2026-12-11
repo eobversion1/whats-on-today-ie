@@ -1,0 +1,756 @@
+diff --git a/DATA_SOURCES.md b/DATA_SOURCES.md
+index 12deb4a..29b298f 100644
+--- a/DATA_SOURCES.md
++++ b/DATA_SOURCES.md
+@@ -49,3 +49,9 @@ The global adapter checks today plus seven days; GB checks today and tomorrow un
+ ## Optional TMDB enrichment (Phase 2, local implementation)
+ 
+ See [developer FAQ](https://developer.themoviedb.org/docs/faq), [authentication](https://developer.themoviedb.org/docs/authentication-application), [search and details](https://developer.themoviedb.org/docs/search-and-query-for-details) and [approved logos](https://www.themoviedb.org/about/logos-attribution). Enable only after reviewing accepted developer terms, rotating the exposed credential, installing an unmodified approved PNG at `site/tmdb-logo.png`, and setting repository variable `TMDB_METADATA_ENABLED=1`. The secret `TMDB_READ_ACCESS_TOKEN` is exposed only to the refresh step. Enrichment never determines Irish access or release dates. It accepts stable IDs or a unique exact title and original year, refuses ambiguous matches, uses a 24-request/60-second soft budget and caches only selected metadata (not raw responses or credentials). The cache is separate from site assets. Artwork paths are validated but not rendered in this increment. Public and portable builds require the logo when enriched records exist; the portable edition embeds the approved PNG. No live credential was used during development.
++
++## Phase 2 — Sky EPG offline adapter
++
++The owner supplied three regional directory samples and seven dated TV/sports schedule samples on 11 December 2026. `guide/sky_services.py` records a curated 58-service identity seed set (Ireland first, NI for UTV and the separate Channel 4 variant, London for supplementary channels). `guide/sky_epg.py` is an offline parser only: it is **not registered in refresh jobs or enabled by a flag**. It checks service/date identity, normalises timestamps and detects gaps, overlaps and conflicting duplicate slots. Provider flags are descriptive, not proof of first run, live fixture, HD transmission or Irish access. The parser retains boundary programmes and distinct repeat airings. All output is explicitly ineligible for public publication and access/status remains unverified. Directory and schedule access does not establish reuse permission; require an authorised scope before any network integration. Do not copy raw supplied sample data into the repository. See the phase handoff for results and remaining decisions.
++
++The public Pages and portable-release builders share `scripts/publication_policy.json`; validators reject restricted or missing nested alternative/corroboration provenance and explicitly blocked rows. This prevents offline Sky rows entering published listings, but is not itself a legal review or a guarantee against deliberately mislabelled provenance.
+diff --git a/guide/model.py b/guide/model.py
+index 507a6bf..c1f6b69 100644
+--- a/guide/model.py
++++ b/guide/model.py
+@@ -82,11 +82,14 @@ def reconciled(entries):
+         if slot in selected:
+             previous = selected[slot]
+             previous.setdefault("corroboration", [])
+-            if item["url"] != previous["url"] and item["status"] == previous["status"]:
+-                previous["corroboration"].append({"source": item["source"], "url": item["url"]})
+-            for field in ("episodeId", "genres", "externalRating", "eventId", "seriesId", "season", "episodeNumber"):
+-                if not previous.get(field) and item.get(field):
+-                    previous[field] = item[field]
++            if item.get("publicationEligible") is False:
++                previous["publicationEligible"] = False
++            if (item["source"] != previous["source"] or item["url"] != previous["url"]) and item["status"] == previous["status"]:
++                previous["corroboration"].append({"source": item["source"], "url": item["url"], **({"publicationEligible": False} if item.get("publicationEligible") is False else {})})
++            if item["status"] == previous["status"]:
++                for field in ("episodeId", "genres", "externalRating", "eventId", "seriesId", "season", "episodeNumber"):
++                    if not previous.get(field) and item.get(field):
++                        previous[field] = item[field]
+             continue
+         selected[slot] = dict(item)
+ 
+@@ -111,7 +114,7 @@ def reconciled(entries):
+                 broadcast.get("fixtureStart") and item["start"] != broadcast["fixtureStart"]):
+                 removed.add(broadcast["id"])
+             else:
+-                broadcast.setdefault("corroboration", []).append({"source": item["source"], "url": item["url"]})
++                broadcast.setdefault("corroboration", []).append({"source": item["source"], "url": item["url"], **({"publicationEligible": False} if item.get("publicationEligible") is False else {})})
+                 continue
+         items.append(item)
+     items = [item for item in items if item["id"] not in removed]
+@@ -126,7 +129,9 @@ def reconciled(entries):
+             first = alternatives.get(broadcast_key)
+             if first and first.get("channel") != channel:
+                 first.setdefault("alternatives", []).append({
+-                    name: item[name] for name in ("channel", "outlet", "start", "end", "url", "access", "market")
++                    **{name: item[name] for name in ("channel", "outlet", "start", "end", "url", "access", "market", "source")},
++                    **({"publicationEligible": False} if item.get("publicationEligible") is False else {}),
++                    **({"corroboration": item["corroboration"]} if item.get("corroboration") else {}),
+                 })
+                 continue
+             alternatives[broadcast_key] = item
+diff --git a/guide/sky_epg.py b/guide/sky_epg.py
+new file mode 100644
+index 0000000..2c71eab
+--- /dev/null
++++ b/guide/sky_epg.py
+@@ -0,0 +1,190 @@
++"""Offline Sky schedule parsing only. No fetching, jobs, credentials or activation switch.
++All rows are explicitly ineligible for publication pending source authorisation.
++"""
++from dataclasses import dataclass
++from datetime import UTC, datetime, time, timedelta
++import re
++
++from .config import CHANNELS, DUBLIN, category_for, key
++from .model import iso, listing, utc
++from .sky_services import SEEDS
++
++SOURCE = "sky-epg"
++ROOT = "https://awk.epgsky.com/hawk/linear"
++DIRECTORIES = {"IE": "4104/50", "NI": "4104/33", "GB-LONDON": "4101/1"}
++
++
++@dataclass(frozen=True)
++class Service:
++    sid: str
++    channel: str
++    region: str
++    name: str
++    format: str
++
++
++def services(payload, *, region):
++    """Select only observed priority identities from an explicitly named region.
++
++    Unknown IDs, adult, non-broadcast and changed service identities are not guessed.
++    Caller must supply the actual directory response for this region; it contains
++    no self-authenticating region field. A changed identity needs review.
++    """
++    if region not in SEEDS or not isinstance(payload, dict) or not isinstance(payload.get("services"), list):
++        raise ValueError("Invalid Sky directory or region")
++    found = {}
++    seen = set()
++    for raw in payload["services"]:
++        if not isinstance(raw, dict) or not isinstance(raw.get("sid"), str) or not raw["sid"].isdigit():
++            raise ValueError("Invalid service ID")
++        sid = raw["sid"]
++        if sid in seen:
++            raise ValueError("Duplicate service ID")
++        seen.add(sid)
++        seed = SEEDS[region].get(sid)
++        if (not seed or raw.get("adult") is not False or not isinstance(raw.get("avail"), list)
++                or "BROADCAST" not in raw["avail"]):
++            continue
++        channel, name, fmt = seed
++        if raw.get("t") != name or raw.get("sf") != fmt:
++            continue  # Do not silently remap a renamed or reassigned service.
++        if channel not in CHANNELS:
++            raise ValueError("Unregistered canonical channel")
++        found[sid] = Service(sid, channel, region, name, fmt)
++    return found
++
++
++def _day(value):
++    if not isinstance(value, str) or not re.fullmatch(r"\d{8}", value):
++        raise ValueError("Expected YYYYMMDD")
++    return datetime.strptime(value, "%Y%m%d").date()
++
++
++def _bounds(day):
++    return (datetime.combine(day, time.min, tzinfo=DUBLIN).astimezone(UTC),
++            datetime.combine(day + timedelta(days=1), time.min, tzinfo=DUBLIN).astimezone(UTC))
++
++
++def _text(value):
++    return value.strip() if isinstance(value, str) else ""
++
++
++def _coverage(title):
++    """Conservative provider-label classification, not a fixture or rights claim."""
++    t = key(title)
++    live = t.startswith("live ")
++    if re.search(r"\b(?:highlights?|hlighlights?)\b", t):
++        return "live-labelled highlights" if live else "highlights"
++    if re.search(r"\b(?:replay|re run|repeat)\b", t):
++        return "replay-labelled"
++    if re.search(r"\b(?:preview|magazine|analysis|fantasy|talk|news|good morning football)\b", t):
++        return "live-labelled studio" if live else "studio or preview"
++    if live:
++        return "live-labelled, event type unverified"
++    return "unclassified"
++
++
++def parse_schedule(payload, *, service, requested_day):
++    """Return existing listing-model rows, deliberately marked unverified/private.
++
++    Validate date, service, event identity, timestamps and duration. Keep boundary
++    broadcasts from adjacent dates; all timestamps are converted from UTC epochs.
++    At least one event must overlap the requested Irish civil day.
++    """
++    day = _day(requested_day)
++    seed = SEEDS.get(service.region, {}).get(service.sid)
++    if not seed or list(seed) != [service.channel, service.name, service.format]:
++        raise ValueError("Service identity has not been validated")
++    if not isinstance(payload, dict) or payload.get("date") != requested_day:
++        raise ValueError("Wrong schedule date")
++    schedules = payload.get("schedule")
++    if not isinstance(schedules, list) or len(schedules) != 1 or not isinstance(schedules[0], dict) or schedules[0].get("sid") != service.sid:
++        raise ValueError("Wrong schedule service")
++    events = schedules[0].get("events")
++    if not isinstance(events, list) or not events:
++        raise ValueError("Empty or invalid schedule")
++    lo, hi = _bounds(day)
++    rows = []
++    for event in events:
++        if not isinstance(event, dict):
++            raise ValueError("Invalid event")
++        title, event_id = _text(event.get("t")), _text(event.get("eid"))
++        st, duration = event.get("st"), event.get("d")
++        if not title or not event_id or type(st) is not int or type(duration) is not int or not 0 < duration <= 36 * 3600:
++            raise ValueError("Invalid event title, identity, timestamp or duration")
++        try:
++            start = datetime.fromtimestamp(st, UTC)
++            end = start + timedelta(seconds=duration)
++        except (OverflowError, OSError, ValueError) as error:
++            raise ValueError("Invalid event timestamp") from error
++        if start < lo - timedelta(days=1) or end > hi + timedelta(days=1):
++            raise ValueError("Schedule event outside expected boundary window")
++        # Genre numbers are observed hints only; radio format takes precedence.
++        default = "Films" if event.get("eg") == 6 else "Sport" if event.get("eg") == 7 else "TV"
++        category = "Radio" if service.format == "RA" else category_for(title, default)
++        details = dict(scheduleRegion=service.region, skyServiceId=service.sid,
++                       skyEventId=event_id, publicationEligible=False,
++                       sourceTimezone="UTC", endConfidence="confirmed",
++                       market="unverified", access="unverified", providerFormat=service.format,
++                       providerLiveLabel=key(title).startswith("live "),
++                       providerNewLabel=key(title).startswith("new "))
++        if isinstance(event.get("new"), bool):
++            details["providerNewFlag"] = event["new"]
++        if isinstance(event.get("hd"), bool):
++            details["providerHDFlag"] = event["hd"]
++        for field, raw in (("programmeId", "programmeuuid"), ("seriesId", "seriesuuid"), ("seasonId", "seasonuuid")):
++            if value := _text(event.get(raw)):
++                details[field] = f"sky:{value}"
++        for field, raw in (("season", "seasonnumber"), ("episodeNumber", "episodenumber"), ("providerGenre", "eg"), ("providerSubgenre", "esg")):
++            if type(event.get(raw)) is int and event[raw] >= 0:
++                details[field] = event[raw]
++        if synopsis := _text(event.get("sy")):
++            details["synopsis"] = synopsis
++        if category == "Sport":
++            details["coverageType"] = _coverage(title)
++        # programmeId is NOT episodeId/eventId: shared content is not a shared broadcast.
++        # Avoid existing reconciler's alternative-broadcast collapsing for this source.
++        rows.append(listing(title, category, SOURCE, f"{ROOT}/schedule/{requested_day}/{service.sid}",
++                            start=iso(start), end=iso(end), channel=service.channel,
++                            identity=f"{service.sid}:{event_id}", status="unverified", **details))
++    if not any(utc(row["start"]) < hi and utc(row["end"]) > lo for row in rows):
++        raise ValueError("Schedule contains no requested-day coverage")
++    return merge_schedules(rows)
++
++
++def merge_schedules(*batches):
++    """Deduplicate repeated boundary rows, not repeat airings. Reject conflicting slots."""
++    selected = {}
++    for batch in batches:
++        for row in batch:
++            if row.get("source") != SOURCE or row.get("publicationEligible") is not False:
++                raise ValueError("Only offline Sky rows can be merged")
++            slot = (row["skyServiceId"], row["start"])
++            previous = selected.get(slot)
++            if previous:
++                # Adjacent daily URLs may differ. Reject conflicts rather than guess a correction.
++                if {k: v for k, v in previous.items() if k != "url"} != {k: v for k, v in row.items() if k != "url"}:
++                    raise ValueError("Conflicting Sky schedule slot")
++            else:
++                selected[slot] = row
++    return sorted(selected.values(), key=lambda row: (row["start"], row["channel"], row["skyEventId"]))
++
++
++def coverage(rows, *, requested_day):
++    """Coverage metrics for one service and Irish civil day, including DST days."""
++    lo, hi = _bounds(_day(requested_day))
++    if len({row["skyServiceId"] for row in rows}) > 1:
++        raise ValueError("Coverage must be computed for one service")
++    intervals = sorted((max(lo, utc(row["start"])), min(hi, utc(row["end"]))) for row in rows
++                       if utc(row["start"]) < hi and utc(row["end"]) > lo)
++    cursor = lo
++    gap = overlap = 0
++    for start, end in intervals:
++        if start > cursor:
++            gap += int((start - cursor).total_seconds())
++        elif start < cursor:
++            overlap += int((min(end, cursor) - start).total_seconds())
++        cursor = max(cursor, end)
++    gap += int((hi - cursor).total_seconds())
++    return {"daySeconds": int((hi - lo).total_seconds()), "gapSeconds": gap,
++            "overlapSeconds": overlap, "intersectingRows": len(intervals)}
+diff --git a/guide/sky_services.py b/guide/sky_services.py
+new file mode 100644
+index 0000000..506c1c7
+--- /dev/null
++++ b/guide/sky_services.py
+@@ -0,0 +1,61 @@
++"""Curated identity seeds from 2026-12-11 manual samples.
++Not a live lineup, entitlement claim or authorisation.
++"""
++
++SEEDS = {'IE': {'2816': ['rte-one', 'RTÉ One HD', 'HD'],
++        '1270': ['rte2', 'RTÉ2 HD', 'HD'],
++        '3881': ['vm-one', 'Virgin One HD', 'HD'],
++        '4034': ['tg4', 'TG4 HD', 'HD'],
++        '1046': ['vm-two', 'Virgin Two HD', 'HD'],
++        '2817': ['vm-three', 'Virgin Three', 'SD'],
++        '1316': ['vm-four', 'Virgin Four HD', 'HD'],
++        '2804': ['rte-news', 'RTÉ News', 'SD'],
++        '1098': ['bbc-one-ni', 'BBC One NI HD', 'HD'],
++        '1135': ['bbc-two-ni', 'BBC Two NI HD', 'HD'],
++        '2091': ['bbc-four', 'BBC Four HD', 'HD'],
++        '1250': ['channel-4', 'Channel 4 HD', 'HD'],
++        '3082': ['sky-one', 'Sky One HD', 'HD'],
++        '4053': ['sky-atlantic', 'Sky Atlantic HD', 'HD'],
++        '4063': ['sky-arts', 'Sky Arts HD', 'HD'],
++        '4021': ['sky-cinema-premiere', 'SkyPremiereHD', 'HD'],
++        '4044': ['film4', 'Film4 HD', 'HD'],
++        '5252': ['talking-pictures', 'TalkingPictures', 'SD'],
++        '4007': ['sky-sports-main-event', 'SkySpMainEvHD', 'HD'],
++        '1010': ['sky-sports-premier-league', 'SkySp PL HD', 'HD'],
++        '3939': ['sky-sports-football', "SkySp F'ball HD", 'HD'],
++        '3940': ['sky-sports-plus', 'SkySp+ HD', 'HD'],
++        '4081': ['sky-sports-cricket', 'SkySpCricket HD', 'HD'],
++        '3049': ['sky-sports-golf', 'SkySp Golf HD', 'HD'],
++        '1284': ['sky-sports-tennis', 'SkySp Tennis HD', 'HD'],
++        '4035': ['sky-sports-news', 'SkySp News HD', 'HD'],
++        '3835': ['sky-sports-darts', 'SkySp DartsHD', 'HD'],
++        '4022': ['sky-sports-nfl', 'SkySp NFL HD', 'HD'],
++        '4037': ['sky-sports-racing', 'SkySp Racing HD', 'HD'],
++        '4090': ['sky-sports-mix', 'SkySp Mix HD', 'HD'],
++        '1120': ['tnt-sports-1', 'TNTSports1 HD', 'HD'],
++        '3627': ['tnt-sports-2', 'TNTSports2 HD', 'HD'],
++        '3629': ['tnt-sports-3', 'TNTSports3 HD', 'HD'],
++        '4040': ['tnt-sports-4', 'TNTSports4 HD', 'HD'],
++        '1633': ['premier-sports-1', 'Premier 1 HD', 'HD'],
++        '1635': ['premier-sports-2', 'Premier 2 HD', 'HD'],
++        '1261': ['rte-radio-1', 'RTÉ Radio 1', 'RA'],
++        '1262': ['rte-radio-2fm', 'RTÉ 2FM', 'RA'],
++        '1264': ['rte-lyric', 'RTÉ Lyric fm', 'RA'],
++        '1263': ['rte-radio-rnag', 'RTÉ R na G', 'RA']},
++ 'NI': {'6510': ['utv', 'UTV HD', 'HD'], '1246': ['channel-4-ni', 'Channel 4 HD', 'HD']},
++ 'GB-LONDON': {'6504': ['itv1', 'ITV1 HD', 'HD'],
++               '6532': ['itv2', 'ITV2 HD', 'HD'],
++               '6533': ['itv3', 'ITV3 HD', 'HD'],
++               '6534': ['itv4', 'ITV4 HD', 'HD'],
++               '4058': ['5', '5 HD', 'HD'],
++               '2085': ['bbc-news', 'BBC NEWS HD', 'HD'],
++               '2111': ['bbc-radio-1', 'BBC R1', 'RA'],
++               '2112': ['bbc-radio-2', 'BBC R2', 'RA'],
++               '2113': ['bbc-radio-3', 'BBC R3', 'RA'],
++               '2114': ['bbc-radio-4', 'BBC R4', 'RA'],
++               '2026': ['bbc-radio-5-live', 'BBC R5L', 'RA'],
++               '3470': ['classic-fm', 'Classic FM', 'RA'],
++               '2903': ['gold', 'Gold Radio', 'RA'],
++               '2902': ['talksport', 'talkSPORT', 'RA'],
++               '2926': ['lbc', 'LBC', 'RA'],
++               '1005': ['times-radio', 'Times Radio', 'RA']}}
+diff --git a/guide/sources.py b/guide/sources.py
+index de8252d..12903e6 100644
+--- a/guide/sources.py
++++ b/guide/sources.py
+@@ -193,7 +193,8 @@ def xmltv(path, *, provenance):
+                      "Premiere" if entry.find("premiere") is not None else
+                      "New" if entry.find("new") is not None else None)
+         radio_channel = channel.startswith(("bbc-radio-", "rte-radio-")) or channel in {
+-            "rte-lyric", "rte-gold", "gold", "christmas-fm", "christmas-fm-classics", "rnz-concert"}
++            "rte-lyric", "rte-gold", "gold", "christmas-fm", "christmas-fm-classics", "christmas-fm-classical",
++            "classic-fm", "talksport", "lbc", "times-radio", "rnz-concert"}
+         category = "Radio" if radio_channel else category_for(title, default)
+         yield listing(title, category, "xmltv", provenance, start=iso(start),
+                       end=iso(end) if end else None, channel=channel, sourceTimezone=start.strftime("%z"),
+diff --git a/scripts/build.py b/scripts/build.py
+index 397b61b..029d6fe 100644
+--- a/scripts/build.py
++++ b/scripts/build.py
+@@ -7,6 +7,11 @@ import shutil
+ import tarfile
+ from pathlib import Path
+ 
++if __package__:
++    from .publication_policy import check_public
++else:
++    from publication_policy import check_public
++
+ ROOT = Path(__file__).resolve().parents[1]
+ SITE = ROOT / "site"
+ DIST = ROOT / "dist"
+@@ -25,17 +30,12 @@ def build(archive, public=False):
+         raise SystemExit("Run python -m guide.refresh before building.")
+     if public:
+         data = json.loads(source.read_text())
+-        if data.get("distribution") != "public":
+-            raise ValueError("Build public Pages from a fresh --public refresh")
+-        if any(item.get("source") in {"tvmaze-web-global", "tvmaze-web-gb"} for item in data["listings"]):
+-            raise ValueError("Discovery candidates must never enter public listings")
++        check_public(data)
+         has_tmdb = any(item.get("tmdb") for item in data["listings"])
+         if has_tmdb:
+             logo = SITE / "tmdb-logo.png"
+             if not logo.is_file() or not logo.read_bytes().startswith(b"\x89PNG\r\n\x1a\n") or logo.stat().st_size > 512 * 1024:
+                 raise ValueError("TMDB metadata requires approved attribution logo")
+-        if any(s["id"] in {"xmltv", "virgin", "sportsdb"} and s["status"] != "unsupported" for s in data["sources"]):
+-            raise ValueError("Public build contains a restricted source")
+     dist = DIST
+     if dist.exists():
+         shutil.rmtree(dist)
+diff --git a/scripts/check_publication.py b/scripts/check_publication.py
+index 015330f..5bcc3b7 100644
+--- a/scripts/check_publication.py
++++ b/scripts/check_publication.py
+@@ -5,11 +5,18 @@ from datetime import datetime
+ from pathlib import Path
+ from zoneinfo import ZoneInfo
+ 
++if __package__:
++    from .publication_policy import check_public
++else:
++    from publication_policy import check_public
++
+ 
+ def check(path):
+     data = json.loads(path.read_text())
+     today = datetime.now(ZoneInfo("Europe/Dublin")).date().isoformat()
+     rows = data["listings"]
++    if data.get("distribution") == "public":
++        check_public(data)
+     if data["market"] != "IE" or data["timezone"] != "Europe/Dublin" or data["schemaVersion"] != 1:
+         raise ValueError("Unexpected schedule format")
+     if len({item["id"] for item in rows}) != len(rows):
+diff --git a/scripts/github_edition.mjs b/scripts/github_edition.mjs
+index 90a9d97..c248b93 100644
+--- a/scripts/github_edition.mjs
++++ b/scripts/github_edition.mjs
+@@ -15,9 +15,15 @@ for (const name of ["schedule", "profile", "channels", "editorial"]) {
+ }
+ const {listings, sources, attemptedAt} = guide.schedule;
+ // The GitHub edition is generated from feeds permitted for this distribution only.
+-const allowed = new Set(["tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "jolpica", "rnz"]);
+-const discovery = new Set(["tvmaze-web-global", "tvmaze-web-gb"]);
+-if (guide.schedule.distribution !== "public" || listings.some(item => !allowed.has(item.source) || item.corroboration?.some(c => !allowed.has(c.source))) ||
++const policy = JSON.parse(await readFile(new URL("./publication_policy.json", import.meta.url), "utf8"));
++const allowed = new Set(policy.listings);
++const discovery = new Set(policy.discoveryDiagnostics);
++function eligible(item) {
++  return item && allowed.has(item.source) && item.publicationEligible !== false &&
++    ["alternatives", "corroboration"].every(key => item[key] === undefined ||
++      (Array.isArray(item[key]) && item[key].every(eligible)));
++}
++if (guide.schedule.distribution !== "public" || listings.some(item => !eligible(item)) ||
+     sources.some(source => !allowed.has(source.id) && !discovery.has(source.id) && source.status !== "unsupported")) {
+   throw Error("Private provider input present. Use the independent GitHub runner snapshot.");
+ }
+diff --git a/scripts/publication_policy.json b/scripts/publication_policy.json
+new file mode 100644
+index 0000000..06ec0b2
+--- /dev/null
++++ b/scripts/publication_policy.json
+@@ -0,0 +1,4 @@
++{
++  "listings": ["tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "jolpica", "rnz"],
++  "discoveryDiagnostics": ["tvmaze-web-global", "tvmaze-web-gb"]
++}
+diff --git a/scripts/publication_policy.py b/scripts/publication_policy.py
+new file mode 100644
+index 0000000..b1ccee0
+--- /dev/null
++++ b/scripts/publication_policy.py
+@@ -0,0 +1,28 @@
++"""Public edition eligibility guard. The JS offline builder uses the same policy file."""
++import json
++from pathlib import Path
++
++POLICY = json.loads(Path(__file__).with_suffix('.json').read_text(encoding='utf-8'))
++ALLOWED = frozenset(POLICY['listings'])
++DISCOVERY = frozenset(POLICY['discoveryDiagnostics'])
++
++
++def _eligible(item):
++    if not isinstance(item, dict) or item.get('source') not in ALLOWED or item.get('publicationEligible') is False:
++        return False
++    for name in ('alternatives', 'corroboration'):
++        nested = item.get(name, [])
++        if not isinstance(nested, list) or not all(_eligible(child) for child in nested):
++            return False
++    return True
++
++
++def check_public(data):
++    if data.get('distribution') != 'public':
++        raise ValueError('Build public Pages from a fresh --public refresh')
++    if any(item.get('source') in DISCOVERY for item in data['listings']):
++        raise ValueError('Discovery candidates must never enter public listings')
++    if not all(_eligible(item) for item in data['listings']):
++        raise ValueError('Private provider input present or missing listing provenance')
++    if any(source['id'] not in ALLOWED | DISCOVERY and source['status'] != 'unsupported' for source in data['sources']):
++        raise ValueError('Public build contains a restricted source')
+diff --git a/site/data/channels.json b/site/data/channels.json
+index 5f27a78..0a28cad 100644
+--- a/site/data/channels.json
++++ b/site/data/channels.json
+@@ -78,7 +78,25 @@
+   "rnz-concert": ["RNZ Concert", "online radio", "NZ", ["Radio New Zealand Concert"]],
+   "bbc-radio-3": ["BBC Radio 3", "provider-dependent", "GB", ["BBC Radio 3"]],
+   "bbc-radio-4": ["BBC Radio 4", "provider-dependent", "GB", ["BBC Radio 4"]],
+-  "gold": ["Gold Radio UK", "provider-dependent", "GB", ["Gold Radio UK"]],
++  "gold": ["Gold Radio UK", "provider-dependent", "GB", ["Gold Radio UK", "Gold Radio"]],
+   "christmas-fm": ["Christmas FM", "free-to-air", "IE", ["Christmas FM"]],
+-  "christmas-fm-classics": ["Christmas FM Classics", "free-to-air", "IE", ["Christmas FM Classics"]]
++  "christmas-fm-classics": ["Christmas FM Classics", "free-to-air", "IE", ["Christmas FM Classics"]],
++  "bbc-two-ni": ["BBC Two NI", "provider-dependent", "GB", ["BBC Two Northern Ireland"]],
++  "channel-4-ni": ["Channel 4 NI", "provider-dependent", "GB", ["Channel 4 Northern Ireland"]],
++  "bbc-news": ["BBC News", "provider-dependent", "GB", ["BBC News HD"]],
++  "sky-one": ["Sky One", "subscription", "GB", ["Sky One HD"]],
++  "sky-sports-plus": ["Sky Sports Plus", "additional subscription", "GB", ["Sky Sports Plus"]],
++  "sky-sports-cricket": ["Sky Sports Cricket", "additional subscription", "GB", ["Sky Sports Cricket HD"]],
++  "sky-sports-darts": ["Sky Sports Darts", "additional subscription", "GB", ["Sky Sports Darts HD"]],
++  "sky-sports-news": ["Sky Sports News", "subscription", "GB", ["Sky Sports News HD"]],
++  "rte-radio-2fm": ["RTÉ 2FM", "free-to-air", "IE", ["RTÉ 2FM"]],
++  "rte-radio-rnag": ["RTÉ Raidió na Gaeltachta", "free-to-air", "IE", ["RTÉ R na G"]],
++  "bbc-radio-1": ["BBC Radio 1", "provider-dependent", "GB", ["BBC R1"]],
++  "bbc-radio-2": ["BBC Radio 2", "provider-dependent", "GB", ["BBC R2"]],
++  "bbc-radio-5-live": ["BBC Radio 5 Live", "provider-dependent", "GB", ["BBC R5L"]],
++  "classic-fm": ["Classic FM", "provider-dependent", "GB", ["Classic FM"]],
++  "talksport": ["talkSPORT", "provider-dependent", "GB", ["talkSPORT"]],
++  "lbc": ["LBC", "provider-dependent", "GB", ["LBC"]],
++  "times-radio": ["Times Radio", "provider-dependent", "GB", ["Times Radio"]],
++  "christmas-fm-classical": ["Christmas FM Classical", "free-to-air", "IE", ["Christmas FM Classical"]]
+ }
+diff --git a/tests/sky_publication_smoke.py b/tests/sky_publication_smoke.py
+new file mode 100644
+index 0000000..7f86376
+--- /dev/null
++++ b/tests/sky_publication_smoke.py
+@@ -0,0 +1,64 @@
++"""Synthetic end-to-end publication rejection test; no Sky data or requests."""
++from datetime import datetime, UTC
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest.mock import patch
++import json
++import shutil
++import subprocess
++import sys
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++from guide.model import listing
++from guide.refresh import published_snapshot
++from guide.config import DUBLIN
++from scripts import build as builder
++
++
++def main():
++    now = datetime.now(UTC)
++    day = now.astimezone(DUBLIN).date()
++    stamp = now.isoformat()
++    allowed = listing('Synthetic authorised listing', 'TV', 'tvmaze-ie', 'https://example.test/allowed',
++                      start=day.isoformat()+'T20:00:00Z', channel='rte-one')
++    data = published_snapshot({'test': {'source': 'tvmaze-ie', 'day': day.isoformat(), 'rows': [allowed],
++                                         'attemptedAt': stamp, 'succeededAt': stamp}}, now, day, day)
++    data['distribution'] = 'public'
++    with TemporaryDirectory() as temp:
++        temp = Path(temp)
++        site, dist, edition = temp/'site', temp/'dist', temp/'edition'
++        shutil.copytree(ROOT/'site', site, ignore=shutil.ignore_patterns('schedule.json', 'private-profile.json', 'tmdb-logo.png'))
++        schedule = site/'data/schedule.json'
++        schedule.write_text(json.dumps(data))
++        validate = [sys.executable, str(ROOT/'scripts/check_publication.py'), str(schedule)]
++        cmd = ['node', str(ROOT/'scripts/github_edition.mjs'), str(dist), str(edition),
++               'ireland-guide-1-1.html', 'example/synthetic-guide']
++        with patch.multiple(builder, ROOT=temp, SITE=site, DIST=dist):
++            subprocess.run(validate, check=True)
++            builder.build(None, public=True)
++            subprocess.run(cmd, check=True)
++            print('PASS: clean public Pages build and portable edition still work.')
++            blocked = {**allowed, 'id': 'synthetic-restricted', 'source': 'sky-epg', 'publicationEligible': False}
++            cases = [('top-level Sky row', [allowed, blocked]),
++                     ('nested corroboration', [{**allowed, 'corroboration': [blocked]}]),
++                     ('nested alternative', [{**allowed, 'alternatives': [blocked]}]),
++                     ('missing alternative provenance', [{**allowed, 'alternatives': [{'url':'https://example.test/missing'}]}]),
++                     ('explicitly blocked authorised-source row', [{**allowed, 'publicationEligible': False}])]
++            for label, rows in cases:
++                document = {**data, 'listings': rows}
++                schedule.write_text(json.dumps(document))
++                assert subprocess.run(validate, capture_output=True).returncode != 0, label
++                try:
++                    builder.build(None, public=True)
++                except ValueError:
++                    pass
++                else:
++                    raise AssertionError(f'Pages accepted {label}')
++                (dist/'data/schedule.json').write_text(json.dumps(document))
++                assert subprocess.run(cmd, capture_output=True).returncode != 0, label
++                print(f'PASS: validator, Pages and portable edition reject {label}.')
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/tests/test_sky_epg.py b/tests/test_sky_epg.py
+new file mode 100644
+index 0000000..059b496
+--- /dev/null
++++ b/tests/test_sky_epg.py
+@@ -0,0 +1,188 @@
++from copy import deepcopy
++from datetime import UTC, datetime
++from unittest import TestCase
++
++from guide import sky_epg as sky
++from guide.config import CHANNELS, CHANNEL_IDS
++from guide.refresh import PUBLIC_SOURCES, SOURCES, published_snapshot
++from guide.model import reconciled, listing
++from scripts.publication_policy import check_public
++
++
++def epoch(value):
++    return int(datetime.fromisoformat(value).timestamp())
++
++
++def directory(region='IE', sid='2816'):
++    # Synthetic directory records matching only the curated identity seeds.
++    _, title, fmt = sky.SEEDS[region][sid]
++    return {'services': [{'sid': sid, 't': title, 'sf': fmt, 'adult': False, 'avail': ['BROADCAST']}]}
++
++
++def service(region='IE', sid='2816'):
++    return sky.services(directory(region, sid), region=region)[sid]
++
++
++def event(start='2026-12-11T00:00:00Z', duration=3600, eid='synthetic-1', title='Synthetic programme', **extras):
++    return {'st': epoch(start), 'd': duration, 'eid': eid, 't': title, **extras}
++
++
++def schedule(*events, sid='2816', day='20261211'):
++    return {'date': day, 'schedule': [{'sid': sid, 'events': list(events)}]}
++
++
++def parse(*events, sid='2816', region='IE', day='20261211'):
++    return sky.parse_schedule(schedule(*events, sid=sid, day=day), service=service(region, sid), requested_day=day)
++
++
++class DirectoryTests(TestCase):
++    def test_seed_channel_ids_exist_and_are_unique(self):
++        ids = [seed[0] for region in sky.SEEDS.values() for seed in region.values()]
++        self.assertEqual(len(ids), len(set(ids)))
++        self.assertTrue(all(channel in CHANNELS for channel in ids))
++
++    def test_generic_sky_sports_alias_not_overwritten(self):
++        self.assertEqual(CHANNEL_IDS["sky sports"], "sky-sports")
++        self.assertEqual(CHANNEL_IDS["sky sports plus"], "sky-sports-plus")
++
++    def test_region_explicit_and_never_uses_uk_instead_of_irish(self):
++        self.assertEqual(service('IE', '1250').channel, 'channel-4')
++        self.assertEqual(service('NI', '1246').channel, 'channel-4-ni')
++        self.assertEqual(service('NI', '6510').channel, 'utv')
++        self.assertEqual(sky.services(directory('NI', '6510'), region='IE'), {})
++        self.assertEqual(sky.services(directory('IE', '1250'), region='GB-LONDON'), {})
++
++    def test_adult_unknown_renamed_or_nonbroadcast_services_are_ignored(self):
++        for change in ({'adult': True}, {'sid': '999999'}, {'t': 'Changed service'}, {'sf': 'SD'}, {'avail': ['OTT']}, {'avail': 'BROADCAST'}):
++            raw = directory()
++            raw['services'][0].update(change)
++            self.assertEqual(sky.services(raw, region='IE'), {})
++
++    def test_duplicate_invalid_directory(self):
++        raw = directory()
++        raw['services'].append(deepcopy(raw['services'][0]))
++        with self.assertRaises(ValueError):
++            sky.services(raw, region='IE')
++        with self.assertRaises(ValueError):
++            sky.services(directory(), region='unknown')
++
++
++class ScheduleTests(TestCase):
++    def test_boundary_rows_have_actual_irish_dates_and_stable_identity(self):
++        row, = parse(event('2026-12-10T23:30:00Z', 7200))
++        self.assertEqual(row['date'], '2026-12-10')
++        self.assertEqual(row['end'], '2026-12-11T01:30:00Z')
++        self.assertEqual(row['status'], 'unverified')
++        self.assertEqual(row['access'], 'unverified')
++        self.assertEqual(row['market'], 'unverified')
++        self.assertIs(row['publicationEligible'], False)
++        self.assertEqual(row['source'], 'sky-epg')
++
++    def test_same_programme_uuid_different_airings_survive(self):
++        a, b = parse(event(programmeuuid='same'), event('2026-12-11T03:00:00Z', eid='other', programmeuuid='same'))
++        self.assertEqual(a['programmeId'], b['programmeId'])
++        self.assertNotEqual(a['id'], b['id'])
++        self.assertEqual(len(reconciled([a, b])), 2)
++
++    def test_adjacent_dates_deduplicate_cross_midnight_event(self):
++        raw = event('2026-12-11T23:30:00Z', 7200)
++        a, = parse(raw)
++        b, = parse(raw, day='20261212')
++        self.assertNotEqual(a['url'], b['url'])
++        self.assertEqual(a['id'], b['id'])
++        self.assertEqual(sky.merge_schedules([a], [b]), [a])
++
++    def test_conflicting_slot_is_not_silently_discarded(self):
++        with self.assertRaisesRegex(ValueError, 'Conflicting'):
++            parse(event(), event(eid='replacement'))
++
++    def test_radio_without_programme_uuid_uses_event_and_service(self):
++        row, = parse(event(title='Synthetic classical music'), region='GB-LONDON', sid='2113')
++        self.assertEqual(row['category'], 'Radio')
++        self.assertNotIn('programmeId', row)
++        self.assertEqual(row['channel'], 'bbc-radio-3')
++        self.assertEqual(row['scheduleRegion'], 'GB-LONDON')
++
++    def test_provider_flags_are_not_promoted_to_verified_claims(self):
++        row, = parse(event(title='New: Synthetic series', new=False, hd=False, canl=True, eg=6))
++        self.assertTrue(row['providerNewLabel'])
++        self.assertFalse(row['providerNewFlag'])
++        self.assertFalse(row['providerHDFlag'])
++        self.assertEqual(row['providerFormat'], 'HD')
++        self.assertEqual(row['category'], 'Films')
++        self.assertNotIn('broadcast', row)
++        self.assertFalse(row['providerLiveLabel'])
++
++    def test_live_highlights_studio_and_typo_classification(self):
++        cases = [('Live: Synthetic Highlights', 'live-labelled highlights'),
++                 ('NFL Synthetic Hlights', 'unclassified'),
++                 ('NFL Synthetic Hlights'.replace('Hlights','Hlighlights'), 'highlights'),
++                 ('Live NFL Fantasy', 'live-labelled studio'),
++                 ('Live: Synthetic A v Synthetic B', 'live-labelled, event type unverified')]
++        for title, expected in cases:
++            row, = parse(event(title=title, eg=7, canl=True), sid='4022')
++            self.assertEqual(row['coverageType'], expected)
++            self.assertNotIn('broadcast', row)
++            self.assertNotIn('fixtureStart', row)
++
++    def test_wrong_date_sid_empty_bad_duration_and_stale_payload(self):
++        for payload in (schedule(event(), day='20261210'), schedule(event(), sid='1120'), schedule(),
++                        schedule(event(duration=0)), schedule(event(duration=True)),
++                        schedule(event('2026-07-09T08:57:36Z')), schedule(event('2026-12-10T12:00:00Z'))):
++            with self.subTest(payload=payload):
++                with self.assertRaises(ValueError):
++                    sky.parse_schedule(payload, service=service(), requested_day='20261211')
++
++    def test_dst_civil_day_coverage_23_and_25_hours(self):
++        for day, start, hours in [('20260329','2026-03-29T00:00:00Z',23),('20261025','2026-10-24T23:00:00Z',25)]:
++            rows = parse(event(start, hours*3600), day=day)
++            self.assertEqual(sky.coverage(rows, requested_day=day), {'daySeconds': hours*3600, 'gapSeconds': 0, 'overlapSeconds': 0, 'intersectingRows': 1})
++
++    def test_gap_and_overlap_reported_not_assumed_complete(self):
++        rows = parse(event(duration=3600),event('2026-12-11T00:30:00Z',3600,eid='overlap'))
++        metrics = sky.coverage(rows, requested_day='20261211')
++        self.assertEqual(metrics['overlapSeconds'],1800)
++        self.assertEqual(metrics['gapSeconds'],22*3600+1800)
++
++    def test_not_registered_for_fetch_or_production_snapshot(self):
++        self.assertNotIn(sky.SOURCE, SOURCES)
++        self.assertNotIn(sky.SOURCE, PUBLIC_SOURCES)
++        now = datetime(2026,12,11,tzinfo=UTC)
++        data = published_snapshot({'offline': {'source': sky.SOURCE, 'day': '2026-12-11', 'rows': parse(event()), 'succeededAt': now.isoformat()}}, now, now.date(), now.date())
++        self.assertEqual(data['listings'], [])
++
++
++class PublicationTests(TestCase):
++    def setUp(self):
++        self.allowed = listing('Synthetic allowed', 'TV', 'tvmaze-ie', 'https://example.test/allowed', channel='rte-one', start='2026-12-11T00:00:00Z')
++        self.blocked, = parse(event())
++        self.data = {'distribution': 'public', 'listings': [self.allowed], 'sources': []}
++
++    def test_eligible_record_passes(self):
++        check_public(self.data)
++
++    def test_rejects_restricted_top_level_and_nested_source(self):
++        for rows in ([self.blocked], [{**self.allowed, 'alternatives': [self.blocked]}],
++                     [{**self.allowed, 'corroboration': [self.blocked]}],
++                     [{**self.allowed, 'alternatives': [{'url':'https://example.test/missing-source'}]}],
++                     [{**self.allowed, 'publicationEligible': False}]):
++            with self.assertRaises(ValueError):
++                check_public({**self.data, 'listings': rows})
++
++    def test_active_restricted_source_diagnostics_rejected(self):
++        with self.assertRaises(ValueError):
++            check_public({**self.data, 'sources': [{'id':'sky-epg','status':'ok'}]})
++
++    def test_duplicate_slot_cannot_erase_ineligibility(self):
++        blocked = {**self.blocked, "title": self.allowed["title"], "url": self.allowed["url"]}
++        rows = reconciled([self.allowed, blocked])
++        self.assertEqual(len(rows), 1)
++        with self.assertRaises(ValueError):
++            check_public({**self.data, "listings": rows})
++
++    def test_reconciled_alternatives_preserve_provenance(self):
++        a = {**self.allowed, 'episodeId': 'synthetic'}
++        b = listing('Synthetic allowed', 'TV', 'tvmaze-gb', 'https://example.test/alternative', channel='rte-one-plus-1', start='2026-12-11T01:00:00Z', episodeId='synthetic')
++        rows = reconciled([a, b])
++        self.assertEqual(rows[0]['alternatives'][0]['source'], 'tvmaze-gb')
++        check_public({**self.data, 'listings': rows})

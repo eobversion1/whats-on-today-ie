@@ -1,0 +1,831 @@
+diff --git a/.github/workflows/refresh.yml b/.github/workflows/refresh.yml
+index 02761a3a1cedf041d14e4838d40a0a3138da0ce2..2e0da4fbfd996f7e74a7b8aec27ad65fd8bcbae5 100644
+--- a/.github/workflows/refresh.yml
++++ b/.github/workflows/refresh.yml
+@@ -32,19 +32,28 @@ jobs:
+           python-version: "3.12"
+       - uses: actions/cache@v4
+         with:
+-          path: .cache/public/units.json
++          path: |
++            .cache/public/units.json
++            .cache/public/tmdb-metadata.json
+           key: public-guide-v1-${{ github.run_id }}-${{ github.run_attempt }}
+           restore-keys: public-guide-v1-
+-      - name: Test, refresh and build public assets
++      - name: Test the guide
++        run: |
++          python -m unittest discover -s tests -q
++          node tests/logic.test.mjs
++      - name: Refresh public data
+         env:
++          TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
++          TMDB_METADATA_ENABLED: ${{ vars.TMDB_METADATA_ENABLED }}
+           MANUAL: ${{ github.event_name == 'workflow_dispatch' }}
+         run: |
+           set -eu
+-          python -m unittest discover -s tests -q
+-          node tests/logic.test.mjs
+           args=()
+           if [ "$MANUAL" = true ]; then args+=(--force); fi
+           python -m guide.refresh --public --cache .cache/public "${args[@]}"
++      - name: Validate and build public assets
++        run: |
++          set -eu
+           python scripts/check_publication.py site/data/schedule.json >> "$GITHUB_STEP_SUMMARY"
+           python scripts/build.py --public
+           node scripts/github_edition.mjs dist edition "ireland-guide-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.html" "$GITHUB_REPOSITORY"
+diff --git a/DATA_SOURCES.md b/DATA_SOURCES.md
+index b7ae07c282c9c057d18dabf60e57ee1e6719613b..12deb4a3a65f6726aa2b8a1dda36b8440d9c4920 100644
+--- a/DATA_SOURCES.md
++++ b/DATA_SOURCES.md
+@@ -45,3 +45,7 @@ The public GitHub build uses TVmaze, RNZ Concert, Jolpica F1 and individually ch
+ TVmaze's `schedule/web?country=&date=YYYY-MM-DD` supplies global web releases; the GB-scoped query is supplementary. The December 11 sample contains 59 episode records globally (43 retained by the guide's initial platform allowlist), grouped into 15 series/platform/date candidates. Neither global nor GB discovery confirms an Irish release date or Irish subscription availability.
+ 
+ The global adapter checks today plus seven days; GB checks today and tomorrow until evidence justifies expanding coverage. Existing 6/24-hour refresh intervals apply. The private/local review queue, `.cache/streaming-candidates.json` (or `.cache/public/streaming-candidates.json` for the public updater), contains only candidate identities, dates, platform labels and discovery provenance. It is not a Pages or release asset. Existing confirmed Irish records with the same episode, date and platform clear the review queue; no candidate is automatically promoted. Reviewers must corroborate Irish access and the exact release date before using the existing verified-announcement mechanism. The public deployment still excludes arbitrary imported announcements. The public source-health report exposes aggregate candidate counts only. TVmaze attribution and CC BY-SA obligations continue to apply. No third-party artwork or summaries are imported by this adapter.
++
++## Optional TMDB enrichment (Phase 2, local implementation)
++
++See [developer FAQ](https://developer.themoviedb.org/docs/faq), [authentication](https://developer.themoviedb.org/docs/authentication-application), [search and details](https://developer.themoviedb.org/docs/search-and-query-for-details) and [approved logos](https://www.themoviedb.org/about/logos-attribution). Enable only after reviewing accepted developer terms, rotating the exposed credential, installing an unmodified approved PNG at `site/tmdb-logo.png`, and setting repository variable `TMDB_METADATA_ENABLED=1`. The secret `TMDB_READ_ACCESS_TOKEN` is exposed only to the refresh step. Enrichment never determines Irish access or release dates. It accepts stable IDs or a unique exact title and original year, refuses ambiguous matches, uses a 24-request/60-second soft budget and caches only selected metadata (not raw responses or credentials). The cache is separate from site assets. Artwork paths are validated but not rendered in this increment. Public and portable builds require the logo when enriched records exist; the portable edition embeds the approved PNG. No live credential was used during development.
+diff --git a/guide/refresh.py b/guide/refresh.py
+index b03c00f40d88ac93efb1e4dc2480c13b790f3d45..0a1f3ea67c67bcc9c0f59a0024403d96ccfabb06 100644
+--- a/guide/refresh.py
++++ b/guide/refresh.py
+@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
+ from urllib.request import Request, urlopen
+ from urllib.robotparser import RobotFileParser
+ 
+-from . import sources, radio, licensed_feed, streaming
++from . import sources, radio, licensed_feed, streaming, tmdb
+ from xml.etree.ElementTree import ParseError
+ from .config import DATA, DUBLIN, ROOT
+ from .model import iso, reconciled, source_url, utc
+@@ -328,6 +328,9 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
+     # The candidate queue lives outside site/ and is never part of PUBLIC_FILES.
+     write_json(cache_dir / "streaming-candidates.json", streaming.candidate_report(results, start, end, document["listings"]))
+     write_json(state_path, results)
++    document["metadata"] = {"tmdb": tmdb.apply(document, cache_dir, now, today.isoformat(),
++                                                site=DATA.parent, read_json=read_json, write_json=write_json)}
++    LOG.info("TMDB metadata: %s", document["metadata"]["tmdb"])
+     write_json(output, document)
+     cutoff = now.timestamp() - 3 * 86400
+     for cached_path in (cache_dir / "http").glob("*.json"):
+diff --git a/guide/sources.py b/guide/sources.py
+index 949e63463bbf567580760af99a771158176af9fc..de8252d2605d9f101f5c39aa0ad57ae1dc503aaa 100644
+--- a/guide/sources.py
++++ b/guide/sources.py
+@@ -44,7 +44,9 @@ def tvmaze(payload, *, market, day, web=False):
+                                 releaseFormat="Individual episode", broadcast="New", genres=genres,
+                                 identity=episode_id, episodeId=episode_id, externalRating=rating,
+                                 seriesId=f"tvmaze:show:{series['id']}" if series.get("id") else None,
+-                                season=episode.get("season"), episodeNumber=episode.get("number")))
++                                season=episode.get("season"), episodeNumber=episode.get("number"),
++                                mediaType="tv", releaseYear=series.get("premiered"),
++                                imdbId=(series.get("externals") or {}).get("imdb")))
+             continue
+         start = episode.get("airstamp")
+         channel = CHANNEL_IDS.get(key(outlet.get("name", "")))
+@@ -53,6 +55,7 @@ def tvmaze(payload, *, market, day, web=False):
+         end = iso(utc(start) + timedelta(minutes=episode["runtime"])) if episode.get("runtime") else None
+         rows.append(listing(title, category_for(title), source, source_link, start=start, end=end,
+                             channel=channel, episodeId=episode_id, genres=genres, externalRating=rating,
++                            mediaType="tv", releaseYear=series.get("premiered"), imdbId=(series.get("externals") or {}).get("imdb"),
+                             season=episode.get("season"), originalDate=episode.get("airdate"), sourceTimezone="Europe/Dublin" if market == "IE" else "Europe/London",
+                             broadcast="New", endConfidence="estimated" if end else None))
+     return rows
+@@ -206,7 +209,7 @@ def verified_entries(path):
+                 "broadcast", "genres", "episodeId", "eventId", "competition", "teams", "timeKind",
+                 "originalDate", "sourceTimezone", "rightsUrl", "watchUrl", "hosts", "guests",
+                 "musicalGuests", "performers", "theme", "releaseFormat", "endConfidence", "significance",
+-                "seriesId", "season", "episodeNumber", "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt"}
++                "seriesId", "season", "episodeNumber", "mediaType", "releaseYear", "tmdbId", "imdbId", "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt"}
+     for entry in payload:
+         extras = {name: value for name, value in entry.items() if name in accepted}
+         for field in ("rightsUrl", "watchUrl"):
+diff --git a/guide/tmdb.py b/guide/tmdb.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..7641f20267c563cb6f0d2b75ddcb0b2a286c0fb2
+--- /dev/null
++++ b/guide/tmdb.py
+@@ -0,0 +1,255 @@
++"""Optional, bounded build-time TMDB enrichment; never supplies schedule/rights facts."""
++import json
++import logging
++import os
++import re
++import time
++from datetime import timedelta
++from pathlib import Path
++from urllib.error import HTTPError, URLError
++from urllib.parse import urlencode
++from urllib.request import HTTPRedirectHandler, Request, build_opener
++
++from .config import key
++from .model import iso, utc
++
++LOG = logging.getLogger('guide.tmdb')
++API = 'https://api.themoviedb.org/3'
++NOTICE = 'This product uses the TMDB API but is not endorsed or certified by TMDB.'
++LOGO = 'tmdb-logo.png'
++PNG = b'\x89PNG\r\n\x1a\n'
++
++
++class StopRequests(Exception):
++    """Stop a batch without affecting schedule publication."""
++
++
++class NoRedirect(HTTPRedirectHandler):
++    def redirect_request(self, *args, **kwargs):
++        return None  # Bearer token must not follow redirects.
++
++
++def approved_logo(site):
++    try:
++        logo = Path(site) / LOGO
++        return logo.is_file() and 8 < logo.stat().st_size <= 512 * 1024 and logo.read_bytes().startswith(PNG)
++    except OSError:
++        return False
++
++
++class Client:
++    def __init__(self, token, *, limit=24, seconds=60, opener=None):
++        if not token or any(c.isspace() for c in token):
++            raise ValueError('Missing or malformed TMDB credential')
++        self._token = token
++        self.limit = limit
++        self.deadline = time.monotonic() + seconds
++        self.calls = 0
++        self.opener = opener or build_opener(NoRedirect())
++
++    def get(self, route, **params):
++        if not re.fullmatch(r'/(?:search/(?:movie|tv)|(?:movie|tv)/[1-9]\d*|find/tt\d+)', route):
++            raise ValueError('Unexpected TMDB route')
++        remaining = self.deadline - time.monotonic()
++        if self.calls >= self.limit or remaining < 1:
++            raise StopRequests('budget')
++        self.calls += 1
++        url = API + route + ('?' + urlencode(params) if params else '')
++        if self._token in url:
++            raise StopRequests('unexpected credential in query')
++        req = Request(url, headers={
++            'Authorization': 'Bearer ' + self._token, 'Accept': 'application/json'})
++        try:
++            with self.opener.open(req, timeout=min(6, remaining)) as resp:
++                if resp.geturl() != req.full_url:
++                    raise StopRequests('redirect')
++                raw = resp.read(2 * 1024 * 1024 + 1)
++                if len(raw) > 2 * 1024 * 1024:
++                    raise StopRequests('oversized response')
++                data = json.loads(raw)
++                if not isinstance(data, dict):
++                    raise StopRequests('invalid response')
++                if self._token in json.dumps(data, ensure_ascii=False):
++                    raise StopRequests('unexpected credential echo')
++                return data
++        except HTTPError as exc:
++            if exc.code == 404:
++                return {}
++            raise StopRequests(f'HTTP {exc.code}') from None
++        except (OSError, URLError, ValueError, TypeError):
++            raise StopRequests('network or response error') from None
++
++
++def integer(value):
++    return value if type(value) is int and value > 0 else None
++
++
++def year_of(value):
++    if type(value) is int and 1870 <= value <= 2200:
++        return value
++    if isinstance(value, str) and re.match(r'^\d{4}(?:-|$)', value):
++        year = int(value[:4])
++        return year if 1870 <= year <= 2200 else None
++    return None
++
++
++def identity(row):
++    """Only explicit media type, stable IDs or a known original release year qualify."""
++    if row.get('status') != 'confirmed' or row.get('stale'):
++        return None
++    category = row.get('category')
++    kind = row.get('mediaType')
++    if category == 'Films':
++        if kind == 'tv':
++            return None
++        kind = 'movie'
++    elif category == 'Streaming' and kind not in {'movie', 'tv'}:
++        kind = 'tv' if str(row.get('seriesId') or '').startswith('tvmaze:show:') else None
++    elif category not in {'TV', 'Streaming'}:
++        return None
++    if kind not in {'movie', 'tv'}:
++        return None
++    title = row.get('title')
++    if not isinstance(title, str) or not key(title):
++        return None
++    # Never infer the original year from a broadcast date or a title-only editorial record.
++    year = year_of(row.get('releaseYear'))
++    imdb = row.get('imdbId')
++    imdb = imdb if isinstance(imdb, str) and re.fullmatch(r'tt\d{5,12}', imdb) else None
++    tmdb = integer(row.get('tmdbId'))
++    if not (year or imdb or tmdb):
++        return None
++    return kind, title, year, imdb, tmdb
++
++
++def matches(obj, kind, title, year=None):
++    if not isinstance(obj, dict) or obj.get('adult') is True or not integer(obj.get('id')):
++        return False
++    names = ('title', 'original_title') if kind == 'movie' else ('name', 'original_name')
++    if not any(isinstance(obj.get(n), str) and key(obj[n]) == key(title) for n in names):
++        return False
++    date_field = 'release_date' if kind == 'movie' else 'first_air_date'
++    return year is None or year_of(obj.get(date_field)) == year
++
++
++def text(value, limit=160):
++    return ' '.join(value.split())[:limit] if isinstance(value, str) else ''
++
++
++def names(values, limit):
++    if not isinstance(values, list):
++        return []
++    return list(dict.fromkeys(text(v.get('name')) for v in values if isinstance(v, dict) and text(v.get('name'))))[:limit]
++
++
++def resolve(client, ident, now):
++    kind, title, year, imdb, tmdb = ident
++    if tmdb:
++        mid = tmdb
++        method = 'tmdb-id'
++    elif imdb:
++        found = client.get('/find/' + imdb, external_source='imdb_id')
++        results = found.get('movie_results' if kind == 'movie' else 'tv_results', [])
++        hits = [v for v in results if matches(v, kind, title, year)]
++        if len(hits) != 1:
++            return None
++        mid = hits[0]['id']
++        method = 'imdb-id'
++    else:
++        result = client.get('/search/' + kind, query=title, include_adult='false',
++                            **{('year' if kind == 'movie' else 'first_air_date_year'): year})
++        # Do not pick a popular result from a truncated/ambiguous search.
++        if result.get('total_pages') != 1:
++            return None
++        hits = [v for v in result.get('results', []) if matches(v, kind, title, year)]
++        if len(hits) != 1:
++            return None
++        mid = hits[0]['id']
++        method = 'exact-title-year'
++    data = client.get(f'/{kind}/{mid}', append_to_response='credits,external_ids')
++    if data.get('id') != mid or not matches(data, kind, title, year):
++        return None
++    if imdb and (data.get('external_ids') or {}).get('imdb_id') != imdb:
++        return None
++    credits = data.get('credits') or {}
++    directors = names([v for v in credits.get('crew', []) if isinstance(v, dict) and v.get('job') == 'Director'], 3) if kind == 'movie' else []
++    cast = names(credits.get('cast'), 5)
++    rating = data.get('vote_average')
++    rating = rating if type(rating) in {int, float} and 0 <= rating <= 10 else None
++    votes = integer(data.get('vote_count')) or 0
++    poster = data.get('poster_path')
++    # Retain only a validated relative path; no images are fetched or displayed in this increment.
++    poster = poster if isinstance(poster, str) and re.fullmatch(r'/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png)', poster) else None
++    return {'id': mid, 'mediaType': kind, 'url': f'https://www.themoviedb.org/{kind}/{mid}',
++            'year': year_of(data.get('release_date' if kind == 'movie' else 'first_air_date')),
++            'runtime': integer(data.get('runtime')) if kind == 'movie' else None,
++            'director': ', '.join(directors) or None, 'cast': cast, 'genres': names(data.get('genres'), 12),
++            'rating': rating if votes else None, 'voteCount': votes, 'posterPath': poster,
++            'matchMethod': method, 'checkedAt': iso(now)}
++
++
++def enrich(rows, cache, now, client, *, today):
++    """Mutates eligible rows with whitelisted metadata only, returns cache and diagnostics."""
++    cache = cache if isinstance(cache, dict) else {}
++    new_cache = {}
++    # Retain recent entries across runs, bound disk growth; never store raw responses.
++    for k, entry in cache.items():
++        try:
++            if now - utc(entry['checkedAt']) <= timedelta(days=30):
++                new_cache[k] = entry
++        except (TypeError, ValueError, KeyError, AttributeError):
++            continue
++    groups = {}
++    for row in rows:
++        if row.get('date', '') < today:
++            continue
++        ident = identity(row)
++        if ident:
++            # Include known title/year for disambiguation; shared across repeated airings.
++            k = json.dumps(ident, ensure_ascii=False, separators=(',', ':'))
++            groups.setdefault(k, (ident, []))[1].append(row)
++    ordered = sorted(groups.items(), key=lambda pair: (min(r['date'] for r in pair[1][1]), pair[1][0][0] != 'movie', pair[0]))
++    stop = None
++    matched = 0
++    for k, (ident, related) in ordered:
++        old = new_cache.get(k, {})
++        data = old.get('metadata')
++        age = now - utc(old['checkedAt']) if old else timedelta(days=999)
++        fresh = old and age <= timedelta(days=7 if data else 1)
++        if not fresh and stop is None:
++            try:
++                data = resolve(client, ident, now)
++                new_cache[k] = {'checkedAt': iso(now), 'metadata': data}
++            except StopRequests as exc:
++                stop = str(exc)
++            except (TypeError, ValueError, KeyError, AttributeError, ArithmeticError):
++                stop = 'malformed metadata'
++        if data:
++            for row in related:
++                row['tmdb'] = dict(data)
++                matched += 1
++    trimmed = dict(sorted(new_cache.items(), key=lambda pair: pair[1]['checkedAt'], reverse=True)[:1500])
++    return trimmed, {'status': 'partial' if stop else 'ok', 'eligibleTitles': len(groups),
++                     'enrichedListings': matched, 'requests': client.calls, 'reason': stop}
++
++
++def apply(document, cache_dir, now, today, *, site, read_json, write_json):
++    """Explicit enablement and approved-logo gate. Never log credential or payload."""
++    token = os.environ.get('TMDB_READ_ACCESS_TOKEN', '')
++    if os.environ.get('TMDB_METADATA_ENABLED') != '1':
++        return {'status': 'disabled'}
++    if not approved_logo(site):
++        return {'status': 'disabled', 'reason': 'approved TMDB logo required'}
++    if not token or any(c.isspace() for c in token):
++        return {'status': 'disabled', 'reason': 'credential missing or malformed'}
++    path = cache_dir / 'tmdb-metadata.json'
++    try:
++        cache, report = enrich(document['listings'], read_json(path, {}), now, Client(token), today=today)
++        write_json(path, cache)
++        return report
++    except (OSError, TypeError, ValueError, KeyError, AttributeError, ArithmeticError):
++        # Metadata is optional; do not make a healthy schedule fail due to enrichment.
++        for row in document['listings']:
++            row.pop('tmdb', None)
++        LOG.warning('TMDB enrichment unavailable; schedule preserved')
++        return {'status': 'failed', 'reason': 'metadata cache or response error'}
+diff --git a/scripts/build.py b/scripts/build.py
+index fb7499f7ef54360263fa70bdf7660835543add1e..397b61b39c3249a3e5daf617f0c6afb19f5f28ef 100644
+--- a/scripts/build.py
++++ b/scripts/build.py
+@@ -29,13 +29,18 @@ def build(archive, public=False):
+             raise ValueError("Build public Pages from a fresh --public refresh")
+         if any(item.get("source") in {"tvmaze-web-global", "tvmaze-web-gb"} for item in data["listings"]):
+             raise ValueError("Discovery candidates must never enter public listings")
++        has_tmdb = any(item.get("tmdb") for item in data["listings"])
++        if has_tmdb:
++            logo = SITE / "tmdb-logo.png"
++            if not logo.is_file() or not logo.read_bytes().startswith(b"\x89PNG\r\n\x1a\n") or logo.stat().st_size > 512 * 1024:
++                raise ValueError("TMDB metadata requires approved attribution logo")
+         if any(s["id"] in {"xmltv", "virgin", "sportsdb"} and s["status"] != "unsupported" for s in data["sources"]):
+             raise ValueError("Public build contains a restricted source")
+     dist = DIST
+     if dist.exists():
+         shutil.rmtree(dist)
+     if public:
+-        for name in PUBLIC_FILES:
++        for name in (*PUBLIC_FILES, *(("tmdb-logo.png",) if has_tmdb else ())):
+             destination = dist / name
+             destination.parent.mkdir(exist_ok=True, parents=True)
+             shutil.copyfile(SITE / name, destination)
+diff --git a/scripts/github_edition.mjs b/scripts/github_edition.mjs
+index a0ae70f9ebd936573ac6967742ff9c65d132366b..90a9d9789fe7a188694c2e2462d79ca1f4777b9b 100644
+--- a/scripts/github_edition.mjs
++++ b/scripts/github_edition.mjs
+@@ -25,7 +25,13 @@ const releaseURL = 'https://github.com/' + repo + '/releases/tag/public-guide';
+ const assetURL = 'https://github.com/' + repo + '/releases/download/public-guide/' + asset;
+ const embed = JSON.stringify(guide).replaceAll("<", "\\u003c");
+ const logicURL = "data:text/javascript;base64," + Buffer.from(await read("logic.js")).toString("base64");
+-const module = (await read("app.js")).replace('from "./logic.js"', 'from "' + logicURL + '"');
++let module = (await read("app.js")).replace('from "./logic.js"', 'from "' + logicURL + '"');
++const hasTMDB = listings.some(item => item.tmdb);
++if (hasTMDB) {
++  const logo = await readFile(path.join(site, "tmdb-logo.png"));
++  if (logo.length > 512 * 1024 || !logo.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))) throw Error("TMDB attribution logo missing or invalid");
++  module = module.replace('const tmdbLogo = "./tmdb-logo.png";', 'const tmdbLogo = "data:image/png;base64,' + logo.toString("base64") + '";');
++}
+ const iconURL = "data:image/svg+xml;base64," + Buffer.from(await read("icon.svg")).toString("base64");
+ const style = await read("style.css");
+ const html = (await read("index.html"))
+@@ -87,4 +93,5 @@ for (const date of dates) {
+ lines.push("**Coverage**", sources.map(s => "- " + esc(s.name) + " · " + esc(s.status) + " · " + (s.candidateCount != null ? s.candidateCount + " discovery records (not proof of Irish access)" : s.count + " rows")).join("\n"),
+   "Irish streaming coverage is partial. [TVmaze](https://www.tvmaze.com/) episode data uses [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). " +
+   "Concert schedules from [Radio New Zealand Limited](https://www.rnz.co.nz/) use [CC BY-ND 3.0 NZ](https://creativecommons.org/licenses/by-nd/3.0/nz/) and its [adaptation terms](https://www.rnz.co.nz/about/legal).");
++if (hasTMDB) lines.push("Metadata from [TMDB](https://www.themoviedb.org). This product uses the TMDB API but is not endorsed or certified by TMDB. See Credits in the interactive guide.");
+ await writeFile(path.join(output, "notes.md"), lines.join("\n\n") + "\n");
+diff --git a/site/app.js b/site/app.js
+index f3ae4ca68dcb256716c3d83d932ce8ea6f962463..8b8f83c548105d1344d13ce81a98bb26aef8046d 100644
+--- a/site/app.js
++++ b/site/app.js
+@@ -48,6 +48,7 @@ const body = $("#guide-body");
+ const controls = $("#day-controls");
+ const embeddedGuide = document.getElementById("embedded-guide");
+ const portableData = embeddedGuide ? JSON.parse(embeddedGuide.textContent) : null;
++const tmdbLogo = "./tmdb-logo.png";
+ const storageKey = "wot-ie-preferences-v1";
+ const weekday = new Intl.DateTimeFormat("en-IE", {weekday: "short", timeZone: zone});
+ const shortDate = new Intl.DateTimeFormat("en-IE", {day: "numeric", month: "short", timeZone: zone});
+@@ -232,6 +233,7 @@ function details(item) {
+   if (duration(item)) fields.push([item.endConfidence === "estimated" ? "Estimated duration" : "Duration", `${duration(item)} min`]);
+   fields.push(["Availability", item.market === "unverified" ? "Irish broadcaster or stream unverified" :
+     item.market === "GB" ? `${item.access}; check your Irish provider` : item.access]);
++  const movie = item.tmdb ?? item.editorial;
+   const categoryDetails = {
+     "Source time (UTC offset)": item.originalStart,
+     Competition: item.competition, "Original event or air date": item.originalDate,
+@@ -241,15 +243,16 @@ function details(item) {
+     "Estimated ring walk": item.ringWalkEstimate && localTime(item.ringWalkEstimate),
+     "Release format": item.releaseFormat, "Episodes": item.releaseEpisodes?.map(e => e.season != null && e.number != null ? `S${e.season} E${e.number}` : e.number != null ? `Episode ${e.number}` : "Episode number unconfirmed").join(" · "), "Programme status": item.broadcast ??
+       (item.category === "Soaps" || item.following ? "New or repeat status unverified" : null),
+-    Year: item.editorial?.year, Director: item.editorial?.director, Cast: item.editorial?.cast?.join(", "),
+-    "Film runtime": item.editorial?.runtime && `${item.editorial.runtime} min`,
++    Year: movie?.year, Director: movie?.director, Cast: movie?.cast?.join(", "),
++    "Film runtime": movie?.runtime && `${movie.runtime} min`,
++    "TMDB audience rating": item.tmdb?.voteCount && item.tmdb.rating != null ? `${item.tmdb.rating} / 10 (${item.tmdb.voteCount} votes)` : null,
+     "TVmaze audience rating": item.externalRating && `${item.externalRating} / 10`,
+     "Irish TV and streaming options": item.irishOptions?.join(" · "),
+     Host: item.hosts, Guests: item.guests, "Musical guests": item.musicalGuests,
+     Performers: item.performers, Theme: item.theme, "Schedule note": item.changeNote,
+   };
+   fields.push(...Object.entries(categoryDetails).filter(([, value]) => value));
+-  const genre = [...new Set([...(item.genres ?? []), ...(item.editorial?.genres ?? [])])];
++  const genre = [...new Set([...(item.genres ?? []), ...(item.editorial?.genres ?? []), ...(item.tmdb?.genres ?? [])])];
+   if (genre.length) fields.push(["Genres", genre.join(", ")]);
+   if (item.verifiedAt) fields.push(["Last checked", `${shortDate.format(new Date(item.verifiedAt))}, ${localTime(item.verifiedAt)}`]);
+   return `<div class="row-detail">
+@@ -259,7 +262,7 @@ function details(item) {
+      <dl>${fields.map(([name, value]) => `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
+      ${item.alternatives?.length ? `<div class="alternatives"><strong>Alternative broadcasts</strong><ul>${item.alternatives.map(offer => `<li>${escape(localTime(offer.start))} · ${link(offer.url, offer.outlet)} · ${escape(offer.access)}</li>`).join("")}</ul></div>` : ""}
+      <div class="details-actions">${link(item.url, sourceNames[item.source] ?? "Listing source")}
+-     ${link(item.rightsUrl, "Irish availability")} ${link(item.watchUrl, "Watch or listen")}
++     ${link(item.tmdb?.url, "TMDB metadata")} ${link(item.rightsUrl, "Irish availability")} ${link(item.watchUrl, "Watch or listen")}
+      ${(item.corroboration ?? []).map(source => link(source.url, sourceNames[source.source] ?? "Additional source")).join(" ")}
+      ${item.editorial && !item.following ? `<button class="text-button quiet" data-hide="${item.id}" type="button">Hide recommendation</button>` : ""}
+      </div></div>`;
+@@ -422,6 +425,7 @@ function coverageReport() {
+       <div><span>Data age</span><strong>${age === null ? "—" : age < 60 ? age + " min" : Math.floor(age / 60) + " hrs"}</strong></div>
+       <div><span>Valid listings</span><strong>${state.data?.listings.length ?? 0}</strong></div>
+     </div>
++    ${state.data?.metadata?.tmdb ? `<p class="secondary">TMDB metadata: ${escape(state.data.metadata.tmdb.status)} · ${state.data.metadata.tmdb.enrichedListings ?? 0} enriched listings${state.data.metadata.tmdb.reason ? ` · ${escape(state.data.metadata.tmdb.reason)}` : ""}. Schedule coverage is independent of metadata.</p>` : ""}
+     ${channelCoverage()}
+     ${(state.data?.sources ?? []).map(source => `<details class="health-row">
+       <summary><span><strong>${escape(source.name)}</strong><small>${escape(source.kind)} · ${source.candidateCount != null ? `${source.candidateCount} discovery records · Irish access requires verification` : `${source.count} listings`}</small></span><span class="status-chip ${source.status === "ok" ? "live" : "warning"}">${status[source.status]}</span>${icon("down", 16)}</summary>
+@@ -480,7 +484,16 @@ function settings() {
+   </div>`;
+ }
+ 
++function renderTMDBCredits() {
++  const footer = $("#tmdb-credits");
++  if (!footer) return;
++  const used = state.data?.listings?.some(item => item.tmdb);
++  footer.hidden = !used;
++  if (!used) { footer.replaceChildren(); return; }
++  if (!footer.firstChild) footer.innerHTML = `<strong>Credits</strong> <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer"><img src="${tmdbLogo}" alt="TMDB" width="80" style="height:auto;vertical-align:middle"></a> <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>`;
++}
+ function render() {
++  renderTMDBCredits();
+   for (const details of body.querySelectorAll("details[data-item]")) {
+     if (details.open) state.openItems.add(details.dataset.item);
+     else state.openItems.delete(details.dataset.item);
+diff --git a/site/index.html b/site/index.html
+index 7c0870efc6a82be3cc2c8786dfcaed86760623e9..6560093643e36f6a079e53c1d42907eda887f34c 100644
+--- a/site/index.html
++++ b/site/index.html
+@@ -49,6 +49,7 @@
+       <a href="https://www.tvmaze.com/" target="_blank" rel="noopener noreferrer">TVmaze data</a>
+       <button type="button" data-view="Source health" class="text-button">Source health</button>
+     </div>
++    <div id="tmdb-credits" hidden></div>
+   </footer>
+   <noscript><p class="wrap">Enable JavaScript to view the schedule and change your preferences.</p></noscript>
+ </body>
+diff --git a/site/logic.js b/site/logic.js
+index 107f6f00b43f481898151358a1e937d7942c239e..20fd1de210c1d5f0b42b5f5c444cdde5549ae3f4 100644
+--- a/site/logic.js
++++ b/site/logic.js
+@@ -54,7 +54,10 @@ export function followMatch(item, profile, preferences) {
+ export function editorialMatch(item, profile, preferences, editorial) {
+   if (["cancelled", "rescheduled"].includes(item.status)) return null;
+   const title = normalize(item.title);
+-  const known = editorial[title];
++  const curated = editorial[title];
++  const metadata = item.tmdb;
++  // Enrichment is entity-specific; do not combine contradictory curated remake years.
++  const known = metadata ? {...metadata, ...(curated && (!curated.year || curated.year === metadata.year) ? curated : {})} : curated;
+   const favourite = [...profile.favouriteFilms, ...profile.favouriteTV, ...preferences.favouriteFilms, ...preferences.favouriteTV]
+     .some(name => {
+       const [series, season] = name.split(" — Season ");
+@@ -76,19 +79,20 @@ export function editorialMatch(item, profile, preferences, editorial) {
+     return null;
+   }
+   if (item.category === "Soaps" && !known) return null;
+-  const genres = [...new Set([...(item.genres ?? []), ...(known?.genres ?? [])].map(normalize))];
++  const genres = [...new Set([...(item.genres ?? []), ...(known?.genres ?? []), ...(metadata?.genres ?? [])].map(normalize))];
+   const wanted = preferences.genres ?? profile.genres;
+   const matches = genres.filter(genre => wanted.some(name => normalize(name) === genre));
+-  const acclaimed = Number(item.externalRating) >= 8.2;
+-  const director = known?.director && [...profile.directors, ...preferences.directors].includes(known.director);
++  const tmdbAcclaimed = Number(metadata?.voteCount) >= 100 && Number(metadata?.rating) >= 8.0;
++  const acclaimed = Number(item.externalRating) >= 8.2 || tmdbAcclaimed;
++  const director = known?.director && [...profile.directors, ...preferences.directors].some(name => known.director.split(", ").some(d => normalize(d) === normalize(name)));
+   const benefit = matches.length > 0 && (known?.reputation || acclaimed || director);
+   if (!benefit) return null;
+ 
+-  const score = 2 + Math.min(matches.length, 2) * 0.5 + (known?.reputation ?? 1) * 0.5 +
++  const score = 2 + Math.min(matches.length, 2) * 0.5 + (known?.reputation ?? (tmdbAcclaimed ? 2 : 1)) * 0.5 +
+     (director ? 0.5 : 0) + (item.broadcast === "Premiere" ? 0.5 : 0) +
+     (preferences.saved.includes(item.id) ? 0.5 : 0);
+   if (score < 3.5) return null;
+-  return { ...known, fit: Math.min(score, 5), why: known?.why ?? `Matches your interest in ${matches.join(" and ")} and has a strong TVmaze audience rating.` };
++  return { ...known, fit: Math.min(score, 5), why: known?.why ?? (director ? `Matches your interest in ${matches.join(" and ")} and a favourite director.` : `Matches your interest in ${matches.join(" and ")}${tmdbAcclaimed ? " and has a strong TMDB audience rating" : Number(item.externalRating) >= 8.2 ? " and has a strong TVmaze audience rating" : ""}.`) };
+ }
+ 
+ export function accessAllowed(item, preferences) {
+diff --git a/site/style.css b/site/style.css
+index 2066ec75c164c6781bb056deda27172cdb628a7d..4edc0a5a09ab529b383e8935694dd89ce7daee7f 100644
+--- a/site/style.css
++++ b/site/style.css
+@@ -335,3 +335,7 @@ button.now-item:hover strong { color: var(--accent); }
+ @media (prefers-reduced-motion: reduce) {
+   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .001ms !important; }
+ }
++
++#tmdb-credits { flex-basis: 100%; line-height: 1.5; }
++#tmdb-credits img { margin: 0 8px; max-width: 80px; }
++.footer { flex-wrap: wrap; }
+diff --git a/site/sw.js b/site/sw.js
+index 16e532aef0e15163b53519470cb979065d92a433..9fbc9120c585c4ea7bab7feb51128afdd5c49f07 100644
+--- a/site/sw.js
++++ b/site/sw.js
+@@ -1,4 +1,4 @@
+-const CACHE = "wot-ie-public-v1";
++const CACHE = "wot-ie-public-v2";
+ const SHELL = ["./", "./index.html", "./style.css", "./app.js", "./logic.js", "./icon.svg", "./manifest.webmanifest",
+   "./data/channels.json", "./data/public-defaults.json", "./data/editorial.json"];
+ self.addEventListener("install", event => {
+diff --git a/tests/logic.test.mjs b/tests/logic.test.mjs
+index c24ea67b05c5743c805fa4c00f6a47520e580deb..723e7d023b2b6d38dbedc0bf6ba8fc898b62d0fa 100644
+--- a/tests/logic.test.mjs
++++ b/tests/logic.test.mjs
+@@ -108,3 +108,13 @@ test("streaming grouping does not merge different shows, dates, outlets, or unco
+     {...base, platform: "Apple TV"}, {...base, status: "unverified"}, {...base, seriesId: null}];
+   assert.equal(groupStreamingReleases([base, ...others]).length, 6);
+ });
++
++test("TMDB enrichment improves film recommendations without relabelling its rating as TVmaze", () => {
++  const item = {title: "Synthetic film", category: "Films", status: "confirmed", tmdb: {year: 1998,
++    rating: 8.4, voteCount: 1500, genres: ["Drama", "Crime"], director: "Synthetic Director"}};
++  const result = editorialMatch(item, profile, preferences, {});
++  assert.ok(result.fit >= 3.5);
++  assert.match(result.why, /TMDB/);
++  assert.equal(editorialMatch({...item, tmdb: {...item.tmdb, voteCount: 3}}, profile, preferences, {}), null);
++  assert.match(editorialMatch(item, profile, makePreferences({directors: ["Synthetic Director"]}), {}).why, /director/);
++});
+diff --git a/tests/test_tmdb.py b/tests/test_tmdb.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..0c514e4928b5d933b23aab812ac026230a61b3fd
+--- /dev/null
++++ b/tests/test_tmdb.py
+@@ -0,0 +1,165 @@
++"""Synthetic TMDB API fixtures; no network access or real credential."""
++from datetime import UTC, datetime, timedelta
++from io import BytesIO
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest import TestCase
++from unittest.mock import patch
++from urllib.error import HTTPError
++import json
++import os
++
++from guide import tmdb
++
++NOW = datetime(2026, 12, 11, 12, tzinfo=UTC)
++DAY = '2026-12-11'
++TOKEN = 'synthetic-test-secret-never-publish'
++MOVIE = {'id': 42, 'title': 'Synthetic Film', 'release_date': '1998-06-01', 'adult': False,
++         'runtime': 108, 'vote_average': 8.3, 'vote_count': 1234,
++         'poster_path': '/example.jpg', 'genres': [{'name': 'Drama'}, {'name': 'Crime'}],
++         'credits': {'cast': [{'name': 'Synthetic Actor'}], 'crew': [{'job': 'Director', 'name': 'Synthetic Director'}]},
++         'external_ids': {'imdb_id': 'tt1234567'}, 'overview': 'Never export this spoiler.'}
++
++
++def row(**extra):
++    return {'date': DAY, 'status': 'confirmed', 'category': 'Films', 'title': 'Synthetic Film',
++            'releaseYear': 1998, 'market': 'IE', 'channel': 'film4', 'source': 'verified', **extra}
++
++
++class FakeClient:
++    def __init__(self, *responses):
++        self.responses = iter(responses)
++        self.calls = 0
++        self.routes = []
++
++    def get(self, route, **params):
++        self.calls += 1
++        self.routes.append((route, params))
++        value = next(self.responses)
++        if isinstance(value, Exception):
++            raise value
++        return value
++
++
++class TMDBTests(TestCase):
++    def test_title_year_and_credits(self):
++        client = FakeClient({'total_pages': 1, 'results': [MOVIE]}, MOVIE)
++        actual = tmdb.resolve(client, tmdb.identity(row()), NOW)
++        self.assertEqual(actual['id'], 42)
++        self.assertEqual(actual['matchMethod'], 'exact-title-year')
++        self.assertEqual(actual['runtime'], 108)
++        self.assertEqual(actual['director'], 'Synthetic Director')
++        self.assertEqual(actual['cast'], ['Synthetic Actor'])
++        self.assertEqual(actual['voteCount'], 1234)
++        self.assertNotIn('overview', actual)
++        self.assertEqual(client.routes[0][1]['year'], 1998)
++
++    def test_ambiguous_search_rejected(self):
++        client = FakeClient({'total_pages': 1, 'results': [MOVIE, {**MOVIE, 'id': 43}]})
++        self.assertIsNone(tmdb.resolve(client, tmdb.identity(row()), NOW))
++        self.assertEqual(client.calls, 1)
++
++    def test_incomplete_search_rejected(self):
++        client = FakeClient({'total_pages': 2, 'results': [MOVIE]})
++        self.assertIsNone(tmdb.resolve(client, tmdb.identity(row()), NOW))
++
++    def test_remake_mismatch_rejected(self):
++        client = FakeClient({'total_pages': 1, 'results': [MOVIE]}, {**MOVIE, 'release_date': '2026-01-01'})
++        self.assertIsNone(tmdb.resolve(client, tmdb.identity(row()), NOW))
++
++    def test_missing_original_year_and_id_rejected(self):
++        self.assertIsNone(tmdb.identity(row(releaseYear=None)))
++        self.assertIsNone(tmdb.identity(row(releaseYear=None, originalDate=DAY)))
++        self.assertIsNone(tmdb.identity(row(stale=True)))
++        self.assertIsNone(tmdb.identity(row(status='unverified')))
++        self.assertIsNone(tmdb.identity(row(mediaType='tv')))
++
++    def test_stable_id_and_title(self):
++        client = FakeClient(MOVIE)
++        result = tmdb.resolve(client, tmdb.identity(row(tmdbId=42, releaseYear=None)), NOW)
++        self.assertEqual(result['matchMethod'], 'tmdb-id')
++        self.assertEqual(client.calls, 1)
++        self.assertIsNone(tmdb.resolve(FakeClient({**MOVIE, 'id': 50}), tmdb.identity(row(tmdbId=42)), NOW))
++
++    def test_imdb_match_rechecked(self):
++        client = FakeClient({'movie_results': [MOVIE]}, MOVIE)
++        result = tmdb.resolve(client, tmdb.identity(row(imdbId='tt1234567')), NOW)
++        self.assertEqual(result['matchMethod'], 'imdb-id')
++        client = FakeClient({'movie_results': [MOVIE]}, {**MOVIE, 'external_ids': {'imdb_id': 'tt9999999'}})
++        self.assertIsNone(tmdb.resolve(client, tmdb.identity(row(imdbId='tt1234567')), NOW))
++
++    def test_tv_uses_series_year_not_episode_date(self):
++        tv = {'id': 7, 'name': 'Synthetic Series', 'first_air_date': '2023-02-01', 'vote_count': 150,
++              'vote_average': 8, 'external_ids': {'imdb_id': 'tt2222222'}}
++        item = row(category='Streaming', title='Synthetic Series', mediaType='tv', releaseYear='2023-02-01', tmdbId=7)
++        result = tmdb.resolve(FakeClient(tv), tmdb.identity(item), NOW)
++        self.assertEqual((result['mediaType'], result['year']), ('tv', 2023))
++        self.assertIsNone(result['runtime'])
++
++    def test_cache_shared_by_airings_and_does_not_change_schedule(self):
++        rows = [row(start='2026-12-11T19:00:00Z'), row(start='2026-12-11T22:00:00Z')]
++        client = FakeClient({'total_pages': 1, 'results': [MOVIE]}, MOVIE)
++        cache, report = tmdb.enrich(rows, {}, NOW, client, today=DAY)
++        self.assertEqual((report['requests'], report['enrichedListings'], len(cache)), (2, 2, 1))
++        self.assertEqual(rows[1]['start'], '2026-12-11T22:00:00Z')
++        self.assertEqual(rows[0]['market'], 'IE')
++        self.assertEqual(rows[0]['source'], 'verified')
++        _, report = tmdb.enrich([row()], cache, NOW + timedelta(hours=3), FakeClient(), today=DAY)
++        self.assertEqual((report['requests'], report['enrichedListings']), (0, 1))
++
++    def test_rate_limit_stops_batch_and_preserves_rows(self):
++        rows = [row(), row(title='Synthetic Second')]
++        client = FakeClient(tmdb.StopRequests('HTTP 429'))
++        _, report = tmdb.enrich(rows, {}, NOW, client, today=DAY)
++        self.assertEqual(report['status'], 'partial')
++        self.assertEqual(report['requests'], 1)
++        self.assertFalse(any('tmdb' in item for item in rows))
++
++    def test_invalid_poster_not_propagated(self):
++        result = tmdb.resolve(FakeClient({**MOVIE, 'poster_path': 'https://other.invalid/poster.jpg'}),
++                              tmdb.identity(row(tmdbId=42)), NOW)
++        self.assertIsNone(result['posterPath'])
++
++    def test_missing_logo_and_opt_in_gate(self):
++        with TemporaryDirectory() as tmp:
++            with patch.dict(os.environ, {'TMDB_METADATA_ENABLED': '0', 'TMDB_READ_ACCESS_TOKEN': TOKEN}):
++                report = tmdb.apply({'listings': [row()]}, Path(tmp), NOW, DAY, site=tmp, read_json=None, write_json=None)
++                self.assertEqual(report['status'], 'disabled')
++            with patch.dict(os.environ, {'TMDB_METADATA_ENABLED': '1', 'TMDB_READ_ACCESS_TOKEN': TOKEN}):
++                report = tmdb.apply({'listings': [row()]}, Path(tmp), NOW, DAY, site=tmp, read_json=None, write_json=None)
++                self.assertIn('logo', report['reason'])
++
++    def test_client_header_no_token_in_url_and_budget(self):
++        class Response(BytesIO):
++            def geturl(self):
++                return 'https://api.themoviedb.org/3/movie/42'
++        class Opener:
++            def open(self, request, timeout):
++                self.request = request
++                return Response(json.dumps(MOVIE).encode())
++        opener = Opener()
++        client = tmdb.Client(TOKEN, limit=1, opener=opener)
++        self.assertEqual(client.get('/movie/42')['id'], 42)
++        self.assertEqual(opener.request.get_header('Authorization'), 'Bearer ' + TOKEN)
++        self.assertNotIn(TOKEN, opener.request.full_url)
++        with self.assertRaises(tmdb.StopRequests):
++            client.get('/movie/42')
++        with self.assertRaises(ValueError):
++            client.get('https://untrusted.invalid/movie/42')
++
++    def test_client_does_not_expose_http_exception_body(self):
++        class Opener:
++            def open(self, req, timeout):
++                raise HTTPError(req.full_url, 401, TOKEN, {}, None)
++        with self.assertRaisesRegex(tmdb.StopRequests, '^HTTP 401$'):
++            tmdb.Client(TOKEN, opener=Opener()).get('/movie/42')
++
++    def test_client_rejects_credential_echo(self):
++        class Response(BytesIO):
++            def geturl(self):
++                return 'https://api.themoviedb.org/3/movie/42'
++        class Opener:
++            def open(self, req, timeout):
++                return Response(json.dumps({'unexpected': TOKEN}).encode())
++        with self.assertRaisesRegex(tmdb.StopRequests, 'credential echo'):
++            tmdb.Client(TOKEN, opener=Opener()).get('/movie/42')
+diff --git a/tests/tmdb_publication_smoke.py b/tests/tmdb_publication_smoke.py
+new file mode 100644
+index 0000000000000000000000000000000000000000..b7a3846c4cd4be2eeda5b5bdb8932e3f38a4bf88
+--- /dev/null
++++ b/tests/tmdb_publication_smoke.py
+@@ -0,0 +1,72 @@
++"""Local synthetic publication test: never uses real TMDB data, logo or credentials."""
++from datetime import datetime, UTC
++from pathlib import Path
++from tempfile import TemporaryDirectory
++from unittest.mock import patch
++import json
++import shutil
++import subprocess
++import sys
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT))
++from guide.model import listing
++from guide.refresh import published_snapshot
++from guide.config import DUBLIN
++from scripts import build as builder
++
++
++def main():
++    now = datetime.now(UTC)
++    day = now.astimezone(DUBLIN).date()
++    stamp = now.isoformat()
++    record = listing('Synthetic Film', 'Films', 'tvmaze-gb', 'https://example.test/fixture',
++                     start=day.isoformat()+'T20:00:00Z', channel='film4', releaseYear=1998)
++    publication = published_snapshot({'test': {'source': 'tvmaze-gb', 'day': day.isoformat(), 'rows': [record],
++                                                 'attemptedAt': stamp, 'succeededAt': stamp}}, now, day, day)
++    publication['distribution'] = 'public'
++    publication['listings'][0]['tmdb'] = {'id': 42, 'mediaType': 'movie', 'year': 1998, 'rating': 8.3,
++        'voteCount': 1234, 'genres': ['Drama', 'Crime'], 'cast': ['Synthetic Actor'], 'director': 'Synthetic Director',
++        'url': 'https://www.themoviedb.org/movie/42', 'checkedAt': stamp}
++    publication['metadata'] = {'tmdb': {'status': 'ok', 'enrichedListings': 1}}
++    with TemporaryDirectory() as temp:
++        temp = Path(temp)
++        site, dist, edition = temp/'site', temp/'dist', temp/'edition'
++        shutil.copytree(ROOT/'site', site, ignore=shutil.ignore_patterns('schedule.json', 'private-profile.json', 'tmdb-logo.png'))
++        (site/'data/schedule.json').write_text(json.dumps(publication))
++        with patch.multiple(builder, ROOT=temp, SITE=site, DIST=dist):
++            try:
++                builder.build(None, public=True)
++            except ValueError as exc:
++                assert 'attribution logo' in str(exc)
++            else:
++                raise AssertionError('Public build published metadata without attribution asset')
++            # Synthetic stand-in ONLY: a real deployment requires the approved original logo.
++            shutil.copyfile(site/'icon-192.png', site/'tmdb-logo.png')
++            builder.build(None, public=True)
++            assert (dist/'tmdb-logo.png').is_file()
++            cmd = ['node', str(ROOT/'scripts/github_edition.mjs'), str(dist), str(edition),
++                   'ireland-guide-1-1.html', 'example/synthetic-guide']
++            subprocess.run(cmd, check=True)
++            html = (edition/'ireland-guide-1-1.html').read_text()
++            assert 'const tmdbLogo = "data:image/png;base64,' in html
++            assert 'This product uses the TMDB API but is not endorsed or certified by TMDB.' in html
++            assert 'Synthetic Director' in html and 'Synthetic Actor' in html
++            assert 'This product uses the TMDB API' in (edition/'notes.md').read_text()
++            assert 'synthetic-test-secret-never-publish' not in html
++            assert not list(dist.rglob('*metadata.json'))
++            (dist/'tmdb-logo.png').unlink()
++            failed = subprocess.run(cmd, capture_output=True, text=True)
++            assert failed.returncode != 0
++            print('PASS: public and portable metadata publication requires logo; approved-asset mechanism tested with synthetic PNG stand-in, offline embedding and notice verified.')
++            publication['listings'][0].pop('tmdb')
++            (site/'data/schedule.json').write_text(json.dumps(publication))
++            (site/'tmdb-logo.png').unlink()
++            builder.build(None, public=True)
++            subprocess.run(cmd, check=True)
++            assert not (dist/'tmdb-logo.png').exists()
++            print('PASS: disabled metadata does not require logo, leaves ordinary publication working.')
++
++
++if __name__ == '__main__':
++    main()
