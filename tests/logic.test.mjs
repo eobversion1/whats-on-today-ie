@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   accessAllowed, accessLabel, compactAccessLabel, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
-  makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
+  makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
@@ -892,4 +892,15 @@ test("personal rugby permits provinces, Champions Cup and major internationals o
   assert.equal(rugbyEditorialScope({...other,competition:"European Challenge Cup"}),false);
   assert.equal(rugbyEditorialScope({...other,competition:"Six Nations",teams:["France","England"],title:"France vs England"}),"Major international rugby");
   assert.equal(rugbyEditorialScope({...other,competition:"NFL",title:"Synthetic NFL",teams:["Team A","Team B"]}),null);
+});
+
+test("Irish provincial rugby highlights follow Munster, Leinster, Connacht, Ulster order",()=>{
+  const teams=["Ulster","Connacht","Leinster","Munster"];
+  const rows=teams.map(team=>pickRow(team,{category:"Sport",sportKind:"live-event",competition:"United Rugby Championship",
+    title:team+" vs Bulls",teams:[team,"Bulls"],editorial:{fit:5,majorEvent:"Irish rugby interest"}}));
+  const result=edition(rows);
+  assert.deepEqual(flattened(result).map(x=>x.id),["Munster","Leinster","Connacht","Ulster"]);
+  assert.equal(provincePriority({...rows[0],title:"Ulster vs Munster",teams:["Ulster","Munster"]}),4);
+  assert.equal(provincePriority({...rows[0],title:"Bulls vs Stormers",teams:["Bulls","Stormers"]}),0);
+  assert.deepEqual(weeklyEditorial(rows,editionDay,1,editionNow,makePreferences())[0].picks.map(x=>x.id),["Munster","Leinster","Connacht","Ulster"]);
 });

@@ -111,6 +111,16 @@ export function rugbyEditorialScope(item) {
   if (ireland && /\b(?:international|test match|test rugby)\b/.test(competition+" "+title)) return "Major international rugby";
   return false;
 }
+// Rank interprovincial fixtures by the highest-priority participating province.
+export function provincePriority(item) {
+  if (rugbyEditorialScope(item)!=="Irish rugby interest") return 0;
+  const teams=[...(item.teams??[]),...(item.sportAliases??[])].map(normalize);
+  const title=programmeTitle(item);
+  const order=["munster","leinster","connacht","ulster"];
+  const index=order.findIndex(name=>teams.some(team=>team===name||team===name+" rugby") ||
+    new RegExp("\\b"+name+"\\b").test(title));
+  return index<0?0:order.length-index;
+}
 export function daytimeFilmWindow(item) {
   if (item.category !== "Films" || !item.start) return null;
   const day=irelandDate(item.start), time=localTime(item.start);
@@ -835,7 +845,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const wrestling = item => item.category === "Sport" && ["WWE","AEW"].includes(item.competition) &&
     item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
   const premium = item => wrestling(item) && premiumWrestling(item);
-  const score = item => (premium(item) ? 20 : priorityDarts(item) ? 10 : item.editorial?.prioritySNLUK ? 8 : item.editorial?.majorEvent ? 5 : item.editorial?.seasonal ? 1 : 0) + fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
+  const score = item => provincePriority(item) && !premium(item) && !priorityDarts(item) ? 12 + provincePriority(item)*.7 : (premium(item) ? 20 : priorityDarts(item) ? 10 : item.editorial?.prioritySNLUK ? 8 : item.editorial?.majorEvent ? 5 : item.editorial?.seasonal ? 1 : 0) + fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
   const ranked = groupStreamingReleases(curatedRadioPicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
@@ -932,7 +942,7 @@ export function eveningEditorial(items, day, now, preferences) {
     return [edition.lead,...edition.sections.flatMap(section=>section.items)].filter(Boolean);
   }).filter(item => item.start && (Date.parse(item.start) >= now.valueOf() ||
     item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf()));
-  const priority = item => (premiumWrestling(item)?30:priorityDarts(item)?20:item.editorial?.prioritySNLUK?15:item.editorial?.majorEvent?10:item.editorial?.seasonal?2:0) +
+  const priority = item => provincePriority(item) ? 15 + provincePriority(item)*.7 : (premiumWrestling(item)?30:priorityDarts(item)?20:item.editorial?.prioritySNLUK?15:item.editorial?.majorEvent?10:item.editorial?.seasonal?2:0) +
     (item.editorial?.radioFavourite?3:0) + (item.editorial?.radioSpecial?1:0) +
     (Number(item.editorial?.fit)||0);
   const ranked = picks.sort((a,b)=>priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
@@ -952,7 +962,7 @@ export function upcomingExceptional(items, day, now, preferences) {
     .filter(i=>premiumWrestling(i)||priorityDarts(i)||i.editorial?.majorEvent||i.editorial?.prioritySNLUK);
   const seen=new Set();
   return rows.filter(i=>{
-    const key=i.eventId||JSON.stringify([i.date,i.editorial?.lateNightFavourite||i.competition||i.title]);
+    const key=i.eventId||JSON.stringify([i.date,i.editorial?.lateNightFavourite||(rugbyEditorialScope(i)?programmeTitle(i):i.competition||i.title)]);
     if(seen.has(key)) return false;
     seen.add(key);return true;
   }).slice(0,4);
