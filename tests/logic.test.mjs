@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
+  accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, localTime,
   makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -616,4 +616,28 @@ test("BBC network and NI simulcasts reconcile across mismatched metadata, preser
   assert.deepEqual(curatedBroadcasts([{...ni,stale:true},uk],prefs,editionNow).map(i=>i.id),["uk"]);
   assert.deepEqual(curatedBroadcasts([ni,{...uk,start:"2026-12-11T22:00:00Z"}],prefs,editionNow).map(i=>i.id),["ni","uk"]);
   assert.equal(curatedBroadcasts([ni,uk],makePreferences({accessOnly:true,availableChannels:["bbc-one"]}),editionNow)[0].id,"uk");
+});
+
+test("replays stay out of personal recommendations and weekly editorial planning", () => {
+  const prefs = makePreferences();
+  const base = pickRow("late-repeat",{title:"The Late Late Show",category:"TV",channel:"rte-one",date:"2026-12-14",start:"2026-12-14T21:35:00Z",end:"2026-12-14T23:00:00Z",following:"The Late Late Show",editorial:{fit:4.7}});
+  const friday = {...base,id:"late-friday",date:"2026-12-18",start:"2026-12-18T21:35:00Z",end:"2026-12-18T23:00:00Z"};
+  const explicitNew = {...base,id:"new-special",broadcast:"New"};
+  assert.equal(editorialReplay(base),true);
+  assert.equal(editorialReplay(friday),false);
+  assert.equal(editorialReplay(explicitNew),false);
+  assert.equal(personalRelevant(base,prefs),false);
+  assert.equal(editorialMatch(base,profile,prefs,{}),null);
+  assert.equal(flattened(editorialEdition([base],base.date,editionNow,prefs,true)).length,0);
+  assert.equal(weeklyEditorial([base,friday],"2026-12-14",7,editionNow,prefs)[0].picks.length,0);
+  assert.equal(weeklyEditorial([base,friday],"2026-12-14",7,editionNow,prefs)[4].picks[0].id,"late-friday");
+  for (const changes of [{broadcast:"Repeat"},{broadcast:"Replay"},{title:"Repeat: Synthetic TV"},{title:"Synthetic TV (Repeat)"}]) {
+    const row=pickRow("rerun",{category:"TV",following:"Synthetic TV",...changes});
+    assert.equal(editorialReplay(row),true);
+    assert.equal(personalRelevant(row,prefs),false);
+    assert.equal(flattened(editorialEdition([row],editionDay,editionNow,prefs,true)).length,0);
+  }
+  const classic=pickRow("classic",{category:"Films",title:"Classic cinema",originalDate:"1942-11-26",editorial:{fit:4.9,filmClassic:true}});
+  assert.equal(editorialReplay(classic),false);
+  assert.equal(personalRelevant(classic,prefs),true);
 });

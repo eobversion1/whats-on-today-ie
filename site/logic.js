@@ -96,7 +96,7 @@ export function filmOutletTier(item) {
 }
 
 export function editorialMatch(item, profile, preferences, editorial) {
-  if (["cancelled", "rescheduled"].includes(item.status)) return null;
+  if (["cancelled", "rescheduled"].includes(item.status) || editorialReplay(item)) return null;
   const title = programmeTitle(item);
   const catalogueEntry = editorial[title];
   const metadata = item.tmdb;
@@ -209,7 +209,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
 export function personalRelevant(item, preferences) {
   if (preferences.hidden.includes(item.id) || !preferences.categories.includes(item.category) ||
       item.category === "Radio" && !preferences.radio ||
-      item.publicationEligible === false || item.status !== "confirmed" || item.stale) return false;
+      item.publicationEligible === false || item.status !== "confirmed" || item.stale || editorialReplay(item)) return false;
   if (item.category === "Streaming" && (item.market !== "IE" || !item.platform)) return false;
   if (item.category === "Sport") return liveSportEligible(item) && Number(item.editorial?.fit) >= 3.5;
   if (item.category === "Radio" || item.category === "Films") return Number(item.editorial?.fit) >= 3.5;
@@ -432,6 +432,28 @@ const dailyBulletins = [
 function programmeTitle(item) {
   return normalize(item.title).replace(/^(?:(?:new|live) )+/, "");
 }
+// A repeat broadcast is not a new editorial opportunity. Do not infer this
+// merely from the age of a film or the original release year.
+export function editorialReplay(item) {
+  if (item.category === "Streaming") return false;
+  const broadcast = normalize(item.broadcast ?? "");
+  if (item.sportKind === "replay" || /\b(?:repeat|repeated|replay|rerun|re run|encore|rebroadcast|re broadcast)\b/.test(broadcast)) return true;
+  const title = String(item.title ?? "");
+  if (/^\s*(?:repeat|replay|rerun|rebroadcast)\s*[:–—-]/i.test(title) ||
+      /[([]\s*(?:repeat|replay|rerun|rebroadcast)\s*[)\]]\s*$/i.test(title)) return true;
+  // The regular Late Late Show premieres on Friday. An unmarked airing
+  // on another day is not promoted unless its source explicitly says new/live.
+  // Named specials retain their existing eligibility on exceptional dates.
+  if (item.category === "TV" && ["the late late show","late late show"].includes(programmeTitle(item))) {
+    const day = item.start ? irelandDate(item.start) : item.date;
+    const explicitlyNew = /\b(?:new|live|premiere|first run)\b/.test(broadcast) || /^\s*(?:new|live)\s*:/i.test(title);
+    if (!explicitlyNew && day && validDate(day)) {
+      if (item.originalDate && validDate(item.originalDate) && item.originalDate < day) return true;
+      return new Date(day + "T12:00:00Z").getUTCDay() !== 5;
+    }
+  }
+  return false;
+}
 function flagshipTV(item) {
   if (item.category !== "TV") return null;
   const title = programmeTitle(item);
@@ -530,7 +552,7 @@ export function curatedBroadcasts(items, preferences, now) {
     const flagship = flagshipTV(item);
     if (flagship) {
       if (item.channel !== "rte-one" || !item.start || localTime(item.start) < "19:00" ||
-          /\b(?:repeat|replay)\b/.test(normalize(item.broadcast)) || item.status !== "confirmed") continue;
+          editorialReplay(item) || item.status !== "confirmed") continue;
       const key=item.date+"|"+flagship;
       const old=flagships.get(key);
       if (!old || better(item,old)) flagships.set(key,item);
@@ -635,7 +657,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const radioScheduleOnly = item => item.category === "Radio" &&
     item.source === "bbc-rms-authorised" && item.access === "Irish online access unverified" &&
     !preferences.accessOnly && (Number(item.editorial?.fit) || 0) >= 3;
-  const eligible = item => item.date === day && item.publicationEligible !== false && item.status === "confirmed" &&
+  const eligible = item => item.date === day && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) &&
     (item.category !== "Sport" || (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now))) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
     (preferences.categories.includes(item.category) || item.following) &&
@@ -710,7 +732,7 @@ export function weeklyEditorial(items, start, days, now, preferences) {
     // Official dated announcements are separate and do not pretend to have
     // confirmed airtimes or qualify as live sport.
     const announced=items.filter(i=>i.date===date && i.source==="verified" && i.status==="announced" &&
-      ["TV","Radio","Films"].includes(i.category) && !preferences.hidden.includes(i.id) &&
+      ["TV","Radio","Films"].includes(i.category) && !editorialReplay(i) && !preferences.hidden.includes(i.id) &&
       preferences.categories.includes(i.category) && (i.category!=="Radio"||preferences.radio) &&
       accessAllowed(i,preferences) && !isStale(i,now) && (i.following || Number(i.editorial?.fit)>=3.5))
       .slice(0,2);
