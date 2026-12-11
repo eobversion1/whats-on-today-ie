@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from urllib.robotparser import RobotFileParser
 
-from . import sources, radio, licensed_feed, streaming, tmdb, sport, quality
+from . import sources, radio, licensed_feed, streaming, tmdb, sport, quality, public_epg
 from xml.etree.ElementTree import ParseError
 from .config import DATA, DUBLIN, ROOT
 from .model import iso, reconciled, source_url, utc
@@ -38,7 +38,9 @@ SOURCES = {
     "rnz": ("Radio New Zealand Limited", "Radio", "https://www.rnz.co.nz/about/legal", "Selected RNZ Concert broadcasts from licensed dated XML schedules."),
     "xmltv": ("Authorised XMLTV", "Linear TV", "https://wiki.xmltv.org/", "Coverage depends on the channels supplied by your licensed provider."),
     "verified": ("Verified announcements", "Cross-category", "https://premiersportsireland.com/", "Individually checked broadcasts. The date on each record shows when its source was last verified."),
+    **public_epg.CATALOG,
 }
+PUBLIC_DISCOVERY = streaming.DISCOVERY_SOURCES | public_epg.DISCOVERY
 
 
 @dataclass(frozen=True)
@@ -273,7 +275,7 @@ def published_snapshot(units, now, start, end):
                     enriched = {**item, "retrievedAt": old, "verifiedAt": verified, "maxAgeHours": age_limit}
                     stale = bool(error) or (source == "verified" and not verified) or not quality.fresh(enriched, now)
                     selected_rows.append({**enriched, "stale": stale})
-        discovery = source in streaming.DISCOVERY_SOURCES
+        discovery = source in PUBLIC_DISCOVERY
         if not discovery:
             rows.extend(selected_rows)
         has_error = any(unit.get("error") for unit in subset)
@@ -294,16 +296,16 @@ def published_snapshot(units, now, start, end):
             "competitions": sorted({item["competition"] for item in selected_rows if item.get("competition")}),
         })
 
-    listings = [sport.classify(row) for row in reconciled(rows)]
+    listings = [sport.classify(row) for row in reconciled(public_epg.deduplicate(rows))]
     return {
         "schemaVersion": 1, "market": "IE", "timezone": DUBLIN.key,
-        "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"] and row["id"] not in streaming.DISCOVERY_SOURCES), default=None),
+        "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"] and row["id"] not in PUBLIC_DISCOVERY), default=None),
         "range": [start.isoformat(), end.isoformat()], "listings": listings, "sources": diagnostics,
         "streamingCoverage": {"services": RELEASE_SERVICES, "complete": False},
     }
 
 
-PUBLIC_SOURCES = {"tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "rnz", "jolpica"}
+PUBLIC_SOURCES = {"tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "rnz", "jolpica"} | public_epg.LISTING_SOURCES
 
 
 def refresh(output, cache_dir, now, horizon, force, public=False):
@@ -318,6 +320,8 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         futures = {pool.submit(run_job, job, previous.get(job.name, {}), now, force): job.name for job in plan}
         results = {futures[future]: future.result() for future in concurrent.futures.as_completed(futures)}
+    if public and os.environ.get("GUIDE_AUTHORISED_EPG") == "1":
+        results.update(public_epg.units(cache, previous, now, today, horizon, force))
     document = published_snapshot(results, now, start, end)
     if public:
         document["distribution"] = "public"

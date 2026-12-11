@@ -72,6 +72,9 @@ export function editorialMatch(item, profile, preferences, editorial) {
   if (item.category === "Sport") {
     const secondary = ["highlights", "replay", "studio", "preview", "documentary"].includes(item.sportKind);
     if (item.stale || item.status === "unverified") return null;
+    if (item.sportKind === "live-labelled-event" && item.source === "sky-epg-authorised" && followMatch(item, profile, preferences)) {
+      return {fit: 4.2, why: "Followed team or competition on a provider-labelled live schedule; event status not independently verified."};
+    }
     if (item.sportKind === "live-event" && followMatch(item, profile, preferences)) {
       const top = preferences.priorityFollows ?? [];
       const preferred = top.length === 0 || !!findGroup(item, top.map(name => [name]));
@@ -297,6 +300,7 @@ export function editorialEdition(items, day, now, preferences) {
   const lead = pick(today.filter(item => recommended(item) && !["News", "Soaps"].includes(item.category)), 1)[0] ?? null;
   const definitions = [
     ["Sport", "Live sport", item => live(item) && (recommended(item) || item.following), 3],
+    ["Sport", "Provider-labelled live sport", item => item.category === "Sport" && item.source === "sky-epg-authorised" && item.sportKind === "live-labelled-event" && item.following, 4],
     ["Films", "Films worth watching", item => item.category === "Films" && recommended(item), 3],
     ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],
     ["Streaming", "New on streaming", item => item.category === "Streaming" && recommended(item), 3],

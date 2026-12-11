@@ -1,0 +1,235 @@
+"""Bounded public EPG retrieval for sources expressly authorised by the owner.
+
+The offline parsers remain restricted. Only the minimal schedule facts produced
+here may enter the public edition. Never use private Site credentials or caches.
+"""
+import json
+import time
+from datetime import timedelta
+from urllib.error import HTTPError
+from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+from . import bbc_rms, film_calendar, sky_epg
+from .config import CHANNELS, DUBLIN
+from .model import listing, iso, utc
+from .sport import classify
+
+SKY = 'sky-epg-authorised'
+BBC = 'bbc-rms-authorised'
+FILM = 'film-calendar-discovery'
+VIRGIN = 'virgin-authorised'
+LISTING_SOURCES = {SKY, BBC, VIRGIN}
+FILM_URL = 'https://filmcalendar.app/api/calendar?region=IE&type=all'
+CATALOG = {
+    SKY: ('Sky EPG (authorised)', 'Linear TV / Sport / Radio', sky_epg.ROOT,
+          'Owner-confirmed permission for this guide. Scheduled times, not an independent live-event or entitlement check.'),
+    BBC: ('BBC Radio 3 schedules (authorised)', 'Radio', bbc_rms.ROOT,
+          'Programme schedule only; Irish listening access is not established by this feed.'),
+    VIRGIN: ('Virgin Media schedule (authorised)', 'Linear TV', 'https://www.virginmediatelevision.ie/tv-guide',
+             'Owner-confirmed schedule permission; subject to provider access policy.'),
+    FILM: ('Film Calendar Ireland', 'Streaming discovery', FILM_URL,
+           'Candidate dates only; Irish platform and subscription availability unverified.'),
+}
+HOSTS = {'awk.epgsky.com', 'rms.api.bbc.co.uk', 'filmcalendar.app'}
+DISCOVERY = {FILM}
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+class DeferredError(ValueError):
+    pass
+
+
+class EPGFetcher:
+    """One bounded, paced client; no redirects, retries, login or raw-body cache."""
+    def __init__(self, budget=100, interval=1.5, opener=None):
+        if not 1 <= budget <= 120 or interval < 1:
+            raise ValueError('Unsafe request budget or interval')
+        self.budget = budget
+        self.interval = interval
+        self.opener = opener or build_opener(NoRedirect())
+        self.requests = 0
+        self.last = None
+        self.blocked = set()
+
+    def __call__(self, url):
+        parts = urlsplit(url)
+        if (parts.scheme != 'https' or parts.netloc not in HOSTS or parts.fragment
+                or parts.username or parts.password):
+            raise ValueError('Unexpected EPG source URL')
+        if self.requests >= self.budget or parts.netloc in self.blocked:
+            raise DeferredError('Request budget or provider pause')
+        if self.last is not None:
+            time.sleep(max(0, self.interval - (time.monotonic() - self.last)))
+        self.last = time.monotonic()
+        self.requests += 1
+        try:
+            request = Request(url, headers={'User-Agent': 'WhatsOnTodayIreland/1.0',
+                'Accept': 'application/json, text/calendar, text/plain'})
+            with self.opener.open(request, timeout=12) as response:
+                if response.geturl() != url:
+                    raise ValueError('Unexpected provider redirect')
+                body = response.read(8 * 1024 * 1024 + 1)
+                if len(body) > 8 * 1024 * 1024:
+                    raise ValueError('Provider response exceeds limit')
+                return body.decode('utf-8-sig')
+        except HTTPError as error:
+            if error.code in {401, 403, 429, 503}:
+                self.blocked.add(parts.netloc)
+            raise
+        except OSError:
+            # Avoid repeatedly contacting a host with a connection failure.
+            self.blocked.add(parts.netloc)
+            raise
+
+
+def schedule_row(row):
+    """Build a new allowlisted record, never flip the offline parser's flag.
+
+    Programme facts and derived sports classification only. No raw descriptions,
+    artwork, playback data, private preferences or credentials are retained.
+    """
+    sources = {sky_epg.SOURCE: SKY, bbc_rms.SOURCE: BBC, 'virgin': VIRGIN}
+    source = sources.get(row.get('source'))
+    if source is None or (source != VIRGIN and row.get('publicationEligible') is not False):
+        raise ValueError('Unexpected schedule provenance')
+    _, access, market, _ = CHANNELS[row['channel']]
+    if source == SKY and row.get('scheduleRegion') == 'IE':
+        market = 'IE'
+    fields = {k: row[k] for k in ('scheduleRegion', 'skyServiceId', 'skyEventId',
+              'bbcServiceId', 'bbcBroadcastId', 'programmeId', 'seriesId',
+              'season', 'episodeNumber', 'teams', 'competition',
+              'sportAliases', 'coverageType') if k in row}
+    result = listing(row['title'], row['category'], source, row['url'],
+                     start=row['start'], end=row['end'], channel=row['channel'],
+                     identity=row['id'], status='confirmed', market=market,
+                     access=access, sourceTimezone=row.get('sourceTimezone', 'UTC'),
+                     endConfidence='confirmed', publicationEligible=True,
+                     scheduleEvidence='Provider schedule; viewing access may vary', **fields)
+    return classify(result)
+
+
+def planned_jobs(fetch, today, horizon, enabled):
+    """Near-term priority, then later dates; directory identity checked once per run."""
+    from . import refresh
+    directories = {}
+    def directory(region):
+        if region not in directories:
+            try:
+                url = f'{sky_epg.ROOT}/services/{sky_epg.DIRECTORIES[region]}'
+                directories[region] = sky_epg.services(json.loads(fetch(url)), region=region)
+            except (OSError, ValueError, TypeError, KeyError) as error:
+                directories[region] = error
+        result = directories[region]
+        if isinstance(result, Exception):
+            raise result
+        return result
+
+    def sky_day(region, sid, day):
+        service = directory(region).get(sid)
+        if service is None:
+            raise ValueError('Service absent or identity changed')
+        compact = day.replace('-', '')
+        rows = sky_epg.parse_schedule(json.loads(fetch(f'{sky_epg.ROOT}/schedule/{compact}/{sid}')),
+                                      service=service, requested_day=compact)
+        coverage = sky_epg.coverage(rows, requested_day=compact)
+        if coverage['gapSeconds'] or coverage['overlapSeconds']:
+            raise ValueError('Incomplete or overlapping Sky schedule day')
+        return [schedule_row(row) for row in rows if row['date'] <= day and
+                utc(row['end']).astimezone(DUBLIN).date().isoformat() >= day]
+
+    def bbc_day(service, day):
+        rows = bbc_rms.parse_schedule(json.loads(fetch(f'{bbc_rms.ROOT}/{service}/{day}')),
+                                      service_id=service, requested_day=day)
+        coverage = bbc_rms.coverage(rows, requested_day=day)
+        if coverage['gapSeconds'] or coverage['overlapSeconds']:
+            raise ValueError('Incomplete or overlapping BBC schedule day')
+        return [schedule_row(row) for row in rows if row['date'] <= day and
+                utc(row['end']).astimezone(DUBLIN).date().isoformat() >= day]
+
+    # Calendar first, so an exhausted Sky budget cannot starve independent discovery.
+    if 'film' in enabled:
+        def calendar():
+            rows = film_calendar.parse_calendar(fetch(FILM_URL))
+            return film_calendar.digital_candidates(rows, start=today.isoformat(),
+                end=(today + timedelta(days=horizon-1)).isoformat())
+        yield refresh.Job('film-calendar:IE', FILM, None, 12, calendar)
+    for offset in range(horizon):
+        day = (today + timedelta(days=offset)).isoformat()
+        ttl = 6 if offset == 0 else 12 if offset == 1 else 24
+        if 'bbc' in enabled:
+            for service in bbc_rms.SERVICES:
+                yield refresh.Job(f'bbc:{service}:{day}', BBC, day, ttl,
+                                  lambda s=service,d=day: bbc_day(s,d), False)
+        if 'sky' in enabled:
+            for region, seeds in sky_epg.SEEDS.items():
+                for sid, (channel, _, _) in seeds.items():
+                    # Radio 3 is supplied by the dedicated BBC adapter when selected.
+                    if channel == 'bbc-radio-3' and 'bbc' in enabled:
+                        continue
+                    yield refresh.Job(f'sky:{region}:{sid}:{day}', SKY, day, ttl,
+                                      lambda r=region,s=sid,d=day: sky_day(r,s,d), False)
+
+
+def units(cache, previous, now, today, horizon, force=False, fetch=None):
+    """Fair, bounded daily checks; keep accepted historical units, not raw bodies."""
+    from . import refresh, sources
+    from urllib.robotparser import RobotFileParser
+    fetch = fetch if fetch is not None else EPGFetcher(budget=100)
+    plan = list(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film')))
+    results = {name: unit for name, unit in previous.items()
+               if unit.get('source') in LISTING_SOURCES and unit.get('day') == (today-timedelta(days=1)).isoformat()}
+    for job in plan:
+        old = previous.get(job.name, {})
+        if old.get('source') != job.source:
+            old = {}
+        if isinstance(fetch, EPGFetcher) and fetch.requests >= fetch.budget:
+            good = old.get('succeededAt')
+            if good and not old.get('error') and timedelta(0) <= now-utc(good) < timedelta(hours=job.ttl):
+                results[job.name] = old
+            else:
+                results[job.name] = {**old, 'source':job.source, 'day':job.day, 'error':'DeferredError'}
+            continue
+        results[job.name] = refresh.run_job(job, old, now, force)
+
+    # The Sky Irish lineup includes the four Virgin Media services. Only use
+    # the separately authorised Virgin adapter as a fallback if coverage is missing.
+    covered = {r['channel'] for unit in results.values()
+               if unit.get('source') == SKY and unit.get('day') == today.isoformat()
+               and unit.get('succeededAt') and not unit.get('error')
+               for r in unit.get('rows', [])}
+    if not {'vm-one','vm-two','vm-three','vm-four'} <= covered:
+        def virgin():
+            robots = RobotFileParser()
+            robots.parse(cache.request('https://www.virginmediatelevision.ie/robots.txt', 24).splitlines())
+            if not robots.can_fetch(refresh.AGENT, sources.VIRGIN_GUIDE):
+                raise ValueError('Provider access policy excludes the schedule')
+            rows = sources.virgin(cache.request(sources.VIRGIN_GUIDE, 0, force=force, retain_body=False))
+            if not any(row['date'] == today.isoformat() for row in rows):
+                raise ValueError('Wrong Virgin schedule date')
+            return [schedule_row(row) for row in rows if row['channel'] not in covered]
+        job = refresh.Job('virgin-authorised:'+today.isoformat(), VIRGIN, today.isoformat(), 3, virgin, False)
+        old = previous.get(job.name, {})
+        results[job.name] = refresh.run_job(job, old if old.get('source') == VIRGIN else {}, now, force)
+    return results
+
+
+def deduplicate(rows):
+    """Prefer a fresh boundary copy, retaining repeat airings on different slots."""
+    chosen, other = {}, []
+    for row in rows:
+        if row.get('source') not in LISTING_SOURCES:
+            other.append(row)
+            continue
+        slot = (row['source'], row['channel'], row['start'])
+        old = chosen.get(slot)
+        rank = lambda r: (not r.get('stale'), r.get('retrievedAt') or '')
+        if old is None or rank(row) > rank(old):
+            chosen[slot] = row
+        elif rank(row) == rank(old) and row['id'] != old['id']:
+            raise ValueError('Conflicting adjacent EPG schedule records')
+    return other + list(chosen.values())
