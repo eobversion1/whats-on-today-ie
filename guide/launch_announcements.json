@@ -157,7 +157,8 @@
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
     "verifiedAt": "2026-12-11T20:10:55Z",
-    "significance": 5
+    "significance": 5,
+    "releaseFormat": "Premium live event"
   },
   {
     "title": "WWE SmackDown",
@@ -209,7 +210,8 @@
     "watchUrl": "https://myaew.com/",
     "eventId": "aew:worlds-end-2026",
     "broadcast": "Live",
-    "sourceTimezone": "America/New_York"
+    "sourceTimezone": "America/New_York",
+    "releaseFormat": "Pay-per-view"
   },
   {
     "title": "20th Century Gold",
@@ -486,7 +488,8 @@
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
     "verifiedAt": "2026-12-11T20:34:34Z",
-    "significance": 4
+    "significance": 4,
+    "releaseFormat": "Premium live event"
   },
   {
     "title": "WWE Raw: John Cena Classic",

@@ -308,7 +308,7 @@ function editorialCard(item, lead = false) {
     ? `${item.timeKind ?? "Coverage"} ${localTime(item.start)} · Event ${localTime(item.fixtureStart)}` : "";
   const reason = item.editorial?.why ?? (item.following ? "A programme you follow." : "");
   return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}">
-    <span class="edition-kicker">${lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}</span></span>
+    <span class="edition-kicker">${item.editorial?.premiumWrestling ? "Must-watch · " : lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}</span></span>
     <strong>${escape(item.title)}</strong><span class="edition-context">${escape(context)}</span>
     ${coverage ? `<span class="edition-context">${escape(coverage)}</span>` : ""}
     ${reason ? `<span class="edition-reason">${escape(reason)}</span>` : ""}
@@ -333,13 +333,14 @@ function weekPlanner(items,days=state.range,start=selectedDay()) {
     </section>`).join("")}</section>`;
 }
 function magazine(items) {
-  const {lead, sections, upcoming} = editorialEdition(items, selectedDay(), state.now, state.preferences);
-  if (!lead && !sections.length && !upcoming.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
+  const {lead, sections, upcoming, upcomingPremium} = editorialEdition(items, selectedDay(), state.now, state.preferences);
+  if (!lead && !sections.length && !upcoming.length && !upcomingPremium.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
   const cards = (name, view, rows) => `<section class="edition-section"><div class="section-caption"><h2>${escape(name)}</h2>${view ? `<button type="button" data-view="${escape(view)}" class="text-button">All ${escape(view === "TV" ? "TV" : view.toLowerCase())} ${icon("chevron", 14)}</button>` : ""}</div><div class="edition-grid">${rows.map(item => editorialCard(item)).join("")}</div></section>`;
   return `<div class="magazine" aria-label="Editorial selection">
     <div class="edition-mast"><div><span class="eyebrow">The daily edition</span><h2>${escape(displayDate(selectedDay()))}</h2><p>Highlights, films, sport and listening picks — before the full schedule.</p></div><button class="text-button" type="button" data-view="Source health">Coverage &amp; freshness ${icon("chevron",14)}</button></div>
     ${!state.preferences.radio ? '<p class="secondary">Radio recommendations are disabled. <button type="button" class="text-button" data-view="Settings">Enable in Settings</button></p>' : ""}
     ${lead ? `<section class="edition-feature"><div class="section-caption"><h2>${icon("star",20)} ${selectedDay() === currentDay() ? "Today's essential pick" : "Essential pick"}</h2></div>${editorialCard(lead, true)}</section>` : ""}
+    ${upcomingPremium.length ? cards("Coming up · WWE PLEs & AEW PPVs", "Sport", upcomingPremium) : ""}
     <div class="edition-columns">${sections.map(section => cards(section.title, section.view, section.items)).join("")}</div>
     ${upcoming.length ? cards("Tomorrow's highlights", null, upcoming) : ""}
     <div class="edition-schedule-link"><button type="button" class="text-button" data-next-week>Explore next week ${icon("chevron",16)}</button></div>
