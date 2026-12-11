@@ -289,6 +289,27 @@ const soapOutlets = new Map([
   ["ros na run", ["tg4"]],
 ]);
 
+// Named, once-per-day flagship bulletins have the same editorial identity
+// across simulcast outlets and schedule sources. Keep rolling news, regional
+// programmes and differently named bulletins separate.
+const dailyBulletins = [
+  ["rte-one-news", ["rte news one o clock","rte news one o clock and weather","one o clock news"], ["rte-one","rte-news"]],
+  ["rte-six-one", ["rte news six one","six one news","rte news six one and weather","rte news six one news"], ["rte-one","rte-news"]],
+  ["rte-nine-news", ["rte news nine o clock","rte news nine o clock and weather","nine o clock news"], ["rte-one","rte-news"]],
+  ["bbc-one-news", ["bbc news at one","bbc news at one including bbc newsline"], ["bbc-one-ni","bbc-one","bbc-news"]],
+  ["bbc-six-news", ["bbc news at six"], ["bbc-one-ni","bbc-one","bbc-news"]],
+  ["bbc-ten-news", ["bbc news at ten"], ["bbc-one-ni","bbc-one","bbc-news"]],
+  ["itv-ten-news", ["itv news at ten"], ["itv1","utv"]],
+  ["channel-four-news", ["channel 4 news"], ["channel-4","channel-4-ni"]],
+  ["five-lunchtime", ["5 news at lunchtime"], ["5"]],
+  ["five-at-five", ["5 news at 5"], ["5"]],
+];
+function dailyBulletin(item) {
+  if (item.category !== "News" || item.status !== "confirmed" || !item.start) return null;
+  const title = normalize(item.title).replace(/^(?:new|live) /, "");
+  return dailyBulletins.find(([, aliases, channels]) => aliases.includes(title) && channels.includes(item.channel));
+}
+
 export function curatedBroadcasts(items, preferences, now) {
   const soapName = item => normalize(item.title).replace(/^(?:new|live) /, "");
   const eligible = item => !preferences.hidden.includes(item.id) && accessAllowed(item, preferences);
@@ -329,13 +350,29 @@ export function curatedBroadcasts(items, preferences, now) {
     for (let i=0;i<ar.length;i++) if (ar[i] !== br[i]) return ar[i] < br[i];
     return a.id.localeCompare(b.id) < 0;
   };
+  const news = new Map(), remaining = [];
   for (const item of expanded) {
+    const bulletin = dailyBulletin(item);
+    if (!bulletin) { remaining.push(item); continue; }
+    const [name,,outlets] = bulletin;
+    const k = item.date + "|" + name;
+    const old = news.get(k);
+    const rank = x => [Number(isStale(x, now)), outlets.indexOf(x.channel), sourceRank(x)];
+    const prefer = (a,b) => {
+      const ar = rank(a), br = rank(b);
+      for (let i=0;i<ar.length;i++) if (ar[i] !== br[i]) return ar[i] < br[i];
+      return better(a,b);
+    };
+    if (!old || prefer(item, old)) news.set(k,item);
+  }
+  other.push(...news.values());
+  for (const item of remaining) {
     if (item.category === "Soaps") {
       const outlets = soapOutlets.get(soapName(item));
       const best = preferredByDay.get(item.date + "|" + soapName(item));
       if (outlets && best != null && outlets.indexOf(item.channel) !== best) continue;
     }
-    if (!item.start || !["Films","TV","Soaps","Sport"].includes(item.category) ||
+    if (!item.start || !["Films","TV","Soaps","Sport","News"].includes(item.category) ||
         ["cancelled","rescheduled"].includes(item.status)) {
       other.push(item);
       continue;
