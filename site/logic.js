@@ -93,12 +93,39 @@ export function premiumWrestling(item) {
     ["premium live event","pay per view","ple","ppv"].includes(normalize(item.releaseFormat));
 }
 
+// Rugby preferences apply only to personal recommendations, not the Sport tab.
+export function rugbyEditorialScope(item) {
+  if (item.category !== "Sport") return null;
+  const competition = normalize(item.competition), title = programmeTitle(item);
+  const tags = [competition,...(item.sportAliases??[]).map(normalize),...(item.genres??[]).map(normalize)].join(" ");
+  const rugby = /\b(?:rugby|six nations|urc|united rugby championship|european champions cup|investec champions cup|epcr champions cup|european challenge cup|epcr challenge cup|gallagher premiership|prem rugby|top 14|super rugby|currie cup|british and irish lions)\b/.test(tags+" "+title);
+  if (!rugby) return null;
+  const province = /^(?:munster|leinster|ulster|connacht)(?: rugby)?$/;
+  const provincial = [...(item.teams??[]),...(item.sportAliases??[])].some(team=>province.test(normalize(team))) ||
+    /\b(?:munster|leinster|ulster|connacht)\b/.test(title);
+  if (provincial) return "Irish rugby interest";
+  if (/\b(?:european champions cup|investec champions cup|epcr champions cup|champions cup)\b/.test(competition+" "+title)) return "Champions Cup rugby";
+  if (/\b(?:six nations|rugby world cup|rugby championship|autumn nations series|autumn internationals|summer internationals|british and irish lions)\b/.test(competition+" "+title) &&
+      !/\b(?:under 20|u20|under 18|u18|sevens|wheelchair)\b/.test(competition+" "+title)) return "Major international rugby";
+  const ireland = (item.teams??[]).some(team=>/^(?:ireland|ireland rugby|ireland rugby union)$/.test(normalize(team)));
+  if (ireland && /\b(?:international|test match|test rugby)\b/.test(competition+" "+title)) return "Major international rugby";
+  return false;
+}
+export function daytimeFilmWindow(item) {
+  if (item.category !== "Films" || !item.start) return null;
+  const day=irelandDate(item.start), time=localTime(item.start);
+  const weekday=new Date(day+"T12:00:00Z").getUTCDay();
+  if (time<"09:00" || time>="18:00") return null;
+  return weekday===0 || weekday===6 ? "weekend" : "weekday";
+}
 // Event identity and positive schedule evidence, never assumed annual dates.
 export function majorEvent(item) {
   if (item.status !== "confirmed" || item.publicationEligible === false || item.stale || editorialReplay(item)) return null;
   const title = programmeTitle(item), competition = normalize(item.competition);
   if (/\b(?:highlights?|preview|countdown|review|recap|archive|documentary|behind the scenes|classic|replay|repeat)\b/.test(title)) return null;
   if (item.category === "Sport" && liveSportEligible(item)) {
+    const rugbyScope=rugbyEditorialScope(item);
+    if (rugbyScope!==null) return rugbyScope || null;
     if (competition === "six nations" || /\b(?:six nations|super bowl|nba finals|royal rumble|wrestlemania|cheltenham festival|24 hours of le mans|le mans 24 hours|indianapolis 500|indy 500)\b/.test(title)) return "Major sporting occasion";
     if (["formula 1","f1","motogp"].includes(competition) && /\b(?:grand prix|race|qualifying|sprint)\b/.test(title) && !/\b(?:practice|paddock|talk)\b/.test(title)) return "Major motorsport session";
     if (/\b(?:grand prix|f1 race|formula 1 race|motogp race)\b/.test(title) && /\b(?:formula 1|f1|motogp)\b/.test(title)) return "Major motorsport session";
@@ -169,7 +196,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
     return {fit:4.7,why:item.theme || (flagship === "late-late" ? "Flagship Irish Friday-night entertainment." : "Annual celebration of Irish sporting achievement.")};
   }
   if (item.category === "Sport") {
-    if (!liveSportEligible(item)) return null;
+    if (!liveSportEligible(item) || rugbyEditorialScope(item) === false) return null;
     const followed = followMatch(item, profile, preferences);
     if (priorityDarts(item)) return {fit:5,why:item.sportKind === "live-event" ?
       "Priority seasonal event: live PDC World Darts Championship session." :
@@ -247,6 +274,15 @@ export function editorialMatch(item, profile, preferences, editorial) {
       why:curated?.why ?? "A major film on a main television channel."};
     if (outlet === "specialist" && (strong || strongPersonal)) return {...known,fit:strong?4.6:4.1,filmOutlet:outlet,
       why:curated?.why ?? "A strong film recommendation based on available audience metadata."};
+    const daytime=daytimeFilmWindow(item);
+    const weekend=daytime==="weekend";
+    const sufficient = Number(curated?.reputation)>=2 || tier==="major" ||
+      (votes >= (weekend?75:150) && rating >= (weekend?6.2:6.7));
+    const specialistSufficient = (matches.length>0 || tier==="major") &&
+      (Number(curated?.reputation)>=2 || votes >= (weekend?100:200) && rating >= (weekend?6.6:7.0));
+    if (daytime && (outlet==="mainstream"?sufficient:specialistSufficient)) return {...known,
+      fit:weekend?3.9:3.6,filmOutlet:outlet,daytimeFilm:true,
+      why:weekend?"A worthwhile weekend daytime film.":"A worthwhile daytime film."};
     return null;
   }
   // New Irish streaming releases with explicit editorial significance can
@@ -275,7 +311,7 @@ export function personalRelevant(item, preferences) {
       item.category === "Radio" && !preferences.radio ||
       item.publicationEligible === false || item.status !== "confirmed" || item.stale || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return false;
   if (item.category === "Streaming" && (item.market !== "IE" || !item.platform)) return false;
-  if (item.category === "Sport") return liveSportEligible(item) && Number(item.editorial?.fit) >= 3.5;
+  if (item.category === "Sport") return liveSportEligible(item) && rugbyEditorialScope(item)!==false && Number(item.editorial?.fit) >= 3.5;
   if (item.category === "Radio" || item.category === "Films") return Number(item.editorial?.fit) >= 3.5;
   return !!(item.following || item.editorial);
 }
@@ -785,7 +821,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     item.source === "bbc-rms-authorised" && item.access === "Irish online access unverified" &&
     !preferences.accessOnly && (Number(item.editorial?.fit) || 0) >= 3;
   const eligible = item => item.date === day && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
-    (item.category !== "Sport" || (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now))) &&
+    (item.category !== "Sport" || (rugbyEditorialScope(item)!==false && (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now)))) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
     (preferences.categories.includes(item.category) || item.following) &&
     (item.category !== "Radio" || preferences.radio) &&
@@ -824,6 +860,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     item.endConfidence === "confirmed" && Date.parse(item.end) > clock;
   const lead = pick(today.filter(item => stillUseful(item) && recommended(item) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ??
     pick(today.filter(item => stillUseful(item) && item.category === "Radio" && recommended(item)),1)[0] ?? null;
+  const weekend=[0,6].includes(new Date(day+"T12:00:00Z").getUTCDay());
   const definitions = [
     ["Sport", "Must-watch · WWE PLEs & AEW PPVs", item => premium(item), Number.MAX_SAFE_INTEGER],
     ["Sport", "PDC World Darts Championship", item => priorityDarts(item), Number.MAX_SAFE_INTEGER],
@@ -831,13 +868,15 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     ["", "Seasonal highlights", item => !!item.editorial?.seasonal, 4],
     ["TV", "Late-night comedy & satire", item => !!item.editorial?.lateNightFavourite, Number.MAX_SAFE_INTEGER],
     ["Sport", "WWE & AEW", item => wrestling(item) && !premium(item), 5],
+    ["Sport", "Selected live rugby", item => !!rugbyEditorialScope(item) && recommended(item), Number.MAX_SAFE_INTEGER],
     ["Sport", "Live sport", item => live(item) && !wrestling(item) && (recommended(item) || item.following), 4],
     ["Sport", "Provider-labelled live sport", item => followedSchedule(item) && !wrestling(item), 4],
     ["Streaming", "New streaming releases for you", item => item.category === "Streaming" && recommended(item), 5],
     ["Films", "Classic & vintage cinema", item => item.category === "Films" && item.editorial?.filmClassic && recommended(item), Number.MAX_SAFE_INTEGER],
     ["Films", "Modern classics", item => item.category === "Films" && item.editorial?.modernClassic && recommended(item), 4],
-    ["Films", "Major films on main TV channels", item => item.category === "Films" && !item.editorial?.filmClassic && filmOutletTier(item) === "mainstream" && recommended(item), 5],
-    ["Films", "Selected Film4, Sky Cinema & specialist films", item => item.category === "Films" && !item.editorial?.filmClassic && filmOutletTier(item) === "specialist" && recommended(item), 3],
+    ["Films", "Major films on main TV channels", item => item.category === "Films" && !item.editorial?.filmClassic && !item.editorial?.daytimeFilm && filmOutletTier(item) === "mainstream" && recommended(item), weekend?8:5],
+    ["Films", "Selected Film4, Sky Cinema & specialist films", item => item.category === "Films" && !item.editorial?.filmClassic && !item.editorial?.daytimeFilm && filmOutletTier(item) === "specialist" && recommended(item), weekend?5:3],
+    ["Films", weekend?"Weekend daytime movies":"Daytime movies", item => !!item.editorial?.daytimeFilm && recommended(item), weekend?8:4],
     ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],
     ["Radio", "Your regular favourites", item => item.category === "Radio" && item.editorial?.radioFavourite, Number.MAX_SAFE_INTEGER],
     ["Radio", "Listening highlights", item => item.category === "Radio" && !item.editorial?.radioFavourite && fit(item) >= 3.5, 3],

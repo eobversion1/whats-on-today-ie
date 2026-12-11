@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   accessAllowed, accessLabel, compactAccessLabel, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
-  makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
+  makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
@@ -867,4 +867,28 @@ test("soap repeats, omnibus and unmarked daytime airings stay out of personal ed
   assert.equal(editorialReplay({...cases[5],broadcast:"New"}),false);
   assert.equal(editorialReplay({...base,originalDate:"2026-12-10",providerNewFlag:true}),false);
   assert.equal(personalRelevant(base,prefs),true);
+});
+
+test("daytime films use broader evidence thresholds at weekends but not in prime time",()=>{
+  const prefs=makePreferences();
+  const base=pickRow("matinee",{date:"2026-12-12",start:"2026-12-12T14:00:00Z",end:"2026-12-12T16:00:00Z",channel:"rte-one",tmdb:{year:2005,rating:6.5,voteCount:120}});
+  assert.equal(daytimeFilmWindow(base),"weekend");
+  assert.equal(editorialMatch(base,profile,prefs,{}).daytimeFilm,true);
+  assert.equal(editorialMatch({...base,start:"2026-12-12T20:00:00Z"},profile,prefs,{}),null);
+  assert.equal(editorialMatch({...base,date:editionDay,start:"2026-12-11T14:00:00Z"},profile,prefs,{}),null);
+  assert.equal(editorialMatch({...base,tmdb:{rating:6.5,voteCount:2}},profile,prefs,{}),null);
+});
+test("personal rugby permits provinces, Champions Cup and major internationals only",()=>{
+  const prefs=makePreferences();
+  const base=pickRow("rugby",{category:"Sport",sportKind:"live-event",competition:"United Rugby Championship",teams:["Munster","Bulls"],title:"Munster vs Bulls"});
+  const other={...base,teams:["Bulls","Stormers"],title:"Bulls vs Stormers"};
+  assert.equal(rugbyEditorialScope(base),"Irish rugby interest");
+  assert.equal(rugbyEditorialScope(other),false);
+  assert.equal(personalRelevant(other,prefs),false);
+  assert.equal(flattened(editorialEdition([other],editionDay,editionNow,prefs)).length,0);
+  assert.equal(editorialMatch(other,profile,prefs,{}),null);
+  assert.equal(rugbyEditorialScope({...other,competition:"European Champions Cup"}),"Champions Cup rugby");
+  assert.equal(rugbyEditorialScope({...other,competition:"European Challenge Cup"}),false);
+  assert.equal(rugbyEditorialScope({...other,competition:"Six Nations",teams:["France","England"],title:"France vs England"}),"Major international rugby");
+  assert.equal(rugbyEditorialScope({...other,competition:"NFL",title:"Synthetic NFL",teams:["Team A","Team B"]}),null);
 });
