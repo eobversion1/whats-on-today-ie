@@ -1,5 +1,5 @@
 import {
-  accessAllowed, categories, clashes, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale,
+  accessAllowed, categories, clashes, curatedBroadcasts, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale,
   localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, period, shift, stateOf, validDate, zone,
 } from "./logic.js";
 
@@ -541,7 +541,9 @@ function render() {
   } else {
     const all = decorated();
     const windowed = selectedWindow(all);
-    const items = filterItems(state.view === "Watchlist" ? all : windowed);
+    const filtered = filterItems(state.view === "Watchlist" ? all : windowed);
+    const items = ["For You","Soaps","Sport","Films","TV"].includes(state.view) && !state.query
+      ? curatedBroadcasts(filtered, state.preferences, state.now) : filtered;
     const warning = state.error ? `<div class="data-alert">${icon("info")} ${escape(state.error)}</div>` :
       !navigator.onLine ? '<div class="data-alert">Offline · showing the last snapshot on this device.</div>' : "";
     if (state.view === "Watchlist") {
@@ -558,7 +560,7 @@ function render() {
             ${!state.query && !state.category && state.range === 1 ? streaming(windowed) : ""}
             ${!state.query && !state.category && state.range === 1 && state.preferences.radio ? radioReferences() : ""}
           </div>
-          <aside class="guide-side">${nowNext(all)}${clashBox(timed)}${sourceSummary()}</aside>
+          <aside class="guide-side">${nowNext(curatedBroadcasts(all, state.preferences, state.now))}${clashBox(timed)}${sourceSummary()}</aside>
         </div>`;
     } else {
       body.innerHTML = warning + toolbar(items.length) + scheduleList(items) + (state.view === "Radio" ? radioReferences() : "");

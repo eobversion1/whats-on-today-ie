@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, clashes, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
+  accessAllowed, clashes, curatedBroadcasts, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
   makePreferences, importPreferences, isRadioChannel, monday, stateOf, validDate,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -316,4 +316,37 @@ test("followed provider fixtures appear without being asserted independently liv
   assert.equal(editorialMatch({...item,teams:[]},profile,prefs,{}),null);
   assert.equal(editorialMatch({...item,stale:true},profile,prefs,{}),null);
   assert.equal(flattened(editorialEdition([item],editionDay,editionNow,makePreferences({hidden:[item.id]}))).length,0);
+});
+
+test("Coronation Street uses only sourced ITV1 airings in curated views", () => {
+  const soap = {category:"Soaps",title:"Coronation Street",following:"Coronation Street"};
+  const rows = [
+    pickRow("virgin-repeat",{...soap,channel:"vm-one",start:"2026-12-11T16:00:00Z"}),
+    pickRow("utv",{...soap,channel:"utv",start:"2026-12-11T20:30:00Z"}),
+    pickRow("virgin",{...soap,channel:"vm-one",start:"2026-12-11T20:30:00Z"}),
+    pickRow("itv",{...soap,channel:"itv1",market:"GB",start:"2026-12-11T20:30:00Z"}),
+    pickRow("virgin-three",{...soap,channel:"vm-three",start:"2026-12-11T23:00:00Z"})
+  ];
+  const picks=curatedBroadcasts(rows,makePreferences(),editionNow);
+  assert.deepEqual(picks.map(r=>r.id),["itv"]);
+  assert.equal(rows.length,5);
+  assert.equal(flattened(edition(rows)).filter(r=>r.category==="Soaps")[0].channel,"itv1");
+  assert.deepEqual(curatedBroadcasts(rows.filter(r=>r.channel!=="itv1"),makePreferences(),editionNow),[]);
+});
+
+test("curated soaps keep separately timed original-channel episodes and sourced alternatives", () => {
+  const base = {category:"Soaps",title:"Coronation Street",following:"Coronation Street"};
+  const rows = [pickRow("first",{...base,channel:"itv1",start:"2026-12-11T19:00:00Z"}),
+    pickRow("second",{...base,channel:"utv",start:"2026-12-11T20:00:00Z",alternatives:[
+      {channel:"itv1",outlet:"ITV1",market:"GB",access:"provider-dependent",start:"2026-12-11T20:00:00Z",source:"sky-epg-authorised",url:"https://example.test/itv"}]})];
+  assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>[r.id,r.channel]),[["first","itv1"],["second","itv1"]]);
+});
+
+test("curated dedup keeps distinct episodes and separate broadcast times", () => {
+  const title="Synthetic Feature";
+  const rows = [pickRow("one",{title,channel:"film4",source:"sky-epg-authorised"}),
+    pickRow("two",{title,channel:"sky-one",source:"tvmaze-gb"}),
+    pickRow("different",{title,channel:"sky-one",start:"2026-12-11T22:00:00Z"}),
+    pickRow("episode",{title,channel:"sky-one",episodeNumber:2})];
+  assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id).sort(),["different","episode","one"]);
 });

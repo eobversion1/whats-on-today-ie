@@ -267,6 +267,82 @@ export function sportCoverageLabel(item) {
 
 // A magazine-style edition is a selection of existing eligible listings, not a
 // second ingestion pipeline. Explicit category browsing remains independent.
+// Curated listings are not a full channel grid. Preserve the underlying
+// broadcasts for All Listings and Watchlist, but select one useful outlet.
+// Coronation Street is intentionally ITV1-only in editorial/soap views.
+// For other soaps prefer the originating outlet when it is present that day.
+const soapOutlets = new Map([
+  ["coronation street", ["itv1"]],
+  ["emmerdale", ["itv1", "utv"]],
+  ["eastenders", ["bbc-one-ni", "bbc-one"]],
+  ["fair city", ["rte-one"]],
+  ["ros na run", ["tg4"]],
+]);
+
+export function curatedBroadcasts(items, preferences, now) {
+  const soapName = item => normalize(item.title).replace(/^(?:new|live) /, "");
+  const eligible = item => !preferences.hidden.includes(item.id) && accessAllowed(item, preferences);
+  const expanded = [];
+  for (const item of items) {
+    if (item.category !== "Soaps" || !soapOutlets.has(soapName(item))) {
+      if (eligible(item)) expanded.push(item);
+      continue;
+    }
+    const name = soapName(item), outlets = soapOutlets.get(name);
+    // The alternate broadcast is sourced, not an invented channel rename.
+    const options = [item, ...(item.alternatives ?? []).map(alt => ({
+      ...item, ...alt, alternatives: [], date: alt.start ? irelandDate(alt.start) : item.date
+    }))];
+    const available = options.filter(x => eligible(x));
+    const preferred = outlets.map(ch => available.find(x => x.channel === ch && !isStale(x, now))).find(Boolean);
+    if (preferred) expanded.push({...preferred, alternatives: []});
+    else if (name !== "coronation street" && eligible(item)) expanded.push(item);
+    // Do not substitute a different broadcaster for the explicit ITV1 rule.
+  }
+  const preferredByDay = new Map();
+  for (const item of expanded) {
+    const outlets = item.category === "Soaps" && soapOutlets.get(soapName(item));
+    if (!outlets || isStale(item, now)) continue;
+    const rank = outlets.indexOf(item.channel);
+    if (rank < 0) continue;
+    const key = item.date + "|" + soapName(item);
+    preferredByDay.set(key, Math.min(preferredByDay.get(key) ?? Infinity, rank));
+  }
+  const selected = new Map(), other = [];
+  const sourceRank = item => item.source === "verified" ? 0 :
+    item.source === "sky-epg-authorised" || item.source === "bbc-rms-authorised" ? 1 :
+    item.source === "tvmaze-ie" ? 2 : 3;
+  const better = (a,b) => {
+    const score = x => [isStale(x, now) ? 1 : 0, x.status === "confirmed" ? 0 : 1,
+      sourceRank(x), x.market === "IE" ? 0 : 1];
+    const ar = score(a), br = score(b);
+    for (let i=0;i<ar.length;i++) if (ar[i] !== br[i]) return ar[i] < br[i];
+    return a.id.localeCompare(b.id) < 0;
+  };
+  for (const item of expanded) {
+    if (item.category === "Soaps") {
+      const outlets = soapOutlets.get(soapName(item));
+      const best = preferredByDay.get(item.date + "|" + soapName(item));
+      if (outlets && best != null && outlets.indexOf(item.channel) !== best) continue;
+    }
+    if (!item.start || !["Films","TV","Soaps","Sport"].includes(item.category) ||
+        ["cancelled","rescheduled"].includes(item.status)) {
+      other.push(item);
+      continue;
+    }
+    // Same title and exact start on different channels is a simulcast candidate.
+    // Keep distinct episode numbers, dates and sports coverage types; never
+    // collapse different starts by title alone (double episodes are legitimate).
+    const key = JSON.stringify([item.date, item.start, item.category, soapName(item),
+      item.season ?? null, item.episodeNumber ?? null,
+      item.category === "Sport" ? item.sportKind ?? null : null]);
+    const old = selected.get(key);
+    if (!old || better(item, old)) selected.set(key,item);
+  }
+  return [...other,...selected.values()].sort((a,b) =>
+    (a.start ?? a.date).localeCompare(b.start ?? b.date) || a.id.localeCompare(b.id));
+}
+
 export function editorialEdition(items, day, now, preferences) {
   const clock = now.valueOf();
   const tomorrow = shift(day, 1);
@@ -285,7 +361,7 @@ export function editorialEdition(items, day, now, preferences) {
       (item.sportKind === "event-unverified" && (item.teams ?? []).length >= 2));
   const score = item => fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (item.market === "IE" ? .4 : 0) +
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
-  const ranked = groupStreamingReleases(items.filter(eligible)).sort((a,b) => score(b)-score(a) ||
+  const ranked = groupStreamingReleases(curatedBroadcasts(items.filter(eligible), preferences, now)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = ranked.filter(item => item.date === day || (day === irelandDate(now) && item.category !== "Streaming" &&
     item.start && Date.parse(item.start) < clock && item.endConfidence === "confirmed" && Date.parse(item.end) > clock));
