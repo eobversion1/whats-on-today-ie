@@ -122,7 +122,8 @@ test("TMDB enrichment improves film recommendations without relabelling its rati
 test("sport aliases support local team follows without substring matching", () => {
   const item = {category: "Sport", title: "NFL Eagles @ Steelers", sportAliases: ["Philadelphia Eagles", "Eagles", "Pittsburgh Steelers", "Steelers", "NFL"]};
   assert.equal(followMatch(item, profile, makePreferences({extraFollows: ["Philadelphia Eagles"]})), "Philadelphia Eagles");
-  assert.equal(followMatch(item, profile, makePreferences({extraFollows: ["Eagle"]})), undefined);
+  assert.equal(followMatch(item, {...profile,follow:{...profile.follow,"Competitions and wrestling":[]}}, makePreferences({extraFollows: ["Eagle"]})), undefined);
+  assert.equal(followMatch(item, profile, makePreferences()), "NFL");
   assert.equal(followMatch({...item, category: "TV"}, profile, makePreferences({extraFollows: ["Eagles"]})), undefined);
 });
 

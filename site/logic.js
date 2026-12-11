@@ -48,9 +48,11 @@ export function followMatch(item, profile, preferences) {
     : [profile.follow.Soaps, profile.follow.News, profile.follow.Comedy];
   const top = findGroup(item, (preferences.priorityFollows ?? []).map(name => [name]));
   if (top) return top;
+  const explicit = findGroup(item, preferences.extraFollows.map(name => [name]));
+  if (explicit && !preferences.unfollowed.includes(explicit)) return explicit;
   const found = findGroup(item, lists.flat());
   if (found && !preferences.unfollowed.includes(found)) return found;
-  return findGroup(item, preferences.extraFollows.map(name => [name]));
+  return undefined;
 }
 
 export function editorialMatch(item, profile, preferences, editorial) {
