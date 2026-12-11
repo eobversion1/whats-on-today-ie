@@ -315,6 +315,7 @@ function magazine(items) {
   if (!lead && !sections.length && !upcoming.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
   const cards = (name, view, rows) => `<section class="edition-section"><div class="section-caption"><h2>${escape(name)}</h2>${view ? `<button type="button" data-view="${escape(view)}" class="text-button">All ${escape(view === "TV" ? "TV" : view.toLowerCase())} ${icon("chevron", 14)}</button>` : ""}</div><div class="edition-grid">${rows.map(item => editorialCard(item)).join("")}</div></section>`;
   return `<div class="magazine" aria-label="Editorial selection">
+    ${!state.preferences.radio ? '<p class="secondary">Radio recommendations are disabled. <button type="button" class="text-button" data-view="Settings">Enable in Settings</button></p>' : ""}
     ${lead ? `<section class="edition-feature"><div class="section-caption"><h2>${icon("star",20)} ${selectedDay() === currentDay() ? "Today's essential pick" : "Essential pick"}</h2></div>${editorialCard(lead, true)}</section>` : ""}
     ${sections.map(section => cards(section.title, section.view, section.items)).join("")}
     ${upcoming.length ? cards("Tomorrow's highlights", null, upcoming) : ""}

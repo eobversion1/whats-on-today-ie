@@ -188,6 +188,14 @@ PRIORITY_SKY_JOBS = {
 }
 
 
+PRIORITY_MEDIA_JOBS = {
+    (region, sid) for region, seeds in sky_epg.SEEDS.items()
+    for sid, (channel, _, _) in seeds.items()
+    if channel.startswith('sky-cinema-') or channel in
+       {'film4','talking-pictures','rte-radio-1','rte-lyric','gold'}
+}
+
+
 def priority_plan(plan, today):
     today = today.isoformat()
     def rank(job):
@@ -199,7 +207,9 @@ def priority_plan(plan, today):
         sports = len(parts) == 4 and parts[0] == 'sky' and tuple(parts[1:3]) in PRIORITY_SKY_JOBS
         from datetime import date
         offset = (date.fromisoformat(job.day) - date.fromisoformat(today)).days
-        return (2 if sports and offset <= 2 else 3, job.day)
+        media = parts[0] == 'bbc' or (len(parts) == 4 and parts[0] == 'sky' and
+                                       tuple(parts[1:3]) in PRIORITY_MEDIA_JOBS)
+        return (2 if sports and offset <= 2 else 3 if media and offset <= 2 else 4, job.day)
     return sorted(plan, key=rank)
 
 

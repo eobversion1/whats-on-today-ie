@@ -18,7 +18,7 @@
   "directors": [],
   "genres": ["Drama", "Comedy", "Crime", "Documentary", "History", "Film music", "Classical music", "Ambient music", "Sport"],
   "services": ["RTÉ Player", "TG4 Player", "Virgin Media Play", "Netflix", "Disney+", "Prime Video", "Apple TV", "NOW", "MUBI", "Paramount+", "HBO Max", "NOW Sports Extra Membership", "Sky Ireland Sports Extra", "Sky Ireland Sports subscription", "NBA League Pass"],
-  "priorityRadioStations": ["rte-lyric", "bbc-radio-3-unwind"],
+  "priorityRadioStations": ["rte-radio-1", "rte-lyric", "rte-gold", "bbc-radio-3", "bbc-radio-3-unwind", "gold", "christmas-fm", "christmas-fm-classics", "christmas-fm-classical"],
   "radioPicks": {
     "Music Alive": ["Classical music", "A concert broadcast on RNZ Concert."],
     "Cinematic Soundtracks": ["Film music", "Music written for film."],

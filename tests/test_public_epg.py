@@ -50,7 +50,7 @@ class PublicEPGTests(TestCase):
             if url.endswith('/schedule/20261211/2816'): return json.dumps(schedule(event(duration=86400)))
             raise ValueError('synthetic unavailable')
         jobs=list(epg.planned_jobs(fetch,NOW.date(),1,('sky','bbc','film')))
-        self.assertEqual(len(jobs),60)
+        self.assertEqual(len(jobs),67)
         selected=next(j for j in jobs if j.name=='sky:IE:2816:'+DAY)
         unit=refresh.run_job(selected,{},NOW,False)
         doc=refresh.published_snapshot({selected.name:unit},NOW,NOW.date(),NOW.date())
@@ -89,3 +89,13 @@ class PublicEPGTests(TestCase):
         self.assertEqual(classify({**item,'title':'Rams @ 49ers Highlights'})['sportKind'],'highlights')
         rugby = classify({'category':'Sport','title':'Live: Champions Cup Bristol Bears v Munster'})
         self.assertIn('Rugby',rugby['sportAliases'])
+
+    def test_expanded_cinema_mappings_and_media_priority(self):
+        plan = list(epg.planned_jobs(lambda u: None, NOW.date(), 7, ('sky','bbc','film')))
+        names = [j.name for j in epg.priority_plan(plan, NOW.date())]
+        for sid in ('4020','4033','4018','4019','4062','4016','4017'):
+            self.assertIn('sky:IE:'+sid+':'+DAY,names)
+            self.assertLess(names.index('sky:IE:'+sid+':2026-12-13'),
+                            names.index('sky:IE:3082:2026-12-12'))
+        self.assertLess(names.index('sky:IE:4022:2026-12-13'),
+                        names.index('sky:IE:4062:2026-12-13'))

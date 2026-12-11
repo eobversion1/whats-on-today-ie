@@ -277,7 +277,7 @@ test("magazine preserves provider-dependent UK listings without inventing access
 });
 test("magazine respects hidden picks, radio preference and category settings", () => {
   const rows = [pickRow("hidden"),pickRow("radio",{category:"Radio",channel:"rte-gold"}),pickRow("tv",{category:"TV"})];
-  assert.equal(flattened(edition(rows,{hidden:["hidden"],categories:["Films","Radio"]})).length,0);
+  assert.equal(flattened(edition(rows,{hidden:["hidden"],categories:["Films","Radio"],radio:false})).length,0);
   assert.equal(edition(rows,{hidden:["hidden"],categories:["Films","Radio"],radio:true}).lead.id,"radio");
 });
 test("magazine groups simultaneous streaming episodes, not separate platforms or dates", () => {
@@ -355,4 +355,29 @@ test("same-title simultaneous films with distinct known programme identities sur
   const rows = [pickRow("a",{title:"Synthetic Same Title",programmeId:"sky:one"}),
     pickRow("b",{title:"Synthetic Same Title",programmeId:"sky:two"})];
   assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id),["a","b"]);
+});
+
+test("radio defaults on, but explicit saved opt-out remains respected", () => {
+  assert.equal(makePreferences().radio,true);
+  assert.equal(makePreferences({radio:false}).radio,false);
+  const base=pickRow("unwind",{category:"Radio",channel:"bbc-radio-3-unwind",
+    title:"Night Tracks",source:"bbc-rms-authorised",market:"GB",access:"Irish online access unverified"});
+  const prefs=makePreferences({priorityRadioStations:["bbc-radio-3-unwind"],genres:["Ambient music"]});
+  const item={...base,editorial:editorialMatch(base,profile,prefs,{})};
+  assert.ok(flattened(editorialEdition([item],editionDay,editionNow,prefs)).some(r=>r.id==="unwind"));
+  assert.equal(flattened(editorialEdition([item],editionDay,editionNow,makePreferences({...prefs,accessOnly:true}))).length,0);
+  assert.equal(flattened(editorialEdition([item],editionDay,editionNow,makePreferences({...prefs,radio:false}))).length,0);
+  const routine={...base,title:"Synthetic overnight"};
+  assert.equal(editorialMatch(routine,profile,prefs,{}).fit,3);
+  assert.equal(editorialEdition([{...routine,editorial:{fit:3}}],editionDay,editionNow,prefs).sections[0].view,"Radio");
+});
+test("cinema discovery has both outlets without fictional rating or personal fit", () => {
+  const film=pickRow("film4",{channel:"film4",editorial:null});
+  const sky=pickRow("sky",{channel:"sky-cinema-thriller",editorial:null,access:"additional subscription"});
+  const short=pickRow("short",{channel:"film4",editorial:null,end:"2026-12-11T20:20:00Z"});
+  const result=edition([film,sky,short]);
+  assert.equal(result.lead,null);
+  assert.deepEqual(result.sections[0].items.map(r=>r.id),["film4","sky"]);
+  assert.ok(result.sections[0].items.every(r=>!r.editorial.fit));
+  assert.equal(edition([sky],{accessOnly:true}).sections.length,0);
 });
