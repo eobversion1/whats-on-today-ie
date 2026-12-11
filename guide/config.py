@@ -26,7 +26,7 @@ EDITORIAL = {key(title): entry for title, entry in config("editorial").items()}
 FOLLOW_CATEGORIES = {
     key(alias): category
     for category, groups in PROFILE["follow"].items()
-    if category in ("Soaps", "News", "Comedy")
+    if category in ("Soaps", "News", "Comedy", "TV")
     for group in groups
     for alias in group
 }

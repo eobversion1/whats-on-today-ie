@@ -524,5 +524,63 @@
     "verifiedAt": "2026-12-11T20:34:34Z",
     "significance": 3,
     "changeNote": "Dated Oklahoma City event and AEW's published Wednesday broadcast slot; check MyAEW for any local start-time change."
+  },
+  {
+    "title": "The Late Late Show",
+    "category": "TV",
+    "url": "https://www.rte.ie/entertainment/2026/1210/1602471-late-late-show-reveals-christmas-special-line-up/",
+    "start": "2026-12-11T21:35:00Z",
+    "channel": "rte-one",
+    "broadcast": "Live",
+    "theme": "Tonight's Christmas special with Patrick Kielty.",
+    "hosts": "Patrick Kielty",
+    "watchUrl": "https://www.rte.ie/player/",
+    "verifiedAt": "2026-12-11T20:34:34Z",
+    "sourceTimezone": "Europe/Dublin",
+    "significance": 5
+  },
+  {
+    "title": "Movies and Musicals with Aedín Gormley",
+    "category": "Radio",
+    "url": "https://www.liveradio.ie/stations/rte-lyric-fm/schedule",
+    "start": "2026-12-12T13:00:00Z",
+    "end": "2026-12-12T16:00:00Z",
+    "endConfidence": "confirmed",
+    "channel": "rte-lyric",
+    "genres": [
+      "Film music"
+    ],
+    "watchUrl": "https://www.rte.ie/radio/lyricfm/",
+    "verifiedAt": "2026-12-11T20:34:34Z",
+    "sourceTimezone": "Europe/Dublin"
+  },
+  {
+    "title": "RTÉ lyric Live: Handel's Messiah",
+    "category": "Radio",
+    "url": "https://about.rte.ie/2026/11/30/rte-delivers-blockbuster-movies-unmissable-music-and-festive-favourites-as-homes-across-ireland-cant-wait-this-christmas/",
+    "day": "2026-12-18",
+    "status": "announced",
+    "channel": "rte-lyric",
+    "genres": [
+      "Classical music"
+    ],
+    "theme": "Irish Baroque Orchestra's Christmas performance of Handel's Messiah; exact airtime to be confirmed.",
+    "watchUrl": "https://www.rte.ie/radio/lyricfm/",
+    "verifiedAt": "2026-12-11T20:34:34Z",
+    "sourceTimezone": "Europe/Dublin",
+    "significance": 5
+  },
+  {
+    "title": "RTÉ Sport Awards",
+    "category": "TV",
+    "url": "https://about.rte.ie/2026/12/08/the-rte-sport-sportsperson-of-the-year-nominees-2026-revealed/",
+    "start": "2026-12-19T20:05:00Z",
+    "channel": "rte-one",
+    "broadcast": "Live",
+    "theme": "Annual Irish sporting awards ceremony (not a live match).",
+    "watchUrl": "https://www.rte.ie/player/",
+    "verifiedAt": "2026-12-11T20:34:34Z",
+    "sourceTimezone": "Europe/Dublin",
+    "significance": 4
   }
 ]

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   accessAllowed, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime,
-  makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, stateOf, validDate,
+  makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
@@ -362,7 +362,9 @@ test("radio defaults on, but explicit saved opt-out remains respected", () => {
     title:"Night Tracks",source:"bbc-rms-authorised",market:"GB",access:"Irish online access unverified"});
   const prefs=makePreferences({priorityRadioStations:["bbc-radio-3-unwind"],genres:["Ambient music"]});
   const item={...base,editorial:editorialMatch(base,profile,prefs,{})};
-  assert.ok(flattened(editorialEdition([item],editionDay,editionNow,prefs)).some(r=>r.id==="unwind"));
+  assert.equal(flattened(editorialEdition([item],editionDay,editionNow,prefs)).length,0);
+  const feature={...item,id:"soundtrack",title:"Cinematic Soundtracks",editorial:{fit:4.3,radioTheme:"Film music"}};
+  assert.ok(flattened(editorialEdition([feature],editionDay,editionNow,prefs)).some(r=>r.id==="soundtrack"));
   assert.equal(flattened(editorialEdition([item],editionDay,editionNow,makePreferences({...prefs,accessOnly:true}))).length,0);
   assert.equal(flattened(editorialEdition([item],editionDay,editionNow,makePreferences({...prefs,radio:false}))).length,0);
   const routine={...base,title:"Synthetic overnight"};
@@ -479,8 +481,25 @@ test("radio choices are programme-led, capped and diverse, not station dumps", (
     radio("d","bbc-radio-3","Film music"),radio("e","bbc-radio-3-unwind","Ambient music"),
     radio("f","gold","Oldies"),radio("g","gold","Other",3)];
   const picks=curatedRadioPicks(rows,pref,editionNow);
-  assert.equal(picks.length,4);
-  assert.equal(picks.filter(x=>x.channel==="rte-gold").length,2);
+  assert.equal(picks.length,3);
+  assert.equal(picks.filter(x=>x.channel==="rte-gold").length,1);
   assert.ok(picks.some(x=>x.id==="d") && picks.some(x=>x.id==="e"));
   assert.deepEqual(curatedRadioPicks(rows,makePreferences({radio:false}),editionNow),[]);
+});
+
+test("Late Late is a flagship TV pick rather than a metadata-dependent film match", () => {
+  const raw=pickRow("late",{title:"The Late Late Show",category:"TV",channel:"rte-one",start:"2026-12-11T21:35:00Z",end:"2026-12-11T23:00:00Z"});
+  const prefs=makePreferences();
+  const item={...raw,following:followMatch(raw,profile,prefs),editorial:editorialMatch(raw,profile,prefs,{})};
+  assert.equal(item.editorial.fit,4.7);
+  assert.ok(flattened(editorialEdition([item],editionDay,editionNow,prefs)).some(i=>i.id==="late"));
+  assert.equal(curatedBroadcasts([item,{...item,id:"repeat",channel:"rte-one-plus-1"}],prefs,editionNow).length,1);
+});
+test("weekly planner has one date row per day including confirmed and announced choices", () => {
+  const late=pickRow("late",{title:"The Late Late Show",category:"TV",channel:"rte-one",date:"2026-12-18",start:"2026-12-18T21:35:00Z",end:"2026-12-18T23:00:00Z",editorial:{fit:4.7}});
+  const radio=pickRow("messiah",{category:"Radio",title:"RTÉ lyric Live: Handel's Messiah",date:"2026-12-18",start:null,end:null,channel:"rte-lyric",status:"announced",source:"verified",editorial:{fit:4.9}});
+  const plan=weeklyEditorial([late,radio],"2026-12-14",7,editionNow,makePreferences());
+  assert.equal(plan.length,7);
+  assert.deepEqual(plan[4].picks.map(x=>x.id),["late"]);
+  assert.deepEqual(plan[4].announced.map(x=>x.id),["messiah"]);
 });
