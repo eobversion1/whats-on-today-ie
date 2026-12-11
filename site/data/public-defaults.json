@@ -178,7 +178,12 @@
     ],
     "Opera on Sunday": [
       "Classical music",
-      "A scheduled opera performance."
+      "A scheduled opera performance.",
+      [
+        "rnz-concert"
+      ],
+      "prefix",
+      "opera"
     ],
     "Sound of Cinema": [
       "Film music",
@@ -203,10 +208,12 @@
     ],
     "Opera on 3": [
       "Classical music",
-      "A scheduled opera programme.",
+      "An opera performance on BBC Radio 3.",
       [
         "bbc-radio-3"
-      ]
+      ],
+      "prefix",
+      "opera"
     ],
     "Sleep Tracks": [
       "Ambient music",
@@ -328,11 +335,12 @@
     ],
     "Movies and Musicals": [
       "Film music",
-      "Film and stage scores with Aedín Gormley on RTÉ Lyric FM.",
+      "One of your regular favourites: film and stage scores on RTÉ Lyric FM.",
       [
         "rte-lyric"
       ],
-      "prefix"
+      "prefix",
+      "always"
     ],
     "RTÉ lyric Live": [
       "Classical music",
@@ -344,11 +352,12 @@
     ],
     "Opera Night": [
       "Classical music",
-      "An evening of opera on Lyric FM.",
+      "An evening of opera on RTÉ Lyric FM.",
       [
         "rte-lyric"
       ],
-      "prefix"
+      "prefix",
+      "opera"
     ],
     "RTÉ lyric Live: Handel's Messiah": [
       "Classical music",
@@ -363,6 +372,24 @@
       [
         "rte-lyric"
       ]
+    ],
+    "Marty in the Morning": [
+      "Classical music",
+      "Your preferred morning programme on RTÉ Lyric FM.",
+      [
+        "rte-lyric"
+      ],
+      "prefix",
+      "always"
+    ],
+    "Gold Breakfast": [
+      "Oldies",
+      "Your preferred breakfast programme on RTÉ Gold.",
+      [
+        "rte-gold"
+      ],
+      "prefix",
+      "always"
     ]
   }
 }
