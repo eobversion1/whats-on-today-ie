@@ -115,7 +115,7 @@ export function seasonalPick(item, curated = null) {
   const day = item.date ?? (item.start ? irelandDate(item.start) : "");
   if (!validDate(day) || !(day.slice(5)>="12-01" || day.slice(5)<="01-06") || editorialReplay(item)) return false;
   const title = programmeTitle(item);
-  const knownFilm = /^(?:white christmas|it s a wonderful life|the muppet christmas carol|the nightmare before christmas|national lampoon s christmas vacation|home alone(?: 2 lost in new york)?|miracle on 34th street|a christmas carol|the polar express|elf|love actually|the snowman)$/.test(title);
+  const knownFilm = /^(?:white christmas|scrooge|the bishop s wife|the shop around the corner|meet me in st louis|it s a wonderful life|the muppet christmas carol|the nightmare before christmas|national lampoon s christmas vacation|home alone(?: 2 lost in new york)?|miracle on 34th street|a christmas carol|the polar express|elf|love actually|the snowman)$/.test(title);
   if (item.category === "Films") return knownFilm && !!curated;
   if (!["TV","Radio"].includes(item.category)) return false;
   return /\b(?:christmas special|carols from king s|festival of nine lessons and carols|christmas eve concert|christmas day concert|new year s day concert|vienna new year s concert|christmas carol concert)\b/.test(title) &&
@@ -241,6 +241,8 @@ export function editorialMatch(item, profile, preferences, editorial) {
     // Specialist channels need affirmative quality evidence, not just
     // duration, a genre match or the existence of an EPG row.
     const strongPersonal = votes >= 250 && rating >= 7.5 && matches.length > 0;
+    const enduringModern = Number(actualYear) >= 1980 && Number(actualYear) <= Number((item.date ?? "").slice(0,4))-15 && votes >= 1000 && rating >= 8.0;
+    if (enduringModern) return {...known,fit:4.8,filmOutlet:outlet,modernClassic:true,why:"A well-established modern classic with strong audience reception."};
     if (outlet === "mainstream" && major) return {...known,fit:strong?4.7:4.3,filmOutlet:outlet,
       why:curated?.why ?? "A major film on a main television channel."};
     if (outlet === "specialist" && (strong || strongPersonal)) return {...known,fit:strong?4.6:4.1,filmOutlet:outlet,
@@ -812,6 +814,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     ["Sport", "Provider-labelled live sport", item => followedSchedule(item) && !wrestling(item), 4],
     ["Streaming", "New streaming releases for you", item => item.category === "Streaming" && recommended(item), 5],
     ["Films", "Classic & vintage cinema", item => item.category === "Films" && item.editorial?.filmClassic && recommended(item), Number.MAX_SAFE_INTEGER],
+    ["Films", "Modern classics", item => item.category === "Films" && item.editorial?.modernClassic && recommended(item), 4],
     ["Films", "Major films on main TV channels", item => item.category === "Films" && !item.editorial?.filmClassic && filmOutletTier(item) === "mainstream" && recommended(item), 5],
     ["Films", "Selected Film4, Sky Cinema & specialist films", item => item.category === "Films" && !item.editorial?.filmClassic && filmOutletTier(item) === "specialist" && recommended(item), 3],
     ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],

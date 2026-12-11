@@ -829,3 +829,11 @@ test("subscription labels distinguish premium packages without granting access",
   assert.equal(accessLabel({market:"unverified",access:"subscription"}),"Irish viewing unverified");
   assert.equal(accessAllowed({channel:"premier-sports-1",market:"IE",access:"additional subscription",irishOptions:["NOW Sports Extra Membership"]},makePreferences({accessOnly:true,subscriptions:["NOW"]})),false);
 });
+
+test("modern classics require established age and strong audience evidence",()=>{
+  const base=pickRow("modern",{category:"Films",channel:"film4",tmdb:{year:2000,rating:8.2,voteCount:2000}});
+  const prefs=makePreferences();
+  assert.equal(editorialMatch(base,profile,prefs,{}).modernClassic,true);
+  assert.notEqual(editorialMatch({...base,tmdb:{...base.tmdb,year:2025}},profile,prefs,{}).modernClassic,true);
+  assert.equal(editorialMatch({...base,tmdb:{...base.tmdb,voteCount:5}},profile,prefs,{}),null);
+});

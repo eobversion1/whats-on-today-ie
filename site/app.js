@@ -1,7 +1,7 @@
 import {
   accessAllowed, accessLabel, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js";
+} from "./logic.js?v=26";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -901,6 +901,14 @@ document.addEventListener("visibilitychange", () => { if (!document.hidden) tick
 window.addEventListener("online", () => refreshSchedule().then(render));
 window.addEventListener("offline", render);
 if (!portableData && "serviceWorker" in navigator) {
+  const hadController=!!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    if (!hadController || document.querySelector("#guide-update")) return;
+    const notice=document.createElement("button");
+    notice.id="guide-update"; notice.type="button"; notice.className="text-button"; notice.textContent="Guide updated · Reload";
+    notice.addEventListener("click",()=>location.reload());
+    document.querySelector(".top-actions")?.prepend(notice);
+  });
   navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(registration=>{
     registration.update().catch(()=>{});
     document.addEventListener("visibilitychange",()=>{

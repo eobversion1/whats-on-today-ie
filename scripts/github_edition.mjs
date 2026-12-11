@@ -24,7 +24,7 @@ const releaseURL = 'https://github.com/' + repo + '/releases/tag/public-guide';
 const assetURL = 'https://github.com/' + repo + '/releases/download/public-guide/' + asset;
 const embed = JSON.stringify(guide).replaceAll("<", "\\u003c");
 const logicURL = "data:text/javascript;base64," + Buffer.from(await read("logic.js")).toString("base64");
-let module = (await read("app.js")).replace('from "./logic.js"', 'from "' + logicURL + '"');
+let module = (await read("app.js")).replace(/from "\.\/logic\.js(?:\?v=\d+)?"/, 'from "' + logicURL + '"');
 const hasTMDB = listings.some(item => item.tmdb);
 if (hasTMDB) {
   const logo = await readFile(path.join(site, "tmdb-logo.png"));
@@ -36,8 +36,8 @@ const style = await read("style.css");
 const html = (await read("index.html"))
   .replace('href="./icon.svg"', 'href="' + iconURL + '"')
   .replace('<link rel="manifest" href="./manifest.webmanifest">', "")
-  .replace('<link rel="stylesheet" href="./style.css">', () => '<style>' + style + '</style>')
-  .replace('<script type="module" src="./app.js"></script>', () =>
+  .replace(/<link rel="stylesheet" href="\.\/style\.css(?:\?v=\d+)?">/, () => '<style>' + style + '</style>')
+  .replace(/<script type="module" src="\.\/app\.js(?:\?v=\d+)?"><\/script>/, () =>
     '<script type="application/json" id="embedded-guide">' + embed + '</script>\n<script type="module">' + module + '</script>')
   .replace('class="brand" href="./"', 'class="brand" href="#" data-view="For You"')
   .replace('<div class="footer-links">', '<div class="footer-links"><a href="' + releaseURL + '">Latest GitHub edition</a>');
