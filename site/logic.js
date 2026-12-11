@@ -590,7 +590,8 @@ export function editorialEdition(items, day, now, preferences) {
       return match ? [match] : [];
     }), ...scheduledCinema
   ];
-  const lead = pick(today.filter(item => recommended(item) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ?? null;
+  const lead = pick(today.filter(item => recommended(item) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ??
+    pick(today.filter(item => item.category === "Radio" && recommended(item)),1)[0] ?? null;
   const definitions = [
     ["Sport", "WWE & AEW", item => wrestling(item), 5],
     ["Sport", "Live sport", item => live(item) && !wrestling(item) && (recommended(item) || item.following), 4],
