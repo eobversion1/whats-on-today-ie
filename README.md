@@ -2,7 +2,7 @@
 
 A personal viewing guide for the Republic of Ireland. Open the guide to see dated, attributable broadcasts, selected sport and editorial picks. Programme times use Europe/Dublin. Views include a chronological schedule, Now & Next, highlights, a watchlist and source health.
 
-[Open the latest private guide on GitHub](https://github.com/eobversion1/whats-on-today-ie/releases/tag/daily-guide). Sign in to read the dated schedule or download the self-contained HTML edition for the interactive views. Each successful GitHub refresh updates the same release. Previously downloaded files retain their original publication time. Individual browser settings can be carried between editions using Settings → Export and Import preferences.
+[Open the public daily edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide). The release includes the web-readable schedule and an offline HTML download. Viewer-specific preferences and watchlists stay on the device. Settings → Import preferences can load a personal backup.
 
 ## Run locally
 
@@ -32,7 +32,7 @@ The optional Chromium smoke test uses Playwright and a running server. It exerci
 
 ## Deploy independently
 
-The source includes a private-host deployment workflow, a private Pages option for eligible GitHub organisations and a standalone Irish-time scheduler. The original Sites worker is preserved as the earlier pilot implementation. The independent build requires only `site/`, the standard-library Python updater and its data sources. See the [deployment instructions](deploy/README.md).
+On every default-branch push, manual dispatch and scheduled refresh, GitHub Actions builds the public site, deploys to Pages and updates the public guide release. To enable Pages, select **Settings → Pages → Build and deployment → GitHub Actions**. The public builder packages an explicit list of assets from an independently generated public snapshot. The standalone private updater remains available for an owner-only installation.
 
 The selected source refresh intervals range from 2.8 to 24 hours. The workflow retains successful source units across runs. Its health summary reports checked, partial, failed and unsupported feeds. Use the manual Actions trigger to force new source checks.
 

@@ -10,17 +10,18 @@ if (!site || !output || !/^ireland-guide-\d+-\d+\.html$/.test(asset) || !/^[\w.-
 const read = file => readFile(path.join(site, file), "utf8");
 const guide = {};
 for (const name of ["schedule", "profile", "channels", "editorial"]) {
-  guide[name] = JSON.parse(await read("data/" + name + ".json"));
+  const filename = name === "profile" ? "public-defaults" : name;
+  guide[name] = JSON.parse(await read("data/" + filename + ".json"));
 }
 const {listings, sources, attemptedAt} = guide.schedule;
 // The GitHub edition is generated from feeds permitted for this distribution only.
-const allowed = new Set(["tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "sportsdb", "jolpica", "rnz"]);
-if (listings.some(item => !allowed.has(item.source) || item.corroboration?.some(c => !allowed.has(c.source))) ||
+const allowed = new Set(["tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "jolpica", "rnz"]);
+if (guide.schedule.distribution !== "public" || listings.some(item => !allowed.has(item.source) || item.corroboration?.some(c => !allowed.has(c.source))) ||
     sources.some(source => !allowed.has(source.id) && source.status !== "unsupported")) {
   throw Error("Private provider input present. Use the independent GitHub runner snapshot.");
 }
-const releaseURL = 'https://github.com/' + repo + '/releases/tag/daily-guide';
-const assetURL = 'https://github.com/' + repo + '/releases/download/daily-guide/' + asset;
+const releaseURL = 'https://github.com/' + repo + '/releases/tag/public-guide';
+const assetURL = 'https://github.com/' + repo + '/releases/download/public-guide/' + asset;
 const embed = JSON.stringify(guide).replaceAll("<", "\\u003c");
 const logicURL = "data:text/javascript;base64," + Buffer.from(await read("logic.js")).toString("base64");
 const module = (await read("app.js")).replace('from "./logic.js"', 'from "' + logicURL + '"');

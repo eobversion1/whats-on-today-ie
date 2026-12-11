@@ -55,7 +55,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
   if (["cancelled", "rescheduled"].includes(item.status)) return null;
   const title = normalize(item.title);
   const known = editorial[title];
-  const favourite = [...profile.favouriteFilms, ...profile.favouriteTV]
+  const favourite = [...profile.favouriteFilms, ...profile.favouriteTV, ...preferences.favouriteFilms, ...preferences.favouriteTV]
     .some(name => {
       const [series, season] = name.split(" — Season ");
       return normalize(series) === title && (!season || Number(season) === item.season);
@@ -80,7 +80,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
   const wanted = preferences.genres ?? profile.genres;
   const matches = genres.filter(genre => wanted.some(name => normalize(name) === genre));
   const acclaimed = Number(item.externalRating) >= 8.2;
-  const director = known?.director && profile.directors.includes(known.director);
+  const director = known?.director && [...profile.directors, ...preferences.directors].includes(known.director);
   const benefit = matches.length > 0 && (known?.reputation || acclaimed || director);
   if (!benefit) return null;
 
@@ -150,6 +150,7 @@ export function makePreferences(raw = {}) {
   const list = (key) => Array.isArray(raw?.[key]) ? [...new Set(raw[key].filter(value =>
     typeof value === "string" && value.trim() && value.length <= 160))].slice(0, 1000) : [];
   return {
+    favouriteFilms: list("favouriteFilms"), favouriteTV: list("favouriteTV"), directors: list("directors"),
     theme: raw?.theme === "light" ? "light" : "dark",
     accessOnly: raw?.accessOnly === true,
     unfollowed: list("unfollowed"), extraFollows: list("extraFollows"),

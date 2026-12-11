@@ -21,7 +21,7 @@ def config(name):
 CHANNELS = config("channels")
 CHANNEL_IDS = {key(alias): identifier for identifier, (name, _, _, aliases) in CHANNELS.items()
                for alias in (name, *aliases)}
-PROFILE = config("profile")
+PROFILE = config("public-defaults")
 EDITORIAL = {key(title): entry for title, entry in config("editorial").items()}
 FOLLOW_CATEGORIES = {
     key(alias): category

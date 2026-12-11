@@ -664,7 +664,8 @@ document.addEventListener("keydown", event => {
 
 async function fetchJSON(name) {
   if (portableData) return portableData[name];
-  const response = await fetch(`./data/${name}.json`, {cache: "no-cache"});
+  const filename = name === "profile" ? "public-defaults" : name;
+  const response = await fetch(`./data/${filename}.json`, {cache: "no-cache"});
   if (!response.ok) throw new Error(`Could not load ${name}`);
   return response.json();
 }

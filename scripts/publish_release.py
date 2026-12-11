@@ -1,4 +1,4 @@
-"""Publish a new private GitHub edition, keeping the previous download until activation."""
+"""Publish a public GitHub edition, keeping the previous download until activation."""
 import json
 import os
 import re
@@ -6,7 +6,7 @@ import subprocess
 from pathlib import Path
 
 repo = os.environ["GITHUB_REPOSITORY"]
-tag = "daily-guide"
+tag = "public-guide"
 folder = Path("edition")
 asset, = folder.glob("ireland-guide-*.html")
 
@@ -16,8 +16,8 @@ def gh(*arguments):
 
 
 metadata = json.loads(gh("api", "repos/" + repo))
-if metadata["private"] is not True:
-    raise SystemExit("Daily guide publication requires a private repository")
+if metadata["visibility"] != "public":
+    raise SystemExit("Daily guide publication requires a public repository")
 # List authenticated releases. A failed API call must never be treated as an absent release.
 releases = json.loads(gh("api", "--paginate", "--slurp", f"repos/{repo}/releases?per_page=100"))
 existing = next((r for page in releases for r in page if r["tag_name"] == tag), None)

@@ -1,0 +1,28 @@
+{
+  "follow": {
+    "News": [
+      ["RTÉ News: One O'Clock", "RTÉ News: One O’Clock", "RTÉ News: One O'Clock and Weather"],
+      ["RTÉ News: Six One", "Six One News", "RTÉ News: Six One and Weather"],
+      ["RTÉ News: Nine O'Clock", "RTÉ News: Nine O’Clock", "RTÉ News: Nine O'Clock and Weather"],
+      ["5 News", "5 News at 5", "5 News at Lunchtime"],
+      ["BBC News at One", "BBC News at One including BBC Newsline"],
+      ["BBC News at Six"], ["BBC News at Ten"], ["Channel 4 News"], ["ITV News at Ten"], ["Virgin Media News"]
+    ],
+    "Soaps": [["Fair City"], ["Ros na Rún"], ["Coronation Street"], ["Emmerdale"], ["EastEnders"], ["Hollyoaks"]],
+    "Comedy": [],
+    "Teams": [],
+    "Competitions and wrestling": []
+  },
+  "favouriteTV": [],
+  "favouriteFilms": [],
+  "directors": [],
+  "genres": ["Drama", "Comedy", "Crime", "Documentary", "History", "Film music", "Classical music", "Ambient music", "Sport"],
+  "services": ["RTÉ Player", "TG4 Player", "Virgin Media Play", "Netflix", "Disney+", "Prime Video", "Apple TV", "NOW", "MUBI", "Paramount+", "HBO Max", "NOW Sports Extra Membership", "Sky Ireland Sports Extra", "Sky Ireland Sports subscription"],
+  "priorityRadioStations": ["rte-lyric", "bbc-radio-3-unwind"],
+  "radioPicks": {
+    "Music Alive": ["Classical music", "A concert broadcast on RNZ Concert."],
+    "Cinematic Soundtracks": ["Film music", "Music written for film."],
+    "Night Tracks": ["Ambient music", "An evening music programme."],
+    "Opera on Sunday": ["Classical music", "A scheduled opera performance."]
+  }
+}

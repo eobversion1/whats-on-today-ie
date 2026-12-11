@@ -284,17 +284,24 @@ def published_snapshot(units, now, start, end):
     }
 
 
-def refresh(output, cache_dir, now, horizon, force):
+PUBLIC_SOURCES = {"tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "rnz", "jolpica"}
+
+
+def refresh(output, cache_dir, now, horizon, force, public=False):
     today = now.astimezone(DUBLIN).date()
     start, end = today - timedelta(days=1), today + timedelta(days=horizon - 1)
     state_path = cache_dir / "units.json"
     previous = read_json(state_path, {})
     cache = Cache(cache_dir, now)
     plan = list(jobs(cache, start, end, today, force))
+    if public:
+        plan = [job for job in plan if job.source in PUBLIC_SOURCES and job.name != "verified:extra"]
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         futures = {pool.submit(run_job, job, previous.get(job.name, {}), now, force): job.name for job in plan}
         results = {futures[future]: future.result() for future in concurrent.futures.as_completed(futures)}
     document = published_snapshot(results, now, start, end)
+    if public:
+        document["distribution"] = "public"
     if not document["listings"]:
         if output.exists():
             # A missing CI cache or an outage must never overwrite a previously usable publication.
@@ -318,13 +325,14 @@ def main():
     parser.add_argument("--horizon", type=int, default=14, choices=range(1, 15))
     parser.add_argument("--force", action="store_true", help="Rerun checks while retaining conditional HTTP headers")
     parser.add_argument("--due", action="store_true", help="Run only around the configured Irish refresh hours")
+    parser.add_argument("--public", action="store_true", help="Use the public edition’s approved sources")
     options = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     now = datetime.now(UTC)
     if options.due and now.astimezone(DUBLIN).hour not in {6, 9, 12, 15, 18, 21}:
         LOG.info("Outside the scheduled Irish refresh hours")
         return 0
-    return refresh(options.output, options.cache, now, options.horizon, options.force)
+    return refresh(options.output, options.cache, now, options.horizon, options.force, public=options.public)
 
 
 if __name__ == "__main__":

@@ -7,7 +7,7 @@ import {
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
-const profile = JSON.parse(await readFile(new URL("../site/data/profile.json", import.meta.url), "utf8"));
+const profile = JSON.parse(await readFile(new URL("../site/data/public-defaults.json", import.meta.url), "utf8"));
 const later = date => new Date(date);
 const preferences = makePreferences();
 
@@ -28,7 +28,8 @@ test("followed soaps bypass artistic thresholds and can be individually disabled
 });
 
 test("a favourite season does not promote unrelated seasons", () => {
-  const title = {title: "True Detective", category: "TV"};
+  const title = {title: "Example series", category: "TV"};
+  const preferences = makePreferences({favouriteTV: ["Example series — Season 1"]});
   assert.equal(editorialMatch({...title, season: 1}, profile, preferences, {}).fit, 5);
   assert.equal(editorialMatch({...title, season: 2}, profile, preferences, {}), null);
 });

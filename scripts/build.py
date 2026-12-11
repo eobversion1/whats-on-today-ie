@@ -12,13 +12,32 @@ SITE = ROOT / "site"
 DIST = ROOT / "dist"
 
 
-def build(archive):
+PUBLIC_FILES = (
+    "index.html", "app.js", "logic.js", "style.css", "sw.js", "manifest.webmanifest",
+    "icon.svg", "icon-192.png", "icon-512.png", "data/schedule.json", "data/channels.json",
+    "data/editorial.json", "data/public-defaults.json",
+)
+
+
+def build(archive, public=False):
     source = ROOT / "site" / "data" / "schedule.json"
     if not source.exists():
         raise SystemExit("Run python -m guide.refresh before building.")
+    if public:
+        data = json.loads(source.read_text())
+        if data.get("distribution") != "public":
+            raise ValueError("Build public Pages from a fresh --public refresh")
+        if any(s["id"] in {"xmltv", "virgin", "sportsdb"} and s["status"] != "unsupported" for s in data["sources"]):
+            raise ValueError("Public build contains a restricted source")
     dist = DIST
     if dist.exists():
         shutil.rmtree(dist)
+    if public:
+        for name in PUBLIC_FILES:
+            destination = dist / name
+            destination.parent.mkdir(exist_ok=True, parents=True)
+            shutil.copyfile(SITE / name, destination)
+        return
     if not archive:
         shutil.copytree(SITE, dist, ignore=shutil.ignore_patterns("package.json"))
         return
@@ -45,5 +64,8 @@ def build(archive):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--archive", type=Path)
-    build(parser.parse_args().archive)
+    options = parser.add_mutually_exclusive_group()
+    options.add_argument("--archive", type=Path)
+    options.add_argument("--public", action="store_true")
+    args = parser.parse_args()
+    build(args.archive, args.public)

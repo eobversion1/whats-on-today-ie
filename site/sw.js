@@ -1,6 +1,6 @@
-const CACHE = "wot-ie-v2";
+const CACHE = "wot-ie-public-v1";
 const SHELL = ["./", "./index.html", "./style.css", "./app.js", "./logic.js", "./icon.svg", "./manifest.webmanifest",
-  "./data/channels.json", "./data/profile.json", "./data/editorial.json"];
+  "./data/channels.json", "./data/public-defaults.json", "./data/editorial.json"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)).then(() => self.skipWaiting()));
 });

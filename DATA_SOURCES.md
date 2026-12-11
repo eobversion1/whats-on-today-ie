@@ -36,3 +36,6 @@ Schedules Direct explicitly includes Ireland in its [SD-JSON regions](https://ww
 - Sky Sports’ event page names the channel and coverage start for selected Pittsburgh and San Francisco games. Sky Ireland identifies its NFL subscription offering. A conflicting double-booking on December 13 was left unverified. [Sky schedule](https://www.skysports.com/watch/nfl-on-sky) · [Sky Ireland Sports](https://www.sky.com/ie/tv/sports)
 - The selected Premier Sports rugby matches display NOW Sports Extra Membership and Sky Ireland Sports Extra under Irish viewing options. [Premier Sports Ireland](https://premiersportsireland.com/how-to-watch/)
 - The production parser supports licensed local or private HTTPS XMLTV, including compressed exports and named sports subchannels. An authenticated subscription and appropriate reuse rights must come from the provider. Local cache, feed URL and generated schedule are excluded from Git.
+
+
+The public GitHub build uses TVmaze, RNZ Concert, Jolpica F1 and individually checked broadcast facts. Virgin Media’s personal-use guide, provider XMLTV, arbitrary imported announcements and the TheSportsDB development key are excluded. [TheSportsDB terms](https://www.thesportsdb.com/docs_terms_of_use.php)
