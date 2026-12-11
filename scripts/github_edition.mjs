@@ -2,7 +2,7 @@ import {mkdir, readFile, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
-import {accessAllowed, curatedBroadcasts, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime, personalRelevant,
+import {accessAllowed, canonicalEditorialItem, curatedBroadcasts, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, localTime, personalRelevant,
   makePreferences, normalize, sportCoverageLabel} from "../site/logic.js";
 
 const [site, output, asset, repo] = process.argv.slice(2);
@@ -71,8 +71,9 @@ const lines = [
 const dates = [...new Set([day, ...listings.filter(i => i.date >= day).map(i => i.date)])].sort();
 for (const date of dates) {
   const personal = curatedBroadcasts(listings.filter(i => i.date === date && accessAllowed(i, prefs))
+    .map(canonicalEditorialItem)
     .map(i => ({...i, following:followMatch(i, guide.profile, prefs), editorial:editorialMatch(i, guide.profile, prefs, editorial)}))
-    .filter(i => personalRelevant(i, prefs)), prefs, new Date(attemptedAt));
+    , prefs, new Date(attemptedAt)).filter(i => personalRelevant(i, prefs));
   const body = [];
   for (const [heading, check] of [
     ["", i => !["Streaming", "Radio"].includes(i.category)],

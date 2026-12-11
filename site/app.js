@@ -1,5 +1,5 @@
 import {
-  accessAllowed, categories, clashes, curatedBroadcasts, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale,
+  accessAllowed, canonicalEditorialItem, categories, clashes, curatedBroadcasts, displayDate, editorialEdition, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportEligible,
   localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, zone,
 } from "./logic.js";
 
@@ -176,7 +176,7 @@ function renderHeader() {
 
 function decorated() {
   return (state.data?.listings ?? []).map(raw => {
-    const item = {...raw, stale: isStale(raw, state.now)};
+    const item = canonicalEditorialItem({...raw, stale: isStale(raw, state.now)});
     const following = followMatch(item, state.profile, state.preferences);
     const editorial = editorialMatch(item, state.profile, state.preferences, state.editorial);
     if (item.channel && !accessAllowed(item, state.preferences)) {
@@ -207,7 +207,8 @@ function filterItems(items) {
         item.start && Date.parse(item.end ?? item.start) <= state.now.valueOf())) return false;
     if (query && !normalize([item.title, item.outlet, item.competition, ...(item.teams ?? []), ...(item.sportAliases ?? [])].join(" ")).includes(query)) return false;
     if (state.view === "All Listings") return item.category !== "Streaming";
-    if (state.view === "For You") return (item.category !== "Radio" || state.preferences.radio || state.category === "Radio") && (query || state.category || relevant(item));
+    if (state.view === "For You") return (item.category !== "Sport" || liveSportEligible(item) && !isStale(item,state.now)) &&
+      (item.category !== "Radio" || state.preferences.radio || state.category === "Radio") && (query || state.category || relevant(item));
     if (item.category !== state.view) return false;
     if (item.category === "Streaming") return item.status === "confirmed" && item.market === "IE";
     return true; // Category tabs browse the complete eligible schedule; For You remains curated.
@@ -557,8 +558,13 @@ function render() {
   } else {
     const all = decorated();
     const windowed = selectedWindow(all);
-    const filtered = filterItems(state.view === "Watchlist" ? all : windowed);
-    const items = ["For You","Soaps","Sport","Films","TV","News"].includes(state.view) && !state.query
+    const curatedView = ["For You","Soaps","News"].includes(state.view);
+    // Apply preferred-broadcaster rules before search/category/upcoming
+    // filters; searching for a duplicate outlet cannot resurrect it.
+    const candidates = curatedView ? curatedBroadcasts(windowed, state.preferences, state.now) :
+      state.view === "Watchlist" ? all : windowed;
+    const filtered = filterItems(candidates);
+    const items = ["Sport","Films","TV"].includes(state.view) && !state.query
       ? curatedBroadcasts(filtered, state.preferences, state.now) : filtered;
     const warning = state.error ? `<div class="data-alert">${icon("info")} ${escape(state.error)}</div>` :
       !navigator.onLine ? '<div class="data-alert">Offline · showing the last snapshot on this device.</div>' : "";
@@ -597,7 +603,8 @@ function expandItem(id, day) {
   if (!item) return;
   let element = $("#item-" + id);
   if (!element) {
-    navigate({date: (day ?? item.date) === currentDay() ? null : item.date, view: item.category === "Streaming" ? "Streaming" : "All Listings",
+    const category = canonicalEditorialItem(item).category;
+    navigate({date: (day ?? item.date) === currentDay() ? null : item.date, view: ["Streaming","Soaps","News"].includes(category) ? category : "All Listings",
       range: 1, category: "", query: "", upcoming: false});
     element = $("#item-" + id);
     if (!element && item.category === "Streaming") {

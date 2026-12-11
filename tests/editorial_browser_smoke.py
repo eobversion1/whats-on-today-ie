@@ -44,6 +44,12 @@ def main():
             timed("Synthetic Television", "TV", "rte-one", 19),
             timed("Synthetic Concert", "Radio", "rte-gold", 22, genres=["Classical music"]),
             timed("Fair City", "Soaps", "rte-one", 20),
+            timed("New: Coronation Street", "TV", "vm-one", 20),
+            timed("Coronation Street", "Soaps", "itv1", 20),
+            timed("RTÉ News: Six One", "News", "rte-news", 18),
+            timed("RTÉ News: Six One and Weather", "News", "rte-one", 18),
+            timed("NFL Synthetic Highlights", "Sport", "sky-sports-nfl", 21, competition="NFL", broadcast="Highlights"),
+            timed("AEW Synthetic Delayed", "Sport", "itv4", 22, competition="AEW", broadcast="Delayed coverage", originalDate="2026-12-09"),
             timed("Synthetic Overnight Sport", "Sport", "premier-sports-1", 25,
                   market="IE", broadcast="Live", timeKind="Coverage starts", teams=["Synthetic Team","Synthetic Opponent"], significance=3),
             timed("Synthetic Old Film", "Films", "film4", 10),
@@ -108,8 +114,23 @@ def main():
                     page.get_by_role("button",name=tab,exact=True).click()
                     expect(page.locator(".listing").filter(has_text=expected).first).to_be_visible()
                 page.get_by_role("button",name="News",exact=True).click()
-                expect(page.locator(".empty-state").first).to_be_visible()
+                expect(page.locator(".listing").filter(has_text="Six One")).to_have_count(1)
+                expect(page.locator(".listing").filter(has_text="Six One")).to_contain_text("RTÉ One")
+                page.get_by_role("button",name="Soaps",exact=True).click()
+                expect(page.locator(".listing").filter(has_text="Coronation Street")).to_have_count(1)
+                expect(page.locator(".listing").filter(has_text="Coronation Street")).to_contain_text("ITV1")
+                page.locator("#query").fill("Coronation Street")
+                expect(page.locator(".listing").filter(has_text="Coronation Street")).to_have_count(1)
+                page.get_by_role("button",name="All Listings",exact=True).click()
+                expect(page.locator(".listing").filter(has_text="Coronation Street")).to_have_count(2)
+                page.get_by_role("button",name="Sport",exact=True).click()
+                expect(page.locator(".listing").filter(has_text="NFL Synthetic Highlights")).to_be_visible()
+                expect(page.locator(".listing").filter(has_text="AEW Synthetic Delayed")).to_be_visible()
                 page.get_by_role("button",name="For You",exact=True).click()
+                page.locator("#category").select_option("Sport")
+                expect(page.locator(".listing").filter(has_text="Synthetic Live Match")).to_be_visible()
+                expect(page.locator(".listing").filter(has_text="NFL Synthetic Highlights")).to_have_count(0)
+                expect(page.locator(".listing").filter(has_text="AEW Synthetic Delayed")).to_have_count(0)
                 page.locator("#category").select_option("Radio")
                 expect(page.locator(".listing").filter(has_text="Synthetic Concert")).to_be_visible()
                 expect(page.locator(".listing").filter(has_text="Synthetic Favourite Film")).to_have_count(0)
