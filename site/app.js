@@ -1,7 +1,7 @@
 import {
   accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
-  freshChannelCounts, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=64";
+  freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
+} from "./logic.js?v=65";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -352,7 +352,7 @@ function tonightAtAGlance(items) {
   if (!viewing.length && !listening.length) return "";
   const next = shift(day,1);
   const label = item => localTime(item.start)+(item.end?"–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end):"")+(item.date===next?" · "+shortDate.format(new Date(item.start)):"");
-  const line = item => `<button type="button" class="tonight-item" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${stateOf(item,state.now)==="On now"?"On now":""}</small></span><span class="tonight-title"><strong>${escape(item.title)}</strong><small>${escape(item.platform??item.outlet??"")}</small></span>${icon("chevron",14)}</button>`;
+  const line = item => { const status=stateOf(item,state.now); const shown=status==="On now"?"On now":status==="Finished"?"Finished":status==="Start passed"?"End time unknown":status==="May be on"?"May be on":""; return `<button type="button" class="tonight-item${elapsed(item)?" elapsed-pick":""}"${premiumWrestling(item)?' data-retain-premium="true"':""} data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${escape(shown)}</small></span><span class="tonight-title"><strong>${escape(item.title)}</strong><small>${escape(item.platform??item.outlet??"")}</small></span>${icon("chevron",14)}</button>`; };
   const panel = (title,rows) => `<div class="tonight-panel"><h3>${escape(title)}</h3>${rows.length?rows.map(line).join(""):'<p class="tonight-empty">No verified picks</p>'}</div>`;
   return `<section class="tonight-overview" aria-label="Daily and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Today at a glance":"Day at a glance"}</h2><span class="secondary">Daytime to 06:00 next morning · Irish time</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
 }
@@ -863,8 +863,8 @@ function updateLiveSchedule() {
       const status = el.querySelector(".edition-live-status");
       if (status) status.textContent = finished ? " · Finished" : onNow ? " · On now" : unknownEnd ? " · End time unknown" : "";
       if (el.matches(".tonight-item")) {
-        el.hidden = finished && !el.contains(document.activeElement);
-        if (status) status.textContent = finished ? "Finished" : onNow ? "On now" : "";
+        el.hidden = finished && el.dataset.retainPremium!=="true" && !el.contains(document.activeElement);
+        if (status) status.textContent = finished ? "Finished" : onNow ? "On now" : unknownEnd ? "End time unknown" : start<=now && el.dataset.liveConfidence==="estimated" ? "May be on" : "";
       }
     }
   }

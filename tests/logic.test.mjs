@@ -799,6 +799,18 @@ test("daily overview includes a verified midday premium wrestling event and excl
     start:"2026-12-13T01:00:00Z",end:"2026-12-13T03:00:00Z",verifiedAt:day+"T08:00:00Z"});
   assert.deepEqual(eveningEditorial([event,replay,overnight],day,now,prefs).viewing.map(i=>i.id),["midday-ple","next-morning"]);
   assert.equal(eveningEditorial([event],day,now,makePreferences({hidden:["midday-ple"]})).viewing.length,0);
+  const started=new Date(day+"T12:40:00Z");
+  const ordinary=pickRow("bulls",{category:"Sport",date:day,title:"Montpellier vs Vodacom Bulls",competition:"European Champions Cup",teams:["Montpellier","Vodacom Bulls"],sportKind:"live-event",source:"verified",start:day+"T15:10:00Z",end:day+"T17:15:00Z",verifiedAt:day+"T08:00:00Z",editorial:{fit:5,majorEvent:"Champions Cup rugby"}});
+  assert.deepEqual(eveningEditorial([event,ordinary,replay],day,started,prefs).viewing.map(i=>i.id),["midday-ple"]);
+  assert.equal(stateOf(event,started),"Start passed");
+  const completed={...event,end:day+"T14:00:00Z",endConfidence:"confirmed"};
+  const later=new Date(day+"T15:00:00Z");
+  assert.deepEqual(eveningEditorial([completed,ordinary],day,later,prefs).viewing.map(i=>i.id),["midday-ple"]);
+  assert.equal(stateOf(completed,later),"Finished");
+  assert.ok(flattened(editorialEdition([ordinary],day,started,prefs)).some(i=>i.id==="bulls"));
+  assert.deepEqual(eveningEditorial([{...ordinary,stage:"QF"}],day,started,prefs).viewing.map(i=>i.id),["bulls"]);
+  assert.equal(eveningEditorial([event],day,started,makePreferences({hidden:["midday-ple"]})).viewing.length,0);
+  assert.equal(eveningEditorial([{...event,stale:true}],day,started,prefs).viewing.length,0);
 });
 
 test("compact daily overview balances premium wrestling, provincial rugby and one live darts session", () => {
@@ -813,6 +825,7 @@ test("compact daily overview balances premium wrestling, provincial rugby and on
   assert.ok(flattened(editorialEdition(rows,day,now,prefs)).some(i=>i.id==="ulster"));
   const atNoon=eveningEditorial(rows,day,new Date(day+"T12:15:00Z"),prefs).viewing;
   assert.ok(atNoon.some(priorityDarts));
+  assert.ok(atNoon.some(i=>i.id==="ple"));
   assert.ok(!atNoon.some(i=>i.id==="ulster"));
   const onlyUlster=rows.filter(i=>i.id==="ulster");
   assert.deepEqual(eveningEditorial(onlyUlster,day,now,prefs).viewing.map(i=>i.id),["ulster"]);

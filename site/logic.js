@@ -1144,6 +1144,15 @@ export function eveningEditorial(items, day, now, preferences) {
     return [edition.lead,...edition.sections.flatMap(section=>section.items)].filter(Boolean);
   }).filter(item => item.start && (Date.parse(item.start) >= now.valueOf() ||
     item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf()));
+  // Keep the day's premium wrestling on the compact overview even after
+  // kickoff. A missing end is not proof of completion or ongoing coverage.
+  // Reuse edition eligibility (freshness, access, hidden items, live-only).
+  if(day===irelandDate(now)){
+    const premiumEdition=editorialEdition(window.filter(i=>premiumWrestling(i)&&i.date===day),day,now,preferences,true);
+    const retained=[premiumEdition.lead,...premiumEdition.sections.flatMap(section=>section.items)].filter(Boolean);
+    const included=new Set(picks.map(i=>i.id));
+    picks.push(...retained.filter(i=>!included.has(i.id)));
+  }
   const priority = item => sportingPriority(item) || ((item.editorial?.prioritySNLUK?15:item.editorial?.majorEvent?10:item.editorial?.exceptionalProgramme?3:item.editorial?.seasonal?2:0) +
       (item.editorial?.radioFavourite?3:0) + (item.editorial?.radioSpecial?1:0) +
       (Number(item.editorial?.fit)||0));
@@ -1153,7 +1162,10 @@ export function eveningEditorial(items, day, now, preferences) {
     return rows.filter(item => !seen.has(key(item)) && seen.add(key(item))).slice(0,limit)
       .sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   };
-  const watch=ranked.filter(i=>i.category!=="Radio"&&i.category!=="Soaps"&&(i.category!=="News"||i.editorial?.exceptionalProgramme));
+  const watch=ranked.filter(i=>i.category!=="Radio"&&i.category!=="Soaps"&&(i.category!=="News"||i.editorial?.exceptionalProgramme) &&
+    // Ordinary non-provincial Champions Cup matches belong in the detailed
+    // guide, not as filler in the compact overview. Knockout ties still qualify.
+    !(rugbyEditorialScope(i)==="Champions Cup rugby" && !rugbyHighlightPriority(i)));
   const key=i=>priorityDarts(i)?"overview:pdc-world-championship":worldSnooker(i)?"overview:world-snooker-championship":i.id;
   let viewing=select(watch,5,key);
   // Owner explicitly prefers one championship darts session instead of an
