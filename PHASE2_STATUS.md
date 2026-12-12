@@ -142,3 +142,39 @@ The [live guide](https://eobversion1.github.io/whats-on-today-ie/) served v85 an
 Actual Pages responses were inspected via TLS-verified transport in Chromium with service workers blocked, desktop 1440×940 and mobile emulation 390×844. Both showed the two-column rectangle without page overflow, six elapsed highlight cards, Munster details, a single Apollo 13 personal screening, both separate film segments and FYI Daily in All Listings, watchlist save and removal, date and category filters, presenter and guest searches, favourite diagnostics and a 14-day plan including four Christmas Eve announcements. A local Chromium service-worker test also passed with a migrated saved ID, invalid response, offline reload and saved theme. The [downloadable edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) matched the GitHub asset digest and ran at 360 pixels offline, served unchanged as a local page response.
 
 Next evidence priorities are resolution of the eleven ambiguous pairs, rechecking expiring rights and festive facts, and authorised full-day station coverage. Stop at Version 85.
+
+## Version 90 consolidated release · 12 December 2026
+
+Started from verified production 589e2d0dd7f9e7f78de0891e63f2e3f023993e41 plus the Version 85 staging receipt 5a5e39d. Reviewed architecture, coverage, source policy, workflows, preferences and the published edition. No new network jobs, dependencies, permissions, services, spending, schedule or request limit changes.
+
+### Implementation
+
+- #86 Moved access, verification and personal score information to details and diagnostics. Ordinary rows show the outlet, useful episode and guest information and event times. Preserve cancellations, TBC, estimates, expired-time caution, live indicators and completion. Removed package-based tie-breaking between equivalent outlets. The opt-in access filter still applies.
+- #87 Rank new favourite episodes and dated guest line-ups. Prefer usable showings of a film and honour explicit saves. Collapse repetitive series picks in the editorial selection only. Retain all raw alternatives, sports priority rules, late-night first-run restrictions and the complete searchable guide. Fixed a Version 85 presenter-match path that could interrupt schedule rendering. No personal team or taste list was inferred.
+- #88 Added 13 film entries and 11 channel-specific television selections from the published schedule. The local catalogue is editorial judgement, with no imported reviews, scores or awards. Examples include Went the Day Well?, Close Encounters of the Third Kind, Bring Them Down, All Your Faces and BBC Four’s Spielberg archive. Recognise TG4’s Scannán prefix while retaining the source title. Respect conflicting year evidence. Title-only film listings remain subject to remake ambiguity.
+- #89 Refined the existing planner and festive choices, including sacred music, Dickens, Sky Arts performances, Lyric FM concerts and dated talk-show credits. Prefer evening and overnight listening, vary equally eligible Gold decade hours, and retain regular favourites. Keep seven dated announcements separate from timed picks. No additional annual dates inferred. A single personal release list uses existing Irish new-release and relevance checks and disappears on quiet days.
+- #90 Preserved the two-panel overview. Moved completed groups below current selections, tightened compact cards, made large desktop film groups easier to scan and preserved keyboard focus for open details on refresh. Reuse daily candidates and skip unnecessary planner filtering. Existing caches use the new release key. Source Health remains available in the footer.
+
+### Frozen comparison and verification
+
+Used the 17:07:01 UTC Version 85 public schedule, SHA-256 6d347ee4c2b58406ffd4c3c5105f35f3ed801c375753f09d82458cde820ae1f6. Reapplied reconciliation and validation without refreshing feeds. Compared the two builds in Chromium at that same clock and with the public defaults.
+
+| Measurement | 85 | 90 |
+| --- | ---: | ---: |
+| Rows / fresh network-backed | 11,551 / 9,130 | 11,549 / 9,128 |
+| Potential same-channel conflicts | 11 | 9 |
+| Incomplete checks / stale rows | 3 / 25 | 3 / 25 |
+| Daily magazine cards / also in overview | 18 / 1 | 23 / 1 |
+| Technical label matches in overview, editorial cards and collapsed daily listings | 20 | 0 |
+| 14-day planner film cards / distinct programme IDs | 16 / 11 | 15 / 15 |
+| Dated announcements | 7 | 7 |
+| Magazine height at 1440 / 390 CSS pixels | 1,908 / 2,885 | 1,585 / 2,811 |
+| Median warm planner / daily render, milliseconds | 294 / 447 | 269 / 407 |
+
+The label check counts cards and summaries with access, package or verification language, excluding expanded details. The single repeat is the detailed Munster lead. The same five viewing priorities survived in the overview. Timings are local observations from five warm switches including layout, not mobile network benchmarks.
+
+Resolved Summerfolk using the exact play and National Theatre Live episode slug, and the shortened Channel 4 Grand Designs title using the series, season, episode, slug and slot. The two source IDs remain in corroboration. Preserved distinct NI transmissions. Nine warnings remain for five inconsistent numbering pairs, Jamie’s incomplete title, two unnamed URC pairings and competing BBC One programmes. The audit was unchanged. No additional overlaps, fixture-time conflicts or release evidence gaps appeared.
+
+Local gate passed with 179 Python, 105 JS and three service-worker tests, syntax, publication validation, all three publication suites, preferences and editorial Chromium suites at 1280 and 393 pixels. Also ran the real-snapshot desktop/mobile browser test, 1440 and 390 candidate comparisons, and a service worker with a migrated watchlist key, broken network JSON, offline reload and saved theme. Updated legacy browser expectations for the existing planner and the single streaming list.
+
+RTÉ Gold and Christmas FM remain partial supplements. Christmas FM Classics has no reliable timed grid. New Year evidence and comprehensive Irish streaming availability remain incomplete. A dated guest check expires independently of the broadcast. Keep evidence and rights checks current without increasing source requests.

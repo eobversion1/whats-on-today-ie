@@ -16,6 +16,7 @@ def evidence(row):
 
 def same_programme(sky, tv):
     """Only use a TVmaze episode slug to corroborate identity, never to supply copy."""
+    theatre = sky.get("channel") == "sky-arts" and tv.get("title") == "National Theatre Live"
     if (sky.get("source") != "sky-epg-authorised" or not sky.get("programmeId")
             or tv.get("source") not in {"tvmaze-ie", "tvmaze-gb"}
             or sky.get("endConfidence") != "confirmed" or not sky.get("end")
@@ -23,7 +24,7 @@ def same_programme(sky, tv):
             or sky["start"] != tv.get("start") or sky["date"] != tv.get("date")
             or sky["market"] != tv["market"] and not (
                 sky["market"] == "IE" and sky.get("scheduleRegion") == "IE" and tv["market"] == "GB"
-                and sky["channel"] in {"channel-4", "bbc-four", "sky-arts"} and sky.get("episodeNumber"))
+                and sky["channel"] in {"channel-4", "bbc-four", "sky-arts"} and (sky.get("episodeNumber") or theatre))
             or sky["category"] not in {"TV", "News"} or tv["category"] not in {"TV", "News"}
             or any(sky.get(k) and tv.get(k) and sky[k] != tv[k]
                    for k in ("episodeId", "season", "episodeNumber", "eventId", "releaseYear"))):
@@ -46,8 +47,17 @@ def same_programme(sky, tv):
                 and slug.startswith("5-news-at-5-"+sky["date"]+"-"))
     if channel == "itv1" and series == "capital jingle bell ball":
         return title == "capital s jingle bell ball "+sky["date"][:4] and sky["date"] in slug
+    # A named play is a stronger key than the umbrella strand alone.
+    if theatre and numbers and slug.startswith("national-theatre-live-"):
+        play = key(slug[numbers.end():])
+        return (len(play) >= 5 and not play.startswith("episode ")
+                and title.removesuffix(" new") == play + " national theatre live")
     if not numbers or not sky.get("episodeNumber") or not sky.get("season") and channel != "bbc-four":
         return False
+    # This unmarked cut-off needs the full series slug and matching S/E.
+    if channel == "channel-4" and title == "grand designs house of":
+        return (series == "grand designs house of the year" and sky.get("seriesId") is not None
+                and sky["season"] == tv.get("season") and slug.startswith("grand-designs-house-of-the-year-"))
     if (sky.get("season") and title == series) or (channel == "tg4" and (title, series) == ("7la", "7 la")):
         return True
     if channel == "5" and (title, series) == ("reuben owen life in the dales", "reuben life in the dales"):
@@ -82,7 +92,8 @@ def reconcile_tv(rows):
             for field in ("creditsVerifiedAt", "hosts", "guests", "performers", "musicalGuests"):
                 if field in tv:
                     item[field] = tv[field]
-        if sky["title"].endswith(("...", "…")):
+        if sky["title"].endswith(("...", "…")) or (
+                sky["channel"] == "channel-4" and key(tv["title"]) == "grand designs house of the year"):
             item["title"] = tv["title"]
             item["sourceTitle"] = sky["title"]
         if tv["category"] == "News":

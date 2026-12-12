@@ -3,7 +3,7 @@ import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {filmBreaks, personalScreenings, currentCredits, accessAllowed, canonicalEditorialItem, curatedBroadcasts, curatedRadioPicks, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining, localTime, personalRelevant,
-  makePreferences, normalize, sportCoverageLabel} from "../site/logic.js";
+  makePreferences, normalize} from "../site/logic.js";
 
 const [site, output, asset, repo] = process.argv.slice(2);
 if (!site || !output || !/^ireland-guide-\d+-\d+\.html$/.test(asset) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
@@ -55,11 +55,11 @@ function link(url, label) {
 }
 function row(item) {
   const time = item.start ? localTime(item.start) : item.category === "Streaming" ? "Release" : "Time TBC";
-  const details = [item.outlet ?? "Irish broadcaster unverified", item.timeKind, sportCoverageLabel(item), item.releaseFormat,
+  const details = [item.outlet ?? "Channel TBC", item.timeKind, item.releaseFormat,
     item.filmBreak && item.filmBreak.title+" "+localTime(item.filmBreak.start)+" · resumes "+localTime(item.filmBreak.resume),
-    item.fixtureStart && "kickoff " + localTime(item.fixtureStart),
+    item.fixtureStart && item.fixtureStart!==item.start && "event " + localTime(item.fixtureStart),
     ...(item.alternatives ?? []).map(alt => alt.outlet + " " + localTime(alt.start)),
-    item.access && item.access !== "free-to-air" && item.access, item.stale && "older verification",
+    item.stale && "Check time",
     ["cancelled", "rescheduled"].includes(item.status) && item.status];
   return "- **" + time + "** " + link(item.url, item.title) + " · " + details.filter(Boolean).map(esc).join(" · ");
 }
@@ -86,7 +86,7 @@ for (const date of dates) {
     const rows = groupStreamingReleases(personal.filter(check)).sort((a,b) => (a.start ?? "~").localeCompare(b.start ?? "~"));
     if (rows.length) body.push(...(heading ? ["**" + heading + "**", ""] : []), ...rows.map(row), "");
   }
-  if (!body.length) body.push("No verified personal picks in this edition for this date.");
+  if (!body.length) body.push("No personal picks for this date.");
   const heading = displayDate(date);
   const section = date === day ? "## " + heading + "\n\n" + body.join("\n") :
     "<details><summary>" + heading + "</summary>\n\n" + body.join("\n") + "\n\n</details>";

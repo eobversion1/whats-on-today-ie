@@ -57,3 +57,26 @@ class ReconciliationTests(TestCase):
                        dict(date="2026-12-28"), dict(date="2028-01-01"), dict(start="2027-01-01T10:00:00Z"),
                        dict(verifiedAt="2026-11-01T12:00:00Z"), dict(publicationEligible=False)):
             self.assertFalse(quality.advance_announcement({**item, **change}, now))
+
+    def test_strand_only_and_cut_off_titles_need_specific_episode_evidence(self):
+        slot = dict(category="TV", status="confirmed", date="2026-12-15",
+                    start="2026-12-15T21:00:00Z", end="2026-12-15T23:35:00Z")
+        epg = dict(slot, programmeId="sky:production", id="a", market="IE",
+                   source="sky-epg-authorised", scheduleRegion="IE", endConfidence="confirmed")
+        other = dict(slot, source="tvmaze-gb", id="b", market="GB",
+                     endConfidence="estimated", episodeId="tvmaze:123")
+        for channel, title, series, slug, numbers in [
+            ("sky-arts", "New: Summerfolk: National Theatre Live: New", "National Theatre Live",
+             "national-theatre-live-2x04-summerfolk", {}),
+            ("channel-4", "New: Grand Designs: House of", "Grand Designs: House of the Year",
+             "grand-designs-house-of-the-year-9x03-episode-3", dict(season=9, episodeNumber=3, seriesId="sky:series"))]:
+            a = dict(epg, channel=channel, title=title, **numbers)
+            b = dict(other, channel=channel, title=series, season=numbers.get("season", 2),
+                     url="https://www.tvmaze.com/episodes/123/" + slug)
+            row, = reconcile_tv([a, b])
+            self.assertEqual(row["market"], "IE")
+            self.assertEqual(row["corroboration"][0]["market"], "GB")
+            self.assertEqual(row["title"], series if numbers else title)
+            for change in (dict(title="New: " + series.split()[0]), dict(episodeNumber=6),
+                           dict(channel="another"), dict(broadcast="Repeat")):
+                self.assertEqual(len(reconcile_tv([{**a, **change}, b])), 2)

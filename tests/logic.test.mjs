@@ -1310,3 +1310,63 @@ test("Christmas Eve keeps all significant date-only items apart from timed picks
   assert.equal(festiveDate("2026-12-26"),"St Stephen’s Day");
   assert.equal(festiveDate("2027-01-01"),"New Year’s Day");
 });
+
+test("presenter matches survive the complete broadcast selection path",()=>{
+  const prefs=makePreferences({extraFollows:["Presenter Example"]});
+  const item=pickRow("talk",{category:"TV",hosts:["Presenter Example"],source:"verified"});
+  item.editorial=editorialMatch(item,profile,prefs,{});
+  assert.equal(curatedBroadcasts([item],prefs,editionNow)[0].id,item.id);
+  assert.equal(editorialEdition([item],editionDay,editionNow,prefs).lead.id,item.id);
+});
+
+test("planner prefers a full evening screening, honours saves and preserves remakes and access filters",()=>{
+  const early=pickRow("early",{title:"Same title",programmeId:"sky:one",releaseYear:1977,channel:"film4",
+    start:"2026-12-11T23:50:00Z",end:"2026-12-12T02:00:00Z",editorial:{fit:4.7,filmClassic:true}});
+  const later={...early,id:"evening",channel:"sky-arts",access:"additional subscription",date:"2026-12-12",
+    start:"2026-12-12T19:00:00Z",end:"2026-12-12T21:10:00Z"};
+  const remake={...early,id:"remake",programmeId:"sky:two",releaseYear:2020,channel:"itv4"};
+  const rows=[early,later,remake];
+  const ids=p=>weeklyEditorial(rows,editionDay,2,editionNow,makePreferences(p)).flatMap(d=>d.picks.map(i=>i.id));
+  assert.deepEqual(ids({}),["remake","evening"]);
+  assert.deepEqual(ids({saved:["early"]}).sort(),["early","remake"]);
+  assert.deepEqual(ids({accessOnly:true}).sort(),["early","remake"]);
+  assert.equal(curatedBroadcasts(rows,preferences,editionNow).length,3);
+  assert.equal(ids({hidden:["evening"]}).includes("early"),true);
+});
+
+test("station-specific discoveries and TG4 film strands require matching evidence",async()=>{
+  const catalogue=JSON.parse(await readFile(new URL("../site/data/editorial.json",import.meta.url),"utf8"));
+  const doc=pickRow("special",{category:"TV",title:"A Christmas History of Sacred Music",
+    source:"sky-epg-authorised",channel:"bbc-four",providerNewFlag:false});
+  const pick=(r,p={})=>editorialMatch(r,profile,makePreferences(p),
+    {"a christmas history of sacred music":catalogue[doc.title],"scent of a woman":catalogue["Scent of a Woman"]});
+  assert.equal(pick(doc).exceptionalProgramme,"Editorial selection");
+  for(const change of [{source:"unverified"},{channel:"another"},{broadcast:"Repeat"},{stale:true}])
+    assert.equal(pick({...doc,...change}),null);
+  assert.equal(pick(doc,{genres:[]}),null);
+  const movie=pickRow("movie",{channel:"tg4",title:"Scannán: Scent of a Woman"});
+  assert.equal(pick(movie,{actors:["Al Pacino"]}).personalCinema,true);
+  assert.equal(pick({...movie,releaseYear:1974}),null);
+  assert.equal(pick({...movie,channel:"another"}),null);
+});
+
+test("a dated talk show line-up is never inferred on another edition",()=>{
+  const row=pickRow("talk",{title:"The Graham Norton Show",category:"TV",source:"tvmaze-gb",
+    episodeId:"tvmaze:example",hosts:["Graham Norton"],guests:["Example Guest"],genres:["Comedy"],
+    creditsVerifiedAt:"2026-12-11T17:00:00Z",broadcast:"New"});
+  const pick=r=>editorialMatch(currentCredits(r,editionNow),profile,preferences,{});
+  assert.match(pick(row).why,/Example Guest/);
+  for(const change of [{broadcast:"Repeat"},{creditsVerifiedAt:"2026-12-09T17:00:00Z"},{episodeId:null},{guests:[]}])
+    assert.equal(pick({...row,...change}),null);
+});
+
+test("new favourite series retain distinct episodes ahead of routine series picks",()=>{
+  const prefs=makePreferences({favouriteTV:["Selected series"]});
+  const rows=[1,2].map(n=>{
+    const row=pickRow("ep"+n,{category:"TV",title:"Selected series",seriesId:"show",episodeId:"episode:"+n,
+      season:1,episodeNumber:n,broadcast:"New",start:"2026-12-11T"+(18+n)+":00:00Z"});
+    return {...row,editorial:editorialMatch(row,profile,prefs,{})};
+  });
+  assert.equal(weeklyEditorial(rows,editionDay,1,editionNow,prefs)[0].picks.length,2);
+  assert.equal(weeklyEditorial(rows.map(i=>({...i,editorial:{fit:4},broadcast:undefined})),editionDay,1,editionNow,prefs)[0].picks.length,1);
+});

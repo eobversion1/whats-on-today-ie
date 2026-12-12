@@ -115,7 +115,11 @@ def main():
                 expect(compact.locator(".edition-action")).to_be_visible()
                 expect(page.locator(".edition-lead .edition-reason")).to_be_visible()
                 assert compact.bounding_box()["height"] < page.locator(".edition-lead").bounding_box()["height"]
-                expect(page.locator(".edition-grid").filter(has_text="Synthetic Series")).to_contain_text("2 episodes released")
+                expect(page.locator("#streaming-releases .listing").filter(has_text="Synthetic Series")).to_have_count(1)
+                expect(page.locator("#streaming-releases summary")).to_contain_text("2 episodes released")
+                expect(page.locator(".magazine")).not_to_contain_text("Synthetic Series")
+                for card in page.locator(".tonight-item, .edition-card, .listing summary").all_inner_texts():
+                    assert not any(term in card.lower() for term in ("subscription","provider-dependent","verified","membership","add-on")),card
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_be_visible()
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_contain_text("22:00–23:00")
                 expect(page.locator(".magazine")).not_to_contain_text("Synthetic Overnight Sport")

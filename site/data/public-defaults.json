@@ -225,7 +225,7 @@
     ],
     "Friday Night is Music Night": [
       "Classical music",
-      "A scheduled evening music concert programme.",
+      "A Friday evening concert on Radio 3.",
       [
         "bbc-radio-3"
       ]
@@ -375,7 +375,7 @@
     ],
     "RTÉ lyric Live": [
       "Classical music",
-      "A named concert slot from Lyric FM; check the episode details.",
+      "An evening concert on Lyric FM.",
       [
         "rte-lyric"
       ],
@@ -478,6 +478,21 @@
         "rte-gold"
       ],
       "prefix"
+    ],
+    "Ambient Orbit": [
+      "Ambient music",
+      "An atmospheric late-night mix on Lyric FM.",
+      [
+        "rte-lyric"
+      ],
+      "prefix"
+    ],
+    "Earlier... with Jools Holland": [
+      "Oldies",
+      "Jools Holland’s selection from across the decades.",
+      [
+        "bbc-radio-3"
+      ]
     ]
   }
 }

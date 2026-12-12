@@ -1557,5 +1557,296 @@
       "Animation"
     ],
     "why": "A Christmas delivery goes astray in this animated family comedy."
+  },
+  "Close Encounters of the Third Kind": {
+    "category": "Films",
+    "year": 1977,
+    "director": "Steven Spielberg",
+    "cast": [
+      "Richard Dreyfuss",
+      "Melinda Dillon",
+      "François Truffaut"
+    ],
+    "genres": [
+      "Science fiction",
+      "Drama"
+    ],
+    "filmTier": "classic",
+    "why": "Spielberg builds a mystery around a five-note musical phrase."
+  },
+  "Scent of a Woman": {
+    "category": "Films",
+    "year": 1992,
+    "director": "Martin Brest",
+    "cast": [
+      "Al Pacino",
+      "Chris O'Donnell"
+    ],
+    "genres": [
+      "Drama"
+    ],
+    "filmTier": "acclaimed",
+    "why": "Pacino and Chris O’Donnell make an unlikely travelling pair."
+  },
+  "Once Upon a Time in Hollywood": {
+    "category": "Films",
+    "year": 2019,
+    "director": "Quentin Tarantino",
+    "cast": [
+      "Leonardo DiCaprio",
+      "Brad Pitt",
+      "Margot Robbie"
+    ],
+    "genres": [
+      "Comedy",
+      "Drama"
+    ],
+    "filmTier": "acclaimed",
+    "why": "A fading TV star and his stunt double navigate Hollywood in 1969."
+  },
+  "The Ghost Writer": {
+    "category": "Films",
+    "year": 2010,
+    "director": "Roman Polanski",
+    "cast": [
+      "Ewan McGregor",
+      "Pierce Brosnan",
+      "Olivia Williams"
+    ],
+    "genres": [
+      "Thriller",
+      "Drama"
+    ],
+    "filmTier": "acclaimed",
+    "why": "A political thriller built around a former prime minister’s unfinished memoirs."
+  },
+  "Bring Them Down": {
+    "category": "Films",
+    "year": 2024,
+    "director": "Christopher Andrews",
+    "cast": [
+      "Christopher Abbott",
+      "Barry Keoghan",
+      "Colm Meaney"
+    ],
+    "genres": [
+      "Drama",
+      "Thriller"
+    ],
+    "filmTier": "acclaimed",
+    "why": "A tense dispute between two farming families in the west of Ireland."
+  },
+  "All Your Faces": {
+    "category": "Films",
+    "year": 2023,
+    "director": "Jeanne Herry",
+    "cast": [
+      "Adèle Exarchopoulos",
+      "Dali Benssalah",
+      "Leïla Bekhti"
+    ],
+    "genres": [
+      "Drama",
+      "Crime"
+    ],
+    "filmTier": "acclaimed",
+    "why": "A French ensemble drama about restorative justice."
+  },
+  "Aftersun": {
+    "category": "Films",
+    "year": 2022,
+    "director": "Charlotte Wells",
+    "cast": [
+      "Paul Mescal",
+      "Frankie Corio"
+    ],
+    "genres": [
+      "Drama"
+    ],
+    "filmTier": "acclaimed",
+    "why": "Paul Mescal and Frankie Corio share a father and daughter’s summer holiday."
+  },
+  "Went the Day Well?": {
+    "category": "Films",
+    "year": 1942,
+    "director": "Alberto Cavalcanti",
+    "cast": [
+      "Leslie Banks",
+      "Elizabeth Allan"
+    ],
+    "genres": [
+      "Drama",
+      "History"
+    ],
+    "filmTier": "classic",
+    "why": "A wartime Ealing thriller set in a deceptively quiet English village."
+  },
+  "Winchester '73": {
+    "category": "Films",
+    "year": 1950,
+    "director": "Anthony Mann",
+    "cast": [
+      "James Stewart",
+      "Shelley Winters"
+    ],
+    "genres": [
+      "Western"
+    ],
+    "filmTier": "classic",
+    "why": "The first Western pairing of Anthony Mann and James Stewart."
+  },
+  "A Foreign Affair": {
+    "category": "Films",
+    "year": 1948,
+    "director": "Billy Wilder",
+    "cast": [
+      "Jean Arthur",
+      "Marlene Dietrich"
+    ],
+    "genres": [
+      "Comedy",
+      "Drama"
+    ],
+    "filmTier": "classic",
+    "why": "Billy Wilder’s comedy of divided loyalties in postwar Berlin."
+  },
+  "The Untouchables": {
+    "category": "Films",
+    "year": 1987,
+    "director": "Brian De Palma",
+    "cast": [
+      "Kevin Costner",
+      "Sean Connery",
+      "Robert De Niro"
+    ],
+    "genres": [
+      "Crime",
+      "Drama"
+    ],
+    "filmTier": "acclaimed",
+    "why": "De Palma’s Prohibition thriller with a score by Ennio Morricone."
+  },
+  "The Incredible Shrinking Man": {
+    "category": "Films",
+    "year": 1957,
+    "director": "Jack Arnold",
+    "cast": [
+      "Grant Williams",
+      "Randy Stuart"
+    ],
+    "genres": [
+      "Science fiction"
+    ],
+    "filmTier": "classic",
+    "why": "A 1950s science-fiction film that turns a familiar home into strange territory."
+  },
+  "A Fistful of Dollars": {
+    "category": "Films",
+    "year": 1964,
+    "director": "Sergio Leone",
+    "cast": [
+      "Clint Eastwood",
+      "Gian Maria Volonté"
+    ],
+    "genres": [
+      "Western"
+    ],
+    "filmTier": "classic",
+    "why": "Sergio Leone’s spare Western with music by Ennio Morricone."
+  },
+  "A Christmas History of Sacred Music": {
+    "category": "TV",
+    "strandChannel": "bbc-four",
+    "genres": [
+      "History",
+      "Classical music"
+    ],
+    "why": "How sacred music became part of the Christmas tradition."
+  },
+  "Charles Dickens and the Invention of Christmas": {
+    "category": "TV",
+    "strandChannel": "bbc-four",
+    "genres": [
+      "History",
+      "Documentary"
+    ],
+    "why": "The Victorian roots of familiar Christmas traditions."
+  },
+  "Talking Pictures: Steven Spielberg": {
+    "category": "TV",
+    "strandChannel": "bbc-four",
+    "genres": [
+      "Documentary",
+      "Film history"
+    ],
+    "why": "Spielberg on film, through the BBC interview archive."
+  },
+  "Wham!: Last Christmas Unwrapped": {
+    "category": "TV",
+    "strandChannel": "bbc-two-ni",
+    "genres": [
+      "Documentary",
+      "Oldies"
+    ],
+    "why": "The story behind Wham!’s Christmas single."
+  },
+  "Pink Floyd: The Dark Side of the Moon: Classic Albums": {
+    "category": "TV",
+    "strandChannel": "sky-arts",
+    "genres": [
+      "Documentary",
+      "Oldies"
+    ],
+    "why": "Inside the making of Pink Floyd’s 1973 album."
+  },
+  "Bob Dylan: The Shadow Kingdom": {
+    "category": "TV",
+    "strandChannel": "sky-arts",
+    "genres": [
+      "Oldies"
+    ],
+    "why": "Dylan revisits songs from his early catalogue."
+  },
+  "Verdi: Requiem From Santa Cecilia": {
+    "category": "TV",
+    "strandChannel": "sky-arts",
+    "genres": [
+      "Classical music"
+    ],
+    "why": "A choral and orchestral performance of Verdi’s Requiem."
+  },
+  "John Le Carre: A New Life": {
+    "category": "TV",
+    "strandChannel": "sky-arts",
+    "genres": [
+      "Documentary",
+      "History"
+    ],
+    "why": "A portrait of the novelist behind Tinker Tailor Soldier Spy."
+  },
+  "Creedon's Musical Atlas of Ireland": {
+    "category": "TV",
+    "strandChannel": "rte2",
+    "genres": [
+      "Documentary",
+      "History"
+    ],
+    "why": "John Creedon explores Irish places through their songs."
+  },
+  "Summerfolk: National Theatre Live: New": {
+    "category": "TV",
+    "strandChannel": "sky-arts",
+    "genres": [
+      "Drama"
+    ],
+    "why": "Maxim Gorky’s play about a society gathered for the summer."
+  },
+  "Joanne Young: The Newsnight Interview": {
+    "category": "TV",
+    "strandChannel": "bbc-two-ni",
+    "genres": [
+      "Documentary"
+    ],
+    "why": "An extended Newsnight interview with Joanne Young."
   }
 }
