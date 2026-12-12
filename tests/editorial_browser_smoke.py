@@ -41,7 +41,8 @@ def main():
                   market="IE", broadcast="Live", timeKind="Coverage starts", teams=["Synthetic Team","Synthetic Opponent"], significance=3),
             timed("Synthetic Favourite Film", "Films", "film4", 21),
             timed("Synthetic Unranked Film", "Films", "film4", 23),
-            timed("Synthetic Television", "TV", "rte-one", 19),
+            timed("Synthetic Television", "TV", "rte-one", 19, hosts=["Presenter One", "Presenter Two"],
+                  guests=["Invited Artist"], musicalGuests=["Test Ensemble"]),
             timed("Shetland", "TV", "bbc-one-ni", 21, programmeId="sky:synthetic"),
             timed("Shetland", "TV", "bbc-one", 21, season=11, episodeNumber=6, episodeId="tvmaze:synthetic"),
             timed("Synthetic Concert", "Radio", "rte-gold", 22, genres=["Classical music"]),
@@ -203,6 +204,12 @@ def main():
                 page.locator("#category").select_option("Streaming")
                 expect(page.locator(".listing").filter(has_text="Synthetic Series")).to_be_visible()
                 page.get_by_role("button",name="Clear filters").click()
+                page.locator("#query").fill("Invited Artist")
+                credit = page.locator(".listing").filter(has_text="Synthetic Television")
+                expect(credit).to_be_visible()
+                credit.locator("summary").click()
+                expect(credit).to_contain_text("Presenter One, Presenter Two")
+                expect(credit).to_contain_text("Test Ensemble")
                 page.locator("#query").fill("Synthetic Favourite Film")
                 expect(page.locator(".listing").filter(has_text="Synthetic Favourite Film")).to_be_visible()
                 expect(page.locator(".listing").filter(has_text="Fair City")).to_have_count(0)

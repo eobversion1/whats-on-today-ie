@@ -1,0 +1,44 @@
+{
+  "tvmaze:3842294": {
+    "title": "My Life at Christmas with Anita Rani",
+    "date": "2026-12-13",
+    "url": "https://www.tvmaze.com/episodes/3842294/my-life-at-christmas-with-anita-rani-3x02-john-major",
+    "checkedAt": "2026-12-12T15:50:33Z",
+    "hosts": [
+      "Anita Rani"
+    ],
+    "guests": [
+      "John Major"
+    ]
+  },
+  "tvmaze:3833182": {
+    "title": "The Graham Norton Show",
+    "date": "2026-12-18",
+    "url": "https://www.tvmaze.com/episodes/3833182/the-graham-norton-show-34x13-dwayne-the-rock-johnson-kevin-hart-jack-black-suranne-jones-the-pretty-reckless",
+    "checkedAt": "2026-12-12T15:50:33Z",
+    "hosts": [
+      "Graham Norton"
+    ],
+    "guests": [
+      "Dwayne Johnson",
+      "Kevin Hart",
+      "Jack Black",
+      "Suranne Jones"
+    ],
+    "musicalGuests": [
+      "The Pretty Reckless"
+    ]
+  },
+  "tvmaze:3842295": {
+    "title": "My Life at Christmas with Anita Rani",
+    "date": "2026-12-20",
+    "url": "https://www.tvmaze.com/episodes/3842295/my-life-at-christmas-with-anita-rani-3x03-charlene-white",
+    "checkedAt": "2026-12-12T15:50:33Z",
+    "hosts": [
+      "Anita Rani"
+    ],
+    "guests": [
+      "Charlene White"
+    ]
+  }
+}

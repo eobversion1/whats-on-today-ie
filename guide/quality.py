@@ -8,7 +8,7 @@ from datetime import date, timedelta
 
 from .config import DUBLIN
 from .model import CATEGORIES, STATES, iso, utc
-from .streaming import DISCOVERY_SOURCES
+from .streaming import DISCOVERY_SOURCES, confirmed_release
 
 REFERENCE_HOURS = 36
 LINEAR = {"TV", "Films", "News", "Soaps", "Radio"}
@@ -56,6 +56,81 @@ def groups(rows, now):
     return result
 
 
+def slot_audit(rows, now):
+    """Count potential same-outlet slot collisions without guessing which is right.
+
+    Exact simultaneous starts are a narrow signal, not proof of a schedule error.
+    Distinct channels, later repeats, untimed releases and stale/blocked entries
+    are deliberately excluded. Never copy titles or programme details into diagnostics.
+    """
+    slots = defaultdict(int)
+    for row in rows:
+        if row.get("status") != "confirmed" or not fresh(row, now) or not remaining(row, now):
+            continue
+        if row.get("channel") and row.get("start"):
+            slots[(row["channel"], iso(utc(row["start"])))] += 1
+    return sum(count > 1 for count in slots.values())
+
+
+def schedule_audit(document, now):
+    """Report aggregate review signals. Never choose a winner or infer missing shows."""
+    today = now.astimezone(DUBLIN).date().isoformat()
+    intervals = defaultdict(set)
+    covered = set()
+    release_issues = fixture_issues = 0
+    for row in document["listings"]:
+        if row.get("status") != "confirmed" or row.get("publicationEligible") is False:
+            continue
+        if row["category"] == "Streaming":
+            if fresh(row, now) and remaining(row, now) and not confirmed_release(row):
+                release_issues += 1
+            continue
+        if row.get("fixtureStart") and row.get("start") and fresh(row, now) and remaining(row, now):
+            kickoff = utc(row["fixtureStart"])
+            if ((row.get("timeKind") == "Coverage starts" and kickoff < utc(row["start"]))
+                    or (row.get("timeKind") == "Event start" and kickoff != utc(row["start"]))
+                    or (row.get("end") and kickoff >= utc(row["end"]))):
+                fixture_issues += 1
+        for offer in (row, *row.get("alternatives", [])):
+            if (not offer.get("channel") or not offer.get("start") or not fresh(offer, now)
+                    or offer.get("status", "confirmed") != "confirmed"):
+                continue
+            start = utc(offer["start"])
+            channel = offer["channel"]
+            day = start.astimezone(DUBLIN).date().isoformat()
+            covered.add((day, channel))
+            if offer.get("endConfidence") != "confirmed" or not offer.get("end"):
+                continue
+            end = utc(offer["end"])
+            covered.add(((end-timedelta(seconds=1)).astimezone(DUBLIN).date().isoformat(), channel))
+            if end > now:
+                intervals[channel].add((start, end))
+
+    overlaps = 0
+    for slots in intervals.values():
+        # Simultaneous starts are handled separately by slot_audit.
+        latest = {}
+        for start, end in slots:
+            latest[start] = max(latest.get(start, end), end)
+        until = None
+        for start, end in sorted(latest.items()):
+            if until and start < until:
+                overlaps += 1
+            until = max(until, end) if until else end
+    missing = incomplete = 0
+    for day, checks in document.get("channelChecks", {}).items():
+        if day < today:
+            continue
+        for channel, check in checks.items():
+            if check["status"] != "complete":
+                incomplete += 1
+            elif (day, channel) not in covered:
+                missing += 1
+    return {"startConflicts": slot_audit(document["listings"], now), "overlappingStarts": overlaps,
+            "incompleteChecks": incomplete, "completeWithoutFreshSlots": missing,
+            "fixtureTimeConflicts": fixture_issues, "releaseEvidenceGaps": release_issues}
+
+
 def assess(document, now, previous=None):
     rows = document["listings"]
     usable = [row for row in rows if network(row) and fresh(row, now) and remaining(row, now)]
@@ -69,6 +144,16 @@ def assess(document, now, previous=None):
         warnings.append("One or more listing feeds failed or returned partial coverage.")
     if stale:
         warnings.append("Some current or upcoming listings have older verification.")
+    audit = schedule_audit(document, now)
+    collisions = audit["startConflicts"]
+    if collisions:
+        warnings.append(f"{collisions} potential same-channel start-time conflicts or duplicate listings; review required.")
+    for field, label in (("overlappingStarts", "possible same-channel overlaps"),
+                         ("completeWithoutFreshSlots", "complete channel checks without fresh slots"),
+                         ("fixtureTimeConflicts", "fixture times inconsistent with coverage"),
+                         ("releaseEvidenceGaps", "streaming records without new-release evidence")):
+        if audit[field]:
+            warnings.append(f'{audit[field]} {label}.')
     ref_at = None
     if previous and previous.get("version") == 1 and previous.get("distribution") == document.get("distribution", "private"):
         age = (now - utc(previous["at"])).total_seconds() / 3600
@@ -102,7 +187,7 @@ def assess(document, now, previous=None):
     if ref_at is None:
         warnings.append("No comparable recent accepted coverage reference.")
     return {"status": "rejected" if errors else "partial" if failed or stale else "accepted",
-            "freshNetworkRows": len(usable), "staleRows": stale,
+            "audit": audit, "freshNetworkRows": len(usable), "staleRows": stale,
             "lastFreshVerification": max((r.get("verifiedAt") or r["retrievedAt"] for r in usable), default=None),
             "referenceAt": ref_at, "degradedGroups": losses, "errors": errors, "warnings": warnings}
 

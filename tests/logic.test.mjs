@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -1206,4 +1206,51 @@ test("discovery, rental and catalogue evidence never passes the personal timelin
     assert.equal(personalRelevant({...item,...change},preferences),false);
     assert.equal(flattened(edition([{...item,...change}])).length,0);
   }
+});
+
+test("dated guest matches are exact and expire independently of the broadcast",()=>{
+  const prefs=makePreferences({actors:["Saoirse Example"], genres:[]});
+  const guest=pickRow("guest",{category:"TV",source:"tvmaze-gb",broadcast:"New",guests:["Saoirse Example","Other Name"],
+    creditsVerifiedAt:"2026-12-11T12:00:00Z"});
+  const checked=currentCredits(guest,editionNow);
+  assert.deepEqual(checked.guests,["Saoirse Example","Other Name"]);
+  assert.match(editorialMatch(checked,profile,prefs,{}).why,/Saoirse Example/);
+  assert.equal(editorialMatch(checked,profile,makePreferences({actors:["Example"]}),{}),null);
+  for(const changes of [{creditsVerifiedAt:"2026-12-09T12:00:00Z"},{creditsVerifiedAt:"2026-12-12T12:00:00Z"},{stale:true},{publicationEligible:false},{status:"cancelled"}]){
+    const hidden=currentCredits({...guest,...changes},editionNow);
+    assert.equal(hidden.guests,undefined);
+    assert.equal(editorialMatch(hidden,profile,prefs,{}),null);
+  }
+  assert.equal(editorialMatch({...checked,broadcast:"Repeat"},profile,prefs,{}),null);
+});
+
+test("year-specific favourites require real film evidence and respect remake and media type",()=>{
+  const catalog={arrival:{category:"Films",year:2016,cast:["Amy Adams"],director:"Denis Villeneuve",filmTier:"acclaimed"}};
+  const prefs=makePreferences({favouriteFilms:["Arrival (2016)"],actors:["Amy Adams"],directors:["Denis Villeneuve"]});
+  const film=pickRow("feature",{title:"Arrival (2016)",channel:"film4"});
+  assert.equal(editorialMatch(film,profile,prefs,catalog).fit,5);
+  assert.equal(editorialMatch({...film,title:"Arrival",releaseYear:"2016-09-01"},profile,prefs,catalog).fit,5);
+  assert.equal(editorialMatch({...film,title:"Arrival",releaseYear:1996},profile,prefs,catalog),null);
+  assert.equal(editorialMatch({...film,title:"Arrival",category:"TV"},profile,prefs,catalog),null);
+  const match=editorialMatch({...film,title:"Arrival"},profile,prefs,catalog);
+  assert.equal(match.fit,4.9);
+  assert.match(match.why,/Denis Villeneuve.*Amy Adams/);
+  assert.equal(editorialMatch({...film,title:"Blade Runner 2049"},profile,makePreferences({favouriteFilms:["Blade Runner"]}),{}),null);
+});
+
+test("a full planner retains a seasonal performance and replaces its untimed announcement",()=>{
+  const day="2026-12-12";
+  const slot={date:day,start:day+"T20:00:00Z",end:day+"T21:00:00Z"};
+  const strong=Array.from({length:6},(_,n)=>pickRow("sport"+n,{...slot,category:"Sport",sportKind:"live-event",
+    channel:"sport"+n,competition:"Competition "+n,editorial:{majorEvent:"Major event",fit:5}}));
+  const concert=pickRow("concert",{...slot,title:"Christmas Around Europe",category:"Radio",channel:"bbc-radio-3",
+    source:"bbc-rms-authorised",editorial:{fit:4.8,seasonal:true,radioSpecial:true}});
+  const tbc={...concert,id:"tbc",source:"verified",start:null,end:null,status:"announced",significance:4};
+  const [plan]=weeklyEditorial([...strong,concert,tbc],day,1,editionNow,preferences);
+  assert.ok(plan.picks.length>5);
+  assert.ok(plan.picks.some(i=>i.id==="concert"));
+  assert.deepEqual(plan.announced,[]);
+  assert.deepEqual(upcomingExceptional([concert,tbc],editionDay,editionNow,preferences).map(i=>i.id),["concert"]);
+  assert.deepEqual(upcomingExceptional([concert],editionDay,editionNow,makePreferences({radio:false})),[]);
+  assert.deepEqual(weeklyEditorial([{...concert,stale:true},tbc],day,1,editionNow,preferences)[0].announced,[tbc]);
 });

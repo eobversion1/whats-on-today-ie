@@ -21,3 +21,5 @@ Version 70 stability candidate preserves this coverage assessment. Release valid
 ## Version 75 field check
 
 The live Pages overview was inspected on 12 December 2026 in desktop and mobile Chromium. BBC Radio 3, Unwind and Gold Radio UK had complete service checks for 12–18 December in the inspected snapshot. RTÉ Gold and Christmas FM remain dated supplements. A programme selection does not imply a full station schedule or listening entitlement. Official fixtures and Irish broadcaster checks are separate. Streaming counts require positive new-release evidence. New Year coverage depends on dated listings entering the rolling window.
+
+Version 80 audits schedule coverage at build time. Incomplete channel checks include failed and deferred units. A simultaneous start may reflect alternate titles for the same broadcast. Overlap checks use confirmed ends only. Warnings require review and do not remove broadcasts. Individual guest checks can expire before airtime. Programme dates, episode identities and region still govern the listings.

@@ -188,7 +188,11 @@
     ],
     "reputation": 3,
     "priorViewing": true,
-    "why": "A claustrophobic investigative thriller. Start at the beginning of the case for the full story."
+    "why": "A claustrophobic investigative thriller. Start at the beginning of the case for the full story.",
+    "cast": [
+      "Suranne Jones",
+      "Rose Leslie"
+    ]
   },
   "The Hunt For Raoul Moat": {
     "category": "TV",
@@ -224,7 +228,10 @@
       "Mystery"
     ],
     "reputation": 3,
-    "why": "David Suchet’s meticulous performance anchors an atmospheric period mystery."
+    "why": "David Suchet’s meticulous performance anchors an atmospheric period mystery.",
+    "cast": [
+      "David Suchet"
+    ]
   },
   "The Adventures of Sherlock Holmes": {
     "category": "TV",
@@ -233,7 +240,10 @@
       "Mystery"
     ],
     "reputation": 3,
-    "why": "Jeremy Brett’s sharply observed Holmes and the Granada series’ detailed Victorian settings suit a classic mystery night."
+    "why": "Jeremy Brett’s sharply observed Holmes and the Granada series’ detailed Victorian settings suit a classic mystery night.",
+    "cast": [
+      "Jeremy Brett"
+    ]
   },
   "7 Lá": {
     "category": "News",
@@ -877,7 +887,16 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "Will Ferrell brings North Pole enthusiasm to a New York family Christmas.",
+    "year": 2003,
+    "director": "Jon Favreau",
+    "cast": [
+      "Will Ferrell",
+      "James Caan"
+    ],
+    "genres": [
+      "Comedy"
+    ]
   },
   "The Polar Express": {
     "category": "Films",
@@ -949,7 +968,17 @@
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Roger Deakins uses light and colour to give each setting a distinct sense of place.",
+    "year": 2017,
+    "director": "Denis Villeneuve",
+    "cast": [
+      "Ryan Gosling",
+      "Harrison Ford"
+    ],
+    "genres": [
+      "Science fiction",
+      "Drama"
+    ]
   },
   "The Dark Knight": {
     "category": "Films",
@@ -1406,5 +1435,127 @@
     "reputation": 3,
     "filmTier": "acclaimed",
     "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+  },
+  "Arrival": {
+    "category": "Films",
+    "filmTier": "acclaimed",
+    "year": 2016,
+    "director": "Denis Villeneuve",
+    "cast": [
+      "Amy Adams",
+      "Jeremy Renner"
+    ],
+    "genres": [
+      "Drama",
+      "Science fiction"
+    ],
+    "why": "A linguist takes centre stage in a science fiction drama about communication and time."
+  },
+  "Almost Famous": {
+    "category": "Films",
+    "filmTier": "acclaimed",
+    "year": 2000,
+    "director": "Cameron Crowe",
+    "cast": [
+      "Patrick Fugit",
+      "Kate Hudson",
+      "Frances McDormand"
+    ],
+    "genres": [
+      "Drama",
+      "Comedy",
+      "Music"
+    ],
+    "why": "A young reporter joins a touring band in a coming-of-age comedy steeped in seventies rock."
+  },
+  "A Room with a View": {
+    "category": "Films",
+    "filmTier": "acclaimed",
+    "year": 1985,
+    "director": "James Ivory",
+    "cast": [
+      "Helena Bonham Carter",
+      "Maggie Smith"
+    ],
+    "genres": [
+      "Drama",
+      "Romance"
+    ],
+    "why": "An E. M. Forster adaptation with a sharp eye for English manners at home and abroad."
+  },
+  "Apollo 13": {
+    "category": "Films",
+    "filmTier": "acclaimed",
+    "year": 1995,
+    "director": "Ron Howard",
+    "cast": [
+      "Tom Hanks",
+      "Kevin Bacon",
+      "Bill Paxton"
+    ],
+    "genres": [
+      "History",
+      "Drama"
+    ],
+    "why": "The drama follows the astronauts and ground crews working through a crisis in space."
+  },
+  "Cool Hand Luke": {
+    "category": "Films",
+    "filmTier": "acclaimed",
+    "year": 1967,
+    "director": "Stuart Rosenberg",
+    "cast": [
+      "Paul Newman",
+      "George Kennedy"
+    ],
+    "genres": [
+      "Drama"
+    ],
+    "why": "Paul Newman plays a defiant prisoner in a study of authority and resistance."
+  },
+  "Chariots of Fire": {
+    "category": "Films",
+    "filmTier": "acclaimed",
+    "year": 1981,
+    "director": "Hugh Hudson",
+    "cast": [
+      "Ben Cross",
+      "Ian Charleson"
+    ],
+    "genres": [
+      "Sport",
+      "History"
+    ],
+    "why": "Two athletes prepare for the Paris Olympics to a score by Vangelis."
+  },
+  "Fantastic Mr. Fox": {
+    "category": "Films",
+    "filmTier": "acclaimed",
+    "year": 2009,
+    "director": "Wes Anderson",
+    "cast": [
+      "George Clooney",
+      "Meryl Streep"
+    ],
+    "genres": [
+      "Comedy",
+      "Animation"
+    ],
+    "why": "An ensemble comedy with handmade stop-motion animation and a dry sense of humour."
+  },
+  "Arthur Christmas": {
+    "category": "Films",
+    "filmTier": "major",
+    "year": 2011,
+    "director": "Sarah Smith",
+    "cast": [
+      "James McAvoy",
+      "Hugh Laurie"
+    ],
+    "genres": [
+      "Comedy",
+      "Animation"
+    ],
+    "why": "A Christmas delivery goes astray in this animated family comedy."
   }
 }

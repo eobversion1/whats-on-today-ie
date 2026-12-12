@@ -20,6 +20,7 @@ def check(path):
         check_public(data)
     result = validate(data, datetime.now(UTC))
     print(f'Quality: {data.get("quality", result)["status"]}; {result["freshNetworkRows"]} fresh network-backed rows; {result["staleRows"]} older rows.')
+    print("Schedule audit at validation", result["audit"])
     for warning in data.get("quality", result)["warnings"]:
         print(f'- {warning}')
     print(f'{len(rows)} dated listings. Snapshot generated {data["attemptedAt"]}.')

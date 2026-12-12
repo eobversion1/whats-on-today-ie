@@ -594,7 +594,10 @@
     "watchUrl": "https://www.rte.ie/radio/lyricfm/",
     "verifiedAt": "2026-12-11T20:34:34Z",
     "sourceTimezone": "Europe/Dublin",
-    "significance": 5
+    "significance": 5,
+    "performers": [
+      "Irish Baroque Orchestra"
+    ]
   },
   {
     "title": "RTÉ Sport Awards",

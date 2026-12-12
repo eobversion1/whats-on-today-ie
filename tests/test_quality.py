@@ -120,6 +120,24 @@ class QualityTests(TestCase):
             with self.assertRaises(ValueError):
                 quality.validate(candidate, NOW)
 
+    def test_same_channel_simultaneous_slots_flagged_without_rejecting(self):
+        first = row()
+        second = row(1, source='tvmaze-gb', start=first['start'], end=first['end'])
+        result = quality.assess(document([first, second]), NOW)
+        self.assertEqual(result['status'], 'accepted')
+        warning = next(w for w in result['warnings'] if 'start-time conflicts' in w)
+        self.assertTrue(warning.startswith('1 potential'))
+        self.assertNotIn('Synthetic', warning)
+
+    def test_slot_audit_ignores_distinct_channels_repeats_and_ineligible_rows(self):
+        first = row()
+        others = [row(channel='rte2'), row(1),
+                  row(source='tvmaze-gb', stale=True),
+                  row(source='verified', publicationEligible=False),
+                  row(source='tvmaze-gb', status='cancelled'),
+                  row(category='Streaming')]
+        self.assertEqual(quality.slot_audit([first, *others], NOW), 0)
+
     def test_reference_never_copies_title_or_metadata(self):
         ref = self.baseline([row()])
         self.assertNotIn('Synthetic', json.dumps(ref))
@@ -176,3 +194,33 @@ class QualityTests(TestCase):
                 self.assertEqual(refresh.refresh(out,cache,NOW+timedelta(minutes=3),2,True,public=True),0)
                 self.assertEqual(json.loads(out.read_text())['quality']['status'],'accepted')
                 self.assertNotEqual((cache/'quality-reference.json').read_bytes(),ref)
+
+
+class AuditTests(TestCase):
+    def test_overlap_excludes_estimates_and_contiguous_slots(self):
+        first = row(endConfidence="confirmed")
+        other = row(1, start=DAY+"T13:05:00Z", endConfidence="confirmed")
+        audit = lambda second: quality.schedule_audit(document([first, second]), NOW)
+        self.assertEqual(audit(other)["overlappingStarts"], 1)
+        for changes in (dict(stale=True), dict(status="cancelled"), dict(publicationEligible=False),
+                        dict(endConfidence="estimated"), dict(channel="rte2"), dict(start=first["end"]),
+                        dict(start=first["start"])):
+            self.assertEqual(audit({**other, **changes})["overlappingStarts"], 0)
+
+    def test_channel_days_include_real_alternatives_and_separate_deferred(self):
+        checks = {DAY:{c:{"status":"complete"} for c in ("rte-one","rte2","tg4")},
+                  TOMORROW:{"rte-one":{"status":"deferred"}}}
+        guest = row(channel="rte2")
+        main = row(alternatives=[guest])
+        report = quality.assess(document([main],channelChecks=checks), NOW)
+        self.assertEqual(report["audit"]["completeWithoutFreshSlots"], 1)
+        self.assertEqual(report["audit"]["incompleteChecks"], 1)
+        self.assertNotIn("Synthetic", json.dumps(report))
+        guest["stale"] = True
+        self.assertEqual(quality.schedule_audit(document([main],channelChecks=checks), NOW)["completeWithoutFreshSlots"], 2)
+
+    def test_evidence_gaps_are_actionable_without_automatic_deletion(self):
+        match = row(category="Sport",fixtureStart=DAY+"T13:30:00Z",timeKind="Coverage starts")
+        report = quality.schedule_audit(document([match,row(category="Streaming")]), NOW)
+        self.assertEqual(report["fixtureTimeConflicts"], 1)
+        self.assertEqual(report["releaseEvidenceGaps"], 1)

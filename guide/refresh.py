@@ -303,7 +303,8 @@ def published_snapshot(units, now, start, end):
             "competitions": sorted({item["competition"] for item in selected_rows if item.get("competition")}),
         })
 
-    listings = sport.reconcile_rugby([sport.classify(row) for row in reconciled(public_epg.deduplicate(rows))])
+    combined = reconciled(public_epg.deduplicate(rows))
+    listings = sport.reconcile_rugby([sources.episode_credits(sport.classify(row), now) for row in combined])
     return {
         "schemaVersion": 1, "market": "IE", "timezone": DUBLIN.key,
         "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"] and row["id"] not in PUBLIC_DISCOVERY), default=None),

@@ -202,6 +202,30 @@ def xmltv(path, *, provenance):
                       broadcast=broadcast, endConfidence="confirmed" if end else None)
 
 
+CREDIT_FIELDS = ("hosts", "guests", "musicalGuests", "performers")
+EPISODE_CREDITS = json.loads(Path(__file__).with_name("episode_credits.json").read_text(encoding="utf-8"))
+
+
+def credit_names(value):
+    names = [value] if isinstance(value, str) else value
+    if not isinstance(names, list) or not all(isinstance(s, str) and s.strip() and len(s) <= 160 for s in names):
+        raise ValueError("Invalid programme credits")
+    return list(dict.fromkeys(" ".join(s.split()) for s in names))
+
+
+def episode_credits(row, now):
+    """Match the dated TVmaze episode itself. Never transfer a lineup to another airing."""
+    entry = EPISODE_CREDITS.get(row.get("episodeId"))
+    if (not entry or row.get("source") not in {"tvmaze-ie", "tvmaze-gb"}
+            or row.get("category") != "TV" or row.get("status") != "confirmed"
+            or row.get("stale") or row.get("publicationEligible") is False
+            or any(row.get(k) != entry[k] for k in ("title", "date", "url"))
+            or not timedelta(0) <= now - utc(entry["checkedAt"]) <= timedelta(hours=36)):
+        return row
+    return {**row, "creditsVerifiedAt": entry["checkedAt"],
+            **{field: credit_names(entry[field]) for field in CREDIT_FIELDS if field in entry}}
+
+
 def verified_entries(path):
     payload = json.loads(Path(path).read_text(encoding="utf-8"))
     if not isinstance(payload, list):
@@ -213,6 +237,9 @@ def verified_entries(path):
                 "seriesId", "season", "episodeNumber", "mediaType", "releaseYear", "tmdbId", "imdbId", "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt", "fixtureUrl", "fixtureVerifiedAt", "catchupUrl", "catchupUntil", "completionUrl", "completionVerifiedAt"}
     for entry in payload:
         extras = {name: value for name, value in entry.items() if name in accepted}
+        for field in CREDIT_FIELDS:
+            if field in extras:
+                extras[field] = credit_names(extras[field])
         for field in ("rightsUrl", "watchUrl", "fixtureUrl", "catchupUrl", "completionUrl"):
             if field in extras and not source_url(extras[field]):
                 raise ValueError(f"{field} must be public HTTPS")

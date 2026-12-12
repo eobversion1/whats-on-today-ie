@@ -34,3 +34,21 @@ class VerificationTests(TestCase):
                        dict(releaseFormat="New rental"), dict(releaseFormat="Trailer"), dict(rightsUrl=None),
                        dict(source="tvmaze-web-global"), dict(market="GB")):
             self.assertFalse(confirmed_release({**row, **change}))
+
+    def test_credits_match_episode_url_and_expire_independently(self):
+        from datetime import timedelta
+        from guide import sources
+        from guide.model import utc
+        for episode, credits in sources.EPISODE_CREDITS.items():
+            row = {k: credits[k] for k in ("title", "date", "url")}
+            row.update(source="tvmaze-gb", episodeId=episode, category="TV", status="confirmed")
+            now = utc(credits["checkedAt"])
+            self.assertEqual(sources.episode_credits(row, now)["guests"], credits["guests"])
+            for change in (dict(episodeId="another"), dict(url="https://example.test/"), dict(stale=True),
+                           dict(date="2027-01-01"), dict(source="sky-epg-authorised"), dict(status="cancelled")):
+                self.assertNotIn("guests", sources.episode_credits({**row, **change}, now))
+            for hours in (-1, 37):
+                self.assertNotIn("hosts", sources.episode_credits(row, now+timedelta(hours=hours)))
+        self.assertEqual(sources.credit_names(["One", "Two", "One"]), ["One", "Two"])
+        with self.assertRaises(ValueError):
+            sources.credit_names([{"name":"Someone"}])

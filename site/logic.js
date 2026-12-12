@@ -263,21 +263,49 @@ export function exceptionalProgramme(item, genres, wanted, curated) {
       (interests.length || item.category==="News")) return "Exceptional interview or special";
   return null;
 }
+// Do not let a cached episode keep an expired guest list, or show it on a
+// different broadcast. Manual credits otherwise age with their own listing.
+const creditFields = ["hosts","guests","musicalGuests","performers"];
+export function currentCredits(item, now) {
+  if (!creditFields.some(field=>item[field])) return item;
+  const age = now.valueOf()-Date.parse(item.creditsVerifiedAt);
+  const eligible = !isStale(item, now) && item.publicationEligible!==false &&
+    ["confirmed","announced"].includes(item.status) &&
+    (!item.creditsVerifiedAt || (age>=0 && age<=36*3600000));
+  const result={...item};
+  for (const field of creditFields) {
+    const names = eligible ? [item[field]].flat().filter(name=>typeof name==="string" && name.trim()) : [];
+    if (names.length) result[field]=[...new Set(names)];
+    else delete result[field];
+  }
+  if (!eligible) delete result.creditsVerifiedAt;
+  return result;
+}
+
 export function editorialMatch(item, profile, preferences, editorial) {
   if (["cancelled", "rescheduled"].includes(item.status) || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return null;
-  const title = programmeTitle(item);
-  const catalogueEntry = editorial[title];
   const metadata = item.tmdb;
-  // Enrichment is entity-specific; do not combine contradictory remake years.
-  const actualYear = metadata?.year ?? item.releaseYear;
-  const curated = catalogueEntry && (!catalogueEntry.year || !actualYear || Number(catalogueEntry.year) === Number(actualYear)) ? catalogueEntry : null;
-  const known = metadata ? {...metadata, ...curated} : curated;
   const mediaType = item.mediaType ?? metadata?.mediaType ?? (item.category === "Films" ? "movie" : item.category === "TV" ? "tv" : null);
+  // Only an explicit parenthesised year disambiguates a film title. Preserve
+  // numeric titles and sequels such as 1917 and Blade Runner 2049.
+  const datedFilm = mediaType==="movie" && /\s+\(((?:18|19|20)\d{2})\)\s*$/.exec(item.title);
+  const title = datedFilm ? programmeTitle({title:item.title.slice(0,datedFilm.index)}) : programmeTitle(item);
+  const catalogueEntry = editorial[title];
+  const years = (metadata?.year || item.releaseYear || datedFilm) ?
+    [metadata?.year,item.releaseYear,datedFilm?.[1]]
+      .map(value=>Number(/^(\d{4})(?:-|$)/.exec(value)?.[1])).filter(Number.isFinite) : [];
+  const actualYear = years[0];
+  const compatible = !catalogueEntry?.category ||
+    (mediaType==="movie" ? catalogueEntry.category==="Films" : mediaType==="tv" ? catalogueEntry.category==="TV" : catalogueEntry.category===item.category);
+  const curated = compatible && catalogueEntry && (!catalogueEntry.year || years.every(y=>Number(catalogueEntry.year)===y)) ? catalogueEntry : null;
+  const known = metadata ? {...metadata, ...curated} : curated;
   const favourites = mediaType === "movie" ? [...profile.favouriteFilms, ...preferences.favouriteFilms]
     : mediaType === "tv" ? [...profile.favouriteTV, ...preferences.favouriteTV] : [];
   const favourite = favourites
     .some(name => {
       const [series, season] = name.split(" — Season ");
+      const film = mediaType==="movie" && /^(.+?)\s+\((\d{4})\)$/.exec(series);
+      if (film) return normalize(film[1])===title && !!actualYear && years.every(y=>y===Number(film[2]));
       return normalize(series) === title && (!season || Number(season) === item.season);
     });
   if (favourite) return {...known, fit: 5, filmClassic: mediaType === "movie" && curated?.filmTier === "classic",
@@ -382,9 +410,10 @@ export function editorialMatch(item, profile, preferences, editorial) {
     const tier = curated?.filmTier;
     const classic = tier === "classic" || (Number(actualYear) >= 1900 && Number(actualYear) <= 1979 && votes >= 250 && rating >= 7.8);
     if (classic || seasonal) return {...known,fit:4.9,filmClassic:classic,seasonal,filmOutlet:outlet,
-      why:curated?.why ?? "An established classic with strong audience reception."};
-    if (director || actor) return {...known,fit:director?4.6:4.3,filmOutlet:outlet,
-      why:director?"Features one of your favourite directors.":`Features ${actor}, one of your favourite actors.`};
+      why:director ? "Directed by "+known.director+", matching your preferences." :
+        actor ? `Features ${actor}, one of your favourite actors.` : curated?.why ?? "An established classic with strong audience reception."};
+    if (director || actor) return {...known,fit:director && actor ? 4.9 : director ? 4.7 : 4.5,filmOutlet:outlet,
+      why:director ? `Directed by ${known.director}${actor ? " and featuring "+actor : ""}, matching your preferences.` : `Features ${actor}, one of your favourite actors.`};
     const strong = tier === "acclaimed" || votes >= 250 && rating >= 7.8;
     const major = tier === "major" || strong || votes >= 1000 && rating >= 6.8 ||
       Number(curated?.reputation) >= 3;
@@ -414,6 +443,14 @@ export function editorialMatch(item, profile, preferences, editorial) {
       item.source === "verified" && item.rightsUrl && Number(item.significance) >= 4 &&
       matches.length && /\b(?:new|premiere|first run)\b/.test(normalize(item.broadcast))) {
     return {...known,fit:4.7,why:"A confirmed significant new Irish streaming release matching your interests."};
+  }
+  // A named guest is evidence for that episode only, never a series follow.
+  if (item.category==="TV" && item.status==="confirmed" && item.start && !item.stale &&
+      item.publicationEligible!==false && (item.source==="verified" || item.creditsVerifiedAt) &&
+      item.providerNewFlag!==false && /\b(?:new|live|premiere|first run)\b/.test(normalize(item.broadcast))) {
+    const guests=[item.guests,item.musicalGuests,item.performers].flat().filter(Boolean);
+    const guest=guests.find(person=>(preferences.actors??[]).some(name=>normalize(name)===normalize(person)));
+    if (guest) return {...known,fit:4.7,exceptionalProgramme:"Selected guest",why:`${guest} is in the confirmed line-up and matches your actor preferences.`};
   }
   const benefit = matches.length > 0 && (known?.reputation || acclaimed || director || actor);
   if (!benefit && !director && !actor) return null;
@@ -1148,6 +1185,12 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   return {lead, sections, upcoming:[], upcomingPremium:[]};
 }
 
+function advanceSpecial(item) {
+  return item.editorial?.radioSpecial || item.editorial?.seasonal && item.category==="TV" ||
+    item.source==="verified" && item.category==="TV" && Number(item.significance)>=4 &&
+    flagshipTV(item)==="sport-awards" && normalize(item.broadcast)==="live";
+}
+
  // Multi-day planning uses the same daily editorial rules, not a second feed.
 export function weeklyEditorial(items, start, days, now, preferences) {
   const byDay=new Map();
@@ -1159,13 +1202,23 @@ export function weeklyEditorial(items, start, days, now, preferences) {
     const premiumRows=rows.concat(edition.sections.flatMap(s=>s.items)).filter(i=>premiumWrestling(i) || priorityDarts(i) || i.editorial?.majorEvent);
     const seen=new Set();
     const picks=premiumRows.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id));
-    picks.push(...rows.filter(i=>i.date===date&&!i.editorial?.radioFavourite&&!seen.has(i.id)&&seen.add(i.id)).slice(0,Math.max(0,5-picks.length)));
-    const favourites=[...(edition.lead&&(edition.lead.editorial?.radioFavourite||edition.lead.editorial?.filmClassic||edition.lead.editorial?.lateNightFavourite)?[edition.lead]:[]),
-      ...edition.sections.flatMap(s=>s.items.filter(i=>i.editorial?.radioFavourite||i.editorial?.filmClassic||i.editorial?.lateNightFavourite||i.editorial?.exceptionalProgramme||i.category==="Streaming"))];
+    for (const row of rows) {
+      if (picks.length >= 5) break;
+      if (row.date!==date || row.editorial?.radioFavourite || seen.has(row.id)) continue;
+      seen.add(row.id);
+      picks.push(row);
+    }
+    // Keep eligible one-offs even when a busy day fills the ordinary shortlist.
+    const favourites=[edition.lead,...edition.sections.flatMap(s=>s.items)].filter(i=>i && (
+      i.editorial?.radioFavourite || i.editorial?.filmClassic || i.editorial?.lateNightFavourite ||
+      i.editorial?.exceptionalProgramme || advanceSpecial(i) || i.category==="Streaming"));
     picks.push(...favourites.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id)));
     // Official dated announcements are separate and do not pretend to have
     // confirmed airtimes or qualify as live sport.
     const announced=daily.filter(i=>i.source==="verified" && i.status==="announced" &&
+      !daily.some(x=>i.channel && x.channel===i.channel && x.category===i.category && x.status==="confirmed" &&
+        x.start && !editorialReplay(x) && x.publicationEligible!==false && !isStale(x,now) && programmeTitle(x)===programmeTitle(i) &&
+        (!x.episodeId || !i.episodeId || x.episodeId===i.episodeId)) &&
       ["TV","Radio","Films"].includes(i.category) && !editorialReplay(i) && lateNightFirstRunAllowed(i) && !preferences.hidden.includes(i.id) &&
       preferences.categories.includes(i.category) && (i.category!=="Radio"||preferences.radio) &&
       accessAllowed(i,preferences) && !isStale(i,now) && (i.following || Number(i.editorial?.fit)>=3.5))
@@ -1230,10 +1283,12 @@ export function eveningEditorial(items, day, now, preferences) {
 export function upcomingExceptional(items, day, now, preferences) {
   const days = weeklyEditorial(items,shift(day,1),7,now,preferences);
   const rows = days.flatMap(d=>d.picks)
-    .filter(i=>premiumWrestling(i)||priorityDarts(i)||i.editorial?.majorEvent||i.editorial?.prioritySNLUK||i.editorial?.exceptionalProgramme);
+    .filter(i=>premiumWrestling(i)||priorityDarts(i)||i.editorial?.majorEvent||i.editorial?.prioritySNLUK||i.editorial?.exceptionalProgramme||advanceSpecial(i));
   const announced=days.flatMap(d=>d.announced).filter(i=>Number(i.significance)>=4);
   const seen=new Set();
-  const ranked=[...rows,...announced].sort((a,b)=>(sportingPriority(b)||0)-(sportingPriority(a)||0) || a.date.localeCompare(b.date) || (a.start??"").localeCompare(b.start??"") || a.id.localeCompare(b.id));
+  const ranked=[...rows,...announced].sort((a,b)=>sportingPriority(b)-sportingPriority(a) ||
+    Number(preferences.saved.includes(b.id))-Number(preferences.saved.includes(a.id)) ||
+    a.date.localeCompare(b.date) || (a.start??"").localeCompare(b.start??"") || a.id.localeCompare(b.id));
   const distinct=ranked.filter(i=>{
     const key=i.eventId||JSON.stringify([i.date,priorityDarts(i)||worldSnooker(i)?["championship-session",i.competition,i.start]:i.editorial?.lateNightFavourite||(rugbyEditorialScope(i)?programmeTitle(i):i.competition||i.title)]);
     if(seen.has(key)) return false;

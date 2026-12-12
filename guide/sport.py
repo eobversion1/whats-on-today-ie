@@ -18,6 +18,8 @@ RUGBY = {
     'Sale Sharks': ('Sale',), 'Exeter Chiefs': ('Exeter',),
     'Aviron Bayonnais': ('Bayonne',), 'Scarlets': (), 'Ospreys': (),
     'Edinburgh': ('Edinburgh Rugby',), 'Cardiff': ('Cardiff Rugby',),
+    'Saracens': (), 'Stade Rochelais': ('La Rochelle',), 'Bath Rugby': ('Bath',),
+    'Union Bordeaux Bègles': ('Bordeaux Begles',),
     'Stormers': ('DHL Stormers',), 'Bulls': ('Vodacom Bulls',),
     'Sharks': ('Hollywoodbets Sharks',), 'Lions': (), 'Dragons': ('Dragons RFC',),
     'Zebre': ('Zebre Parma',), 'France': (), 'England': (), 'Scotland': (),
@@ -181,6 +183,7 @@ def reconcile_rugby(rows):
     coverage but cannot renew the fixture or subscription evidence.
     """
     pairs = {}
+    canonical = {key(alias): club for club, aliases in RUGBY.items() for alias in (club, *aliases)}
     for row in rows:
         teams = row.get("teams") or []
         if (row.get("category") != "Sport" or row.get("competition") not in RUGBY_COMPETITIONS
@@ -190,7 +193,8 @@ def reconcile_rugby(rows):
                 or not all(isinstance(team, str) and team for team in teams)
                 or row.get("alternatives")):
             continue
-        slot = (row["channel"], row["start"], row["competition"], tuple(teams))
+        sides = tuple(canonical.get(key(team), team) for team in teams)
+        slot = (row["channel"], row["start"], row["competition"], sides)
         pairs.setdefault(slot, []).append(row)
     merged, removed = {}, set()
     for group in pairs.values():

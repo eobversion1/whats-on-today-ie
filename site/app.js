@@ -1,7 +1,7 @@
 import {
-  accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
+  currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=75";
+} from "./logic.js?v=80";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -182,12 +182,17 @@ function decorated() {
   const prefs=JSON.stringify(state.preferences), now=state.now.valueOf();
   if(decorationCache && decorationCache.data===state.data && decorationCache.profile===state.profile && decorationCache.editorial===state.editorial && decorationCache.prefs===prefs && decorationCache.now===now) return decorationCache.items;
   const items=(state.data?.listings ?? []).map(raw => {
-    const item = canonicalEditorialItem({...raw, stale: isStale(raw, state.now)});
+    const item = canonicalEditorialItem(currentCredits({...raw, stale: isStale(raw, state.now)}, state.now));
     const following = followMatch(item, state.profile, state.preferences);
     const editorial = editorialMatch(item, state.profile, state.preferences, state.editorial);
     if (item.channel && !accessAllowed(item, state.preferences)) {
       const alternative = item.alternatives?.find(offer => accessAllowed(offer, state.preferences));
-      if (alternative) return {...item, ...alternative, stale: isStale(alternative, state.now) || item.stale, alternatives: [], following, editorial};
+      if (alternative) {
+        const offer = {...item, ...alternative, stale: isStale(alternative, state.now) || item.stale, alternatives: []};
+        // An alternative outlet cannot inherit episode credits without its own check.
+        for (const field of ["hosts","guests","musicalGuests","performers","creditsVerifiedAt"]) delete offer[field];
+        return {...offer, following, editorial:editorialMatch(offer,state.profile,state.preferences,state.editorial)};
+      }
     }
     return {...item, following, editorial};
   });
@@ -213,7 +218,7 @@ function filterItems(items) {
     if (state.category && item.category !== state.category) return false;
     if (state.upcoming && (["cancelled", "rescheduled"].includes(item.status) ||
         item.start && Date.parse(item.end ?? item.start) <= state.now.valueOf())) return false;
-    if (query && !normalize([item.title, item.outlet, item.competition, ...(item.teams ?? []), ...(item.sportAliases ?? [])].join(" ")).includes(query)) return false;
+    if (query && !normalize([item.title, item.outlet, item.competition, item.hosts, item.guests, item.musicalGuests, item.performers, item.editorial?.director, ...(item.editorial?.cast ?? []), ...(item.teams ?? []), ...(item.sportAliases ?? [])].join(" ")).includes(query)) return false;
     if (state.view === "All Listings") return item.category !== "Streaming";
     if (state.view === "For You") return (item.category !== "Sport" || (state.upcoming ? liveSportRemaining(item,state.now) : liveSportEligible(item))) &&
       (item.category !== "Radio" || state.preferences.radio) && relevant(item);
@@ -240,6 +245,10 @@ function duration(item) {
   return item.start && item.end ? Math.round((Date.parse(item.end) - Date.parse(item.start)) / 60000) : 0;
 }
 
+function creditText(value) {
+  return Array.isArray(value) ? value.join(", ") : value;
+}
+
 function details(item) {
   const fields = [];
   if (item.status === "confirmed" && item.start) {
@@ -264,8 +273,9 @@ function details(item) {
     "TMDB audience rating": item.tmdb?.voteCount && item.tmdb.rating != null ? `${item.tmdb.rating} / 10 (${item.tmdb.voteCount} votes)` : null,
     "TVmaze audience rating": item.externalRating && `${item.externalRating} / 10`,
     "Irish TV and streaming options": item.irishOptions?.join(" · "),
-    Host: item.hosts, Guests: item.guests, "Musical guests": item.musicalGuests,
-    Performers: item.performers, Theme: item.theme, "Schedule note": item.changeNote,
+    Host: creditText(item.hosts), Guests: creditText(item.guests), "Musical guests": creditText(item.musicalGuests),
+    "Line-up checked": item.creditsVerifiedAt && shortDate.format(new Date(item.creditsVerifiedAt))+" · "+localTime(item.creditsVerifiedAt),
+    Performers: creditText(item.performers), Theme: item.theme, "Schedule note": item.changeNote,
   };
   fields.push(...Object.entries(categoryDetails).filter(([, value]) => value));
   const genre = [...new Set([...(item.genres ?? []), ...(item.editorial?.genres ?? []), ...(item.tmdb?.genres ?? [])])];
@@ -320,7 +330,7 @@ function editorialCard(item, lead = false, compact = false) {
   const coverage = item.category === "Sport" && item.fixtureStart && item.fixtureStart !== item.start
     ? `${item.timeKind ?? "Coverage"} ${localTime(item.start)} · Event ${localTime(item.fixtureStart)}` : "";
   const reason = item.editorial?.why ?? (item.following ? "A programme you follow." : "");
-  const people = [item.hosts && `Host: ${item.hosts}`, item.guests && `Guests: ${item.guests}`, item.musicalGuests && `Music: ${item.musicalGuests}`, item.performers && `Performers: ${item.performers}`].filter(Boolean).join(" · ");
+  const people = [item.hosts && `Host: ${creditText(item.hosts)}`, item.guests && `Guests: ${creditText(item.guests)}`, item.musicalGuests && `Music: ${creditText(item.musicalGuests)}`, item.performers && `Performers: ${creditText(item.performers)}`].filter(Boolean).join(" · ");
   return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}${compact ? " edition-compact" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}>
     <span class="edition-kicker">${item.editorial?.premiumWrestling ? "Must-watch · " : lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}<span class="edition-live-status">${state.view === "For You" && elapsed(item) ? " · Finished" : state.view === "For You" && stateOf(item,state.now) === "On now" ? " · On now" : state.view === "For You" && stateOf(item,state.now) === "Start passed" ? " · End time unknown" : ""}</span></span></span>
     <strong>${escape(item.title)}</strong><span class="edition-context">${escape(context)}</span>
@@ -386,7 +396,7 @@ function magazine(items) {
 function toolbar(count) {
   const options = [["", "All categories"], ...categories.filter(name => state.view !== "All Listings" || name !== "Streaming").map(name => [name, name])];
   return `<div class="tools">
-    <label class="search">${icon("search")}<input type="search" aria-label="Search listings" id="query" placeholder="Search programmes or channels" value="${escape(state.query)}">${!state.query ? "<kbd>/</kbd>" : ""}</label>
+    <label class="search">${icon("search")}<input type="search" aria-label="Search listings" id="query" placeholder="Search titles, people or channels" value="${escape(state.query)}">${!state.query ? "<kbd>/</kbd>" : ""}</label>
     ${["For You", "All Listings"].includes(state.view) ? `<label class="filter"><span class="visually-hidden">Category</span><select id="category">${options.map(([value, name]) => `<option value="${value}"${state.category === value ? " selected" : ""}>${name}</option>`).join("")}</select>${icon("down", 14)}</label>` : ""}
     ${state.view !== "Streaming" ? `<button type="button" class="filter filter-button" data-upcoming aria-pressed="${state.upcoming}">${icon("clock", 16)} Now & later</button>` : ""}
     ${state.query || state.category || state.upcoming ? '<button type="button" class="filter filter-button" data-clear-filters>Clear filters</button>' : ""}
