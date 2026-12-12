@@ -27,3 +27,18 @@ test("service worker caches exact release assets, revalidates schedules and navi
   }
   offline=true;assert.equal(await load("data/schedule.json"),response);
 });
+
+// Prevent mixed frontend release versions from surviving a cache-busted deploy.
+test("HTML, JS imports, precache and immutable routes use one release version",async()=>{
+  const read=name=>readFile(new URL("../site/"+name,import.meta.url),"utf8");
+  const [html,app,sw]=await Promise.all(["index.html","app.js","sw.js"].map(read));
+  const version=sw.match(/const CACHE = "wot-ie-public-v(\d+)"/)?.[1];
+  assert.ok(version);
+  for(const name of ["app.js","style.css"])assert.ok(html.includes("./"+name+"?v="+version));
+  assert.ok(app.includes('from "./logic.js?v='+version+'"'));
+  for(const name of ["app.js","logic.js","style.css"]){
+    const value="./"+name+"?v="+version;
+    assert.equal(sw.split(value).length-1,2);
+  }
+  assert.ok(!sw.match(/\.\/data\/schedule\.json\?v=/));
+});

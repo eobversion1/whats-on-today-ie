@@ -55,6 +55,11 @@ def main():
             timed("Synthetic Overnight Sport", "Sport", "premier-sports-1", 25,
                   market="IE", broadcast="Live", timeKind="Coverage starts", teams=["Synthetic Team","Synthetic Opponent"], significance=3),
             timed("Synthetic Old Film", "Films", "film4", 10),
+            listing("WWE Synthetic SmackDown", "Sport", "verified", source,
+                    platform="Netflix", market="IE", access="subscription", rightsUrl=source,
+                    start=now.replace(hour=1).isoformat(), competition="WWE",
+                    eventId="wwe:synthetic-completed", broadcast="Live", timeKind="Coverage starts",
+                    verifiedAt=stamp, completionUrl=source, completionVerifiedAt=stamp),
             stream(1),stream(2)]
     data = published_snapshot({"test":{"source":"verified","day":None,"rows":rows,
                                       "attemptedAt":stamp,"succeededAt":stamp}},now,day,day+timedelta(days=1))
@@ -137,6 +142,10 @@ def main():
                 expect(page.get_by_role("heading",name="Radio station links")).to_have_count(0)
                 expect(page.locator(".edition-card.elapsed-pick").filter(has_text="Synthetic Old Film")).to_contain_text("Finished")
                 expect(page.locator(".listing.elapsed-pick").filter(has_text="Synthetic Old Film")).to_contain_text("Finished")
+                completed = page.locator(".edition-card.elapsed-pick").filter(has_text="WWE Synthetic SmackDown")
+                expect(completed).to_contain_text("Finished")
+                expect(page.locator(".listing.elapsed-pick").filter(has_text="WWE Synthetic SmackDown")).to_contain_text("Finished")
+                expect(page.locator(".tonight-overview")).not_to_contain_text("WWE Synthetic SmackDown")
                 expect(page.locator(".schedule-now")).to_have_count(1)
                 expect(page.locator(".guide-shortcuts")).to_have_count(1)
                 expect(page.locator(".magazine .edition-schedule-link")).to_have_count(0)
@@ -146,6 +155,7 @@ def main():
                 page.locator("#query").focus()
                 page.clock.fast_forward(60000)
                 expect(page.locator(".schedule-now")).to_contain_text("18:01")
+                expect(completed).to_contain_text("Finished")
                 pick = page.locator(".edition-card").filter(has_text="Synthetic Favourite Film")
                 pick.focus()
                 pick.press("Enter")
