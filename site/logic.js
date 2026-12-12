@@ -79,6 +79,26 @@ export function priorityDarts(item) {
       /\b(?:pdc )?world darts championship\b/.test(normalize(item.title))) &&
     !/\b(?:replay|repeat|rerun|highlights?|preview|archive|darts gold)\b/.test(normalize(item.title));
 }
+// Later rounds require an explicit stage in an eligible live listing, not a calendar guess.
+export function worldSnooker(item) {
+  const title=normalize(item.title), competition=normalize(item.competition);
+  return liveSportEligible(item) && !editorialReplay(item) &&
+    !/\b(?:replay|repeat|rerun|highlights?|preview|archive|qualifying|qualifiers?|qualifications?)\b/.test(title) &&
+    (/\b(?:world snooker championship|world championship snooker|snooker world championship)\b/.test(title+" "+competition) ||
+      (/\bsnooker\b/.test(title+" "+competition) && /\bworld championship\b/.test(title+" "+competition)));
+}
+export function championshipStage(item) {
+  if (!priorityDarts(item) && !worldSnooker(item)) return 0;
+  const title=normalize(item.title);
+  if (/\b(?:qualifying|qualifiers?|qualifications?|preview|highlights?|replay|repeat|archive|build up|road to)\b/.test(title)) return 0;
+  const stage=normalize([item.stage??"",item.round??""].join(" "));
+  const label=stage||title;
+  if (/\b(?:qualifying|qualifiers?|qualifications?)\b/.test(label)) return 0;
+  if (/\b(?:quarter finals?|quarterfinals?|last 8|last eight)\b/.test(label)) return 1;
+  if (/\b(?:semi finals?|semifinals?|last 4|last four)\b/.test(label)) return 2;
+  if (/\b(?:grand final|finals?)\b/.test(label) && !/\b(?:final session of|final frame of|final round of|final day of|final match of|last 16|last sixteen|round [1-9]|first round|second round|third round|fourth round)\b/.test(label)) return 3;
+  return 0;
+}
 export function liveSportRemaining(item, now) {
   return liveSportEligible(item) && !isStale(item, now) && !!item.start &&
     (Date.parse(item.start) >= now.valueOf() ||
@@ -134,6 +154,7 @@ export function majorEvent(item) {
   const title = programmeTitle(item), competition = normalize(item.competition);
   if (/\b(?:highlights?|preview|countdown|review|recap|archive|documentary|behind the scenes|classic|replay|repeat)\b/.test(title)) return null;
   if (item.category === "Sport" && liveSportEligible(item)) {
+    if (worldSnooker(item) && championshipStage(item)) return "World Snooker Championship knockout stage";
     const rugbyScope=rugbyEditorialScope(item);
     if (rugbyScope!==null) return rugbyScope || null;
     if (competition === "six nations" || /\b(?:six nations|super bowl|nba finals|royal rumble|wrestlemania|cheltenham festival|24 hours of le mans|le mans 24 hours|indianapolis 500|indy 500)\b/.test(title)) return "Major sporting occasion";
@@ -1042,12 +1063,13 @@ export function eveningEditorial(items, day, now, preferences) {
     return [edition.lead,...edition.sections.flatMap(section=>section.items)].filter(Boolean);
   }).filter(item => item.start && (Date.parse(item.start) >= now.valueOf() ||
     item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf()));
-  // Overview-only editorial order: PLE/PPV, Munster, Leinster, Connacht,
-  // one live world darts session, Ulster, then other picks. Fixed tiers
-  // prevent fit scores from reversing this preference. Full listings are unchanged.
+  // PLE/PPV first, then evidenced championship finals, semi-finals and
+  // quarter-finals, then normal provincial/darts priorities. No guessed stages.
   const priority = item => {
     const province = provincePriority(item);
     if (premiumWrestling(item)) return 60;
+    const stage = championshipStage(item);
+    if (stage) return 55 + stage;
     if (province > 1) return 50 + province;
     if (priorityDarts(item)) return 51;
     if (province === 1) return 50;
@@ -1062,7 +1084,7 @@ export function eveningEditorial(items, day, now, preferences) {
       .sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   };
   return {
-    viewing:select(ranked.filter(i=>i.category!=="Radio"&&i.category!=="Soaps"&&(i.category!=="News"||i.editorial?.exceptionalProgramme)),5,i=>priorityDarts(i)?"overview:pdc-world-championship":i.id),
+    viewing:select(ranked.filter(i=>i.category!=="Radio"&&i.category!=="Soaps"&&(i.category!=="News"||i.editorial?.exceptionalProgramme)),5,i=>priorityDarts(i)?"overview:pdc-world-championship":worldSnooker(i)?"overview:world-snooker-championship":i.id),
     listening:select(ranked.filter(i=>i.category==="Radio"),5,i=>i.editorial?.radioKey??i.id)
   };
 }

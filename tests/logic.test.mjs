@@ -820,6 +820,29 @@ test("compact daily overview balances premium wrestling, provincial rugby and on
   assert.equal(eveningEditorial([...rows,{...rugby("replay","Connacht","10"),sportKind:"replay",broadcast:"Replay"}],day,now,prefs).viewing.some(i=>i.id==="replay"),false);
 });
 
+test("explicit late championship stages outrank provincial rugby without guessing rounds", () => {
+  const day="2026-12-12", now=new Date(day+"T09:00:00Z"), prefs=makePreferences();
+  const base={date:day,category:"Sport",sportKind:"live-event",source:"verified",verifiedAt:day+"T08:00:00Z",broadcast:"Live",start:day+"T15:00:00Z",end:day+"T23:00:00Z",editorial:{fit:5}};
+  const rugby=pickRow("munster",{...base,title:"Munster vs Synthetic Opponent",teams:["Munster","Synthetic Opponent"],competition:"European Champions Cup"});
+  const ple=pickRow("ple",{...base,title:"WWE Synthetic PLE",competition:"WWE",following:"WWE",platform:"Netflix",releaseFormat:"Premium live event"});
+  const darts=(id,stage)=>pickRow(id,{...base,title:"Live World Darts Championship: "+stage,competition:"World Darts Championship"});
+  const snooker=(id,stage)=>{const row=pickRow(id,{...base,title:"Live World Snooker Championship: "+stage,competition:"Snooker"});return {...row,editorial:editorialMatch(row,profile,prefs,{})};};
+  const rows=[ple,rugby,darts("early","First Round"),darts("quarter","Quarter-finals"),darts("semi","Semi-finals"),snooker("snooker-final","Final"),snooker("snooker-quarter","Quarter-finals"),snooker("qualifier","Qualifying Final"),snooker("unknown","Session 2")];
+  const picks=eveningEditorial(rows,day,now,prefs).viewing;
+  assert.deepEqual(new Set(picks.map(i=>i.id)),new Set(["ple","munster","semi","snooker-final"]));
+  assert.equal(majorEvent(snooker("qualifier","Qualifying Final")),null);
+  assert.equal(majorEvent(snooker("unknown","Session 2")),null);
+  const nonWorld={...snooker("masters","Final"),title:"Live Snooker: The Masters Final"};
+  assert.equal(majorEvent(nonWorld),null);
+  const replay={...snooker("replay","Final"),sportKind:"replay",broadcast:"Replay"};
+  assert.equal(eveningEditorial([replay],day,now,prefs).viewing.length,0);
+  const provinces=["Munster","Leinster","Connacht","Ulster"].map((team,i)=>({...rugby,id:"r"+i,title:team+" vs Opponent",teams:[team,"Opponent"]}));
+  const q=darts("q","Quarter-finals");
+  const crowded=eveningEditorial([ple,...provinces,q,snooker("s","Semi-finals")],day,now,prefs).viewing;
+  assert.deepEqual(new Set(crowded.map(i=>i.id)),new Set(["ple","r0","r1","q","s"]));
+  assert.equal(eveningEditorial([darts("generic","Final session of the first round"),darts("real","Quarter-finals")],day,now,prefs).viewing[0].id,"real");
+});
+
 test("major occasions and seasonal highlights depend on actual qualified listings", () => {
   const prefs=makePreferences();
   const match=pickRow("irish",{category:"Sport",sportKind:"live-event",competition:"European Champions Cup",teams:["Munster","Bristol Bears"],title:"Munster vs Bristol Bears"});
