@@ -202,7 +202,7 @@ PRIORITY_MEDIA_JOBS = {
 
 PRIORITY_WEEKLY_CHANNELS = {
     'rte-one','rte2','tg4','vm-one','bbc-one-ni','bbc-two-ni','itv1','channel-4',
-    'film4','rte-lyric','gold','sky-sports-nfl','premier-sports-1','premier-sports-2',
+    'film4','rte-radio-1','rte-lyric','gold','sky-sports-nfl','premier-sports-1','premier-sports-2',
     'tnt-sports-1','tnt-sports-2','sky-sports-main-event',
 }
 PRIORITY_WEEKLY_JOBS = {

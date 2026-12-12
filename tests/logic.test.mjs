@@ -1037,12 +1037,26 @@ test("upcoming exceptional picks distinguish separate confirmed darts sessions",
   assert.deepEqual(picks.map(i=>i.id),["afternoon","evening"]);
 });
 
+test("upcoming shelf preserves exceptional events rather than repeated early darts",()=>{
+  const day="2026-12-12",prefs=makePreferences();
+  const base={date:day,category:"Sport",sportKind:"live-event",source:"verified",start:day+"T13:00:00Z",end:day+"T17:00:00Z",editorial:{fit:5}};
+  const darts=n=>pickRow("d"+n,{...base,title:"Live World Darts Championship",competition:"World Darts Championship",start:day+"T"+(12+n)+":00:00Z"});
+  const munster=pickRow("munster",{...base,title:"Munster vs Bristol",competition:"European Champions Cup",teams:["Munster","Bristol"],editorial:{fit:5,majorEvent:"Irish rugby interest"}});
+  const picks=upcomingExceptional([darts(1),darts(2),darts(3),darts(4),darts(5),munster],editionDay,editionNow,prefs);
+  assert.equal(picks.length,4);
+  assert.ok(picks.some(i=>i.id==="munster"));
+});
 test("clash advice favours confirmed live sport and avoids inventing catch-up",()=>{
   const game=pickRow("game",{category:"Sport",title:"Munster vs Leinster",source:"verified",competition:"United Rugby Championship",teams:["Munster","Leinster"],sportKind:"live-event"});
   const film=pickRow("film",{channel:"film4",editorial:{fit:5}});
   assert.equal(clashAdvice(film,game,editionNow).preferred.id,"game");
   assert.equal(clashAdvice(film,game,editionNow).laterBroadcast,null);
   assert.equal(clashAdvice({...film,alternatives:[{start:"2026-12-11T22:30:00Z",outlet:"Film4"}]},game,editionNow).laterBroadcast.outlet,"Film4");
+  const choices=[{start:"2026-12-12T00:00:00Z",outlet:"Late"},
+    {start:"2026-12-11T22:15:00Z",outlet:"Cancelled",status:"cancelled"},
+    {start:"2026-12-11T22:30:00Z",outlet:"Early"},
+    {start:"2026-12-11T22:20:00Z",outlet:"Blocked",publicationEligible:false}];
+  assert.equal(clashAdvice({...film,alternatives:choices},game,editionNow).laterBroadcast.outlet,"Early");
   assert.equal(clashes([{...film,episodeId:"same"},{...game,episodeId:"same"}],editionNow).length,0);
 });
 test("date-only verified announcements expire separately and remain untimed",()=>{

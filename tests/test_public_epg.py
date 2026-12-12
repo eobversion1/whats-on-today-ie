@@ -112,6 +112,7 @@ class PublicEPGTests(TestCase):
         names = [j.name for j in epg.priority_plan(plan, NOW.date())]
         self.assertLess(names.index('sky:IE:2816:2026-12-17'),names.index('sky:IE:3082:2026-12-12'))
         self.assertLess(names.index('sky:IE:1264:2026-12-17'),names.index('sky:IE:3082:2026-12-12'))
+        self.assertLess(names.index('sky:IE:1261:2026-12-17'),names.index('sky:IE:3082:2026-12-12'))
         self.assertLess(names.index('sky:IE:4022:2026-12-13'),names.index('sky:IE:2816:2026-12-17'))
 
 

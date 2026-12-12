@@ -817,5 +817,38 @@
     "genres": [
       "Oldies"
     ]
+  },
+  {
+    "title": "Weekend Classics: Choirs for Christmas",
+    "day": "2026-12-20",
+    "channel": "rte-lyric",
+    "hosts": "Claudia Boyle",
+    "theme": "Announcement of the 2026 choir competition winners; programme airtime to be checked.",
+    "url": "https://www.rte.ie/radio/lyricfm/info/2023/0831/1402653-rte-lyric-fm-choirs-for-christmas-2023/",
+    "watchUrl": "https://www.rte.ie/radio/lyricfm/",
+    "genres": [
+      "Classical music"
+    ],
+    "significance": 4,
+    "category": "Radio",
+    "status": "announced",
+    "verifiedAt": "2026-12-12T11:45:24Z"
+  },
+  {
+    "title": "Callan’s Christmas Eve",
+    "day": "2026-12-24",
+    "channel": "rte-radio-1",
+    "hosts": "Oliver Callan",
+    "theme": "Christmas Eve broadcast from Dublin's city centre, announced for 09:00; duration not yet checked.",
+    "url": "https://about.rte.ie/2026/12/02/christmas-crackers-on-rte-cant-wait/",
+    "watchUrl": "https://www.rte.ie/radio/radio1/",
+    "genres": [
+      "Christmas",
+      "Entertainment"
+    ],
+    "significance": 4,
+    "category": "Radio",
+    "status": "announced",
+    "verifiedAt": "2026-12-12T11:45:24Z"
   }
 ]
