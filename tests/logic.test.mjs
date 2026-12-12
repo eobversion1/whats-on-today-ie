@@ -978,15 +978,13 @@ test("Sherlock Holmes personal archive recommendation is once per day, prefers I
   assert.deepEqual(flattened(edition([base,vm,early])).map(i=>i.id),["vm"]);
   assert.equal(curatedBroadcasts([base,vm,early],makePreferences(),editionNow).length,3);
 });
-test("streaming fallback shows recent fresh releases without relabelling dates",()=>{
+test("personal streaming is strictly date-specific and omits unverified releases",()=>{
   const release=pickRow("release",{category:"Streaming",platform:"Netflix",channel:null,start:null,end:null,broadcast:"Premiere"});
   const now=later("2026-12-12T00:01:00Z"),day="2026-12-12",prefs=makePreferences();
-  const fallback=personalStreamingReleases([release],day,now,prefs);
-  assert.equal(fallback.recent,true);
-  assert.equal(fallback.items[0].date,editionDay);
-  assert.equal(personalStreamingReleases([{...release,market:"GB"}],day,now,prefs).items.length,0);
-  assert.equal(personalStreamingReleases([{...release,stale:true}],day,now,prefs).items.length,0);
-  assert.equal(personalStreamingReleases([release],"2026-12-13",now,prefs).items.length,0);
+  assert.deepEqual(personalStreamingReleases([release],day,now,prefs),[]);
   const today={...release,id:"new",date:day};
-  assert.deepEqual(personalStreamingReleases([release,today],day,now,prefs),{items:[today],recent:false});
+  assert.deepEqual(personalStreamingReleases([release,today],day,now,prefs),[today]);
+  for(const changed of [{market:"GB"},{stale:true},{broadcast:"Repeat"},{status:"unverified"}])
+    assert.deepEqual(personalStreamingReleases([{...today,...changed}],day,now,prefs),[]);
+  assert.deepEqual(personalStreamingReleases([today],"2026-12-13",now,prefs),[]);
 });

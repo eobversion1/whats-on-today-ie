@@ -747,18 +747,11 @@ export function personalArchivePicks(items,preferences,now) {
   }
   return [...other,...groups.values()].sort((a,b)=>(a.start??a.date).localeCompare(b.start??b.date)||a.id.localeCompare(b.id));
 }
-// Only use recent *verified* new releases from the current snapshot, never
-// change their release date. No fallback on future or explicitly historic dates.
+// Personal streaming recommendations belong only to their actual release date.
 export function personalStreamingReleases(items,day,now,preferences) {
-  const eligible=items.filter(i=>i.category==="Streaming"&&i.market==="IE"&&i.platform&&i.status==="confirmed"&&
+  return groupStreamingReleases(items.filter(i=>i.date===day&&i.category==="Streaming"&&i.market==="IE"&&i.platform&&i.status==="confirmed"&&
       !isStale(i,now)&&personalRelevant(i,preferences)&&accessAllowed(i,preferences)&&
-      /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(normalize(i.broadcast??"")));
-  const today=groupStreamingReleases(eligible.filter(i=>i.date===day));
-  if(today.length || day!==irelandDate(now)) return {items:today,recent:false};
-  const recent=groupStreamingReleases(eligible.filter(i=>i.date<day&&i.date>=shift(day,-2)))
-    .sort((a,b)=>b.date.localeCompare(a.date)||(Number(b.editorial?.fit)||0)-(Number(a.editorial?.fit)||0)||a.title.localeCompare(b.title));
-  const seen=new Set();
-  return {items:recent.filter(i=>{const key=JSON.stringify([i.platform,i.seriesId??programmeTitle(i)]);if(seen.has(key))return false;seen.add(key);return true;}).slice(0,5),recent:true};
+      /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(normalize(i.broadcast??""))));
 }
 export function curatedBroadcasts(items, preferences, now) {
   const soapName = programmeTitle;
