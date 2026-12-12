@@ -113,6 +113,22 @@ class ScheduleTests(TestCase):
         row, = reconciled([{**fresh, "providerNewFlag": False}, official])
         self.assertFalse(row["providerNewFlag"])
 
+    def test_announcement_freshness_is_separate_from_broadcast(self):
+        from guide.quality import fresh
+        now=utc("2026-12-18T12:00:00Z")
+        row={"source":"verified","status":"announced","start":None,"verifiedAt":"2026-12-11T12:00:00Z","maxAgeHours":336}
+        self.assertTrue(fresh(row,now))
+        self.assertFalse(fresh({**row,"status":"confirmed"},now))
+        self.assertFalse(fresh({**row,"start":"2026-12-24T20:00:00Z"},now))
+        self.assertFalse(fresh(row,utc("2026-12-26T12:00:00Z")))
+
+    def test_stale_confirmed_correction_does_not_remove_fresh_reschedule(self):
+        old=listing("Synthetic programme","TV","verified",SOURCE,channel="rte-one",
+                    episodeId="ep",start="2026-12-11T20:00:00Z",stale=True)
+        fresh=listing("Synthetic programme","TV","sky-epg-authorised",SOURCE,channel="rte-one",
+                      episodeId="ep",start="2026-12-11T21:00:00Z",stale=False)
+        self.assertIn(fresh["id"],[row["id"] for row in reconciled([old,fresh])])
+
     def test_web_release_requires_irish_market_and_no_time(self):
         with self.assertRaises(ValueError):
             listing("Synthetic release", "Streaming", "verified", SOURCE, day="2026-12-10",

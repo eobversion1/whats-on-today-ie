@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, accessLabel, compactAccessLabel, playerLinks, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -952,4 +952,20 @@ test("upcoming exceptional picks distinguish separate confirmed darts sessions",
   const session=(id,start,end)=>pickRow(id,{date:day,category:"Sport",title:"Live: World Darts Championship",competition:"World Darts Championship",source:"verified",sportKind:"live-event",start:day+"T"+start+":00Z",end:day+"T"+end+":00Z",editorial:{fit:5,priorityDarts:true}});
   const picks=upcomingExceptional([session("afternoon","13:00","17:00"),session("evening","19:00","23:00")],editionDay,editionNow,makePreferences());
   assert.deepEqual(picks.map(i=>i.id),["afternoon","evening"]);
+});
+
+test("clash advice favours confirmed live sport and avoids inventing catch-up",()=>{
+  const game=pickRow("game",{category:"Sport",title:"Munster vs Leinster",source:"verified",competition:"United Rugby Championship",teams:["Munster","Leinster"],sportKind:"live-event"});
+  const film=pickRow("film",{channel:"film4",editorial:{fit:5}});
+  assert.equal(clashAdvice(film,game,editionNow).preferred.id,"game");
+  assert.equal(clashAdvice(film,game,editionNow).laterBroadcast,null);
+  assert.equal(clashAdvice({...film,alternatives:[{start:"2026-12-11T22:30:00Z",outlet:"Film4"}]},game,editionNow).laterBroadcast.outlet,"Film4");
+  assert.equal(clashes([{...film,episodeId:"same"},{...game,episodeId:"same"}],editionNow).length,0);
+});
+test("date-only verified announcements expire separately and remain untimed",()=>{
+  const item=pickRow("festive",{date:"2026-12-12",category:"Radio",channel:"rte-gold",source:"verified",status:"announced",start:null,end:null,significance:4,maxAgeHours:336,editorial:{fit:4.9}});
+  assert.equal(isStale(item,later("2026-12-18T18:00:00Z")),false);
+  assert.equal(isStale({...item,status:"confirmed"},later("2026-12-18T18:00:00Z")),true);
+  assert.equal(stateOf(item,editionNow),"Time TBC");
+  assert.equal(weeklyEditorial([item],"2026-12-12",1,editionNow,makePreferences())[0].announced[0].id,"festive");
 });

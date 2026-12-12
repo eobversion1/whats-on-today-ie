@@ -1,7 +1,7 @@
 import {
-  accessAllowed, accessLabel, compactAccessLabel, playerLinks, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
+  accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=40";
+} from "./logic.js?v=50";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -177,8 +177,11 @@ function renderHeader() {
     </div></div>`;
 }
 
+let decorationCache=null;
 function decorated() {
-  return (state.data?.listings ?? []).map(raw => {
+  const prefs=JSON.stringify(state.preferences), now=state.now.valueOf();
+  if(decorationCache && decorationCache.data===state.data && decorationCache.profile===state.profile && decorationCache.editorial===state.editorial && decorationCache.prefs===prefs && decorationCache.now===now) return decorationCache.items;
+  const items=(state.data?.listings ?? []).map(raw => {
     const item = canonicalEditorialItem({...raw, stale: isStale(raw, state.now)});
     const following = followMatch(item, state.profile, state.preferences);
     const editorial = editorialMatch(item, state.profile, state.preferences, state.editorial);
@@ -188,6 +191,8 @@ function decorated() {
     }
     return {...item, following, editorial};
   });
+  decorationCache={data:state.data,profile:state.profile,editorial:state.editorial,prefs,now,items};
+  return items;
 }
 
 function selectedWindow(items) {
@@ -272,7 +277,7 @@ function details(item) {
      <dl>${fields.map(([name, value]) => `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
      ${item.alternatives?.length ? `<div class="alternatives"><strong>Alternative broadcasts</strong><ul>${item.alternatives.map(offer => `<li>${escape(localTime(offer.start))} · ${link(offer.url, offer.outlet) || escape(offer.outlet)} · ${escape(offer.access)}</li>`).join("")}</ul></div>` : ""}
      <div class="details-actions">${link(item.url, sourceNames[item.source] ?? "Listing source")}
-     ${playerLinks(item,state.now).map(p=>link(p.url,p.label)).join(" ")} ${link(item.tmdb?.url, "TMDB metadata")} ${link(item.rightsUrl, "Irish availability")}
+     ${playerLinks(item,state.now).map(p=>link(p.url,p.label)).join(" ")} ${link(item.tmdb?.url, "TMDB metadata")} ${link(item.rightsUrl, "Irish availability")} ${link(item.fixtureUrl,"Official fixture") }
      ${(item.corroboration ?? []).map(source => link(source.url, sourceNames[source.source] ?? "Additional source")).join(" ")}
      ${item.editorial && !item.following ? `<button class="text-button quiet" data-hide="${item.id}" type="button">Hide recommendation</button>` : ""}
      </div></div>`;
@@ -307,7 +312,7 @@ function row(item) {
 function editorialCard(item, lead = false) {
   const year = item.tmdb?.year ?? item.editorial?.year;
   const time = item.category === "Streaming" ? "New release" : localTime(item.start) + (item.end ? "–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end) : "");
-  const timing = item.date !== selectedDay() && item.start ? `${shortDate.format(new Date(item.start))} · ${time}` : time;
+  const timing = item.date !== selectedDay() ? `${shortDate.format(new Date(item.start??item.date+"T12:00:00Z"))} · ${time}` : time;
   const context = [item.platform ?? item.outlet, item.category === "Films" && year ? year : null,
     item.category === "Sport" ? item.competition : null, item.releaseFormat ?? (item.category === "Streaming" ? (item.mediaType === "movie" ? "Film" : item.season != null && item.episodeNumber != null ? `S${item.season} E${item.episodeNumber}` : null) : null),
     item.irishOptions?.length ? item.irishOptions.join(" / ") : compactAccessLabel(item)].filter(Boolean).join(" · ");
@@ -457,11 +462,11 @@ function sourceSummary() {
 }
 
 function clashBox(items) {
-  const important = items.filter(item => item.following || item.editorial?.fit >= 4);
+  const important = items.filter(item => item.category!=="Radio" && (item.following || item.editorial?.fit >= 4));
   const pairs = clashes(important, state.now).slice(0, 3);
   if (!pairs.length) return "";
   return `<section class="sidebar-card collision"><h2>${icon("clock", 18)} Viewing clashes</h2>
-    ${pairs.map(({first, second, estimated}) => `<p><strong>${estimated ? "Possible overlap" : localTime(second.start)}</strong><br>${escape(first.title)} and ${escape(second.title)}</p>`).join("")}</section>`;
+    ${pairs.map(({first, second, estimated}) => {const advice=clashAdvice(first,second,state.now);return `<p><strong>${estimated ? "Possible overlap" : localTime(second.start)}</strong><br>${escape(first.title)} and ${escape(second.title)}${advice?`<br><small>${escape(advice.reason)} ${escape(advice.preferred.title)}${advice.laterBroadcast?` · Alternative broadcast: ${escape(localTime(advice.laterBroadcast.start))} on ${escape(advice.laterBroadcast.outlet)}`:""}</small>`:""}</p>`;}).join("")}</section>`;
 }
 
 function channelCoverage() {

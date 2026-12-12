@@ -320,5 +320,10 @@ def channel_checks(units):
             continue
         state = ('deferred' if unit.get('error') == 'DeferredError' else
                  'failed' if unit.get('error') or not unit.get('succeededAt') else 'complete')
-        checks.setdefault(day, {})[channel] = {'status':state, 'rows':len(unit.get('rows', []))}
+        record = {'status':state, 'rows':len(unit.get('rows', []))}
+        day_checks = checks.setdefault(day, {})
+        rank = {'complete':2, 'failed':1, 'deferred':0}
+        old = day_checks.get(channel)
+        if old is None or (rank[state], record['rows']) > (rank[old['status']], old['rows']):
+            day_checks[channel] = record
     return checks

@@ -120,7 +120,7 @@ def reconciled(entries):
     corrections = {}
     for item in selected.values():
         reference = item.get("eventId") or item.get("episodeId")
-        if reference and item["source"] == "verified":
+        if reference and item["source"] == "verified" and not (item["status"] == "confirmed" and item.get("stale")):
             corrections[(reference, item["channel"], item["platform"])] = item
     coverage = {item["eventId"]: item for item in corrections.values()
                 if item.get("eventId") and item.get("timeKind") == "Coverage starts"}

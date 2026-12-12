@@ -449,6 +449,8 @@ export function playerLinks(item,now) {
   // A programme URL need not prove playback or territorial rights.
   if (item.watchUrl && (item.market==="IE" || item.channel==="gold"))
     result.push({url:item.watchUrl,label:item.category==="Streaming"?"Open title on "+item.platform:"Programme or station page"});
+  if (ended && item.market==="IE" && item.source==="verified" && !isStale(item,now) && item.catchupUrl && Date.parse(item.catchupUntil)>now.valueOf())
+    result.push({url:item.catchupUrl,label:"Open verified catch-up"});
   const player=officialPlayers[item.channel];
   if (player && (item.market==="IE" || item.channel==="gold")) {
     if (!result.some(x=>x.url===player[1]))
@@ -476,7 +478,8 @@ export function isStale(item, now) {
   if (!("verifiedAt" in item) && !("retrievedAt" in item)) return false;
   const stamp = Date.parse(item.verifiedAt || item.retrievedAt);
   const age = now.valueOf() - stamp;
-  const maxHours = Math.min(48, Math.max(1, item.maxAgeHours ?? 36));
+  const ceiling = item.source==="verified" && item.status==="announced" && !item.start ? 336 : 48;
+  const maxHours = Math.min(ceiling, Math.max(1, item.maxAgeHours ?? 36));
   return !Number.isFinite(age) || age < -5000 || age > maxHours * 3600000;
 }
 
@@ -515,15 +518,25 @@ export function clashes(items, now) {
     .sort((a, b) => a.start.localeCompare(b.start));
   const pairs = [];
   for (const [index, first] of ordered.entries()) {
-    for (const second of ordered.slice(index + 1)) {
+    for (let j=index+1;j<ordered.length;j++) {
+      const second=ordered[j];
       if (second.start >= first.end) break;
-      if (first.id === second.id || first.channel && first.channel === second.channel) continue;
+      if (first.id === second.id || first.channel && first.channel === second.channel ||
+          ["eventId","episodeId","programmeId"].some(k=>first[k] && first[k]===second[k])) continue;
       pairs.push({first, second, estimated: [first, second].some(item => item.endConfidence !== "confirmed")});
     }
   }
   return pairs;
 }
 
+export function clashAdvice(first,second,now) {
+  const score=i=>(premiumWrestling(i)?100:priorityDarts(i)?80:provincePriority(i)?60+provincePriority(i):liveSportEligible(i)?40:i.editorial?.prioritySNLUK?30:0)+(Number(i.editorial?.fit)||0)+(i.following?1:0);
+  const a=score(first), b=score(second);
+  if (a===b) return null;
+  const preferred=a>b?first:second, other=a>b?second:first;
+  return {preferred,other,reason:liveSportEligible(preferred)?"Prioritise the live event.":"Higher personal viewing priority.",
+    laterBroadcast: (other.alternatives??[]).find(alt=>alt.start && Date.parse(alt.start)>=Math.max(Date.parse(preferred.end),now.valueOf()) && !isStale(alt,now))??null};
+}
 export function makePreferences(raw = {}) {
   const list = (key) => Array.isArray(raw?.[key]) ? [...new Set(raw[key].filter(value =>
     typeof value === "string" && value.trim() && value.length <= 160).map(value => value.trim()))].slice(0, 1000) : [];
@@ -970,9 +983,11 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
 
  // Multi-day planning uses the same daily editorial rules, not a second feed.
 export function weeklyEditorial(items, start, days, now, preferences) {
+  const byDay=new Map();
+  for(const item of items){if(!byDay.has(item.date))byDay.set(item.date,[]);byDay.get(item.date).push(item);}
   return Array.from({length:days},(_,offset)=>{
-    const date=shift(start,offset);
-    const edition=editorialEdition(items.filter(i=>i.date===date && (date!==irelandDate(now) || i.category==="Streaming" || !i.start || Date.parse(i.start)>=now.valueOf() || (i.endConfidence==="confirmed" && Date.parse(i.end)>now.valueOf()))),date,now,preferences);
+    const date=shift(start,offset),daily=byDay.get(date)??[];
+    const edition=editorialEdition(daily.filter(i=> (date!==irelandDate(now) || i.category==="Streaming" || !i.start || Date.parse(i.start)>=now.valueOf() || (i.endConfidence==="confirmed" && Date.parse(i.end)>now.valueOf()))),date,now,preferences);
     const rows=[...(edition.lead?[edition.lead]:[]), ...edition.sections.flatMap(s=>s.items.slice(0,1))];
     const premiumRows=rows.concat(edition.sections.flatMap(s=>s.items)).filter(i=>premiumWrestling(i) || priorityDarts(i) || i.editorial?.majorEvent);
     const seen=new Set();
@@ -983,7 +998,7 @@ export function weeklyEditorial(items, start, days, now, preferences) {
     picks.push(...favourites.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id)));
     // Official dated announcements are separate and do not pretend to have
     // confirmed airtimes or qualify as live sport.
-    const announced=items.filter(i=>i.date===date && i.source==="verified" && i.status==="announced" &&
+    const announced=daily.filter(i=>i.source==="verified" && i.status==="announced" &&
       ["TV","Radio","Films"].includes(i.category) && !editorialReplay(i) && lateNightFirstRunAllowed(i) && !preferences.hidden.includes(i.id) &&
       preferences.categories.includes(i.category) && (i.category!=="Radio"||preferences.radio) &&
       accessAllowed(i,preferences) && !isStale(i,now) && (i.following || Number(i.editorial?.fit)>=3.5))
@@ -1027,10 +1042,12 @@ export function eveningEditorial(items, day, now, preferences) {
 }
 
 export function upcomingExceptional(items, day, now, preferences) {
-  const rows = weeklyEditorial(items,shift(day,1),7,now,preferences).flatMap(d=>d.picks)
+  const days = weeklyEditorial(items,shift(day,1),7,now,preferences);
+  const rows = days.flatMap(d=>d.picks)
     .filter(i=>premiumWrestling(i)||priorityDarts(i)||i.editorial?.majorEvent||i.editorial?.prioritySNLUK||i.editorial?.exceptionalProgramme);
+  const announced=days.flatMap(d=>d.announced).filter(i=>Number(i.significance)>=4);
   const seen=new Set();
-  return rows.filter(i=>{
+  return [...rows,...announced].filter(i=>{
     const key=i.eventId||JSON.stringify([i.date,priorityDarts(i)?["darts-session",i.start]:i.editorial?.lateNightFavourite||(rugbyEditorialScope(i)?programmeTitle(i):i.competition||i.title)]);
     if(seen.has(key)) return false;
     seen.add(key);return true;

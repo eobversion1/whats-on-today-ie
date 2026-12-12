@@ -20,7 +20,8 @@ def fresh(row, now):
     try:
         stamp = utc(row.get("verifiedAt") or row["retrievedAt"])
         hours = row.get("maxAgeHours", 36)
-        return 0 <= (now - stamp).total_seconds() <= min(48, max(1, hours)) * 3600
+        ceiling = 336 if row.get("source") == "verified" and row.get("status") == "announced" and not row.get("start") else 48
+        return 0 <= (now - stamp).total_seconds() <= min(ceiling, max(1, hours)) * 3600
     except (KeyError, TypeError, ValueError, OverflowError):
         return False
 

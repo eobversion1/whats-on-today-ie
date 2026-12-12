@@ -22,7 +22,9 @@
     "significance": 3,
     "end": "2026-12-12T19:45:00Z",
     "endConfidence": "confirmed",
-    "fixtureStart": "2026-12-12T17:30:00Z"
+    "fixtureStart": "2026-12-12T17:30:00Z",
+    "fixtureUrl": "https://www.epcrugby.com/champions-cup/clubs/leinster/fixtures-results",
+    "fixtureVerifiedAt": "2026-12-11T23:58:27Z"
   },
   {
     "title": "Bristol Bears vs Munster",
@@ -48,7 +50,9 @@
     "verifiedAt": "2026-12-11T23:25:47Z",
     "significance": 3,
     "end": "2026-12-12T22:30:00Z",
-    "endConfidence": "confirmed"
+    "endConfidence": "confirmed",
+    "fixtureUrl": "https://www.epcrugby.com/",
+    "fixtureVerifiedAt": "2026-12-11T23:58:27Z"
   },
   {
     "title": "Ulster vs Aviron Bayonnais",
@@ -74,7 +78,9 @@
     "verifiedAt": "2026-12-11T23:25:47Z",
     "significance": 3,
     "end": "2026-12-12T15:10:00Z",
-    "endConfidence": "confirmed"
+    "endConfidence": "confirmed",
+    "fixtureUrl": "https://epcrugby.com/challenge-cup/matches/293389/season-stats",
+    "fixtureVerifiedAt": "2026-12-11T23:58:27Z"
   },
   {
     "title": "Exeter Chiefs vs Connacht",
@@ -100,7 +106,9 @@
     "verifiedAt": "2026-12-11T23:25:47Z",
     "significance": 3,
     "end": "2026-12-13T15:05:00Z",
-    "endConfidence": "confirmed"
+    "endConfidence": "confirmed",
+    "fixtureUrl": "https://www.epcrugby.com/",
+    "fixtureVerifiedAt": "2026-12-11T23:58:27Z"
   },
   {
     "title": "Munster vs Scarlets",
@@ -778,5 +786,36 @@
     "start": "2026-12-19T19:30:00Z",
     "end": "2026-12-19T22:15:00Z",
     "fixtureStart": "2026-12-19T19:45:00Z"
+  },
+  {
+    "title": "The Top 100 Christmas Songs",
+    "day": "2026-12-24",
+    "theme": "Festive song countdown announced for Christmas Eve.",
+    "category": "Radio",
+    "channel": "rte-gold",
+    "status": "announced",
+    "url": "https://about.rte.ie/2026/11/30/rte-delivers-blockbuster-movies-unmissable-music-and-festive-favourites-as-homes-across-ireland-cant-wait-this-christmas/",
+    "watchUrl": "https://www.rte.ie/radio/gold/",
+    "verifiedAt": "2026-12-11T23:58:27Z",
+    "significance": 4,
+    "genres": [
+      "Oldies"
+    ]
+  },
+  {
+    "title": "Pat Shortt's Christmas Day takeover",
+    "day": "2026-12-25",
+    "hosts": "Pat Shortt",
+    "theme": "Christmas Day music selection announced by RTÉ Gold.",
+    "category": "Radio",
+    "channel": "rte-gold",
+    "status": "announced",
+    "url": "https://about.rte.ie/2026/11/30/rte-delivers-blockbuster-movies-unmissable-music-and-festive-favourites-as-homes-across-ireland-cant-wait-this-christmas/",
+    "watchUrl": "https://www.rte.ie/radio/gold/",
+    "verifiedAt": "2026-12-11T23:58:27Z",
+    "significance": 4,
+    "genres": [
+      "Oldies"
+    ]
   }
 ]

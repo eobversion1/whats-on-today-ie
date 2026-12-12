@@ -1,24 +1,23 @@
-# Phase 2 status — Version 40
+# Phase 2 consolidated release — Version 50
 
-Baseline: Version 39, 743cc83576fed31ff877947db248d13192bf1fe4 (tests and deployment passed).
+Version 40 was deployed successfully before this batch. Version 50 is a combined milestone at the owner's request, not a claim that every external source is integrated.
 
-## Completed in this change
-- Connect already-enabled Film Calendar discovery to a local, identity-deduplicated film review queue. Only aggregate counts enter public data. Regional dates are not subscription premieres. No extra network requests, credentials, or API expenditure.
-- Preserve TV episode review queue separately. No automatic promotion of candidates.
-- Add broadcaster-announced RTÉ Sport Awards hosts (RTÉ announcement dated 2 December 2026). Existing schedule time and verification timestamp unchanged.
-- Regression test for local film queue, exact Irish confirmation matching, and public data isolation.
+## Implemented
+- Film and TV streaming discovery queues, exact identity matching and aggregate-only public diagnostics (#40).
+- Two dated RTÉ Gold Christmas announcements: 24 December countdown and 25 December Pat Shortt takeover. No inferred times. Official date-only announcements can remain eligible for up to 14 days; timed listings retain their shorter freshness rules (#41/#43/#46).
+- Independent EPCR fixture links and check timestamps for Munster, Leinster, Connacht and Ulster's 12–13 December matches. Broadcast evidence remains distinct (#42).
+- Existing RTÉ Sport Awards presenter metadata; additional confirmed host for the announced Gold special (#44).
+- Viewing clash prioritisation, exclusion of identical event/episode simulcasts, alternative broadcast suggestions when evidence exists, and explicit expiry-gated catch-up link support. No assumed catch-up rights (#45).
+- Expired confirmed corrections no longer displace fresh schedule slots, and successful equivalent channel checks cannot be overwritten by failed/deferred peers (#47).
+- Memoise identical decoration passes and group weekly listings once; avoid unnecessary array copies in clash processing (#48).
+- Preserve all established editorial rules and add date-only significant announcements to upcoming selection (#49).
+- Regression tests covering expiry, reconciliation, clash and date-only announcements (#50). Deployment and tests must be confirmed before reporting release success.
 
-## Remaining roadmap
-- 40: Automated platform-specific Irish subscription premiere confirmation remains open. TMDB non-commercial API can support availability discovery, but current availability is not proof of release-day availability; rights/date evidence still required.
-- 41: Permanent RTÉ Gold and priority radio schedule source remains open. RTÉ Gold official player exists; no authorised dated programme feed established here. Do not equate live stream with schedule access.
-- 42: Independent fixture verification needs reliable fixture and broadcaster evidence; manual corrections are not permanent coverage.
-- 43: Seasonal programming: RTÉ's 30 Nov and 2 Dec announcements identify relevant Christmas specials; confirm dates, times and channels before publishing as timed listings.
-- 44: Awards hosts added; broader verified metadata coverage remains incomplete.
-- 45: Viewing clashes and verified catch-up availability.
-- 46: Exceptional forthcoming events and advance announcements.
-- 47: Cross-source completeness and accuracy review.
-- 48: Loading and performance optimisation.
-- 49: Editorial calibration.
-- 50: Stable milestone following substantive completion and regression/deployment verification, not merely incrementing version numbers.
+## External dependencies still open
+Permanent authorised RTÉ Gold/Christmas FM full schedule feeds; independent automated fixture data; automatic platform-specific Irish subscription premiere validation; wider verified guest/performer metadata; per-title catch-up evidence. Existing manual evidence and discovery queues do not establish completeness. No paid sources, increased request budgets or new credentials used. Do not silently renew old evidence.
 
-Research references: https://filmcalendar.app/ ; https://developer.themoviedb.org/docs/faq ; https://www.rte.ie/radio/gold/ ; https://about.rte.ie/2026/12/02/christmas-crackers-on-rte-cant-wait/ ; https://about.rte.ie/2026/11/30/rte-delivers-blockbuster-movies-unmissable-music-and-festive-favourites-as-homes-across-ireland-cant-wait-this-christmas/ .
+## Source evidence checked 11 December 2026
+- RTÉ festive radio announcement: https://about.rte.ie/2026/11/30/rte-delivers-blockbuster-movies-unmissable-music-and-festive-favourites-as-homes-across-ireland-cant-wait-this-christmas/
+- EPCR Champions Cup fixtures: https://www.epcrugby.com/ and https://www.epcrugby.com/champions-cup/clubs/leinster/fixtures-results
+- EPCR Challenge Cup Ulster fixture: https://epcrugby.com/challenge-cup/matches/293389/season-stats
+- RTÉ Sport Awards announcement: https://about.rte.ie/2026/12/02/christmas-crackers-on-rte-cant-wait/

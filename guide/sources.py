@@ -210,14 +210,19 @@ def verified_entries(path):
                 "broadcast", "genres", "episodeId", "eventId", "competition", "teams", "timeKind",
                 "originalDate", "sourceTimezone", "rightsUrl", "watchUrl", "hosts", "guests",
                 "musicalGuests", "performers", "theme", "releaseFormat", "endConfidence", "significance",
-                "seriesId", "season", "episodeNumber", "mediaType", "releaseYear", "tmdbId", "imdbId", "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt"}
+                "seriesId", "season", "episodeNumber", "mediaType", "releaseYear", "tmdbId", "imdbId", "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt", "fixtureUrl", "fixtureVerifiedAt", "catchupUrl", "catchupUntil"}
     for entry in payload:
         extras = {name: value for name, value in entry.items() if name in accepted}
-        for field in ("rightsUrl", "watchUrl"):
+        for field in ("rightsUrl", "watchUrl", "fixtureUrl", "catchupUrl"):
             if field in extras and not source_url(extras[field]):
                 raise ValueError(f"{field} must be public HTTPS")
-        if extras.get("verifiedAt"):
-            extras["verifiedAt"] = iso(utc(extras["verifiedAt"]))
+        for field in ("verifiedAt", "fixtureVerifiedAt", "catchupUntil"):
+            if extras.get(field):
+                extras[field] = iso(utc(extras[field]))
+        if bool(extras.get("fixtureUrl")) != bool(extras.get("fixtureVerifiedAt")):
+            raise ValueError("Independent fixture evidence requires URL and check timestamp")
+        if extras.get("catchupUrl") and (not extras.get("catchupUntil") or extras.get("market") not in (None, "IE")):
+            raise ValueError("Catch-up evidence requires confirmed Irish access and expiry")
         if extras.get("market") == "IE" and extras.get("platform") and not extras.get("rightsUrl"):
             raise ValueError("Verified Irish platform access requires an Irish rights source")
         yield listing(entry["title"], entry["category"], "verified", entry["url"], **extras)

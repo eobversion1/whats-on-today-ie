@@ -271,7 +271,7 @@ def published_snapshot(units, now, start, end):
             for item in records:
                 if start.isoformat() <= item["date"] <= end.isoformat():
                     verified = item.get("verifiedAt") if source == "verified" else item.get("verifiedAt") or old
-                    age_limit = 36 if source == "verified" else unit.get("maxAgeHours", 36)
+                    age_limit = (336 if item.get("status") == "announced" and not item.get("start") else 36) if source == "verified" else unit.get("maxAgeHours", 36)
                     enriched = {**item, "retrievedAt": old, "verifiedAt": verified, "maxAgeHours": age_limit}
                     stale = bool(error) or (source == "verified" and not verified) or not quality.fresh(enriched, now)
                     selected_rows.append({**enriched, "stale": stale})
