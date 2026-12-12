@@ -32,7 +32,16 @@ def check_recovery(browser, url, dist, data, expect):
     title = 'Original <test-tag> " & text'
     record = next(i for i in first["listings"] if i["title"] == "Synthetic Television")
     record["title"] = title
-    path.write_text(json.dumps(first))
+    # SimpleHTTPRequestHandler compares If-Modified-Since at whole-second
+    # precision. Fast runners can write all four responses in the same second.
+    # Give each HTTP representation a distinct date, independent of the order
+    # of the simulated editorial timestamps inside it.
+    def publish(payload, revision):
+        path.write_text(json.dumps(payload))
+        modified = 1700000000 + revision
+        os.utime(path, (modified, modified))
+
+    publish(first, 1)
     ctx = browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
     page = ctx.new_page()
     errors = []
@@ -66,13 +75,13 @@ def check_recovery(browser, url, dist, data, expect):
     updated = deepcopy(first)
     updated["attemptedAt"] = "2020-12-11T18:02:00Z"
     next(i for i in updated["listings"] if i["id"] == record["id"])["title"] = "Recovered programme"
-    path.write_text(json.dumps(updated))
+    publish(updated, 2)
     ctx.set_offline(False)
     recovered = page.locator(".listing").filter(has_text="Recovered programme")
     expect(recovered).to_be_visible()
     expect(recovered.locator("[data-save]")).to_have_attribute("aria-pressed","true")
-    for rejected in (first,dict(updated,attemptedAt="2020-12-11T18:03:00Z",listings=[{}])):
-        path.write_text(json.dumps(rejected))
+    for revision, rejected in enumerate((first,dict(updated,attemptedAt="2020-12-11T18:03:00Z",listings=[{}])), start=3):
+        publish(rejected, revision)
         page.reload()
         expect(recovered).to_be_visible()
     ctx.set_offline(True)
