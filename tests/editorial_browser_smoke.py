@@ -216,7 +216,7 @@ def main():
                 expect(page.get_by_role("heading",name="Plan your viewing week")).to_be_visible()
                 expect(page.locator(".planner-day")).to_have_count(7)
                 expect(page.locator(".planner-day").first).to_contain_text("Monday 14 December 2026")
-                expect(page.locator(".planner-day").first).to_contain_text("Advance announcements only")
+                expect(page.locator(".planner-day").first).to_contain_text("Full channel schedule not established for this date.")
                 page.locator(".planner-day").first.get_by_role("button",name="Open day").click()
                 expect(page.locator(".week-planner")).to_have_count(0)
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
