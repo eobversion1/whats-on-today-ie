@@ -1158,9 +1158,12 @@ test("snapshot updates cannot regress to stale cached data or rejected builds",(
     listings:[pickRow("a",{source:"verified"})],sources:[{id:"verified",status:"ok"}]};
   assert.equal(acceptableSnapshot(row,null,now),true);
   assert.equal(acceptableSnapshot({...row,attemptedAt:"2026-12-12T11:30:00Z"},row,now),true);
-  for(const candidate of [null,{...row,attemptedAt:"2026-12-12T10:00:00Z"},{...row,attemptedAt:"2026-12-12T13:00:00Z"},{...row,attemptedAt:null},{...row,market:"GB"},{...row,quality:{status:"rejected"}},{...row,listings:null},{...row,listings:[]},{...row,sources:[null]},
+  for(const candidate of [null,{...row,attemptedAt:"2026-12-12T10:00:00Z"},{...row,attemptedAt:"2026-12-12T13:00:00Z"},{...row,attemptedAt:null},{...row,market:"GB"},{...row,quality:{status:"rejected"}},{...row,listings:null},{...row,listings:[]},{...row,sources:[null]},{...row,sources:[{id:"verified",status:"ok",errors:42}]},{...row,quality:{status:"partial",warnings:"bad"}},
     {...row,listings:[...row.listings,...row.listings]},...[{id:""},{title:null},{date:"2026-12-12"},{start:"garbage"},
-      {end:editionDay+"T17:00:00Z"},{teams:"bad"},{corroboration:[null]}].map(changes=>({...row,listings:[{...row.listings[0],...changes}]}))])
+      {end:editionDay+"T17:00:00Z"},{teams:"bad"},{corroboration:[null]},
+      {irishOptions:"not an array"},{tmdb:{cast:"not an array"}},{tmdb:{director:{name:"bad"}}},
+      {fixtureStart:"not a timestamp"},{alternatives:[{source:"verified",start:"bad"}]},
+      {corroboration:[{source:"verified",alternatives:[null]}]},{releaseEpisodes:[null]}].map(changes=>({...row,listings:[{...row.listings[0],...changes}]}))])
     assert.equal(acceptableSnapshot(candidate,row,now),false);
 });
 test("concurrent refreshes share work and failures allow a new attempt",async()=>{

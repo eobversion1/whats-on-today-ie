@@ -780,15 +780,15 @@ function modifyList(name, entry, included) {
 function expandItem(id, day) {
   const item = state.data?.listings.find(entry => entry.id === id);
   if (!item) return;
-  let element = $("#item-" + id);
+  let element = document.getElementById("item-" + id);
   if (!element) {
     const category = canonicalEditorialItem(item).category;
     navigate({date: (day ?? item.date) === currentDay() ? null : item.date, view: ["Streaming","Soaps","News"].includes(category) ? category : "All Listings",
       range: 1, category: "", query: "", upcoming: false});
-    element = $("#item-" + id);
+    element = document.getElementById("item-" + id);
     if (!element && item.category === "Streaming") {
       const grouped = groupStreamingReleases(filterItems(selectedWindow(decorated()))).find(row => row.releaseEpisodes?.some(episode => episode.id === id));
-      if (grouped) element = $("#item-" + grouped.id);
+      if (grouped) element = document.getElementById("item-" + grouped.id);
     }
   }
   if (!element) return;

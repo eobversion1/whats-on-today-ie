@@ -29,7 +29,32 @@ def _eligible(item):
     return True
 
 
+# The publication envelope is intentionally narrow. Listing metadata evolves,
+# so block explicitly private payload fields throughout nested structures as well.
+PUBLIC_ENVELOPE = frozenset({"schemaVersion", "market", "timezone", "attemptedAt", "lastSuccessful",
+                             "range", "listings", "sources", "streamingCoverage", "distribution",
+                             "channelChecks", "quality", "metadata"})
+PRIVATE_FIELDS = frozenset({"privateprofile", "ownerprofile", "preferences", "watchlist", "accesstoken",
+                            "refreshtoken", "apikey", "password", "privatekey", "authorization",
+                            "credentials", "rawresponse", "rawproviderresponse", "candidatequeue",
+                            "personalexport", "cookies"})
+
+
+def _check_private_fields(value):
+    if isinstance(value, dict):
+        for name, child in value.items():
+            if re.sub(r"[^a-z0-9]", "", name.lower()) in PRIVATE_FIELDS:
+                raise ValueError("Unexpected private payload field in public edition")
+            _check_private_fields(child)
+    elif isinstance(value, list):
+        for child in value:
+            _check_private_fields(child)
+
+
 def check_public(data):
+    if not isinstance(data, dict) or set(data) - PUBLIC_ENVELOPE:
+        raise ValueError("Unexpected public snapshot envelope")
+    _check_private_fields(data)
     if data.get('distribution') != 'public':
         raise ValueError('Build public Pages from a fresh --public refresh')
     if any(item.get('source') in DISCOVERY for item in data['listings']):

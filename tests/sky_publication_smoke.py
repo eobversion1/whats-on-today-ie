@@ -55,7 +55,9 @@ def main():
             blocked = {**allowed, 'id': 'synthetic-restricted', 'source': 'sky-epg', 'publicationEligible': False}
             bbc = {**blocked, 'source': 'bbc-rms', 'id': 'synthetic-bbc'}
             film = {**blocked, 'source': 'film-calendar', 'id': 'synthetic-film-calendar'}
-            cases = [('top-level Film Calendar row', [allowed, film]),
+            cases = [('private payload on otherwise permitted row', [{**allowed, 'privateProfile': {'marker': 'SYNTHETIC_PRIVATE_NEVER_PUBLISH'}}]),
+                     ('nested private payload', [{**allowed, 'corroboration': [{'source': allowed['source'], 'url': allowed['url'], 'rawResponse': 'SYNTHETIC_PRIVATE_NEVER_PUBLISH'}]}]),
+                     ('top-level Film Calendar row', [allowed, film]),
                      ('nested Film Calendar corroboration', [{**allowed, 'corroboration': [film]}]),
                      ('nested Film Calendar alternative', [{**allowed, 'alternatives': [film]}]),
                      ('top-level Sky row', [allowed, blocked]),

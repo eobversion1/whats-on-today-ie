@@ -737,12 +737,32 @@ export function isStale(item, now) {
 const states=new Set(["confirmed","announced","unverified","rescheduled","cancelled"]);
 const timestamp=value=>typeof value==="string" && /T.*(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
 const textField=value=>typeof value==="string" && value.trim().length>0;
-const lists=["genres","teams","sportAliases","hosts","guests","performers","musicalGuests"];
+const lists=["genres","teams","sportAliases","hosts","guests","performers","musicalGuests","irishOptions"];
+const stringList=value=>Array.isArray(value)&&value.every(textField);
+const record=value=>!!value&&typeof value==="object"&&!Array.isArray(value);
+const optionalTime=(value)=>value==null||timestamp(value);
+function readableEvidence(row,depth=0) {
+  if(!record(row)||depth>8||!textField(row.source)) return false;
+  if(lists.some(k=>row[k]!=null&&!stringList(row[k]))) return false;
+  if(["start","end","fixtureStart","creditsVerifiedAt","verifiedAt","retrievedAt","completionVerifiedAt","ongoingVerifiedAt","preliminaryStart","mainCardStart","ringWalkEstimate","catchupUntil","fixtureVerifiedAt"].some(k=>!optionalTime(row[k]))) return false;
+  if(row.tmdb!=null&&(!record(row.tmdb)||["cast","genres"].some(k=>row.tmdb[k]!=null&&!stringList(row.tmdb[k]))||
+      row.tmdb.director!=null&&typeof row.tmdb.director!=="string")) return false;
+  if(row.releaseEpisodes!=null&&(!Array.isArray(row.releaseEpisodes)||!row.releaseEpisodes.every(record))) return false;
+  return ["alternatives","corroboration"].every(k=>row[k]==null||
+    Array.isArray(row[k])&&row[k].every(child=>readableEvidence(child,depth+1)));
+}
+function readableSource(s) {
+  return record(s)&&textField(s.id)&&textField(s.status)&&
+    ["errors","channels","competitions","range"].every(k=>s[k]==null||stringList(s[k]))&&
+    ["lastAttempt","lastSuccess"].every(k=>optionalTime(s[k]));
+}
 export function acceptableSnapshot(candidate,current,now) {
   if(!candidate || candidate.schemaVersion!==1 || candidate.market!=="IE" || candidate.timezone!==zone ||
       !Array.isArray(candidate.listings) || !candidate.listings.length ||
       !Array.isArray(candidate.sources) || !candidate.sources.length ||
-      !candidate.sources.every(s=>textField(s?.id) && textField(s.status)) ||
+      !candidate.sources.every(readableSource) ||
+      !optionalTime(candidate.lastSuccessful) ||
+      candidate.quality && candidate.quality.warnings!=null && !stringList(candidate.quality.warnings) ||
       !Array.isArray(candidate.range) || candidate.range.length!==2 ||
       !candidate.range.every(validDate) || candidate.range[0]>candidate.range[1] ||
       candidate.quality && !["partial","accepted"].includes(candidate.quality.status) ||
@@ -762,9 +782,7 @@ export function acceptableSnapshot(candidate,current,now) {
         row.end!=null && (!timestamp(row.end) || !row.start || Date.parse(row.end)<=Date.parse(row.start)) ||
         row.category==="Streaming" && (row.start || !textField(row.platform) || row.market!=="IE") ||
         row.category!=="Streaming" && row.status==="confirmed" && !row.start ||
-        lists.some(k=>row[k]!=null && (!Array.isArray(row[k]) || !row[k].every(textField))) ||
-        ["alternatives","corroboration"].some(k=>row[k]!=null &&
-          (!Array.isArray(row[k]) || !row[k].every(r=>textField(r?.source))))) return false;
+        !readableEvidence(row)) return false;
     ids.add(row.id);
     dates.add(row.date);
   }
