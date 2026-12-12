@@ -559,6 +559,23 @@ export function isStale(item, now) {
   return !Number.isFinite(age) || age < -5000 || age > maxHours * 3600000;
 }
 
+// Channel counts describe fresh, confirmed timed transmissions, not stale
+// retained listings, untimed announcements or cancelled slots.
+export function freshChannelCounts(items, day, now) {
+  const slots=new Map();
+  for(const item of items) {
+    if(item.status!=="confirmed" || item.publicationEligible===false) continue;
+    for(const offer of [item,...(item.alternatives??[])]) {
+      const row={...item,...offer};
+      if(!row.channel || !row.start || row.status!=="confirmed" || row.publicationEligible===false ||
+          isStale(row,now) || irelandDate(row.start)!==day) continue;
+      const key=JSON.stringify([row.start,row.episodeId||row.eventId||normalize(row.title)]);
+      if(!slots.has(row.channel)) slots.set(row.channel,new Set());
+      slots.get(row.channel).add(key);
+    }
+  }
+  return new Map([...slots].map(([channel,rows])=>[channel,rows.size]));
+}
 export function stateOf(item, now) {
   if (item.status === "cancelled") return "Cancelled";
   if (item.status === "rescheduled") return "Rescheduled";

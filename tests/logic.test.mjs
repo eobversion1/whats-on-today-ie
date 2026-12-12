@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
-  makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
+  freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
@@ -1113,4 +1113,13 @@ test("personal streaming is strictly date-specific and omits unverified releases
     assert.deepEqual(weeklyEditorial([row],day,1,now,prefs)[0].picks,[]);
   }
   assert.equal(editorialEdition([today],day,now,prefs).lead.id,today.id);
+});
+
+test("coverage counts only distinct fresh confirmed broadcasts on the actual Irish date",()=>{
+  const base=pickRow("coverage",{category:"TV",channel:"rte-one"});
+  const alt={channel:"rte2",start:"2026-12-11T21:00:00Z",verifiedAt:"2026-12-11T17:00:00Z"};
+  const rows=[{...base,alternatives:[alt,alt,{...alt,channel:"tg4",stale:true},{...alt,channel:"bbc-one-ni",start:"2026-12-12T00:30:00Z"}]},
+    {...base,id:"duplicate"},{...base,id:"stale",channel:"vm-one",stale:true},{...base,id:"cancelled",channel:"vm-two",status:"cancelled"},{...base,id:"blocked",channel:"vm-three",publicationEligible:false},{...base,id:"announced",channel:"vm-four",start:null,status:"announced"}];
+  assert.deepEqual([...freshChannelCounts(rows,editionDay,editionNow)],[["rte-one",1],["rte2",1]]);
+  assert.deepEqual([...freshChannelCounts(rows,"2026-12-12",editionNow)],[["bbc-one-ni",1]]);
 });

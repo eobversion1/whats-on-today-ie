@@ -1,7 +1,7 @@
 import {
   accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
-  liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=62";
+  freshChannelCounts, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
+} from "./logic.js?v=63";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -471,13 +471,7 @@ function clashBox(items) {
 }
 
 function channelCoverage() {
-  const counts = new Map();
-  for (const item of state.data?.listings ?? []) {
-    if (item.date !== selectedDay()) continue;
-    for (const offer of [item, ...(item.alternatives ?? [])]) {
-      if (offer.channel) counts.set(offer.channel, (counts.get(offer.channel) ?? 0) + 1);
-    }
-  }
+  const counts = freshChannelCounts(state.data?.listings ?? [],selectedDay(),state.now);
   const channels = Object.entries(state.channels);
   const rows = [...counts].sort((a, b) => b[1] - a[1]).map(([id, count]) =>
     `<div><dt>${escape(state.channels[id]?.[0] ?? id)}</dt><dd>${count}</dd></div>`).join("");
@@ -487,8 +481,8 @@ function channelCoverage() {
   const checkRows = Object.entries(checks).sort(([a],[b]) => (state.channels[a]?.[0] ?? a).localeCompare(state.channels[b]?.[0] ?? b))
     .map(([id,c]) => `<div><dt>${escape(state.channels[id]?.[0] ?? id)}</dt><dd>${escape(c.status)} · ${c.rows} programme records</dd></div>`).join("");
   return `<details class="health-row"><summary><span><strong>Channels on this date</strong>
-    <small>${escape(displayDate(selectedDay()))} · ${counts.size} channels with listings</small></span>${icon("down", 16)}</summary>
-    <div class="row-detail"><p>${complete}/${Object.keys(checks).length} planned EPG channel checks complete for this date. A listing count is not proof of full-day coverage.</p><dl>${checkRows}</dl><h3>Listings by channel</h3><dl>${rows}</dl>${missing.length ? `<p>Registered channels without verified rows on this date: ${escape(missing.join(", "))}.</p>` : ""}</div></details>`;
+    <small>${escape(displayDate(selectedDay()))} · ${counts.size} channels with fresh listings</small></span>${icon("down", 16)}</summary>
+    <div class="row-detail"><p>${complete}/${Object.keys(checks).length} planned EPG channel checks complete for this date. A listing count is not proof of full-day coverage.</p><dl>${checkRows}</dl><h3>Fresh confirmed broadcasts by channel</h3><dl>${rows}</dl>${missing.length ? `<p>Registered channels without verified rows on this date: ${escape(missing.join(", "))}.</p>` : ""}</div></details>`;
 }
 
 function streamingCoverageReport() {
@@ -512,7 +506,7 @@ function coverageReport() {
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
       <div><span>Data age</span><strong>${age === null ? "—" : age < 60 ? age + " min" : Math.floor(age / 60) + " hrs"}</strong></div>
-      <div><span>Valid listings</span><strong>${state.data?.listings.length ?? 0}</strong></div>
+      <div><span>Fresh confirmed records</span><strong>${(state.data?.listings??[]).filter(i=>i.status==="confirmed"&&i.publicationEligible!==false&&!isStale(i,state.now)).length}</strong></div>
     </div>
     ${state.data?.quality ? `<p class="secondary">Release quality: ${escape(state.data.quality.status)} · ${state.data.quality.freshNetworkRows ?? 0} fresh network-backed listings at build time. ${escape((state.data.quality.warnings ?? []).join(" "))}</p>` : ""}
     ${state.data?.metadata?.tmdb ? `<p class="secondary">TMDB metadata: ${escape(state.data.metadata.tmdb.status)} · ${state.data.metadata.tmdb.enrichedListings ?? 0} enriched listings${state.data.metadata.tmdb.reason ? ` · ${escape(state.data.metadata.tmdb.reason)}` : ""}. Schedule coverage is independent of metadata.</p>` : ""}

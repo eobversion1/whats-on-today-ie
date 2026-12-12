@@ -1,5 +1,5 @@
-const CACHE = "wot-ie-public-v62";
-const SHELL = ["./", "./index.html", "./style.css?v=62", "./app.js?v=62", "./logic.js?v=62", "./icon.svg", "./manifest.webmanifest",
+const CACHE = "wot-ie-public-v63";
+const SHELL = ["./", "./index.html", "./style.css?v=63", "./app.js?v=63", "./logic.js?v=63", "./icon.svg", "./manifest.webmanifest",
   "./data/channels.json", "./data/public-defaults.json", "./data/editorial.json"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(url=>new Request(url,{cache:"reload"})))).then(() => self.skipWaiting()));
@@ -14,6 +14,15 @@ self.addEventListener("fetch", event => {
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
   event.respondWith((async () => {
     const cache = await caches.open(CACHE);
+    // Only the exact versioned code assets are immutable within this release.
+    // Always revalidate schedule JSON, navigation and unversioned resources.
+    const url=new URL(request.url);
+    const immutable=["./app.js?v=63","./logic.js?v=63","./style.css?v=63"]
+      .some(path=>new URL(path,self.registration.scope).href===url.href);
+    if(immutable){
+      const hit=await cache.match(request);
+      if(hit) return hit;
+    }
     try {
       const response = await fetch(request,{cache:"no-cache"});
       if (response.ok && !response.redirected) await cache.put(request, response.clone());
