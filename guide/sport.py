@@ -138,7 +138,16 @@ def classify(item):
                      and (pair_marker or len(item.get('teams') or []) >= 2 or item.get('fixtureStart')
                           or (competition in {'WWE','AEW'} and item.get('eventId'))))
         named_session = bool(re.match(r'live\s+(?:world darts championship|snooker|formula 1|f1|motogp|wwe|aew)\b', text))
-        if confirmed:
+        # A separately corroborated championship session may be timed by the
+        # organiser rather than the broadcaster. Never describe that instant
+        # as the start of TV coverage.
+        verified_darts_session = (
+            competition == 'World Darts Championship' and live
+            and item.get('source') == 'verified' and item.get('status') == 'confirmed'
+            and item.get('timeKind') == 'Event start' and item.get('market') == 'IE'
+            and item.get('channel') and item.get('start') and item.get('fixtureStart') == item.get('start')
+            and item.get('fixtureUrl') and item.get('fixtureVerifiedAt') and item.get('rightsUrl'))
+        if confirmed or verified_darts_session:
             kind = 'live-event'
         elif live and (pair_marker or named_session):
             kind = 'live-labelled-event'

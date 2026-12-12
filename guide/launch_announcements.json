@@ -882,5 +882,53 @@
     "status": "announced",
     "significance": 4,
     "verifiedAt": "2026-12-12T11:49:00Z"
+  },
+  {
+    "title": "Live World Darts Championship",
+    "category": "Sport",
+    "url": "https://www.skysports.com/darts/news/13618783/world-darts-championship-2027-schedule-and-dates-for-luke-littler-michael-van-gerwen-beau-greaves-matches-confirmed",
+    "start": "2026-12-12T12:30:00Z",
+    "channel": "sky-sports-darts",
+    "market": "IE",
+    "access": "additional subscription",
+    "competition": "World Darts Championship",
+    "stage": "First round",
+    "broadcast": "Live",
+    "timeKind": "Event start",
+    "fixtureStart": "2026-12-12T12:30:00Z",
+    "fixtureUrl": "https://store.pdc.tv/news/2026/december/01/2026-27-paddy-power-world-darts-championship-round-one-schedule/",
+    "fixtureVerifiedAt": "2026-12-12T12:26:03Z",
+    "rightsUrl": "https://www.nowtv.com/ie/help/article/watching-darts-with-now",
+    "irishOptions": [
+      "NOW Sports Membership"
+    ],
+    "theme": "Afternoon session; official event start, exact broadcast end not verified.",
+    "sourceTimezone": "Europe/Dublin",
+    "verifiedAt": "2026-12-12T12:26:03Z",
+    "significance": 4
+  },
+  {
+    "title": "Live World Darts Championship",
+    "category": "Sport",
+    "url": "https://www.skysports.com/darts/news/13618783/world-darts-championship-2027-schedule-and-dates-for-luke-littler-michael-van-gerwen-beau-greaves-matches-confirmed",
+    "start": "2026-12-12T19:00:00Z",
+    "channel": "sky-sports-darts",
+    "market": "IE",
+    "access": "additional subscription",
+    "competition": "World Darts Championship",
+    "stage": "First round",
+    "broadcast": "Live",
+    "timeKind": "Event start",
+    "fixtureStart": "2026-12-12T19:00:00Z",
+    "fixtureUrl": "https://store.pdc.tv/news/2026/december/01/2026-27-paddy-power-world-darts-championship-round-one-schedule/",
+    "fixtureVerifiedAt": "2026-12-12T12:26:03Z",
+    "rightsUrl": "https://www.nowtv.com/ie/help/article/watching-darts-with-now",
+    "irishOptions": [
+      "NOW Sports Membership"
+    ],
+    "theme": "Evening session; official event start, exact broadcast end not verified.",
+    "sourceTimezone": "Europe/Dublin",
+    "verifiedAt": "2026-12-12T12:26:03Z",
+    "significance": 4
   }
 ]

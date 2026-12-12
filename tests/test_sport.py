@@ -125,3 +125,16 @@ class SportTests(TestCase):
         self.assertEqual(actual['sportKind'], 'highlights')
         self.assertIn('Philadelphia Eagles', actual['teams'])
         self.assertEqual(actual['source'], 'verified')
+
+
+class VerifiedDartsSessionTests(TestCase):
+    def test_explicit_session_and_irish_rights_required(self):
+        from guide.sport import classify
+        row = dict(category='Sport', title='Live World Darts Championship', competition='World Darts Championship',
+                   source='verified', status='confirmed', market='IE', channel='sky-sports-darts',
+                   broadcast='Live', timeKind='Event start', start='2026-12-12T19:00:00Z',
+                   fixtureStart='2026-12-12T19:00:00Z', fixtureUrl='https://example.test/fixture',
+                   fixtureVerifiedAt='2026-12-12T12:00:00Z', rightsUrl='https://example.test/rights')
+        self.assertEqual(classify(row)['sportKind'], 'live-event')
+        for change in ({'market':'GB'}, {'fixtureUrl':None}, {'rightsUrl':None}, {'fixtureStart':'2026-12-12T20:00:00Z'}, {'broadcast':'Replay'}):
+            self.assertNotEqual(classify({**row, **change})['sportKind'], 'live-event')

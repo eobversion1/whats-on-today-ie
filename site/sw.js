@@ -1,5 +1,5 @@
-const CACHE = "wot-ie-public-v63";
-const SHELL = ["./", "./index.html", "./style.css?v=63", "./app.js?v=63", "./logic.js?v=63", "./icon.svg", "./manifest.webmanifest",
+const CACHE = "wot-ie-public-v64";
+const SHELL = ["./", "./index.html", "./style.css?v=64", "./app.js?v=64", "./logic.js?v=64", "./icon.svg", "./manifest.webmanifest",
   "./data/channels.json", "./data/public-defaults.json", "./data/editorial.json"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(url=>new Request(url,{cache:"reload"})))).then(() => self.skipWaiting()));
@@ -17,7 +17,7 @@ self.addEventListener("fetch", event => {
     // Only the exact versioned code assets are immutable within this release.
     // Always revalidate schedule JSON, navigation and unversioned resources.
     const url=new URL(request.url);
-    const immutable=["./app.js?v=63","./logic.js?v=63","./style.css?v=63"]
+    const immutable=["./app.js?v=64","./logic.js?v=64","./style.css?v=64"]
       .some(path=>new URL(path,self.registration.scope).href===url.href);
     if(immutable){
       const hit=await cache.match(request);

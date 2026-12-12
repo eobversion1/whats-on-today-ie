@@ -1153,8 +1153,16 @@ export function eveningEditorial(items, day, now, preferences) {
     return rows.filter(item => !seen.has(key(item)) && seen.add(key(item))).slice(0,limit)
       .sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   };
+  const watch=ranked.filter(i=>i.category!=="Radio"&&i.category!=="Soaps"&&(i.category!=="News"||i.editorial?.exceptionalProgramme));
+  const key=i=>priorityDarts(i)?"overview:pdc-world-championship":worldSnooker(i)?"overview:world-snooker-championship":i.id;
+  let viewing=select(watch,5,key);
+  // Owner explicitly prefers one championship darts session instead of an
+  // ordinary Ulster fixture in this compact overview, even if both would fit.
+  // Never suppress a late Champions Cup tie or a higher-priority fixture.
+  if(viewing.some(priorityDarts) && viewing.some(i=>provincePriority(i)===1&&!rugbyHighlightPriority(i)))
+    viewing=select(watch.filter(i=>provincePriority(i)!==1||rugbyHighlightPriority(i)>0),5,key);
   return {
-    viewing:select(ranked.filter(i=>i.category!=="Radio"&&i.category!=="Soaps"&&(i.category!=="News"||i.editorial?.exceptionalProgramme)),5,i=>priorityDarts(i)?"overview:pdc-world-championship":worldSnooker(i)?"overview:world-snooker-championship":i.id),
+    viewing,
     listening:select(ranked.filter(i=>i.category==="Radio"),5,i=>i.editorial?.radioKey??i.id)
   };
 }

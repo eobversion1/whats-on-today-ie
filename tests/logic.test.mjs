@@ -809,7 +809,15 @@ test("compact daily overview balances premium wrestling, provincial rugby and on
   const ple=pickRow("ple",{...base,title:"WWE Wrestlepalooza",competition:"WWE",following:"WWE",platform:"Netflix",access:"subscription",releaseFormat:"Premium live event",start:day+"T12:00:00Z",end:null,endConfidence:null});
   const rows=[darts("d1","11"),darts("d2","15"),darts("d3","20"),rugby("munster","Munster","19"),rugby("leinster","Leinster","17"),rugby("ulster","Ulster","13"),ple];
   const picks=eveningEditorial(rows,day,now,prefs).viewing;
-  assert.deepEqual(picks.map(i=>i.id),["d1","ple","ulster","leinster","munster"]);
+  assert.deepEqual(picks.map(i=>i.id),["d1","ple","leinster","munster"]);
+  assert.ok(flattened(editorialEdition(rows,day,now,prefs)).some(i=>i.id==="ulster"));
+  const atNoon=eveningEditorial(rows,day,new Date(day+"T12:15:00Z"),prefs).viewing;
+  assert.ok(atNoon.some(priorityDarts));
+  assert.ok(!atNoon.some(i=>i.id==="ulster"));
+  const onlyUlster=rows.filter(i=>i.id==="ulster");
+  assert.deepEqual(eveningEditorial(onlyUlster,day,now,prefs).viewing.map(i=>i.id),["ulster"]);
+  const knockout={...onlyUlster[0],id:"ulster-knockout",stage:"QF"};
+  assert.ok(eveningEditorial([knockout,...rows.filter(priorityDarts)],day,now,prefs).viewing.some(i=>i.id==="ulster-knockout"));
   assert.equal(flattened(editorialEdition(rows,day,now,prefs)).filter(priorityDarts).length,3);
   assert.deepEqual(eveningEditorial(rows.filter(priorityDarts),day,now,prefs).viewing.map(i=>i.id),["d1"]);
   const four=[...rows,rugby("connacht","Connacht","16")];
