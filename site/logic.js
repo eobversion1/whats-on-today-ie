@@ -622,13 +622,26 @@ export function clashes(items, now) {
   return pairs;
 }
 
-export function clashAdvice(first,second,now) {
+export function clashAdvice(first,second,now,preferences=makePreferences()) {
   const score=i=>sportingPriority(i)||((liveSportEligible(i)?40:i.editorial?.prioritySNLUK?30:0)+(Number(i.editorial?.fit)||0)+(i.following?1:0));
   const a=score(first), b=score(second);
   if (a===b) return null;
   const preferred=a>b?first:second, other=a>b?second:first;
-  return {preferred,other,reason:liveSportEligible(preferred)?"Prioritise the live event.":"Higher personal viewing priority.",
-    laterBroadcast: (other.alternatives??[]).filter(alt=>alt.start && Date.parse(alt.start)>=Math.max(Date.parse(preferred.end),now.valueOf()) && !isStale(alt,now) && (!alt.status||alt.status==="confirmed") && alt.publicationEligible!==false).sort((a,b)=>a.start.localeCompare(b.start))[0]??null};
+  const finish=preferred.endConfidence==="confirmed" ? Date.parse(preferred.end) : NaN;
+  const laterBroadcast=(other.alternatives??[]).filter(alt=>alt.start &&
+    Number.isFinite(finish) && Date.parse(alt.start)>=Math.max(finish,now.valueOf()) &&
+    !isStale({...other,...alt},now) && (!alt.status||alt.status==="confirmed") &&
+    alt.publicationEligible!==false && accessAllowed({...other,...alt},preferences))
+    .sort((a,b)=>a.start.localeCompare(b.start))[0]??null;
+  // A programme-specific, checked Irish catch-up link is not a generic player.
+  // Never promise future catch-up when the end or available window is unknown.
+  const catchup=Number.isFinite(finish)&&other.endConfidence==="confirmed"&&other.end &&
+    other.source==="verified"&&other.market==="IE"&&other.status==="confirmed"&&
+    other.publicationEligible!==false&&!isStale(other,now)&&accessAllowed(other,preferences)&&
+    typeof other.catchupUrl==="string"&&other.catchupUrl.startsWith("https://")&&
+    Date.parse(other.catchupUntil)>Math.max(finish,Date.parse(other.end),now.valueOf())
+    ? {url:other.catchupUrl,until:other.catchupUntil} : null;
+  return {preferred,other,reason:liveSportEligible(preferred)?"Prioritise the live event.":"Higher personal viewing priority.",laterBroadcast,catchup};
 }
 export function makePreferences(raw = {}) {
   const list = (key) => Array.isArray(raw?.[key]) ? [...new Set(raw[key].filter(value =>

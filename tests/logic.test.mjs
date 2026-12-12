@@ -1078,6 +1078,13 @@ test("clash advice favours confirmed live sport and avoids inventing catch-up",(
     {start:"2026-12-11T22:30:00Z",outlet:"Early"},
     {start:"2026-12-11T22:20:00Z",outlet:"Blocked",publicationEligible:false}];
   assert.equal(clashAdvice({...film,alternatives:choices},game,editionNow).laterBroadcast.outlet,"Early");
+  const denied={...film,alternatives:[{start:"2026-12-11T22:30:00Z",channel:"sky-sports-darts",outlet:"Excluded",access:"additional subscription",market:"IE"}]};
+  assert.equal(clashAdvice(denied,game,editionNow,makePreferences({accessOnly:true})).laterBroadcast,null);
+  assert.equal(clashAdvice({...film,alternatives:choices},{...game,endConfidence:"estimated"},editionNow).laterBroadcast,null);
+  const catchup={...film,source:"verified",market:"IE",endConfidence:"confirmed",catchupUrl:"https://example.test/irish-catchup",catchupUntil:"2026-12-13T23:00:00Z"};
+  assert.equal(clashAdvice(catchup,game,editionNow).catchup.url,catchup.catchupUrl);
+  for(const changes of [{catchupUntil:"2026-12-11T18:00:00Z"},{market:"GB"},{stale:true},{catchupUrl:null},{endConfidence:"estimated"}])
+    assert.equal(clashAdvice({...catchup,...changes},game,editionNow).catchup,null);
   assert.equal(clashes([{...film,episodeId:"same"},{...game,episodeId:"same"}],editionNow).length,0);
 });
 test("date-only verified announcements expire separately and remain untimed",()=>{
