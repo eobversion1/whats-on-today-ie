@@ -182,3 +182,13 @@ class StreamingCoverageTests(TestCase):
         self.assertEqual(snapshot["listings"],[])
         self.assertNotIn("Synthetic Film",json.dumps(snapshot))
         self.assertEqual(snapshot["streamingCoverage"]["filmCandidatesByDate"],counts)
+
+
+class ReleaseEligibility(TestCase):
+    def test_promos_and_blank_platforms_never_supply_dated_ie_releases(self):
+        from guide.streaming import confirmed_release
+        for change in (dict(name="Official Trailer"), dict(type="preview"), dict(platform="  "), dict(name="Sneak peek")):
+            self.assertFalse(tvmaze([episode(country={"code": "IE"}, **change)], market="IE", day=DAY, web=True))
+            self.assertFalse(discover([episode(**change)], day=DAY))
+        row, = tvmaze([episode(country={"code": "IE"})], market="IE", day=DAY, web=True)
+        self.assertFalse(confirmed_release(dict(row, broadcast="New to catalogue")))

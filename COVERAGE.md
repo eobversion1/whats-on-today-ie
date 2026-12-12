@@ -23,3 +23,24 @@ Version 70 stability candidate preserves this coverage assessment. Release valid
 The live Pages overview was inspected on 12 December 2026 in desktop and mobile Chromium. BBC Radio 3, Unwind and Gold Radio UK had complete service checks for 12–18 December in the inspected snapshot. RTÉ Gold and Christmas FM remain dated supplements. A programme selection does not imply a full station schedule or listening entitlement. Official fixtures and Irish broadcaster checks are separate. Streaming counts require positive new-release evidence. New Year coverage depends on dated listings entering the rolling window.
 
 Version 80 audits schedule coverage at build time. Incomplete channel checks include failed and deferred units. A simultaneous start may reflect alternate titles for the same broadcast. Overlap checks use confirmed ends only. Warnings require review and do not remove broadcasts. Individual guest checks can expire before airtime. Programme dates, episode identities and region still govern the listings.
+
+## Coverage review for the final programme
+
+Snapshot taken 12 December 2026 at 18:23:29 UTC. Counts below include dated records from the 12th onward, including repeats, simulcasts and announcements. They measure available evidence only.
+
+- The 12th had 66 dated service checks. Sky Cinema Family failed on the 12th and 13th and TNT Sports 1 failed on the 12th. Some older slots remained. RTÉ One, RTÉ2, TG4, Virgin Media, BBC NI, BBC Four, ITV, Channel 4, 5, Film4, Talking Pictures and Sky Arts had service checks. Documentary discovery depends on the existing outlets. A check cannot establish universal coverage.
+- All three flagship RTÉ bulletins, Prime Time, the six tracked soaps, The Late Late Show, Graham Norton and Saturday Night Live appeared at least once. No title match for Maher, The Daily Show or Last Week Tonight establishes neither cancellation nor a missed transmission. Check first-run evidence separately. The existing diagnostic now includes preferred soap outlets, Prime Time, flagship television and configured team groups.
+- Live-event rows included eight Champions Cup, four URC, one Challenge Cup, four WWE, two AEW, two darts and two NFL listings. Provider live labels included ten NBA, eleven NFL, 39 snooker and 28 darts listings. These are transmissions, not independent fixture counts. NOW Ireland's 12 December listings supported Premier Sports 1 coverage of Leinster–Sale at 17:15 and Bristol–Munster at 19:45. Those are coverage times. An inconsistent darts channel label cannot establish a second outlet.
+- Radio 3 had 83 rows over seven dates, Unwind 70 over seven, Lyric 58 over eight, UK Gold 54 over seven, RTÉ Gold 21 over five, Christmas FM seven over two and Classics none. A single verified future special can account for a whole date here.
+- Of five streaming entries across the snapshot, four dated the 11th and one dated the 24th. No eligible release for the 12th was implied by global or British candidate counts.
+
+### Disputed listings
+
+The ITV Tonight subtitle, calendar date, episode URL and complete slot agree. TVmaze's season denotes the year, Sky's the numbered series. Retain both. The Meg had overlapping BBC One NI revisions at 23:20 and 23:30 with the same service, event, programme and duration. Prefer the fresher adjacent service-day evidence (23:20 in this replay). Keep old keys and timestamps. Leave four warnings visible pending stronger evidence.
+
+- Traffic Cops has series 13 episode 35 versus 17.
+- Darbar Festival has a numbered episode versus a year-labelled edition with no exact episode match.
+- 24 Hours in Police Custody has incompatible series and episode information.
+- The Dyers’ Caravan Park has series two versus a series one special, with a similar subtitle.
+
+The existing 36-hour corrections are specific to their disputed pairs. Timing, truncated titles or a generic rugby strand alone cannot safely replace a dated check. They lapse automatically.

@@ -243,3 +243,15 @@ Compared with Version 92 at the same 18:01:43 UTC snapshot clock (SHA-256 248b41
 #95 Shared priorities for the daily edition, overview, Now & Next ties and clashes. Preserve senior rugby, interprovincial, premium wrestling and darts rules. Recognise additional knockout labels, deciding fixtures, named rivalries and explicit team follows ahead of routine league fixtures. The public team list is intentionally empty. Test priority with local preferences and preserve actual device choices. The public GitHub summary uses the daily editorial selection and no private profile.
 
 Replayed the Version 93 publication at 18:18:27 UTC. Daily TV selections for 12–18 December rose from 18 to 23, including Chris Rea at the BBC, Wham! at the BBC, Marvin Gaye, Clint Eastwood and Country at the BBC. No loss of distinct planner titles (104 to 103 entries), film count, sports count or darts sessions. The fixed input cannot exercise new description tags, which are tested synthetically. Passed 184 Python, 121 JS and three worker tests, syntax, publication validation and all five publication/browser suites. Same coverage limitations as Version 93.
+
+[Version 95 tests](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49009586945) and [publication](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49009586912) passed on ffe6628b66e5c397d84ad5c43e726ce9f23b0ccf. Pages success at 18:24:05 UTC. The published desktop, mobile, planner, guest, alternate broadcast and offline download checks passed.
+
+### Version 98 · coverage and planning
+
+#96 See COVERAGE.md for outlet checks, all six conflicts and the expiring manual review. Added precise dated ITV matches, overlapping Sky film revisions, alternative broadcast safeguards and coverage diagnostics. Kept all four unresolved episode warnings.
+
+#97 Added extended classical and film score discoveries, priority for evening listening and explicit follows, stricter Irish streaming evidence and season-aware groups. See DATA_SOURCES.md for access limits.
+
+#98 Added Gregorian Easter and Irish bank holidays, date-specific seasonal matching, uncapped eligible saved planner transmissions and unique identity migration across loaded snapshots. Ambiguous changes retain the old key. No extended schedule claim.
+
+Version 95 frozen replay at 18:23:29 UTC reduced 11,547 rows to 11,545 with both displaced IDs retained. Fresh network rows changed from 9,060 to 9,058. Older rows remained 22. Same-start warnings fell from five to four and overlaps from one to zero. Same lead, 39 distinct films, 40 sports selections, 13 darts sessions and 103 planner entries. Passed 188 Python, 128 JS and three worker tests, syntax, publication validation and all five publication/browser suites.

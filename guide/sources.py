@@ -7,6 +7,7 @@ from urllib.parse import quote, urljoin
 from xml.etree import ElementTree
 
 from .config import CHANNEL_IDS, DUBLIN, PROFILE, SPORT_COMPETITIONS, category_for, key
+from .streaming import promotional
 from .model import iso, listing, local_date, source_url, utc
 
 VIRGIN_GUIDE = "https://www.virginmediatelevision.ie/access-services-tv-guide"
@@ -37,7 +38,8 @@ def tvmaze(payload, *, market, day, web=False):
         episode_id = f"tvmaze:{episode['id']}"
         if web:
             # TVmaze's dated, country-scoped web endpoint supplies the release day.
-            if episode.get("airdate") != day:
+            if (episode.get("airdate") != day or promotional(episode) or not isinstance(outlet.get("name"), str)
+                    or not outlet["name"].strip()):
                 continue
             rows.append(listing(title, "Streaming", source, source_link, day=day,
                                 platform=outlet["name"], market="IE", access="platform terms apply",

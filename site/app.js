@@ -1,8 +1,8 @@
 import {
   nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
-  elapsedLabel, timeLabel, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=95";
+  elapsedLabel, timeLabel, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
+} from "./logic.js?v=98";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -431,7 +431,7 @@ function weekPlanner(items,days=state.range,start=selectedDay()) {
     }
   }
   return `<section class="week-planner"><div class="section-caption"><h2>Plan your viewing week</h2></div>
-    <p class="secondary">${edition.some(d=>festiveDate(d.date))?"Christmas &amp; New Year · ":""}Broadcasts and new Irish releases. Announcements without a time are listed separately.</p>
+    <p class="secondary">${edition.some(d=>festiveDate(d.date) && ["12","01"].includes(d.date.slice(5,7)))?"Christmas &amp; New Year · ":""}Broadcasts and new Irish releases. Announcements without a time are listed separately.</p>
     ${edition.map(({date,picks,announced})=>`<section class="planner-day">
       <div class="section-caption"><h3>${festiveDate(date)?festiveDate(date)+" · ":""}${escape(displayDate(date))}</h3><button type="button" data-date="${date}" class="text-button">Open day ${icon("chevron",14)}</button></div>
       ${!picks.length && !announced.length && planningCoverage(date)?`<p class="secondary">${escape(planningCoverage(date))}</p>`:""}
@@ -949,7 +949,14 @@ const refreshSchedule=singleFlight(async()=>{
     const data = await fetchJSON("schedule");
     if (!acceptableSnapshot(data,state.data,new Date())) throw new Error("Invalid or older snapshot");
     // Identical immutable snapshot: retain decoration cache and data identity.
-    if(!state.data||state.data.attemptedAt!==data.attemptedAt) state.data=data;
+    if(!state.data||state.data.attemptedAt!==data.attemptedAt) {
+      const migrated=migrateBroadcasts(state.data,data,state.preferences,new Date());
+      state.data=data;
+      if(migrated!==state.preferences) {
+        state.preferences=migrated;
+        savePreferences();
+      }
+    }
     state.error = "";
   } catch {
     state.error = state.data ? "Guide refresh failed. Showing the last loaded listings." : "No verified snapshot could be loaded. Source coverage is unavailable.";

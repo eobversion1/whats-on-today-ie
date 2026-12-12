@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -245,7 +245,7 @@ test("selected radio stations make routine schedules browsable without making th
 // Synthetic magazine inputs are deliberately independent of the current date,
 // real broadcaster payloads, and any owner's actual preferences.
 const editionNow = later("2026-12-11T18:00:00Z"), editionDay = "2026-12-11";
-const pickRow = (id, changes = {}) => ({id, title: `Synthetic ${id}`, date: editionDay, category: "Films",
+const pickRow = (id, changes = {}) => ({id, source:changes.category==="Streaming"?"tvmaze-web-ie":undefined, title: `Synthetic ${id}`, date: editionDay, category: "Films",
   start: "2026-12-11T20:00:00Z", end: "2026-12-11T22:00:00Z", endConfidence: "confirmed",
   market: "IE", access: "free-to-air", channel: "rte-one", status: "confirmed", editorial: {fit: 4, why: "Synthetic reason"},
   verifiedAt: "2026-12-11T17:00:00Z", ...changes});
@@ -1609,4 +1609,63 @@ test("an explicit save or new favourite can beat an ordinary league game",()=>{
   assert.equal(edition([game,fresh]).lead.id,"fresh");
   assert.equal(edition([game,film],{saved:["film"]}).lead.id,"film");
   assert.equal(clashAdvice(game,film,editionNow,makePreferences({saved:["film"]})).preferred.id,"film");
+});
+
+test("Irish civil occasions follow the actual year and require a dated special",()=>{
+  for(const date of ["2027-03-17","2027-03-28","2027-03-29","2028-04-16","2030-02-01","2027-02-01",
+      "2027-05-03","2027-06-07","2027-08-02","2027-10-25"]) assert.ok(festiveDate(date),date);
+  for(const date of ["2027-03-30","2030-02-04","2027-04-16","2027-10-18"]) assert.equal(festiveDate(date),undefined);
+  const event={title:"Easter Concert",date:"2027-03-28",category:"TV",source:"verified",status:"announced",significance:4};
+  assert.equal(seasonalPick(event),true);
+  for(const change of [{date:"2028-03-28"},{significance:1},{broadcast:"Repeat"},{title:"Morning news"}])
+    assert.equal(seasonalPick({...event,...change}),false);
+});
+
+test("extended listening discoveries and explicit daytime follows keep their own places",()=>{
+  const item=pickRow("orchestra",{title:"A Philharmonic Celebration",category:"Radio",channel:"rte-lyric"});
+  const score=i=>editorialMatch(i,profile,makePreferences({genres:["Classical music"]}),{});
+  assert.equal(score(item).radioSpecial,true);
+  assert.equal(score({...item,end:"2026-12-11T20:20Z"}),null);
+  const other={...item,id:"followed",title:"A regular choice",following:"A regular choice",editorial:{fit:4,radioRoutine:true}};
+  assert.equal(curatedRadioPicks([{...item,editorial:score(item)},other],preferences,editionNow).length,2);
+});
+
+test("streaming needs a local source and separate season identities",()=>{
+  const row=pickRow("one",{category:"Streaming",platform:"NOW",seriesId:"show",episodeId:"episode",season:1,broadcast:"New"});
+  for(const change of [{source:"other"},{source:undefined},{broadcast:"New to catalogue"},{releaseFormat:"Sneak peek"},
+      {access:"New purchase"},{releaseFormat:"Teaser"}]) assert.equal(newIrishRelease({...row,...change}),false);
+  assert.equal(groupStreamingReleases([row,{...row,season:2,id:"two",episodeId:"second"}]).length,2);
+});
+
+test("one-to-one save migration retains hidden items, rejects competing showings and expired evidence",()=>{
+  const announcement=pickRow("before",{status:"announced",start:null,end:null,source:"verified",category:"TV"});
+  const timed={...announcement,id:"timed",status:"confirmed",start:editionDay+"T21:00Z"};
+  const prefs=makePreferences({saved:["before","other"],hidden:["before"],theme:"dark"});
+  const migrate=(rows,old=announcement)=>migrateBroadcasts({listings:[old]},{listings:rows},prefs,editionNow);
+  assert.deepEqual(migrate([timed]),{...prefs,saved:["timed","other"],hidden:["timed"]});
+  for(const rows of [[timed,{...timed,id:"other"}],[{...timed,stale:true}],[{...timed,channel:"bbc-four"}],[announcement,timed]])
+    assert.equal(migrate(rows),prefs);
+  assert.equal(migrate([{...timed,eventId:"game",channel:"tg4"}],{...announcement,eventId:"game"}).saved[0],"timed");
+});
+
+test("planner keeps a saved transmission below editorial thresholds with all gates intact",()=>{
+  const item=pickRow("saved",{editorial:null});
+  const picks=change=>weeklyEditorial([{...item,...change}],editionDay,7,editionNow,makePreferences({saved:["saved"]}))[0].picks;
+  assert.equal(picks({}).length,1);
+  for(const change of [{status:"cancelled"},{stale:true},{category:"Sport",sportKind:"replay"},{category:"Streaming",broadcast:"Rental"}])
+    assert.equal(picks(change).length,0);
+});
+
+test("live coverage respects stage conflicts and distinguishes uncorroborated joins",()=>{
+  const game=pickRow("one",{category:"Sport",competition:"NFL",teams:["A","B"],sportKind:"live-event",stage:"Semi-final"});
+  const size=change=>curatedBroadcasts([game,{...game,id:"two",channel:"other",...change}],preferences,editionNow).length;
+  assert.equal(size({}),1);
+  assert.equal(size({stage:"Final"}),2);
+  assert.equal(size({start:editionDay+"T20:15:00Z",end:null}),2);
+});
+
+test("coverage checks distinguish failed soap and incomplete current affairs schedules",()=>{
+  const result=favouriteGaps({channelChecks:{[editionDay]:{tg4:{status:"failed"}}}},editionDay,editionNow,profile,preferences);
+  assert.match(result.find(i=>i.name==="Ros na Rún").reason,/failed/);
+  assert.match(result.find(i=>i.name==="Prime Time").reason,/Incomplete/);
 });

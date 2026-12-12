@@ -148,3 +148,42 @@ class ReviewedSlotTests(TestCase):
         for change in (dict(episodeId="different"), dict(title="another"), dict(episodeNumber=1),
                        dict(end=None), dict(url="https://example.test"), dict(status="cancelled")):
             self.assertEqual(len(self.apply([sky, dict(other, **change)], self.now)), 2)
+
+
+class CoverageTests(TestCase):
+    def test_calendar_strand_requires_exact_subject_and_same_date(self):
+        slot = dict(category="TV", status="confirmed", channel="itv1", date="2027-01-03", market="GB",
+                    start="2027-01-03T19:00:00Z", end="2027-01-03T19:30:00Z")
+        epg = dict(slot, title="Our Economy This Year? Tonight", programmeId="sky:p", id="a", season=20,
+                   source="sky-epg-authorised", seriesId="sky:s", episodeNumber=2, endConfidence="confirmed")
+        other = dict(slot, title="Tonight", source="tvmaze-gb", id="b", season=2027, originalDate=slot["date"],
+                     episodeId="tvmaze:123", url="https://www.tvmaze.com/episodes/123/tonight-2027-01-03-our-economy-this-year")
+        single, = reconcile_tv([other, epg])
+        self.assertEqual(single["corroboration"][0]["season"], 2027)
+        for changes in (dict(episodeNumber=1), dict(originalDate="2027-01-04"), dict(season=2026),
+                        dict(url=other["url"]+"-part-two")):
+            self.assertEqual(len(reconcile_tv([epg, {**other, **changes}])), 2)
+
+    def test_adjacent_film_amendment_requires_event_boundaries_and_new_evidence(self):
+        from guide.reconciliation import amended_films
+        now = utc("2027-01-03T18:00:00Z")
+        film = dict(id="old", title="Example", category="Films", source="sky-epg-authorised", market="IE",
+                    scheduleRegion="IE", skyServiceId="1", skyEventId="s", programmeId="p", channel="bbc-one-ni",
+                    start="2027-01-03T23:30:00Z", end="2027-01-04T01:10:00Z", endConfidence="confirmed",
+                    date="2027-01-03", status="confirmed", verifiedAt="2027-01-03T09:00:00Z",
+                    url="https://awk.epgsky.com/hawk/linear/schedule/20270104/1")
+        new = dict(film, id="new", url=film["url"].replace("0104", "0103"), verifiedAt="2027-01-03T16:00:00Z",
+                   start="2027-01-03T23:20:00Z", end="2027-01-04T01:00:00Z")
+        row, = amended_films([new, film], now)
+        self.assertEqual((row["id"], row["corroboration"][0]["id"]), ("new", "old"))
+        for changes in (dict(verifiedAt=film["verifiedAt"]), dict(skyEventId="t"), dict(stale=True),
+                        dict(end=film["end"]), dict(url=film["url"]), dict(channel="bbc-one")):
+            self.assertEqual(len(amended_films([film, {**new, **changes}], now)), 2)
+
+    def test_evergreen_dates(self):
+        from datetime import date
+        for day in ("2027-03-17", "2027-03-28", "2027-03-29", "2028-04-16", "2030-02-01",
+                    "2027-05-03", "2027-06-07", "2027-08-02", "2027-10-25"):
+            self.assertTrue(quality.occasion(date.fromisoformat(day)), day)
+        for day in ("2027-03-30", "2030-02-04", "2027-04-16", "2027-10-18"):
+            self.assertFalse(quality.occasion(date.fromisoformat(day)), day)

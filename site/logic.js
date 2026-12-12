@@ -221,7 +221,17 @@ export function majorEvent(item) {
 }
 export function seasonalPick(item, curated = null) {
   const day = item.date ?? (item.start ? irelandDate(item.start) : "");
-  if (!validDate(day) || !(day.slice(5)>="12-01" || day.slice(5)<="01-06") || editorialReplay(item)) return false;
+  if (!validDate(day) || editorialReplay(item)) return false;
+  if (day.slice(5)<"12-01" && day.slice(5)>"01-06") {
+    const occasion=festiveDate(day);
+    if (!occasion || !["TV","Radio"].includes(item.category) ||
+        !(item.source==="verified" && Number(item.significance)>=4 ||
+          item.status==="confirmed" && item.start && (item.providerNewFlag || item.providerNewLabel ||
+          /\b(?:new|live|premiere|first run)\b/.test(normalize(item.broadcast))))) return false;
+    const match=occasion.startsWith("Easter") ? /\beaster\b/ :
+      occasion==="St Patrick’s Day" ? /\bst patrick s day\b/ : /\bbank holiday\b/;
+    return match.test(programmeTitle(item)) && /\b(?:concert|special|festival|parade|gala|performance)\b/.test(programmeTitle(item));
+  }
   const title = programmeTitle(item);
   const knownFilm = /^(?:white christmas|scrooge|the bishop s wife|the shop around the corner|meet me in st louis|it s a wonderful life|the muppet christmas carol|the nightmare before christmas|national lampoon s christmas vacation|home alone(?: 2 lost in new york)?|miracle on 34th street|a christmas carol|the polar express|elf|love actually|the snowman)$/.test(title);
   if (item.category === "Films") return knownFilm && !!curated;
@@ -459,6 +469,14 @@ export function editorialMatch(item, profile, preferences, editorial) {
     if (pick && wants(pick[1][0]) && !preferences.unfollowed.includes(pick[0]) &&
         ["Sound of Cinema","RTÉ lyric Live","Friday Night is Music Night"].includes(pick[0]))
       return {fit:4.7,why:pick[1][1],radioTheme:pick[1][0],radioKey:normalize(pick[0]),radioSpecial:true};
+    if (!pick && ["bbc-radio-3","bbc-radio-3-unwind","rte-lyric","classic-fm"].includes(item.channel) &&
+        item.status==="confirmed" && item.start && Date.parse(item.end)-Date.parse(item.start)>=45*60000 &&
+        !editorialReplay(item) && !preferences.unfollowed.some(n=>normalize(n)===title)) {
+      const theme=/\b(?:film scores?|film music|movie soundtracks?|cinema soundtracks?)\b/.test(title) ? "Film music" :
+        /\b(?:symphony orchestra|philharmonic|orchestral concert|opera gala|proms concert)\b/.test(title) ? "Classical music" : null;
+      if(theme && wants(theme)) return {fit:4.6,radioTheme:theme,radioSpecial:true,radioKey:title,
+        why:"An extended "+theme.toLowerCase()+" programme on a classical station."};
+    }
     if (pick && wants(pick[1][0]) && !preferences.unfollowed.includes(pick[0])) return {fit: pick[1][4] === "routine" ? 3.6 : pick[1][4] === "opera" ? 4.6 : 4.3, why: pick[1][1], radioTheme: pick[1][0], radioRoutine:pick[1][4] === "routine",radioKey:normalize(pick[0])};
     const priority = preferences.priorityRadioStations ?? profile.priorityRadioStations ?? [];
     const match = (item.genres ?? []).find(genre => wants(genre));
@@ -579,10 +597,10 @@ export function curatedRadioPicks(items, preferences, now, retainElapsed = false
   const picks = [];
   for (const date of dates) {
     const ranked = eligible.filter(item => item.date === date).sort((a,b) => {
-      const score = item => Number(item.editorial?.fit) + (item.editorial?.radioSpecial ? .6 : 0) +
+      const score = item => Number(item.editorial?.fit) + (item.following ? 1 : 0) + (item.editorial?.radioSpecial ? .6 : 0) +
         (item.channel === "rte-lyric" ? .2 : 0) +
         (item.editorial?.radioTheme === "Film music" ? .15 : 0) +
-        (localTime(item.start)>="18:00" || localTime(item.start)<"06:00" ? .25 : 0);
+        (localTime(item.start)>="18:00" || localTime(item.start)<"06:00" ? .55 : 0);
       const remaining = x => Date.parse(x.start) >= now.valueOf() || x.endConfidence === "confirmed" && Date.parse(x.end)>now.valueOf();
       return Number(remaining(b))-Number(remaining(a)) || score(b)-score(a) || a.start.localeCompare(b.start) || a.id.localeCompare(b.id);
     });
@@ -603,7 +621,7 @@ export function curatedRadioPicks(items, preferences, now, retainElapsed = false
       ranked.splice(ranked.indexOf(choice),1);
       ranked.splice(first,0,choice);
     }
-    for (const item of ranked.filter(i=>i.editorial?.radioFavourite)) {
+    for (const item of ranked.filter(i=>i.editorial?.radioFavourite || i.following)) {
       const key=keyOf(item);
       if (seen.has(key)) continue;
       seen.add(key); picks.push(item);
@@ -716,6 +734,30 @@ export function acceptableSnapshot(candidate,current,now) {
   return Number.isFinite(stamp)&&stamp<=now.valueOf()+300000&&
     (!Number.isFinite(previous)||stamp>=previous);
 }
+// Only migrate a disappearing identity to a single compatible transmission.
+// Keep unmatched IDs for older editions and temporary gaps.
+export function migrateBroadcasts(previous,next,prefs,now) {
+  const keys=["saved","hidden"], wanted=new Set(keys.flatMap(k=>prefs[k]));
+  if(!previous || !wanted.size) return prefs;
+  const missing=new Map(previous.listings.filter(i=>wanted.has(i.id)).map(i=>[i.id,i]));
+  for(const row of next.listings) missing.delete(row.id);
+  const changes=new Map();
+  for(const [id,old] of missing) {
+    const matches=next.listings.filter(i=>i.category===old.category && i.market===old.market &&
+      i.status==="confirmed" && i.start && !isStale(i,now) && !editorialReplay(i) &&
+      !["episodeId","season","episodeNumber","releaseYear","eventId"].some(k=>old[k] && i[k] && old[k]!==i[k]) &&
+      (old.eventId && old.eventId===i.eventId && old.competition===i.competition ||
+       old.date===i.date && old.channel && old.channel===i.channel &&
+        (old.skyEventId && old.skyEventId===i.skyEventId && old.programmeId && old.programmeId===i.programmeId ||
+         old.status==="announced" && old.source==="verified" && !old.start && programmeTitle(i)===programmeTitle(old))));
+    if(matches.length===1) changes.set(id,matches[0].id);
+  }
+  if(!changes.size) return prefs;
+  const result={...prefs};
+  for(const k of keys) result[k]=[...new Set(prefs[k].map(id=>changes.get(id)??id))];
+  return result;
+}
+
 // Coalesce concurrent refresh triggers; clear the pending promise on either outcome.
 export function singleFlight(load) {
   let pending=null;
@@ -899,7 +941,7 @@ export function groupStreamingReleases(items) {
   for (const item of items) {
     if (item.category !== "Streaming" || item.status !== "confirmed" ||
         !item.seriesId || !item.episodeId) { result.push(item); continue; }
-    const groupKey = JSON.stringify([item.date, item.platform, item.seriesId]);
+    const groupKey = JSON.stringify([item.date, item.platform, item.seriesId, item.season]);
     if (!groups.has(groupKey)) groups.set(groupKey, new Map());
     groups.get(groupKey).set(item.episodeId, item);
   }
@@ -1034,7 +1076,7 @@ function flagshipTV(item) {
   if (item.category !== "TV") return null;
   const title = programmeTitle(item);
   if (["the late late show","late late show","the late late show christmas special","late late show christmas special","the late late toy show"].includes(title)) return "late-late";
-  if (["rte sport awards","rte sport awards 2026","rte sports awards","rte sports awards 2026","the rte sport awards"].includes(title)) return "sport-awards";
+  if (/^(?:the )?rte sports? awards(?: \d{4})?$/.test(title)) return "sport-awards";
   return null;
 }
 function bulletinIdentity(item) {
@@ -1076,8 +1118,8 @@ export function newIrishRelease(item) {
   return item.category==="Streaming" && item.market==="IE" && !!item.platform &&
     item.status==="confirmed" && item.publicationEligible!==false &&
     (item.source!=="verified" || /^https:\/\//.test(item.rightsUrl??"")) &&
-    !["tvmaze-web-global","tvmaze-web-gb","film-calendar","film-calendar-discovery"].includes(item.source) &&
-    !/\b(?:repeat|replay|rerun|returning to catalogue|rental|rent|purchase|buy|trailer|preview|leaving|coming soon|pre order|tvod|pay per view)\b/.test(normalize([label,item.releaseFormat,item.access].join(" "))) &&
+    ["verified","tvmaze-web-ie"].includes(item.source) &&
+    !/\b(?:repeat|replay|rerun|catalogue|catalog|teaser|sneak peek|rental|rent|purchase|buy|trailer|preview|leaving|coming soon|pre order|tvod|pay per view)\b/.test(normalize([label,item.releaseFormat,item.access].join(" "))) &&
     /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(label);
 }
 export function personalStreamingReleases(items,day,now,preferences) {
@@ -1197,7 +1239,9 @@ export function curatedBroadcasts(items, preferences, now) {
   const liveGroups = [], rest = [];
   const participants = x => x.teams?.length>=2 ? x.teams.map(normalize).sort().join("|") : "";
   function sameLive(a,b) {
-    if(a.date!==b.date || knownConflict(a,b,"eventId") || knownConflict(a,b,"fixtureStart") ||
+    const stageA=explicitKnockoutStage(a),stageB=explicitKnockoutStage(b);
+    if(stageA && stageB && stageA!==stageB || knownConflict(a,b,"competition") ||
+       a.date!==b.date || knownConflict(a,b,"eventId") || knownConflict(a,b,"fixtureStart") ||
        idConflict(a,b,"episodeId") || idConflict(a,b,"seriesId") ||
        (participants(a) && participants(b) && participants(a)!==participants(b)) ||
        (a.episodeNumber && b.episodeNumber && a.episodeNumber!==b.episodeNumber)) return false;
@@ -1205,7 +1249,11 @@ export function curatedBroadcasts(items, preferences, now) {
     if(a.end && Date.parse(a.end)<=Date.parse(b.start) || b.end && Date.parse(b.end)<=Date.parse(a.start)) return false;
     const fixture=a.eventId && a.eventId===b.eventId ||
       participants(a) && participants(a)===participants(b) && a.competition && a.competition===b.competition;
-    if(fixture && difference<=45*60000) return true;
+    // A provider can join late. Without a shared event key or kick-off, require
+    // matching confirmed finishes for staggered coverage of the same pairing.
+    if(fixture && difference<=45*60000 && (!difference || a.eventId && a.eventId===b.eventId ||
+        a.fixtureStart && a.fixtureStart===b.fixtureStart || a.end && a.end===b.end &&
+        a.endConfidence==="confirmed" && b.endConfidence==="confirmed")) return true;
     const session=a.programmeId && a.programmeId===b.programmeId ||
       priorityDarts(a) && priorityDarts(b) && a.seriesId && a.seriesId===b.seriesId &&
       a.episodeNumber>0 && a.episodeNumber===b.episodeNumber;
@@ -1408,9 +1456,9 @@ export function editorialPriority(item,preferences) {
     (explicit ? (live ? 8 : 5) : 0) + (item.broadcast==="Premiere" ? .25 : 0);
 }
 
-export function editorialEdition(items, day, now, preferences, retainElapsed = false) {
-  const clock = now.valueOf();
-  const eligible = item => item.date === day && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
+function editorialEligible(item,day,now,preferences,retainElapsed=false) {
+  const clock=now.valueOf();
+  return item.date === day && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
     (item.category !== "Sport" || (rugbyEditorialScope(item)!==false && (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now)))) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
     (preferences.categories.includes(item.category) || item.following) &&
@@ -1419,6 +1467,11 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     item.access !== "UK-only" &&
     (item.category === "Streaming" ? newIrishRelease(item) : !!item.start &&
       (retainElapsed || !elapsedLabel(item,now) && (Date.parse(item.start)>=clock || stateOf(item,now)==="On now")));
+}
+
+export function editorialEdition(items, day, now, preferences, retainElapsed = false) {
+  const clock=now.valueOf();
+  const eligible = item => editorialEligible(item,day,now,preferences,retainElapsed);
   const fit = item => Number(item.editorial?.fit) || 0;
   const live = item => item.category === "Sport" && item.sportKind === "live-event" && item.market === "IE" && !!(item.channel || item.platform);
   const followedSchedule = item => liveSportEligible(item) && item.sportKind === "live-labelled-event" && !!item.following;
@@ -1430,7 +1483,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = bestShowings(candidates,now,preferences).filter(item=>item.date===day);
   const used = new Set();
-  const contentKey = item => priorityDarts(item) ? JSON.stringify(["priority-darts",item.date,item.start,item.id]) : item.editorial?.lateNightFavourite ? JSON.stringify(["late-night-favourite",item.editorial.lateNightFavourite,item.date]) : JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date] : "",
+  const contentKey = item => priorityDarts(item) ? JSON.stringify(["priority-darts",item.date,item.start,item.id]) : item.editorial?.lateNightFavourite ? JSON.stringify(["late-night-favourite",item.editorial.lateNightFavourite,item.date]) : JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date, item.season] : "",
     item.category === "Streaming" ? item.seriesId || item.tmdb?.id || normalize(item.title) :
       item.eventId || item.episodeId || (item.programmeId ? [item.programmeId,item.season,item.episodeNumber,item.episodeTitle] : item.id)]);
   function pick(rows, count) {
@@ -1514,6 +1567,13 @@ export function weeklyEditorial(items, start, days, now, preferences) {
       i.editorial?.radioFavourite || i.editorial?.filmClassic || i.editorial?.lateNightFavourite ||
       preferences.saved.includes(i.id) || i.editorial?.priorityTeam || i.editorial?.decider || i.editorial?.exceptionalProgramme || i.editorial?.newFavourite || i.editorial?.personalCinema || advanceSpecial(i) || i.category==="Streaming"));
     picks.push(...favourites.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id)));
+    // Do not lose a deliberate save to section caps or a weak genre score.
+    for(const row of daily) if(preferences.saved.includes(row.id) && !seen.has(row.id) &&
+        editorialEligible(row,date,now,preferences) && !picks.some(i=>i.alternatives?.some(x=>x.id===row.id) ||
+        i.releaseEpisodes?.some(x=>x.id===row.id))) {
+      seen.add(row.id);
+      picks.push(row);
+    }
     // Official dated announcements are separate and do not pretend to have
     // confirmed airtimes or qualify as live sport.
     const announced=daily.filter(i=>i.source==="verified" && i.status==="announced" &&
@@ -1525,7 +1585,7 @@ export function weeklyEditorial(items, start, days, now, preferences) {
       accessAllowed(i,preferences) && !isStale(i,now) && (i.following || Number(i.editorial?.fit)>=3.5))
       .filter(i=>i.publicationEligible!==false && (!i.start || Date.parse(i.start)>=now.valueOf()))
       .sort((a,b)=>(Number(b.significance)||0)-(Number(a.significance)||0)||(Number(b.editorial?.fit)||0)-(Number(a.editorial?.fit)||0)||a.id.localeCompare(b.id))
-      .filter((i,index)=>index<3 || festiveDate(date) && Number(i.significance)>=4);
+      .filter((i,index)=>index<3 || preferences.saved.includes(i.id) || festiveDate(date) && Number(i.significance)>=4);
     return {date,picks,announced};
   });
   // Choose from all strong screenings, even when the most useful one was
@@ -1654,6 +1714,25 @@ export function personalScreenings(items,preferences) {
 }
 
 export function festiveDate(day) {
+  if(!validDate(day)) return;
+  const [year,month,date]=day.split("-").map(Number);
+  const weekday=new Date(day+"T12:00Z").getUTCDay();
+  if(month===2 && year>=2023) {
+    const friday=new Date(Date.UTC(year,1,1)).getUTCDay()===5;
+    if(friday?date===1:weekday===1 && date<=7) return "St Brigid’s Day bank holiday";
+  }
+  if(weekday===1 && ([5,6,8].includes(month) && date<=7 || month===10 && date>=25)) return "Bank holiday";
+  if(month===3 && date===17) return "St Patrick’s Day";
+  if(month===3 || month===4) {
+    // Gregorian Easter. Same algorithm and boundary fixtures as guide.quality.occasion.
+    const div=Math.floor,a=year%19,b=div(year/100),c=year%100;
+    const g=div((b-div((b+8)/25)+1)/3),h=(19*a+b-div(b/4)-g+15)%30;
+    const offset=(32+2*(b%4)+2*div(c/4)-h-c%4)%7;
+    const n=h+offset-7*div((a+11*h+22*offset)/451)+114;
+    const sunday=new Date(Date.UTC(year,div(n/31)-1,n%31+1)).toISOString().slice(0,10);
+    if(day===sunday) return "Easter Sunday";
+    if(day===shift(sunday,1)) return "Easter Monday";
+  }
   return {"12-24":"Christmas Eve","12-25":"Christmas Day","12-26":"St Stephen’s Day",
     "12-31":"New Year’s Eve","01-01":"New Year’s Day"}[day.slice(5)];
 }
@@ -1688,7 +1767,16 @@ export function favouriteGaps(data,day,now,profile,prefs) {
     const group=profile.follow.News.find(g=>names.includes(normalize(g[0])));
     if(group) check(group[0],channel,i=>names.includes(programmeTitle(i)));
   }
+  if(prefs.categories.includes("Soaps")) for(const group of profile.follow.Soaps??[]) {
+    const outlet=soapOutlets.get(normalize(group[0]))?.[0];
+    check(group[0],outlet==="bbc-one"?"bbc-one-ni":outlet??null,i=>!!findGroup(i,[group]));
+  }
+  if(prefs.categories.includes("News")) check("Prime Time","rte-one",i=>programmeTitle(i)==="prime time");
+  if(prefs.categories.includes("Sport")) for(const group of profile.follow.Teams??[])
+    check(group[0],null,i=>liveSportEligible(i) && !!findGroup(i,[group]));
   if(prefs.categories.includes("TV")) {
+    check("The Graham Norton Show","bbc-one-ni",i=>programmeTitle(i)==="the graham norton show",true);
+    for(const group of profile.follow.TV??[]) check(group[0],"rte-one",i=>!!findGroup(i,[group]),true);
     for(const group of profile.follow.Comedy)
       check(group[0],null,i=>["TV","Streaming"].includes(i.category)&&!!findGroup(i,[group]),true);
     for(const title of prefs.favouriteTV) {

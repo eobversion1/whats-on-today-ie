@@ -37,6 +37,11 @@ def positive_id(value):
     return isinstance(value, int) and not isinstance(value, bool) and value > 0
 
 
+def promotional(episode):
+    return any(re.search(r"\b(trailer|sneak peek|preview|teaser|promotional clip)\b", key(str(episode.get(k) or "")))
+               for k in ("name", "type"))
+
+
 def discover(payload, *, day, market=None):
     """Return minimal, non-publishable episode candidates for a dated web feed.
 
@@ -50,7 +55,7 @@ def discover(payload, *, day, market=None):
         raise ValueError("TVmaze discovery must be a schedule array")
     result = {}
     for episode in payload:
-        if not isinstance(episode, dict):
+        if not isinstance(episode, dict) or promotional(episode):
             continue
         embedded = episode.get("_embedded")
         show = episode.get("show") or (embedded.get("show") if isinstance(embedded, dict) else None) or {}
@@ -95,7 +100,7 @@ def confirmed_release(row):
             and (row.get("source") == "tvmaze-web-ie" or
                  (row.get("source") == "verified" and source_url(row.get("rightsUrl"))))
             and bool(re.search(r"\b(new|premiere|first run|first airing|first broadcast)\b", label))
-            and not re.search(r"\b(repeat|replay|rerun|returning to catalogue|rental|rent|purchase|buy|trailer|"
+            and not re.search(r"\b(repeat|replay|rerun|catalogue|catalog|teaser|sneak peek|rental|rent|purchase|buy|trailer|"
                               r"preview|leaving|coming soon|pre order|tvod|pay per view)\b", description))
 
 
@@ -114,7 +119,7 @@ def candidate_report(units, start, end, confirmed=()):
                 continue
             if (row["episodeId"], row["date"], row["platform"]) in checked:
                 continue
-            group_key = (row["date"], row["platform"], row["seriesId"])
+            group_key = (row["date"], row["platform"], row["seriesId"], row.get("season"))
             group = groups.setdefault(group_key, {"date": row["date"], "platform": row["platform"],
                 "title": row["title"], "seriesId": row["seriesId"], "irishAvailability": "unverified",
                 "episodes": {}})

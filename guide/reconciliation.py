@@ -2,6 +2,7 @@
 import json
 import re
 from collections import defaultdict
+from datetime import timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -13,7 +14,8 @@ from .quality import fresh
 def evidence(row):
     # Keep both the searchable source title and the old watchlist key.
     return {k: row[k] for k in ("source", "url", "id", "title", "start", "end", "endConfidence",
-                                "verifiedAt", "market", "access", "broadcast", "maxAgeHours", "episodeId", "programmeId", "skyEventId")
+                                "verifiedAt", "market", "access", "broadcast", "maxAgeHours", "episodeId", "programmeId", "skyEventId",
+                                "season", "episodeNumber")
             if k in row}
 
 
@@ -30,7 +32,7 @@ def same_programme(sky, tv):
                 and sky["channel"] in {"channel-4", "bbc-four", "sky-arts"} and (sky.get("episodeNumber") or theatre))
             or sky["category"] not in {"TV", "News"} or tv["category"] not in {"TV", "News"}
             or any(sky.get(k) and tv.get(k) and sky[k] != tv[k]
-                   for k in ("episodeId", "season", "episodeNumber", "eventId", "releaseYear"))):
+                   for k in ("episodeId", "episodeNumber", "eventId", "releaseYear"))):
         return False
     url = urlsplit(tv.get("url") or "")
     match = re.fullmatch(r"/episodes/(\d+)/([a-z0-9-]+)/?", url.path)
@@ -44,6 +46,14 @@ def same_programme(sky, tv):
     title = key(re.sub(r"^New:\s*", "", sky["title"], flags=re.I))
     series = key(tv["title"])
     channel = sky["channel"]
+    if sky.get("season") and tv.get("season") and sky["season"] != tv["season"]:
+        # ITV's series number and TVmaze's calendar year are separate schemes.
+        prefix = "tonight-" + sky["date"] + "-"
+        subject = key(slug[len(prefix):])
+        return (channel == "itv1" and series == "tonight" and sky["market"] == tv["market"] == "GB"
+                and tv.get("originalDate") == sky["date"] and tv["season"] == int(sky["date"][:4])
+                and not tv.get("episodeNumber") and sky.get("seriesId") and sky.get("episodeNumber")
+                and slug.startswith(prefix) and len(subject.split()) >= 4 and title == subject + " tonight")
     # Fixed outlet aliases. Never treat a generic news programme as a bulletin.
     if channel == "5" and title == "5 news with dan walker" and series == "5 news at 5":
         return (utc(sky["start"]).astimezone(DUBLIN).strftime("%H:%M") == "17:00"
@@ -73,6 +83,38 @@ def same_programme(sky, tv):
             and series.startswith(title+" ") and sky.get("season") and sky["season"] == tv.get("season"))
 
 
+def amended_films(rows, now):
+    """Two overlapping service days can carry different revisions of one film."""
+    groups = defaultdict(list)
+    for row in rows:
+        identity = tuple(row.get(k) for k in ("skyServiceId", "skyEventId", "programmeId", "channel",
+                                               "market", "scheduleRegion", "title", "date"))
+        if row.get("source") == "sky-epg-authorised" and row.get("category") == "Films" and all(identity):
+            groups[identity].append(row)
+    changes, removed = {}, set()
+    for pair in groups.values():
+        if len(pair) != 2 or any(r["status"] != "confirmed" or not r.get("verifiedAt") or not fresh(r, now)
+                                 or r.get("endConfidence") != "confirmed" or not r.get("end") or not r.get("start")
+                                 or r.get("alternatives") or r.get("corroboration") for r in pair):
+            continue
+        old, new = sorted(pair, key=lambda r: utc(r["verifiedAt"]))
+        day = utc(new["start"]).astimezone(DUBLIN).date()
+        pages = {f"https://awk.epgsky.com/hawk/linear/schedule/{day + timedelta(days=n):%Y%m%d}/{new['skyServiceId']}"
+                 for n in (0, 1)}
+        shift = utc(new["start"]) - utc(old["start"])
+        if ({r.get("url") for r in pair} != pages or utc(old["verifiedAt"]) == utc(new["verifiedAt"])
+                or any(old.get(k) != new.get(k) for k in ("episodeId", "season", "episodeNumber", "releaseYear",
+                                                          "seriesId", "broadcast", "eventId"))
+                or not timedelta(0) < abs(shift) <= timedelta(hours=1)
+                or shift != utc(new["end"]) - utc(old["end"])
+                or max(utc(r["start"]) for r in pair) >= min(utc(r["end"]) for r in pair)):
+            continue
+        changes[new["id"]] = {**new, "corroboration": [evidence(old)], "originalStart": old["start"],
+                              "changeNote": "Overlapping listings for the same film event. Using the newer schedule."}
+        removed.add(old["id"])
+    return [changes.get(r["id"], r) for r in rows if r["id"] not in removed]
+
+
 def reconcile_tv(rows):
     slots = defaultdict(list)
     for row in rows:
@@ -90,6 +132,8 @@ def reconcile_tv(rows):
                 or any(key(r.get("broadcast") or "") in {"repeat", "replay", "rerun"} for r in group)):
             continue
         item = {**sky, "episodeId": tv["episodeId"], "corroboration": [evidence(tv)]}
+        if sky.get("season") and tv.get("season") and sky["season"] != tv["season"]:
+            item["changeNote"] = "Series number from the channel schedule. TVmaze groups this edition by year."
         if tv.get("creditsVerifiedAt"):
             # This is the same episode, channel, market, date and slot only.
             for field in ("creditsVerifiedAt", "hosts", "guests", "performers", "musicalGuests"):

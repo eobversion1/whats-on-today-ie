@@ -14,6 +14,26 @@ REFERENCE_HOURS = 36
 LINEAR = {"TV", "Films", "News", "Soaps", "Radio"}
 
 
+def occasion(day):
+    if day.strftime("%m-%d") in {"12-24", "12-25", "12-26", "12-31", "01-01", "03-17"}:
+        return True
+    if day.month == 2 and day.year >= 2023:
+        first = day.replace(day=1)
+        return day.day == 1 if first.weekday() == 4 else day.weekday() == 0 and day.day <= 7
+    if day.month in (5, 6, 8, 10):
+        return day.weekday() == 0 and (day.day >= 25 if day.month == 10 else day.day <= 7)
+    if day.month not in (3, 4):
+        return False
+    # Gregorian Easter (Meeus/Jones/Butcher). Keep in sync with festiveDate.
+    a = day.year % 19
+    b, c = divmod(day.year, 100)
+    g = (b - (b + 8) // 25 + 1) // 3
+    h = (19 * a + b - b // 4 - g + 15) % 30
+    offset = (32 + 2 * (b % 4) + 2 * (c // 4) - h - c % 4) % 7
+    month, index = divmod(h + offset - 7 * ((a + 11 * h + 22 * offset) // 451) + 114, 31)
+    return (day - date(day.year, month, index + 1)).days in (0, 1)
+
+
 def advance_announcement(row, now):
     """Only vetted, still-current festive dates can sit outside the EPG window."""
     day = date.fromisoformat(row["date"])
@@ -21,7 +41,7 @@ def advance_announcement(row, now):
             and not row.get("start") and not row.get("end") and row.get("verifiedAt")
             and row.get("category") in {"TV", "Films", "Radio"} and row.get("channel") in CHANNELS
             and source_url(row.get("url")) and row.get("significance") in (4, 5)
-            and day.strftime("%m-%d") in {"12-24", "12-25", "12-26", "12-31", "01-01"}
+            and occasion(day)
             and 0 < (day - now.astimezone(DUBLIN).date()).days <= 28 and fresh(row, now))
 
 
