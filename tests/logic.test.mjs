@@ -843,6 +843,32 @@ test("explicit late championship stages outrank provincial rugby without guessin
   assert.equal(eveningEditorial([darts("generic","Final session of the first round"),darts("real","Quarter-finals")],day,now,prefs).viewing[0].id,"real");
 });
 
+test("Munster and senior Ireland are highest; late Champions Cup and Springboks or All Blacks tests are very high", () => {
+  const day="2026-12-12", now=new Date(day+"T09:00:00Z"), prefs=makePreferences();
+  const base={date:day,category:"Sport",sportKind:"live-event",source:"verified",verifiedAt:day+"T08:00:00Z",broadcast:"Live",start:day+"T15:00:00Z",end:day+"T23:00:00Z",editorial:{fit:5}};
+  const game=(id,competition,teams,stage="")=>{const row=pickRow(id,{...base,competition,teams,title:teams.join(" vs ")+(stage?" — "+stage:"")});return {...row,editorial:editorialMatch(row,profile,prefs,{})};};
+  const munster=game("munster","United Rugby Championship",["Munster","Bulls"]);
+  const ireland=game("ireland","Six Nations",["Ireland","France"]);
+  const cup=game("cup","European Champions Cup",["Toulouse","Bath"],"Semi-final");
+  const sa=game("sa","The Rugby Championship",["South Africa","Australia"]);
+  const nz=game("nz","Autumn Nations Series",["New Zealand","England"]);
+  const leinster=game("leinster","European Champions Cup",["Leinster","Sale"]);
+  const club=game("club","United Rugby Championship",["Bulls","Stormers"]);
+  const youth=game("youth","Six Nations U20",["Ireland","France"]);
+  const ple=pickRow("ple",{...base,title:"WWE Synthetic PLE",competition:"WWE",following:"WWE",platform:"Netflix",releaseFormat:"Premium live event"});
+  const darts=pickRow("darts",{...base,title:"Live World Darts Championship Final",competition:"World Darts Championship"});
+  const picks=eveningEditorial([munster,ireland,cup,sa,nz,leinster,club,youth,ple,darts],day,now,prefs).viewing;
+  assert.ok(picks.some(i=>i.id==="munster")&&picks.some(i=>i.id==="ireland"));
+  assert.ok(picks.some(i=>i.id==="cup")&&picks.some(i=>i.id==="ple"));
+  assert.ok(!picks.some(i=>["leinster","club","youth"].includes(i.id)));
+  for(const row of [cup,sa,nz]) assert.equal(clashAdvice(row,leinster,now).preferred.id,row.id);
+  for(const row of [munster,ireland]) assert.equal(clashAdvice(row,ple,now).preferred.id,row.id);
+  assert.equal(clashAdvice({...cup,title:"Toulouse vs Bath"},leinster,now).preferred.id,"leinster");
+  assert.equal(editorialEdition([ple,munster],day,now,prefs).lead.id,"munster");
+  assert.equal(editorialEdition([ple,ireland],day,now,prefs).lead.id,"ireland");
+  assert.equal(eveningEditorial([{...sa,broadcast:"Highlights"}],day,now,prefs).viewing.length,0);
+});
+
 test("major occasions and seasonal highlights depend on actual qualified listings", () => {
   const prefs=makePreferences();
   const match=pickRow("irish",{category:"Sport",sportKind:"live-event",competition:"European Champions Cup",teams:["Munster","Bristol Bears"],title:"Munster vs Bristol Bears"});

@@ -89,6 +89,9 @@ export function worldSnooker(item) {
 }
 export function championshipStage(item) {
   if (!priorityDarts(item) && !worldSnooker(item)) return 0;
+  return explicitKnockoutStage(item);
+}
+function explicitKnockoutStage(item) {
   const title=normalize(item.title);
   if (/\b(?:qualifying|qualifiers?|qualifications?|preview|highlights?|replay|repeat|archive|build up|road to)\b/.test(title)) return 0;
   const stage=normalize([item.stage??"",item.round??""].join(" "));
@@ -129,6 +132,7 @@ export function rugbyEditorialScope(item) {
       !/\b(?:under 20|u20|under 18|u18|sevens|wheelchair)\b/.test(competition+" "+title)) return "Major international rugby";
   const ireland = (item.teams??[]).some(team=>/^(?:ireland|ireland rugby|ireland rugby union)$/.test(normalize(team)));
   if (ireland && /\b(?:international|test match|test rugby)\b/.test(competition+" "+title)) return "Major international rugby";
+  if (seniorTestRugby(item) && nationalRugbySide(item,["ireland","south africa","springboks","new zealand","all blacks"])) return "Major international rugby";
   return false;
 }
 // Rank interprovincial fixtures by the highest-priority participating province.
@@ -140,6 +144,31 @@ export function provincePriority(item) {
   const index=order.findIndex(name=>teams.some(team=>team===name||team===name+" rugby") ||
     new RegExp("\\b"+name+"\\b").test(title));
   return index<0?0:order.length-index;
+}
+// Senior national sides only: never infer a national team from a club's country.
+function seniorTestRugby(item) {
+  if (item.category !== "Sport") return false;
+  const label=normalize([item.competition,item.title,...(item.genres??[])].join(" "));
+  return !/\b(?:under 20|u20|under 18|u18|under 19|u19|sevens|wheelchair|schools?|academy|rugby league)\b/.test(label) &&
+    /\b(?:six nations|rugby world cup|autumn nations series|autumn internationals|summer internationals|international rugby|rugby internationals?|test match|test rugby|rugby test|rugby championship|british and irish lions)\b/.test(label);
+}
+function nationalRugbySide(item, names) {
+  const teams=(item.teams??[]).map(normalize);
+  if (teams.length) return teams.some(team=>names.some(name=>team===name||team===name+" rugby"||team===name+" rugby union"));
+  const title=programmeTitle(item);
+  return names.some(name=>new RegExp("\\b"+name+"\\b").test(title)) &&
+    /\b(?:v|vs|versus|against)\b/.test(title);
+}
+export function rugbyHighlightPriority(item) {
+  if (!liveSportEligible(item) || editorialReplay(item)) return 0;
+  if (provincePriority(item)===4 || (seniorTestRugby(item) && nationalRugbySide(item,["ireland"]))) return 100;
+  const cup=normalize([item.competition,item.title,...(item.sportAliases??[])].join(" "));
+  if (/\b(?:european champions cup|investec champions cup|epcr champions cup)\b/.test(cup)) {
+    const stage=explicitKnockoutStage(item);
+    if(stage) return 80+stage;
+  }
+  if (seniorTestRugby(item) && nationalRugbySide(item,["south africa","springboks","new zealand","all blacks"])) return 80;
+  return 0;
 }
 export function daytimeFilmWindow(item) {
   if (item.category !== "Films" || !item.start) return null;
@@ -156,6 +185,7 @@ export function majorEvent(item) {
   if (item.category === "Sport" && liveSportEligible(item)) {
     if (worldSnooker(item) && championshipStage(item)) return "World Snooker Championship knockout stage";
     const rugbyScope=rugbyEditorialScope(item);
+    if (rugbyHighlightPriority(item)>0 && rugbyScope===false) return "Major international rugby";
     if (rugbyScope!==null) return rugbyScope || null;
     if (competition === "six nations" || /\b(?:six nations|super bowl|nba finals|royal rumble|wrestlemania|cheltenham festival|24 hours of le mans|le mans 24 hours|indianapolis 500|indy 500)\b/.test(title)) return "Major sporting occasion";
     if (["formula 1","f1","motogp"].includes(competition) && /\b(?:grand prix|race|qualifying|sprint)\b/.test(title) && !/\b(?:practice|paddock|talk)\b/.test(title)) return "Major motorsport session";
@@ -551,7 +581,7 @@ export function clashes(items, now) {
 }
 
 export function clashAdvice(first,second,now) {
-  const score=i=>(premiumWrestling(i)?100:priorityDarts(i)?80:provincePriority(i)?60+provincePriority(i):liveSportEligible(i)?40:i.editorial?.prioritySNLUK?30:0)+(Number(i.editorial?.fit)||0)+(i.following?1:0);
+  const score=i=>rugbyHighlightPriority(i)===100?120:premiumWrestling(i)?110:rugbyHighlightPriority(i)>0?100+(rugbyHighlightPriority(i)-80)/10:championshipStage(i)?96+championshipStage(i):provincePriority(i)>1?80+provincePriority(i):priorityDarts(i)?81:provincePriority(i)===1?80:(liveSportEligible(i)?40:i.editorial?.prioritySNLUK?30:0)+(Number(i.editorial?.fit)||0)+(i.following?1:0);
   const a=score(first), b=score(second);
   if (a===b) return null;
   const preferred=a>b?first:second, other=a>b?second:first;
@@ -967,7 +997,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const wrestling = item => item.category === "Sport" && ["WWE","AEW"].includes(item.competition) &&
     item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
   const premium = item => wrestling(item) && premiumWrestling(item);
-  const score = item => provincePriority(item) && !premium(item) && !priorityDarts(item) ? 12 + provincePriority(item)*.7 : (premium(item) ? 20 : priorityDarts(item) ? 10 : item.editorial?.prioritySNLUK ? 8 : item.editorial?.majorEvent ? 5 : item.editorial?.exceptionalProgramme ? 1.5 : item.editorial?.seasonal ? 1 : 0) + fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
+  const score = item => rugbyHighlightPriority(item)===100 ? 50 : premium(item) ? 40 : rugbyHighlightPriority(item)>0 ? 30+(rugbyHighlightPriority(item)-80)/10 : championshipStage(item) ? 26+championshipStage(item) : provincePriority(item) && !priorityDarts(item) ? 12 + provincePriority(item)*.7 : (premium(item) ? 20 : priorityDarts(item) ? 10 : item.editorial?.prioritySNLUK ? 8 : item.editorial?.majorEvent ? 5 : item.editorial?.exceptionalProgramme ? 1.5 : item.editorial?.seasonal ? 1 : 0) + fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
   const ranked = groupStreamingReleases(curatedRadioPicks(personalArchivePicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
@@ -1063,11 +1093,14 @@ export function eveningEditorial(items, day, now, preferences) {
     return [edition.lead,...edition.sections.flatMap(section=>section.items)].filter(Boolean);
   }).filter(item => item.start && (Date.parse(item.start) >= now.valueOf() ||
     item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf()));
-  // PLE/PPV first, then evidenced championship finals, semi-finals and
-  // quarter-finals, then normal provincial/darts priorities. No guessed stages.
+  // Munster and senior Ireland at the top; other exceptional live events
+  // precede ordinary provincial/darts priorities. No guessed stages.
   const priority = item => {
     const province = provincePriority(item);
+    const rugby = rugbyHighlightPriority(item);
+    if (rugby===100) return 70;
     if (premiumWrestling(item)) return 60;
+    if (rugby) return 56+(rugby-80);
     const stage = championshipStage(item);
     if (stage) return 55 + stage;
     if (province > 1) return 50 + province;
