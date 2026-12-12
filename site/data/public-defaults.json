@@ -446,6 +446,38 @@
       [
         "bbc-radio-3-unwind"
       ]
+    ],
+    "Sixties Sunday": [
+      "Oldies",
+      "A dedicated sixties selection on Gold Radio UK.",
+      [
+        "gold"
+      ],
+      "prefix"
+    ],
+    "Radio 3 in Concert": [
+      "Classical music",
+      "A Radio 3 concert for listeners who enjoy classical music.",
+      [
+        "bbc-radio-3"
+      ],
+      "prefix"
+    ],
+    "Piano Focus": [
+      "Classical music",
+      "A programme devoted to piano music.",
+      [
+        "bbc-radio-3-unwind"
+      ],
+      "prefix"
+    ],
+    "Irelands Biggest Jukebox": [
+      "Oldies",
+      "A classic hits selection on RTÉ Gold.",
+      [
+        "rte-gold"
+      ],
+      "prefix"
     ]
   }
 }

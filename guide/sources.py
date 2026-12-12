@@ -216,11 +216,15 @@ def verified_entries(path):
         for field in ("rightsUrl", "watchUrl", "fixtureUrl", "catchupUrl", "completionUrl"):
             if field in extras and not source_url(extras[field]):
                 raise ValueError(f"{field} must be public HTTPS")
-        for field in ("verifiedAt", "fixtureVerifiedAt", "catchupUntil", "completionVerifiedAt"):
+        for field in ("verifiedAt", "fixtureVerifiedAt", "fixtureStart", "catchupUntil", "completionVerifiedAt"):
             if extras.get(field):
                 extras[field] = iso(utc(extras[field]))
         if bool(extras.get("fixtureUrl")) != bool(extras.get("fixtureVerifiedAt")):
             raise ValueError("Independent fixture evidence requires URL and check timestamp")
+        if extras.get("fixtureStart") and extras.get("timeKind") == "Coverage starts":
+            if not extras.get("start") or utc(extras["fixtureStart"]) < utc(extras["start"]) or (
+                    extras.get("end") and utc(extras["fixtureStart"]) >= utc(extras["end"])):
+                raise ValueError("Fixture falls outside the stated live coverage")
         if bool(extras.get("completionUrl")) != bool(extras.get("completionVerifiedAt")):
             raise ValueError("Completion evidence requires URL and check timestamp")
         if extras.get("completionVerifiedAt") and (not extras.get("start") or

@@ -437,7 +437,7 @@ test("personal timeline respects explicit hidden and radio preferences and Irish
   assert.equal(personalRelevant(radio,makePreferences()),true);
   assert.equal(personalRelevant(radio,makePreferences({radio:false})),false);
   assert.equal(personalRelevant(radio,makePreferences({hidden:["radio"]})),false);
-  const stream=pickRow("release",{category:"Streaming",platform:"Netflix",market:"IE"});
+  const stream=pickRow("release",{category:"Streaming",platform:"Netflix",market:"IE",broadcast:"New"});
   assert.equal(personalRelevant(stream,makePreferences()),true);
   assert.equal(personalRelevant({...stream,market:"GB"},makePreferences()),false);
 });
@@ -1180,4 +1180,30 @@ test("a verified completed broadcast is dimmable without an invented end time",(
   for(const changed of [{completionVerifiedAt:day+"T14:00:00Z"},{completionVerifiedAt:day+"T00:00:00Z"},{completionUrl:null},{source:"sky-epg-authorised"},{status:"announced"}])
     assert.equal(completedProgramme({...smackdown,...changed},now),false);
   assert.equal(stateOf({...smackdown,completionVerifiedAt:undefined,completionUrl:undefined},now),"Start passed");
+});
+
+test("named listening additions remain station-specific and respect radio opt-out",()=>{
+  for (const [channel,title] of [["gold","Sixties Sunday"],["bbc-radio-3-unwind","Piano Focus"],
+    ["rte-gold","Irelands Biggest Jukebox"],["christmas-fm","Jingle Bell Rock"],["bbc-radio-3","Christmas Around Europe"]]) {
+    const row=pickRow(title,{category:"Radio",channel,title,source:channel.startsWith("bbc")?"bbc-rms-authorised":"verified"});
+    row.editorial=editorialMatch(row,profile,preferences,{});
+    assert.ok(row.editorial,title);
+    assert.equal(editorialMatch({...row,channel:"unrelated"},profile,preferences,{}),null);
+    assert.equal(flattened(edition([row],{radio:false})).length,0);
+  }
+});
+
+test("seasonal New Year broadcasts require affirmative evidence and exclude repeats",()=>{
+  const item=pickRow("annual",{title:"New Year's Eve Fireworks",category:"TV",date:"2026-12-31",broadcast:"Live"});
+  assert.ok(seasonalPick(item));
+  for (const change of [{broadcast:""}, {broadcast:"Repeat"}, {date:"2027-01-07"}])
+    assert.equal(seasonalPick({...item,...change}),false);
+});
+
+test("discovery, rental and catalogue evidence never passes the personal timeline",()=>{
+  const item=pickRow("stream",{category:"Streaming",platform:"Netflix",broadcast:"Premiere"});
+  for(const change of [{broadcast:"Catalogue"},{releaseFormat:"Trailer"},{access:"rental"},{source:"tvmaze-web-gb"},{source:"verified"}]) {
+    assert.equal(personalRelevant({...item,...change},preferences),false);
+    assert.equal(flattened(edition([{...item,...change}])).length,0);
+  }
 });

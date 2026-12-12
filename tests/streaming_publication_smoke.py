@@ -34,7 +34,7 @@ def main():
     # deliberately avoids changing scoring just to make the fixture appear.
     confirmed = [listing("Synthetic Confirmed Series", "Streaming", "tvmaze-web-ie",
                          f"https://www.tvmaze.com/episodes/200{n}/synthetic", day=ds,
-                         platform="Netflix", market="IE", seriesId="tvmaze:show:600",
+                         platform="Netflix", market="IE", broadcast="New", seriesId="tvmaze:show:600",
                          episodeId=f"tvmaze:200{n}", season=1, episodeNumber=n,
                          genres=["Drama", "Comedy"], externalRating=9.0) for n in (1, 2)]
     units = {k: {"source": s, "day": ds, "rows": r, "attemptedAt": stamp, "succeededAt": stamp}

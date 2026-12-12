@@ -18,13 +18,13 @@
       "NOW Sports Extra Membership",
       "Sky Ireland Sports Extra"
     ],
-    "verifiedAt": "2026-12-11T23:25:47Z",
+    "verifiedAt": "2026-12-12T15:44:22Z",
     "significance": 3,
     "end": "2026-12-12T19:45:00Z",
     "endConfidence": "confirmed",
     "fixtureStart": "2026-12-12T17:30:00Z",
     "fixtureUrl": "https://www.epcrugby.com/champions-cup/clubs/leinster/fixtures-results",
-    "fixtureVerifiedAt": "2026-12-11T23:58:27Z"
+    "fixtureVerifiedAt": "2026-12-12T15:45:06Z"
   },
   {
     "title": "Bristol Bears vs Munster",
@@ -47,12 +47,12 @@
       "NOW Sports Extra Membership",
       "Sky Ireland Sports Extra"
     ],
-    "verifiedAt": "2026-12-11T23:25:47Z",
+    "verifiedAt": "2026-12-12T15:44:22Z",
     "significance": 3,
     "end": "2026-12-12T22:30:00Z",
     "endConfidence": "confirmed",
-    "fixtureUrl": "https://www.epcrugby.com/",
-    "fixtureVerifiedAt": "2026-12-11T23:58:27Z"
+    "fixtureUrl": "https://www.epcrugby.com/champions-cup/clubs/munster-rugby/fixtures-results",
+    "fixtureVerifiedAt": "2026-12-12T15:45:06Z"
   },
   {
     "title": "Ulster vs Aviron Bayonnais",
@@ -103,12 +103,12 @@
       "NOW Sports Extra Membership",
       "Sky Ireland Sports Extra"
     ],
-    "verifiedAt": "2026-12-11T23:25:47Z",
+    "verifiedAt": "2026-12-12T15:44:22Z",
     "significance": 3,
     "end": "2026-12-13T15:05:00Z",
     "endConfidence": "confirmed",
-    "fixtureUrl": "https://www.epcrugby.com/",
-    "fixtureVerifiedAt": "2026-12-11T23:58:27Z"
+    "fixtureUrl": "https://www.epcrugby.com/champions-cup/clubs/connacht/fixtures-results",
+    "fixtureVerifiedAt": "2026-12-12T15:45:06Z"
   },
   {
     "title": "Munster vs Scarlets",
@@ -662,7 +662,9 @@
     ],
     "start": "2026-12-12T17:15:00Z",
     "end": "2026-12-12T19:45:00Z",
-    "fixtureStart": "2026-12-12T17:30:00Z"
+    "fixtureStart": "2026-12-12T17:30:00Z",
+    "fixtureUrl": "https://www.epcrugby.com/champions-cup/clubs/saracens/fixtures-results",
+    "fixtureVerifiedAt": "2026-12-12T15:45:06Z"
   },
   {
     "category": "Sport",
@@ -687,7 +689,9 @@
     ],
     "start": "2026-12-12T19:45:00Z",
     "end": "2026-12-12T22:30:00Z",
-    "fixtureStart": "2026-12-12T20:00:00Z"
+    "fixtureStart": "2026-12-12T20:00:00Z",
+    "fixtureUrl": "https://www.epcrugby.com/champions-cup/clubs/cardiff-rugby/fixtures-results",
+    "fixtureVerifiedAt": "2026-12-12T15:45:06Z"
   },
   {
     "category": "Sport",
@@ -712,7 +716,9 @@
     ],
     "start": "2026-12-13T15:05:00Z",
     "end": "2026-12-13T17:20:00Z",
-    "fixtureStart": "2026-12-13T15:15:00Z"
+    "fixtureStart": "2026-12-13T15:15:00Z",
+    "fixtureUrl": "https://www.epcrugby.com/champions-cup/clubs/union-bordeaux-begles/fixtures-results",
+    "fixtureVerifiedAt": "2026-12-12T15:45:06Z"
   },
   {
     "category": "Sport",

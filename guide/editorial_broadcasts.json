@@ -277,7 +277,7 @@
     "endConfidence": "confirmed",
     "url": "https://christmasfm.com/about-us/schedule/",
     "watchUrl": "https://play.christmasfm.com/",
-    "verifiedAt": "2026-12-11T23:12:07Z"
+    "verifiedAt": "2026-12-12T15:43:37Z"
   },
   {
     "category": "Streaming",
@@ -360,5 +360,81 @@
     ],
     "mediaType": "tv",
     "releaseFormat": "Docuseries premiere"
+  },
+  {
+    "title": "Jingle Bell Rock",
+    "category": "Radio",
+    "channel": "christmas-fm",
+    "start": "2026-12-12T19:00:00Z",
+    "end": "2026-12-12T22:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://christmasfm.com/about-us/schedule/",
+    "watchUrl": "https://play.christmasfm.com/",
+    "verifiedAt": "2026-12-12T15:43:37Z"
+  },
+  {
+    "title": "Sunday Morning Christmas Cracker",
+    "category": "Radio",
+    "channel": "christmas-fm",
+    "start": "2026-12-13T07:00:00Z",
+    "end": "2026-12-13T10:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://christmasfm.com/about-us/schedule/",
+    "watchUrl": "https://play.christmasfm.com/",
+    "verifiedAt": "2026-12-12T15:43:37Z"
+  },
+  {
+    "title": "Holly Jolly Christmas",
+    "category": "Radio",
+    "channel": "christmas-fm",
+    "start": "2026-12-13T10:00:00Z",
+    "end": "2026-12-13T13:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://christmasfm.com/about-us/schedule/",
+    "watchUrl": "https://play.christmasfm.com/",
+    "verifiedAt": "2026-12-12T15:43:37Z"
+  },
+  {
+    "title": "Sunday Sleigh Ride",
+    "category": "Radio",
+    "channel": "christmas-fm",
+    "start": "2026-12-13T13:00:00Z",
+    "end": "2026-12-13T16:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://christmasfm.com/about-us/schedule/",
+    "watchUrl": "https://play.christmasfm.com/",
+    "verifiedAt": "2026-12-12T15:43:37Z"
+  },
+  {
+    "title": "Sunday Sleigh Ride",
+    "category": "Radio",
+    "channel": "christmas-fm",
+    "start": "2026-12-13T16:00:00Z",
+    "end": "2026-12-13T19:00:00Z",
+    "endConfidence": "confirmed",
+    "url": "https://christmasfm.com/about-us/schedule/",
+    "watchUrl": "https://play.christmasfm.com/",
+    "verifiedAt": "2026-12-12T15:43:37Z"
+  },
+  {
+    "title": "Emily in Paris",
+    "category": "Streaming",
+    "day": "2026-12-24",
+    "market": "IE",
+    "access": "subscription",
+    "platform": "Netflix",
+    "broadcast": "Premiere",
+    "season": 6,
+    "mediaType": "tv",
+    "genres": [
+      "Comedy",
+      "Drama"
+    ],
+    "releaseFormat": "Season 6 premiere",
+    "significance": 4,
+    "url": "https://evoke.ie/2026/12/01/entertainment/tv/film-tv-december-2026",
+    "rightsUrl": "https://www.netflix.com/ie/title/81037371",
+    "watchUrl": "https://www.netflix.com/ie/title/81037371",
+    "verifiedAt": "2026-12-12T15:44:23Z"
   }
 ]

@@ -1,5 +1,6 @@
 """TVmaze release discovery. Candidate records are NOT Irish viewing listings."""
 from datetime import date
+import re
 from urllib.parse import urlsplit
 
 from .config import key
@@ -84,17 +85,27 @@ def discover(payload, *, day, market=None):
     return sorted(result.values(), key=lambda row: (row["platform"], row["title"], row["episodeId"]))
 
 
+def confirmed_release(row):
+    """Use the same positive release evidence for counts and both queues."""
+    label = key(row.get("broadcast") or "")
+    description = key(" ".join(row.get(k) or "" for k in ("broadcast", "releaseFormat", "access")))
+    return (row.get("category") == "Streaming" and row.get("market") == "IE"
+            and row.get("status") == "confirmed" and not row.get("stale")
+            and row.get("publicationEligible") is not False and bool(row.get("platform"))
+            and (row.get("source") == "tvmaze-web-ie" or
+                 (row.get("source") == "verified" and source_url(row.get("rightsUrl"))))
+            and bool(re.search(r"\b(new|premiere|first run|first airing|first broadcast)\b", label))
+            and not re.search(r"\b(repeat|replay|rerun|returning to catalogue|rental|rent|purchase|buy|trailer|"
+                              r"preview|leaving|coming soon|pre order|tvod|pay per view)\b", description))
+
+
 def candidate_report(units, start, end, confirmed=()):
     """Produce a local review queue. Never copy this file into the site."""
     groups = {}
     # Exclude an episode already confirmed by a separate Irish record. The queue
     # cannot promote a candidate: only an existing Irish listing can clear it.
     checked = {(row.get("episodeId"), row.get("date"), PLATFORMS.get(key(row.get("platform") or "")))
-               for row in confirmed if row.get("category") == "Streaming" and row.get("market") == "IE"
-               and row.get("status") == "confirmed" and not row.get("stale")
-               and row.get("publicationEligible") is not False
-               and (row.get("source") == "tvmaze-web-ie" or
-                    (row.get("source") == "verified" and source_url(row.get("rightsUrl"))))}
+               for row in confirmed if confirmed_release(row) and row.get("episodeId")}
     for unit in units.values():
         if unit.get("source") not in DISCOVERY_SOURCES or not unit.get("succeededAt"):
             continue
@@ -126,9 +137,7 @@ def coverage_by_platform(units, start, end, confirmed, services):
     """Public aggregate counts only; no unverified titles, URLs or identifiers."""
     result = {}
     for row in confirmed:
-        if (row.get("category") != "Streaming" or row.get("market") != "IE"
-                or row.get("status") != "confirmed" or row.get("stale")
-                or row.get("publicationEligible") is False):
+        if not confirmed_release(row):
             continue
         platform = PLATFORMS.get(key(row.get("platform") or ""))
         if platform not in services or not start.isoformat() <= row["date"] <= end.isoformat():
@@ -147,10 +156,8 @@ def coverage_by_platform(units, start, end, confirmed, services):
 def film_candidate_report(units, start, end, confirmed=()):
     """Local review only. A regional digital date does not establish a subscription premiere."""
     verified = {(row.get("tmdbId"), row.get("date"), PLATFORMS.get(key(row.get("platform") or "")))
-                for row in confirmed if row.get("category") == "Streaming" and row.get("market") == "IE"
-                and row.get("status") == "confirmed" and not row.get("stale")
-               and row.get("publicationEligible") is not False
-                and row.get("source") == "verified" and source_url(row.get("rightsUrl"))
+                for row in confirmed if confirmed_release(row) and row.get("source") == "verified"
+                and row.get("mediaType") == "movie" and PLATFORMS.get(key(row["platform"]))
                 and positive_id(row.get("tmdbId"))}
     result = {}
     for unit in units.values():

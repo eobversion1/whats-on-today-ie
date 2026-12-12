@@ -223,7 +223,12 @@ export function seasonalPick(item, curated = null) {
   const knownFilm = /^(?:white christmas|scrooge|the bishop s wife|the shop around the corner|meet me in st louis|it s a wonderful life|the muppet christmas carol|the nightmare before christmas|national lampoon s christmas vacation|home alone(?: 2 lost in new york)?|miracle on 34th street|a christmas carol|the polar express|elf|love actually|the snowman)$/.test(title);
   if (item.category === "Films") return knownFilm && !!curated;
   if (!["TV","Radio"].includes(item.category)) return false;
-  return /\b(?:christmas special|carols from king s|festival of nine lessons and carols|christmas eve concert|christmas day concert|new year s day concert|vienna new year s concert|christmas carol concert)\b/.test(title) &&
+  // Named radio strands can have several dated instalments. The schedule
+  // establishes an airing only, with no first-run or playback claim.
+  if (item.category === "Radio" && item.channel === "bbc-radio-3" &&
+      item.source === "bbc-rms-authorised" && item.status === "confirmed" && item.start &&
+      /^(?:christmas around europe|a festival of nine lessons and carols|new year s day concert from vienna)$/.test(title)) return true;
+  return /\b(?:new year s eve (?:concert|fireworks|special)|(?:jools holland s |jools )?annual hootenanny|new year s day concert from vienna|christmas eve special|christmas day special|christmas special|carols from king s|festival of nine lessons and carols|christmas eve concert|christmas day concert|new year s day concert|vienna new year s concert|christmas carol concert)\b/.test(title) &&
     (item.source==="verified" && Number(item.significance)>=3 || item.providerNewFlag===true || item.providerNewLabel===true || /\b(?:new|live|premiere|first run)\b/.test(normalize(item.broadcast)));
 }
 // Free-to-air/mainstream TV merits a broader blockbuster selection than
@@ -348,7 +353,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
     const festiveStation=(preferences.priorityRadioStations??profile.priorityRadioStations??[]).includes("christmas-fm");
     if (festiveStation && item.channel==="christmas-fm" && item.source==="verified" && item.status==="confirmed" &&
         validDate(festiveDay) && (festiveDay.slice(5)>="12-01" || festiveDay.slice(5)<="01-06") &&
-        /^(?:winter wonderland|christmas brunch(?: live from .+)?|the best christmas party ever)$/.test(title))
+        /^(?:jingle bell rock|holly jolly christmas|sunday sleigh ride|sunday morning christmas cracker|winter wonderland|christmas brunch(?: live from .+)?|the best christmas party ever)$/.test(title))
       return {fit:3.9,radioTheme:"Seasonal music",radioKey:title,why:"A dated festive listening option."};
     if (item.source === "verified" && item.significance >= 4 && (item.theme || item.performers) &&
         (item.genres ?? []).some(wants)) return {fit:4.9,why:item.theme || "A verified special performance matching your listening interests.",radioTheme:(item.genres ?? []).find(wants),radioSpecial:true};
@@ -405,7 +410,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
   }
   // New Irish streaming releases with explicit editorial significance can
   // qualify before audience ratings accumulate. Never infer significance.
-  if (item.category === "Streaming" && item.market === "IE" && item.status === "confirmed" &&
+  if (newIrishRelease(item) &&
       item.source === "verified" && item.rightsUrl && Number(item.significance) >= 4 &&
       matches.length && /\b(?:new|premiere|first run)\b/.test(normalize(item.broadcast))) {
     return {...known,fit:4.7,why:"A confirmed significant new Irish streaming release matching your interests."};
@@ -428,7 +433,7 @@ export function personalRelevant(item, preferences) {
   if (preferences.hidden.includes(item.id) || !preferences.categories.includes(item.category) ||
       item.category === "Radio" && !preferences.radio ||
       item.publicationEligible === false || item.status !== "confirmed" || item.stale || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return false;
-  if (item.category === "Streaming" && (item.market !== "IE" || !item.platform)) return false;
+  if (item.category === "Streaming" && !newIrishRelease(item)) return false;
   if (item.category === "Sport") return liveSportEligible(item) && rugbyEditorialScope(item)!==false && Number(item.editorial?.fit) >= 3.5;
   if (item.category === "Radio" || item.category === "Films") return Number(item.editorial?.fit) >= 3.5;
   return !!(item.following || item.editorial);
@@ -778,7 +783,7 @@ const dailyBulletins = [
   ["five-at-five", ["5 news at 5"], ["5"]],
 ];
 function programmeTitle(item) {
-  return normalize(item.title).replace(/^(?:(?:new|live) )+/, "");
+  return normalize(item.title).replace(/^(?:(?:new (?!year\b)|live ))+/, "");
 }
 // Require positive first-run evidence for the five late-night favourites.
 const firstRunComedyTitles = new Set([
@@ -887,7 +892,9 @@ function newIrishRelease(item) {
   const label=normalize(item.broadcast??"");
   return item.category==="Streaming" && item.market==="IE" && !!item.platform &&
     item.status==="confirmed" && item.publicationEligible!==false &&
-    !/\b(?:repeat|replay|rerun|returning to catalogue|rental|rent|purchase|buy|trailer|preview|leaving|coming soon)\b/.test(label) &&
+    (item.source!=="verified" || /^https:\/\//.test(item.rightsUrl??"")) &&
+    !["tvmaze-web-global","tvmaze-web-gb","film-calendar","film-calendar-discovery"].includes(item.source) &&
+    !/\b(?:repeat|replay|rerun|returning to catalogue|rental|rent|purchase|buy|trailer|preview|leaving|coming soon|pre order|tvod|pay per view)\b/.test(normalize([label,item.releaseFormat,item.access].join(" "))) &&
     /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(label);
 }
 export function personalStreamingReleases(items,day,now,preferences) {

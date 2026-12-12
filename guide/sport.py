@@ -114,7 +114,7 @@ def classify(item):
     if competition and not item.get('competition'):
         result['competition'] = competition
     # Classify negative evidence before live: live highlights are not live games.
-    if broadcast in {'highlights', 'live highlights'} or re.search(r'\b(?:highlights?|hlighlights?|netbusters|reload)\b|\burc in 60\b', text):
+    if broadcast in {'highlights', 'live highlights'} or re.search(r'\b(?:highlights?|hlighlights?|hlts|netbusters|reload)\b|\burc in 60\b', text):
         kind = 'highlights'
     elif re.search(r'\b(?:preview|countdown)\b', text):
         kind = 'preview'
@@ -172,3 +172,39 @@ def classify(item):
     if terms:
         result['sportAliases'] = list(dict.fromkeys(terms))
     return result
+
+
+def reconcile_rugby(rows):
+    """Match one independently checked fixture to one Irish EPG transmission.
+
+    Keep the editorial record's own timestamps. An EPG check can corroborate
+    coverage but cannot renew the fixture or subscription evidence.
+    """
+    pairs = {}
+    for row in rows:
+        teams = row.get("teams") or []
+        if (row.get("category") != "Sport" or row.get("competition") not in RUGBY_COMPETITIONS
+                or row.get("status") != "confirmed" or row.get("market") != "IE"
+                or row.get("stale") or row.get("publicationEligible") is False
+                or not row.get("channel") or not row.get("start") or len(teams) != 2
+                or not all(isinstance(team, str) and team for team in teams)
+                or row.get("alternatives")):
+            continue
+        slot = (row["channel"], row["start"], row["competition"], tuple(teams))
+        pairs.setdefault(slot, []).append(row)
+    merged, removed = {}, set()
+    for group in pairs.values():
+        if len(group) != 2:
+            continue
+        manual, provider = sorted(group, key=lambda row: row["source"] != "verified")
+        if (manual["source"] != "verified" or manual.get("sportKind") != "live-event"
+                or not all(manual.get(k) for k in ("fixtureStart", "fixtureUrl", "fixtureVerifiedAt", "rightsUrl"))
+                or provider["source"] != "sky-epg-authorised" or provider.get("scheduleRegion") != "IE"
+                or provider.get("sportKind") != "live-labelled-event" or provider.get("corroboration")
+                or any(manual.get(k) and provider.get(k) and manual[k] != provider[k]
+                       for k in ("end", "fixtureStart", "eventId"))):
+            continue
+        evidence = {"source": provider["source"], "url": provider["url"]}
+        merged[manual["id"]] = {**manual, "corroboration": [*manual.get("corroboration", []), evidence]}
+        removed.add(provider["id"])
+    return [merged.get(row["id"], row) for row in rows if row["id"] not in removed]

@@ -172,7 +172,7 @@ class StreamingCoverageTests(TestCase):
         self.assertEqual(counts[DAY],{"awaitingConfirmation":2,"unknownPlatform":1,"olderEvidence":0})
         self.assertNotIn("Synthetic Film",json.dumps(counts))
         confirmed = listing("Synthetic Film","Streaming","verified","https://example.test/date",
-                            day=DAY,platform="Netflix",market="IE",tmdbId=123,
+                            day=DAY,platform="Netflix",market="IE",tmdbId=123,broadcast="Premiere",mediaType="movie",
                             rightsUrl="https://example.test/rights")
         self.assertEqual(len(film_candidate_report(units,DATE,DATE,[confirmed])),1)
         self.assertEqual(len(film_candidate_report(units,DATE,DATE,[{**confirmed,"platform":"Disney+"}])),2)

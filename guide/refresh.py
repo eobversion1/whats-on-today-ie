@@ -280,6 +280,10 @@ def published_snapshot(units, now, start, end):
                     selected_rows.append({**enriched, "stale": stale})
         discovery = source in PUBLIC_DISCOVERY
         if not discovery:
+            if source == "verified":
+                # Prefer the most recently checked supplement for the same slot
+                # (e.g. RTÉ Gold). Never renew the check by reading it again.
+                selected_rows.sort(key=lambda row: row.get("verifiedAt") or "", reverse=True)
             rows.extend(selected_rows)
         has_error = any(unit.get("error") for unit in subset)
         succeeded = ([item["verifiedAt"] for item in selected_rows if item.get("verifiedAt")] if source == "verified" else
@@ -299,7 +303,7 @@ def published_snapshot(units, now, start, end):
             "competitions": sorted({item["competition"] for item in selected_rows if item.get("competition")}),
         })
 
-    listings = [sport.classify(row) for row in reconciled(public_epg.deduplicate(rows))]
+    listings = sport.reconcile_rugby([sport.classify(row) for row in reconciled(public_epg.deduplicate(rows))])
     return {
         "schemaVersion": 1, "market": "IE", "timezone": DUBLIN.key,
         "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"] and row["id"] not in PUBLIC_DISCOVERY), default=None),

@@ -1,7 +1,7 @@
 import {
   accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=70";
+} from "./logic.js?v=75";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -252,7 +252,8 @@ function details(item) {
   const categoryDetails = {
     "Source time (UTC offset)": item.originalStart,
     Competition: item.competition, "Coverage type": sportCoverageLabel(item), Participants: item.teams?.join(" · "), "Original event or air date": item.originalDate,
-    "Actual fixture start": item.fixtureStart && localTime(item.fixtureStart),
+    "Scheduled event start": item.fixtureStart && localTime(item.fixtureStart),
+    "Fixture checked": item.fixtureVerifiedAt && new Date(item.fixtureVerifiedAt).toLocaleString("en-IE",{timeZone:"Europe/Dublin"}),
     "Preliminary card": item.preliminaryStart && localTime(item.preliminaryStart),
     "Main card": item.mainCardStart && localTime(item.mainCardStart),
     "Estimated ring walk": item.ringWalkEstimate && localTime(item.ringWalkEstimate),
