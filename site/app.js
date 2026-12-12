@@ -1,7 +1,7 @@
 import {
-  accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
+  accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=50";
+} from "./logic.js?v=51";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -292,7 +292,7 @@ function liveTiming(item) {
 function row(item) {
   const selected = state.preferences.saved.includes(item.id);
   const status = stateOf(item, state.now);
-  const time = item.category === "Streaming" ? (item.stale ? "Release" : "New") : localTime(item.start);
+  const time = item.category === "Streaming" ? (item.date!==selectedDay()?shortDate.format(new Date(item.date+"T12:00:00Z")):item.stale?"Release":"New") : localTime(item.start);
   const unavailable = compactAccessLabel(item);
   return `<article class="listing${status === "On now" ? " on-air" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" id="item-${item.id}"${liveTiming(item)}>
     <details data-item="${item.id}"${state.openItems.has(item.id) ? " open" : ""}>
@@ -422,16 +422,16 @@ function scheduleList(items) {
 }
 
 function streaming(items, standalone = false) {
-  const list = groupStreamingReleases(items.filter(item => item.category === "Streaming" && item.date === selectedDay() &&
-    accessAllowed(item, state.preferences) && item.status === "confirmed" && item.market === "IE" && (standalone || (relevant(item) && !item.stale)))).sort((a,b) => (b.editorial?.fit ?? 0) - (a.editorial?.fit ?? 0) || a.title.localeCompare(b.title));
+  const personal = standalone ? null : personalStreamingReleases(items,selectedDay(),state.now,state.preferences);
+  const list = (standalone ? groupStreamingReleases(items.filter(item => item.category === "Streaming" && item.date === selectedDay() && accessAllowed(item,state.preferences) && item.status==="confirmed" && item.market==="IE")) : personal.items).sort((a,b) => (b.editorial?.fit ?? 0) - (a.editorial?.fit ?? 0) || a.title.localeCompare(b.title));
   const status = state.data?.sources.find(source => source.id === "tvmaze-web-ie")?.checks[selectedDay()];
   const partial = !state.data?.streamingCoverage?.complete;
   const checked = status === "ok";
   const message = checked ? (partial ? "The monitored Irish episode feed was checked. Wider platform coverage is incomplete." :
     "The supported Irish feeds were checked for this date.") : "The Irish release check for this date is incomplete. See source health for details.";
   return `<section class="streaming-section" id="streaming-releases">
-      <div class="section-caption"><h2>${icon("streaming", 20)} ${selectedDay() === currentDay() ? "New on Streaming Today" : "New on Streaming"}</h2></div>
-      ${list.length ? `<div class="streaming-list">${list.map(row).join("")}</div>` :
+      <div class="section-caption"><h2>${icon("streaming", 20)} ${personal?.recent&&list.length ? "Recent streaming releases for you" : selectedDay() === currentDay() ? "New on Streaming Today" : "New on Streaming"}</h2></div>
+      ${list.length ? `<div class="streaming-list">${personal?.recent?`<p class="secondary">No qualifying release confirmed for today yet. These recent releases retain their original release dates.</p>`:""}${list.map(row).join("")}</div>` :
         empty("streaming", checked ? "No verified personal releases from the checked feed" : "Streaming check incomplete", message)}
       ${list.length && partial ? `<p class="secondary">${message}</p>` : ""}
     </section>`;
@@ -614,7 +614,7 @@ function render() {
     const curatedView = ["For You","Soaps","News"].includes(state.view);
     // Apply preferred-broadcaster rules before search/category/upcoming
     // filters; searching for a duplicate outlet cannot resurrect it.
-    const candidates = curatedView ? curatedBroadcasts(state.view === "For You" ? windowed.filter(i=>!editorialReplay(i)) : windowed, state.preferences, state.now) :
+    const candidates = state.view==="For You" ? personalArchivePicks(curatedBroadcasts(windowed.filter(i=>!editorialReplay(i)),state.preferences,state.now),state.preferences,state.now) : curatedView ? curatedBroadcasts(windowed,state.preferences,state.now) :
       state.view === "Watchlist" ? all : windowed;
     const filtered = filterItems(candidates);
     const items = state.view === "For You" ? curatedRadioPicks(filtered, state.preferences,state.now,!state.upcoming) :
@@ -635,13 +635,13 @@ function render() {
       body.innerHTML = `${warning}${guideShortcuts(!state.query&&!state.category&&!state.upcoming,selectedDay()===currentDay()&&timed.some(i=>i.start&&i.date===currentDay()))}${!state.query && !state.category && !state.upcoming ?
         `<div id="tonight-slot">${tonightAtAGlance(all)}</div>${magazine(windowed)}` : ""}
         ${planningCoverage(selectedDay()) ? `<p class="secondary coverage-window">${escape(planningCoverage(selectedDay()))}</p>` : ""}
-        ${!state.query && !state.category && !state.upcoming ? upcomingEvents(all)+streaming(items) : ""}
+        ${!state.query && !state.category && !state.upcoming ? upcomingEvents(all)+streaming(all) : ""}
         <div class="guide-grid">
           <div class="timeline" id="timeline">
             <div class="section-caption schedule-caption"><h2>${icon("calendar", 20)} Daily Schedule</h2></div>
             ${toolbar(timed.length)}${scheduleList(timed)}
           </div>
-          <aside class="guide-side">${selectedDay() === currentDay() ? nowNext(curatedBroadcasts(windowed.filter(i=>!editorialReplay(i)), state.preferences, state.now)) : ""}${clashBox(timed)}${sourceSummary()}</aside>
+          <aside class="guide-side">${selectedDay() === currentDay() ? nowNext(personalArchivePicks(curatedBroadcasts(windowed.filter(i=>!editorialReplay(i)), state.preferences, state.now),state.preferences,state.now)) : ""}${clashBox(timed)}${sourceSummary()}</aside>
         </div>`;
     } else {
       body.innerHTML = warning + toolbar(items.length) + scheduleList(items) + (state.view === "Sport" ? `<section class="radio-references"><div class="section-caption"><h2>Official live wrestling schedules</h2></div><p class="secondary">Weekly live broadcasts, special events and Irish viewing options. The archive and delayed broadcasts are not live recommendations.</p><div class="radio-reference-grid"><div><strong>WWE Raw, SmackDown and NXT</strong><span>${link("https://www.wwe.com/article/wwe-upcoming-events","WWE upcoming schedule")} ${link("https://www.netflix.com/ie/title/81788927","Netflix Ireland")}</span></div><div><strong>AEW Dynamite and Collision</strong><span>${link("https://myaew.com/","MyAEW live events")} ${link("https://www.allelitewrestling.com/aew-dynamite","Dynamite schedule")} ${link("https://www.allelitewrestling.com/aew-collision","Collision schedule")}</span></div></div></section>` : "");
@@ -880,7 +880,7 @@ function updateLiveSchedule() {
   const all = tonight || magazineEl || nowNextEl ? decorated() : [];
   if (tonight && !tonight.contains(document.activeElement)) tonight.innerHTML = tonightAtAGlance(all);
   if (magazineEl && !magazineEl.contains(document.activeElement) && magazineEl.querySelector(".edition-lead.elapsed-pick")) magazineEl.outerHTML=magazine(selectedWindow(all));
-  if (nowNextEl && !nowNextEl.contains(document.activeElement)) nowNextEl.outerHTML=nowNext(curatedBroadcasts(selectedWindow(all).filter(i=>!editorialReplay(i)),state.preferences,state.now));
+  if (nowNextEl && !nowNextEl.contains(document.activeElement)) nowNextEl.outerHTML=nowNext(personalArchivePicks(curatedBroadcasts(selectedWindow(all).filter(i=>!editorialReplay(i)),state.preferences,state.now),state.preferences,state.now));
   const marker = body.querySelector(".schedule-now");
   if (marker) {
     marker.querySelector("span").textContent = `NOW · ${localTime(state.now)}`;

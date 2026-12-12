@@ -734,6 +734,32 @@ export function canonicalEditorialItem(item) {
   return item;
 }
 
+// A daily personal highlight for this archive series, not one for every
+// repeat/episode/outlet. Full television listings are intentionally unchanged.
+export function personalArchivePicks(items,preferences,now) {
+  const other=[],groups=new Map();
+  for(const item of items) {
+    if(item.category!=="TV" || !["the adventures of sherlock holmes","adventures of sherlock holmes"].includes(programmeTitle(item))) {other.push(item);continue;}
+    if(item.status!=="confirmed" || !item.start || isStale(item,now) || !accessAllowed(item,preferences) || preferences.hidden.includes(item.id) || editorialReplay(item)) continue;
+    const rank=x=>[Date.parse(x.start)>=now.valueOf() || x.endConfidence==="confirmed"&&Date.parse(x.end)>now.valueOf()?0:1,x.channel==="vm-four"?0:x.market==="IE"?1:2,Date.parse(x.start)];
+    const old=groups.get(item.date),r=rank(item),o=old?rank(old):null;
+    if(!old || r.some((v,i)=>v<o[i]&&r.slice(0,i).every((n,j)=>n===o[j]))) groups.set(item.date,item);
+  }
+  return [...other,...groups.values()].sort((a,b)=>(a.start??a.date).localeCompare(b.start??b.date)||a.id.localeCompare(b.id));
+}
+// Only use recent *verified* new releases from the current snapshot, never
+// change their release date. No fallback on future or explicitly historic dates.
+export function personalStreamingReleases(items,day,now,preferences) {
+  const eligible=items.filter(i=>i.category==="Streaming"&&i.market==="IE"&&i.platform&&i.status==="confirmed"&&
+      !isStale(i,now)&&personalRelevant(i,preferences)&&accessAllowed(i,preferences)&&
+      /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(normalize(i.broadcast??"")));
+  const today=groupStreamingReleases(eligible.filter(i=>i.date===day));
+  if(today.length || day!==irelandDate(now)) return {items:today,recent:false};
+  const recent=groupStreamingReleases(eligible.filter(i=>i.date<day&&i.date>=shift(day,-2)))
+    .sort((a,b)=>b.date.localeCompare(a.date)||(Number(b.editorial?.fit)||0)-(Number(a.editorial?.fit)||0)||a.title.localeCompare(b.title));
+  const seen=new Set();
+  return {items:recent.filter(i=>{const key=JSON.stringify([i.platform,i.seriesId??programmeTitle(i)]);if(seen.has(key))return false;seen.add(key);return true;}).slice(0,5),recent:true};
+}
 export function curatedBroadcasts(items, preferences, now) {
   const soapName = programmeTitle;
   const eligible = item => !preferences.hidden.includes(item.id) && accessAllowed(item, preferences);
@@ -929,7 +955,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const premium = item => wrestling(item) && premiumWrestling(item);
   const score = item => provincePriority(item) && !premium(item) && !priorityDarts(item) ? 12 + provincePriority(item)*.7 : (premium(item) ? 20 : priorityDarts(item) ? 10 : item.editorial?.prioritySNLUK ? 8 : item.editorial?.majorEvent ? 5 : item.editorial?.exceptionalProgramme ? 1.5 : item.editorial?.seasonal ? 1 : 0) + fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0);
-  const ranked = groupStreamingReleases(curatedRadioPicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
+  const ranked = groupStreamingReleases(curatedRadioPicks(personalArchivePicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = ranked.filter(item => item.date === day);
   const used = new Set();

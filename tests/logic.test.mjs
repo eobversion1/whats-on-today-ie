@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -968,4 +968,25 @@ test("date-only verified announcements expire separately and remain untimed",()=
   assert.equal(isStale({...item,status:"confirmed"},later("2026-12-18T18:00:00Z")),true);
   assert.equal(stateOf(item,editionNow),"Time TBC");
   assert.equal(weeklyEditorial([item],"2026-12-12",1,editionNow,makePreferences())[0].announced[0].id,"festive");
+});
+
+test("Sherlock Holmes personal archive recommendation is once per day, prefers Irish channel",()=>{
+  const base=pickRow("sherlock",{category:"TV",title:"The Adventures of Sherlock Holmes",channel:"itv4",market:"GB",start:"2026-12-11T19:00:00Z",end:"2026-12-11T20:00:00Z"});
+  const vm={...base,id:"vm",channel:"vm-four",market:"IE",start:"2026-12-11T20:00:00Z",end:"2026-12-11T21:00:00Z"};
+  const early={...base,id:"early",start:"2026-12-11T06:00:00Z",end:"2026-12-11T07:00:00Z"};
+  assert.deepEqual(personalArchivePicks([base,vm,early],makePreferences(),editionNow).map(i=>i.id),["vm"]);
+  assert.deepEqual(flattened(edition([base,vm,early])).map(i=>i.id),["vm"]);
+  assert.equal(curatedBroadcasts([base,vm,early],makePreferences(),editionNow).length,3);
+});
+test("streaming fallback shows recent fresh releases without relabelling dates",()=>{
+  const release=pickRow("release",{category:"Streaming",platform:"Netflix",channel:null,start:null,end:null,broadcast:"Premiere"});
+  const now=later("2026-12-12T00:01:00Z"),day="2026-12-12",prefs=makePreferences();
+  const fallback=personalStreamingReleases([release],day,now,prefs);
+  assert.equal(fallback.recent,true);
+  assert.equal(fallback.items[0].date,editionDay);
+  assert.equal(personalStreamingReleases([{...release,market:"GB"}],day,now,prefs).items.length,0);
+  assert.equal(personalStreamingReleases([{...release,stale:true}],day,now,prefs).items.length,0);
+  assert.equal(personalStreamingReleases([release],"2026-12-13",now,prefs).items.length,0);
+  const today={...release,id:"new",date:day};
+  assert.deepEqual(personalStreamingReleases([release,today],day,now,prefs),{items:[today],recent:false});
 });

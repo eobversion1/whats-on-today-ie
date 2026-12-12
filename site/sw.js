@@ -1,4 +1,4 @@
-const CACHE = "wot-ie-public-v50";
+const CACHE = "wot-ie-public-v51";
 const SHELL = ["./", "./index.html", "./style.css?v=27", "./app.js?v=27", "./logic.js?v=27", "./icon.svg", "./manifest.webmanifest",
   "./data/channels.json", "./data/public-defaults.json", "./data/editorial.json"];
 self.addEventListener("install", event => {
