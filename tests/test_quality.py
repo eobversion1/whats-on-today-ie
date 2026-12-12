@@ -125,6 +125,19 @@ class QualityTests(TestCase):
         self.assertNotIn('Synthetic', json.dumps(ref))
         self.assertNotIn('example.test', json.dumps(ref))
 
+    def test_mismatched_cached_unit_cannot_be_reused_or_retained_after_failure(self):
+        old = {'source':'tvmaze-gb','day':DAY,'rows':[row(source='tvmaze-gb')], 'succeededAt':iso(NOW)}
+        for source,day in [('tvmaze-ie',DAY),('tvmaze-gb',TOMORROW)]:
+            job=refresh.Job('reassigned',source,day,3,lambda:[row(source=source,day=day)])
+            result=refresh.run_job(job,old,NOW,False)
+            self.assertEqual((result['source'],result['day']),(source,day))
+            self.assertEqual(result['rows'][0]['source'],source)
+            def fail():
+                raise URLError('synthetic')
+            failed=refresh.run_job(refresh.Job('reassigned',source,day,3,fail),old,NOW,False)
+            self.assertNotIn('rows',failed)
+            self.assertNotIn('succeededAt',failed)
+
     def test_cached_error_retains_stale_data_but_not_freshness(self):
         unit = {'source':'tvmaze-ie','day':DAY,'rows':[row()], 'succeededAt':iso(NOW),'error':'HTTP 503'}
         snapshot = refresh.published_snapshot({'x':unit}, NOW, NOW.date(), NOW.date())

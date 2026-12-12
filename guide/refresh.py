@@ -233,6 +233,9 @@ def jobs(cache, start, end, today, force):
 
 
 def run_job(job, previous, now, force):
+    # A renamed/reassigned job must not inherit rows from a different feed/date.
+    if previous and (previous.get("source") != job.source or previous.get("day") != job.day):
+        previous = {}
     good = previous.get("succeededAt")
     if good and not previous.get("error") and not force and timedelta(0) <= now - utc(good) < timedelta(hours=job.ttl):
         return {**previous, "maxAgeHours": max(12, min(48, 2 * job.ttl))}

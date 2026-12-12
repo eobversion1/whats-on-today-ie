@@ -1,7 +1,7 @@
 import {
   accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
-  freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=67";
+  acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
+} from "./logic.js?v=68";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -815,16 +815,19 @@ async function fetchJSON(name) {
   return response.json();
 }
 
-async function refreshSchedule() {
+let lastRefreshAttempt=0;
+const refreshSchedule=singleFlight(async()=>{
+  lastRefreshAttempt=Date.now();
   try {
     const data = await fetchJSON("schedule");
-    if (data.schemaVersion !== 1 || !Array.isArray(data.listings) || !Array.isArray(data.sources)) throw new Error();
-    state.data = data;
+    if (!acceptableSnapshot(data,state.data,new Date())) throw new Error("Invalid or older snapshot");
+    // Identical immutable snapshot: retain decoration cache and data identity.
+    if(!state.data||state.data.attemptedAt!==data.attemptedAt) state.data=data;
     state.error = "";
   } catch {
     state.error = state.data ? "Guide refresh failed. Showing the last loaded listings." : "No verified snapshot could be loaded. Source coverage is unavailable.";
   }
-}
+});
 
 async function start() {
   try {
@@ -897,8 +900,17 @@ function tick() {
 renderHeader();
 start();
 setInterval(tick, 30000);
-setInterval(() => refreshSchedule().then(() => { if (state.view !== "Settings") render(); }), 300000);
-document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+setInterval(() => {
+  if(!portableData&&!document.hidden&&navigator.onLine)
+    refreshSchedule().then(() => { if (state.view !== "Settings") render(); });
+}, 300000);
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) {
+    tick();
+    if(!portableData&&navigator.onLine&&Date.now()-lastRefreshAttempt>=300000)
+      refreshSchedule().then(()=>{if(state.view!=="Settings")render();});
+  }
+});
 window.addEventListener("online", () => refreshSchedule().then(render));
 window.addEventListener("offline", render);
 if (!portableData && "serviceWorker" in navigator) {

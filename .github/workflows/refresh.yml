@@ -49,6 +49,8 @@ jobs:
         run: |
           python -m unittest discover -s tests -q
           node tests/logic.test.mjs
+          node --test tests/service_worker.test.mjs
+          node --check site/app.js
       - name: Refresh public data
         env:
           TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
-  freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
+  acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
@@ -1150,4 +1150,20 @@ test("coverage counts only distinct fresh confirmed broadcasts on the actual Iri
     {...base,id:"duplicate"},{...base,id:"stale",channel:"vm-one",stale:true},{...base,id:"cancelled",channel:"vm-two",status:"cancelled"},{...base,id:"blocked",channel:"vm-three",publicationEligible:false},{...base,id:"announced",channel:"vm-four",start:null,status:"announced"}];
   assert.deepEqual([...freshChannelCounts(rows,editionDay,editionNow)],[["rte-one",1],["rte2",1]]);
   assert.deepEqual([...freshChannelCounts(rows,"2026-12-12",editionNow)],[["bbc-one-ni",1]]);
+});
+
+test("snapshot updates cannot regress to stale cached data or rejected builds",()=>{
+  const now=new Date("2026-12-12T12:00:00Z");
+  const row={schemaVersion:1,market:"IE",timezone:"Europe/Dublin",attemptedAt:"2026-12-12T11:00:00Z",listings:[],sources:[]};
+  assert.equal(acceptableSnapshot(row,null,now),true);
+  assert.equal(acceptableSnapshot({...row,attemptedAt:"2026-12-12T11:30:00Z"},row,now),true);
+  for(const candidate of [null,{...row,attemptedAt:"2026-12-12T10:00:00Z"},{...row,attemptedAt:"2026-12-12T13:00:00Z"},{...row,attemptedAt:null},{...row,market:"GB"},{...row,quality:{status:"rejected"}},{...row,listings:null}])
+    assert.equal(acceptableSnapshot(candidate,row,now),false);
+});
+test("concurrent refreshes share work and failures allow a new attempt",async()=>{
+  let calls=0;
+  const load=singleFlight(async()=>{calls++;if(calls===2)throw Error("synthetic");return calls;});
+  assert.deepEqual(await Promise.all([load(),load(),load()]),[1,1,1]);
+  await assert.rejects(load(),/synthetic/);
+  assert.equal(await load(),3);
 });

@@ -561,6 +561,24 @@ export function isStale(item, now) {
 
 // Channel counts describe fresh, confirmed timed transmissions, not stale
 // retained listings, untimed announcements or cancelled slots.
+// Refuse invalid, future-dated, rejected or older snapshots, including
+// responses served by an offline cache after a newer edition was loaded.
+export function acceptableSnapshot(candidate,current,now) {
+  if(!candidate||candidate.schemaVersion!==1||candidate.market!=="IE"||
+      candidate.timezone!=="Europe/Dublin"||!Array.isArray(candidate.listings)||
+      !Array.isArray(candidate.sources)||candidate.quality?.status==="rejected") return false;
+  const stamp=Date.parse(candidate.attemptedAt), previous=Date.parse(current?.attemptedAt);
+  return Number.isFinite(stamp)&&stamp<=now.valueOf()+300000&&
+    (!Number.isFinite(previous)||stamp>=previous);
+}
+// Coalesce concurrent refresh triggers; clear the pending promise on either outcome.
+export function singleFlight(load) {
+  let pending=null;
+  return (...args)=>{
+    if(!pending) pending=Promise.resolve().then(()=>load(...args)).finally(()=>{pending=null;});
+    return pending;
+  };
+}
 export function freshChannelCounts(items, day, now) {
   const slots=new Map();
   for(const item of items) {
