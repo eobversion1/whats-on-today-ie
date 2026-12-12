@@ -34,7 +34,7 @@ def main():
                        endConfidence="confirmed", verifiedAt=stamp, **extra)
     def stream(ep):
         return listing("Synthetic Series", "Streaming", "verified", source, day=day.isoformat(),
-                       platform="Netflix", market="IE", rightsUrl=source, access="subscription",
+                       platform="Netflix", market="IE", rightsUrl=source, access="subscription", broadcast="Premiere",
                        seriesId="synthetic-series", episodeId=f"synthetic-episode-{ep}",
                        season=1, episodeNumber=ep, mediaType="tv", verifiedAt=stamp)
     rows = [timed("Synthetic Live Match", "Sport", "premier-sports-1", 20,
@@ -174,6 +174,8 @@ def main():
                 page.get_by_role("button",name="Clear filters").click()
                 page.get_by_role("button",name="Tomorrow",exact=True).click()
                 expect(page.locator(".listing").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
+                expect(page.locator("#streaming-releases")).to_have_count(0)
+                expect(page.locator(".guide-shortcuts a[href='#streaming-releases']")).to_have_count(0)
                 page.get_by_role("button",name="Today",exact=True).last.click()
                 page.get_by_role("button",name="7 days",exact=True).click()
                 expect(page.get_by_role("heading",name="Plan your viewing week")).to_be_visible()
