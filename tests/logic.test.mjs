@@ -786,6 +786,21 @@ test("evening edition spans Irish midnight without altering daily dates or showi
   assert.equal(eveningEditorial([{...summer,start:"2026-07-11T05:00:00Z",end:"2026-07-11T06:00:00Z"}],summerDay,summerNow,prefs).viewing.length,0);
 });
 
+test("daily overview includes a verified midday premium wrestling event and excludes its replay", () => {
+  const prefs=makePreferences();
+  const day="2026-12-12", now=new Date(day+"T09:00:00Z");
+  const event=pickRow("midday-ple",{title:"WWE Wrestlepalooza: Perth",date:day,
+    category:"Sport",sportKind:"live-event",source:"verified",competition:"WWE",
+    following:"WWE",platform:"Netflix",access:"subscription",releaseFormat:"Premium live event",
+    start:day+"T12:00:00Z",end:null,endConfidence:null,verifiedAt:day+"T08:00:00Z",
+    editorial:{fit:5}});
+  const replay={...event,id:"midday-replay",sportKind:"replay",broadcast:"Replay"};
+  const overnight=pickRow("next-morning",{category:"Sport",sportKind:"live-event",date:"2026-12-13",
+    start:"2026-12-13T01:00:00Z",end:"2026-12-13T03:00:00Z",verifiedAt:day+"T08:00:00Z"});
+  assert.deepEqual(eveningEditorial([event,replay,overnight],day,now,prefs).viewing.map(i=>i.id),["midday-ple","next-morning"]);
+  assert.equal(eveningEditorial([event],day,now,makePreferences({hidden:["midday-ple"]})).viewing.length,0);
+});
+
 test("major occasions and seasonal highlights depend on actual qualified listings", () => {
   const prefs=makePreferences();
   const match=pickRow("irish",{category:"Sport",sportKind:"live-event",competition:"European Champions Cup",teams:["Munster","Bristol Bears"],title:"Munster vs Bristol Bears"});

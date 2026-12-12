@@ -1027,18 +1027,15 @@ export function weeklyEditorial(items, start, days, now, preferences) {
 }
 
 
-// A separate evening edition preserves the actual Irish civil date of every
-// listing. After-midnight broadcasts also remain in their normal daily guide.
+// The daily overview preserves the actual Irish civil date of every listing.
+// Include daytime highlights and the following early morning, without moving listings.
 export function eveningEditorial(items, day, now, preferences) {
   const next = shift(day, 1);
   const window = items.filter(item => {
     if (!item.start || item.category === "Streaming") return false;
     const startDay = irelandDate(item.start), startTime = localTime(item.start);
     if (startDay === next) return startTime < "06:00";
-    if (startDay !== day) return false;
-    if (startTime >= "18:00") return true;
-    return item.endConfidence === "confirmed" && item.end &&
-      (irelandDate(item.end) > day || localTime(item.end) > "18:00");
+    return startDay === day;
   });
   const picks = [day,next].flatMap(date => {
     const edition = editorialEdition(window,date,now,preferences);

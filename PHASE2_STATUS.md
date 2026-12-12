@@ -21,3 +21,6 @@ Permanent authorised RTÉ Gold/Christmas FM full schedule feeds; independent aut
 - EPCR Champions Cup fixtures: https://www.epcrugby.com/ and https://www.epcrugby.com/champions-cup/clubs/leinster/fixtures-results
 - EPCR Challenge Cup Ulster fixture: https://epcrugby.com/challenge-cup/matches/293389/season-stats
 - RTÉ Sport Awards announcement: https://about.rte.ie/2026/12/02/christmas-crackers-on-rte-cant-wait/
+
+## Follow-up — daily overview
+Owner feedback on 12 December: the overview was evening-only, excluding the existing verified midday Wrestlepalooza listing. Expand the window to the full selected Irish date plus the following early morning (before 06:00), rename it Today at a glance (Day at a glance for other dates), and keep existing editorial, live-only, freshness, access and elapsed-item safeguards. No changes to source claims. Add regression checks for a midday premium live event and the visible heading; workflow verification pending.

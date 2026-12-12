@@ -354,7 +354,7 @@ function tonightAtAGlance(items) {
   const label = item => localTime(item.start)+(item.end?"–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end):"")+(item.date===next?" · "+shortDate.format(new Date(item.start)):"");
   const line = item => `<button type="button" class="tonight-item" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${stateOf(item,state.now)==="On now"?"On now":""}</small></span><span class="tonight-title"><strong>${escape(item.title)}</strong><small>${escape(item.platform??item.outlet??"")}</small></span>${icon("chevron",14)}</button>`;
   const panel = (title,rows) => rows.length ? `<div class="tonight-panel"><h3>${escape(title)}</h3>${rows.map(line).join("")}</div>` : "";
-  return `<section class="tonight-overview" aria-label="Evening and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Tonight at a glance":"Evening at a glance"}</h2><span class="secondary">18:00 – 06:00 · Irish time</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
+  return `<section class="tonight-overview" aria-label="Daily and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Today at a glance":"Day at a glance"}</h2><span class="secondary">Daytime to 06:00 next morning · Irish time</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
 }
 function upcomingEvents(items) {
   const rows=upcomingExceptional(items,selectedDay(),state.now,state.preferences);
