@@ -24,3 +24,5 @@ Permanent authorised RTÉ Gold/Christmas FM full schedule feeds; independent aut
 
 ## Follow-up — daily overview
 Owner feedback on 12 December: the overview was evening-only, excluding the existing verified midday Wrestlepalooza listing. Expand the window to the full selected Irish date plus the following early morning (before 06:00), rename it Today at a glance (Day at a glance for other dates), and keep existing editorial, live-only, freshness, access and elapsed-item safeguards. No changes to source claims. Add regression checks for a midday premium live event and the visible heading; workflow verification pending.
+
+Owner follow-up: retain a single full-width rectangular overview with subtly squared corners on desktop and mobile, not separate cards. Existing Watch/Listen columns and selection rules are unchanged. Version 53 tests and Pages deployment succeeded (runs 48958677710 and 48958677593). Align shell asset cache versions for this styling change; new workflow verification pending.

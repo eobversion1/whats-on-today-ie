@@ -408,7 +408,7 @@ button.now-item:hover strong { color: var(--accent); }
 .schedule-now::before, .schedule-now::after { content:""; flex:1; height:2px; background:currentColor; }
 
 /* Compact evening overview; no repeated full editorial cards. */
-.tonight-overview {margin:12px 0 18px;padding:12px 15px;border:1px solid var(--line);border-radius:var(--radius);background:var(--surface);}
+.tonight-overview {box-sizing:border-box;width:100%;margin:12px 0 18px;padding:12px 15px;border:1px solid var(--line);border-radius:4px;background:var(--surface);}
 .tonight-overview .section-caption {margin:0 0 8px;flex-wrap:wrap;}
 .tonight-overview .section-caption .secondary {font-size:.77rem;}
 .tonight-columns {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px;}

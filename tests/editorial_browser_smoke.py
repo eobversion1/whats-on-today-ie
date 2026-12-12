@@ -108,6 +108,8 @@ def main():
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_contain_text("22:00–23:00")
                 expect(page.locator(".magazine")).not_to_contain_text("Synthetic Overnight Sport")
                 expect(page.locator(".tonight-overview")).to_contain_text("Today at a glance")
+                expect(page.locator(".tonight-overview")).to_have_css("border-top-left-radius", "4px")
+                expect(page.locator(".tonight-overview")).to_have_css("border-top-style", "solid")
                 expect(page.locator(".tonight-overview")).to_contain_text("Synthetic Overnight Sport")
                 expect(page.locator(".tonight-overview")).to_contain_text("01:00")
                 expect(page.get_by_role("heading",name="Radio station links")).to_have_count(0)
