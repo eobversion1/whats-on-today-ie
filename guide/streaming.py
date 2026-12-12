@@ -92,6 +92,7 @@ def candidate_report(units, start, end, confirmed=()):
     checked = {(row.get("episodeId"), row.get("date"), PLATFORMS.get(key(row.get("platform") or "")))
                for row in confirmed if row.get("category") == "Streaming" and row.get("market") == "IE"
                and row.get("status") == "confirmed" and not row.get("stale")
+               and row.get("publicationEligible") is not False
                and (row.get("source") == "tvmaze-web-ie" or
                     (row.get("source") == "verified" and source_url(row.get("rightsUrl"))))}
     for unit in units.values():
@@ -126,7 +127,8 @@ def coverage_by_platform(units, start, end, confirmed, services):
     result = {}
     for row in confirmed:
         if (row.get("category") != "Streaming" or row.get("market") != "IE"
-                or row.get("status") != "confirmed" or row.get("stale")):
+                or row.get("status") != "confirmed" or row.get("stale")
+                or row.get("publicationEligible") is False):
             continue
         platform = PLATFORMS.get(key(row.get("platform") or ""))
         if platform not in services or not start.isoformat() <= row["date"] <= end.isoformat():
@@ -147,6 +149,7 @@ def film_candidate_report(units, start, end, confirmed=()):
     verified = {(row.get("tmdbId"), row.get("date"), PLATFORMS.get(key(row.get("platform") or "")))
                 for row in confirmed if row.get("category") == "Streaming" and row.get("market") == "IE"
                 and row.get("status") == "confirmed" and not row.get("stale")
+               and row.get("publicationEligible") is not False
                 and row.get("source") == "verified" and source_url(row.get("rightsUrl"))
                 and positive_id(row.get("tmdbId"))}
     result = {}

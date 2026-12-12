@@ -282,7 +282,7 @@ test("magazine respects hidden picks, radio preference and category settings", (
   assert.equal(edition(rows,{hidden:["hidden"],categories:["Films","Radio"],radio:true}).lead.id,"radio");
 });
 test("magazine groups simultaneous streaming episodes, not separate platforms or dates", () => {
-  const release = {category:"Streaming",start:null,end:null,channel:null,platform:"Example",seriesId:"series:1"};
+  const release = {category:"Streaming",start:null,end:null,channel:null,platform:"Example",seriesId:"series:1",broadcast:"Premiere"};
   const rows=[pickRow("episode1",{...release,episodeId:"e1",episodeNumber:1}),pickRow("episode2",{...release,episodeId:"e2",episodeNumber:2}),
     pickRow("other",{...release,platform:"Other",episodeId:"e1",episodeNumber:1}),
     pickRow("next-day",{...release,date:"2026-12-12",episodeId:"e3",episodeNumber:3})];
@@ -743,7 +743,7 @@ test("late-night favourites require positive evidence of a first-run local airin
 test("completed picks remain visible but never lead; relevant new releases get a prominent shelf", () => {
   const prefs=makePreferences();
   const finished=pickRow("finished",{start:"2026-12-11T10:00:00Z",end:"2026-12-11T12:00:00Z",editorial:{fit:5}});
-  const stream=pickRow("stream",{category:"Streaming",platform:"Netflix",channel:null,start:null,end:null,editorial:{fit:4.8}});
+  const stream=pickRow("stream",{category:"Streaming",platform:"Netflix",channel:null,start:null,end:null,broadcast:"Premiere",editorial:{fit:4.8}});
   const later=pickRow("later",{editorial:{fit:4}});
   const result=editorialEdition([finished,stream,later],editionDay,editionNow,prefs,true);
   assert.equal(result.lead.id,"stream");
@@ -999,7 +999,7 @@ test("dated Christmas FM selections qualify without inventing continuous schedul
 test("weekly planner keeps remaining daily highlights and multiple recommended streaming releases",()=>{
   const past=pickRow("ended",{start:"2026-12-11T12:00:00Z",end:"2026-12-11T14:00:00Z",editorial:{fit:5}});
   const laterFilm=pickRow("later-film");
-  const release=n=>pickRow("release-"+n,{category:"Streaming",title:"New release "+n,platform:"Netflix",channel:null,start:null,end:null,editorial:{fit:4.7}});
+  const release=n=>pickRow("release-"+n,{category:"Streaming",title:"New release "+n,platform:"Netflix",channel:null,start:null,end:null,broadcast:"Premiere",editorial:{fit:4.7}});
   const picks=weeklyEditorial([past,laterFilm,release(1),release(2)],editionDay,1,editionNow,makePreferences())[0].picks;
   assert.ok(!picks.some(i=>i.id==="ended"));
   assert.ok(picks.some(i=>i.id==="later-film"));
@@ -1106,4 +1106,11 @@ test("personal streaming is strictly date-specific and omits unverified releases
   for(const changed of [{market:"GB"},{stale:true},{broadcast:"Repeat"},{status:"unverified"}])
     assert.deepEqual(personalStreamingReleases([{...today,...changed}],day,now,prefs),[]);
   assert.deepEqual(personalStreamingReleases([today],"2026-12-13",now,prefs),[]);
+  for(const broadcast of [undefined,"Catalogue","New rental","New purchase","New trailer","New repeat","Coming soon"]){
+    const row={...today,broadcast};
+    assert.deepEqual(personalStreamingReleases([row],day,now,prefs),[]);
+    assert.equal(editorialEdition([row],day,now,prefs).lead,null);
+    assert.deepEqual(weeklyEditorial([row],day,1,now,prefs)[0].picks,[]);
+  }
+  assert.equal(editorialEdition([today],day,now,prefs).lead.id,today.id);
 });

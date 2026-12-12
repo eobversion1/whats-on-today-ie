@@ -71,7 +71,7 @@ class StreamingDiscoveryTests(TestCase):
         report, = candidate_report(units, DATE, DATE, [ie])
         self.assertEqual(report["episodeCount"], 1)
         self.assertEqual(report["episodes"][0]["episodeId"], "tvmaze:1002")
-        for wrong in ({**ie, "stale": True}, {**ie, "date": "2026-12-12"}, {**ie, "platform": "Disney+"},
+        for wrong in ({**ie, "stale": True}, {**ie, "publicationEligible": False}, {**ie, "date": "2026-12-12"}, {**ie, "platform": "Disney+"},
                       {**ie, "source": "verified", "rightsUrl": None}):
             self.assertEqual(candidate_report(units, DATE, DATE, [wrong])[0]["episodeCount"], 2)
 
@@ -152,6 +152,8 @@ class StreamingCoverageTests(TestCase):
         self.assertEqual(counts[DAY]["Disney+"], {"confirmed": 0, "unverifiedEpisodes": 1})
         self.assertNotIn("Synthetic Series", json.dumps(counts))
         self.assertNotIn("tvmaze:", json.dumps(counts))
+        blocked = coverage_by_platform(units, DATE, DATE, [{**ie, "publicationEligible": False}], ["Netflix", "Disney+"])
+        self.assertEqual(blocked[DAY]["Netflix"], {"confirmed": 0, "unverifiedEpisodes": 2})
 
 
     def test_film_candidates_are_private_and_exactly_cleared(self):
@@ -175,6 +177,7 @@ class StreamingCoverageTests(TestCase):
         self.assertEqual(len(film_candidate_report(units,DATE,DATE,[confirmed])),1)
         self.assertEqual(len(film_candidate_report(units,DATE,DATE,[{**confirmed,"platform":"Disney+"}])),2)
         self.assertEqual(len(film_candidate_report(units,DATE,DATE,[{**confirmed,"stale":True}])),2)
+        self.assertEqual(len(film_candidate_report(units,DATE,DATE,[{**confirmed,"publicationEligible":False}])),2)
         snapshot = refresh.published_snapshot(units,NOW,DATE,DATE)
         self.assertEqual(snapshot["listings"],[])
         self.assertNotIn("Synthetic Film",json.dumps(snapshot))

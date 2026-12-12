@@ -824,10 +824,17 @@ export function personalArchivePicks(items,preferences,now) {
   return [...other,...groups.values()].sort((a,b)=>(a.start??a.date).localeCompare(b.start??b.date)||a.id.localeCompare(b.id));
 }
 // Personal streaming recommendations belong only to their actual release date.
+// Positive local release evidence is required consistently in every editorial view.
+function newIrishRelease(item) {
+  const label=normalize(item.broadcast??"");
+  return item.category==="Streaming" && item.market==="IE" && !!item.platform &&
+    item.status==="confirmed" && item.publicationEligible!==false &&
+    !/\b(?:repeat|replay|rerun|returning to catalogue|rental|rent|purchase|buy|trailer|preview|leaving|coming soon)\b/.test(label) &&
+    /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(label);
+}
 export function personalStreamingReleases(items,day,now,preferences) {
-  return groupStreamingReleases(items.filter(i=>i.date===day&&i.category==="Streaming"&&i.market==="IE"&&i.platform&&i.status==="confirmed"&&
-      !isStale(i,now)&&personalRelevant(i,preferences)&&accessAllowed(i,preferences)&&
-      /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(normalize(i.broadcast??""))));
+  return groupStreamingReleases(items.filter(i=>i.date===day&&newIrishRelease(i)&&
+      !isStale(i,now)&&personalRelevant(i,preferences)&&accessAllowed(i,preferences)));
 }
 export function curatedBroadcasts(items, preferences, now) {
   const soapName = programmeTitle;
@@ -1014,7 +1021,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     (item.category !== "Radio" || preferences.radio) &&
     (["IE", "GB"].includes(item.market) || (item.category === "Radio" && item.access === "online radio")) &&
     (!["UK-only", "Irish online access unverified", "unverified"].includes(item.access) || radioScheduleOnly(item)) &&
-    (item.category === "Streaming" ? item.market === "IE" && !!item.platform : !!item.start &&
+    (item.category === "Streaming" ? newIrishRelease(item) : !!item.start &&
       (retainElapsed || Date.parse(item.start) >= clock || (item.endConfidence === "confirmed" && Date.parse(item.end) > clock)));
   const fit = item => Number(item.editorial?.fit) || 0;
   const live = item => item.category === "Sport" && item.sportKind === "live-event" && item.market === "IE" && !!(item.channel || item.platform);
