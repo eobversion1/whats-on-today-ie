@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -1253,4 +1253,60 @@ test("a full planner retains a seasonal performance and replaces its untimed ann
   assert.deepEqual(upcomingExceptional([concert,tbc],editionDay,editionNow,preferences).map(i=>i.id),["concert"]);
   assert.deepEqual(upcomingExceptional([concert],editionDay,editionNow,makePreferences({radio:false})),[]);
   assert.deepEqual(weeklyEditorial([{...concert,stale:true},tbc],day,1,editionNow,preferences)[0].announced,[tbc]);
+});
+
+test("one film across an evidenced news break, separate original slots for browsing",()=>{
+  const base={source:"sky-epg-authorised",status:"confirmed",date:"2026-12-12",channel:"itv4",skyServiceId:"6534",
+    category:"Films",title:"Apollo 13",programmeId:"sky:movie",endConfidence:"confirmed"};
+  const time=t=>"2026-12-12T"+t+":00Z";
+  const first={...base,id:"first",start:time("18:15"),end:time("19:25")};
+  const news={...base,id:"break",category:"TV",title:"FYI Daily",programmeId:"sky:news",start:first.end,end:time("19:30")};
+  const last={...base,id:"last",start:news.end,end:time("21:00")};
+  const annotated=filmBreaks([first,news,last]);
+  assert.deepEqual(annotated.map(i=>i.end),[first.end,news.end,last.end]);
+  const [film,bulletin]=personalScreenings(annotated,makePreferences());
+  assert.equal(film.end,last.end);
+  assert.equal(bulletin.id,news.id);
+  assert.equal(stateOf(film,new Date(time("19:25"))),"News break");
+  assert.equal(stateOf(film,new Date(time("19:30"))),"On now");
+  assert.equal(completedProgramme(film,new Date(time("21:00"))),true);
+  for(const change of [{programmeId:"another"},{endConfidence:"estimated"},{stale:true},{channel:"itv2"},{start:time("19:35")}])
+    assert.equal(filmBreaks([first,news,{...last,...change}])[0].filmBreak,undefined);
+  assert.equal(filmBreaks([first,{...news,title:"Trailer"},last])[0].filmBreak,undefined);
+});
+
+test("a followed presenter needs a current credit and cannot bypass first-run comedy",()=>{
+  const prefs=makePreferences({extraFollows:["Test Presenter"]});
+  const item={category:"TV",source:"tvmaze-gb",title:"An Evening",hosts:["Test Presenter"],
+    creditsVerifiedAt:"2026-12-12T12:00:00Z",status:"confirmed",start:"2026-12-13T21:00:00Z"};
+  const pick=(row,time)=>editorialMatch(currentCredits(row,new Date(time)),profile,prefs,{});
+  assert.match(pick(item,"2026-12-12T13:00:00Z").why,/Test Presenter/);
+  assert.equal(pick(item,"2026-12-14T13:00:00Z"),null);
+  assert.equal(pick({...item,title:"Saturday Night Live",broadcast:"Repeat"},"2026-12-12T13:00:00Z"),null);
+});
+
+test("missing favourites distinguish dated absence, incomplete, failed, old and unverified checks",()=>{
+  const day="2026-12-12",now=new Date(day+"T14:00:00Z");
+  const check={status:"complete",checkedAt:day+"T09:00:00Z",maxAgeHours:12,rows:18};
+  const row={title:"Other programme",channel:"rte-one",category:"News",date:day,start:day+"T13:00:00Z",status:"confirmed"};
+  const gap=(c,changes={})=>favouriteGaps({channelChecks:{[day]:{"rte-one":c}},listings:[{...row,...changes}]},
+    day,now,profile,makePreferences()).find(g=>g.name.includes("Six One"))?.reason;
+  assert.match(gap(check),/Absent from this channel/);
+  assert.match(gap({...check,status:"deferred"}),/Incomplete/);
+  assert.match(gap({...check,status:"failed"}),/failed/);
+  assert.match(gap({...check,checkedAt:"2026-12-10T12:00:00Z"}),/expired/);
+  assert.match(gap(check,{title:"Six One News",access:"UK-only"}),/entitlement unverified/);
+  assert.equal(gap(check,{title:"Six One News",access:"free-to-air"}),undefined);
+});
+
+test("Christmas Eve keeps all significant date-only items apart from timed picks",()=>{
+  const date="2026-12-24",now=new Date("2026-12-12T12:00:00Z");
+  const items=Array.from({length:4},(_,i)=>({id:String(i),title:"Christmas special "+i,category:"Radio",date,
+    channel:"rte-lyric",source:"verified",status:"announced",significance:4,verifiedAt:now.toISOString(),
+    maxAgeHours:336,editorial:{fit:4.7,seasonal:true}}));
+  const [plan]=weeklyEditorial(items,date,1,now,makePreferences());
+  assert.equal(plan.announced.length,4);
+  assert.equal(plan.picks.length,0);
+  assert.equal(festiveDate("2026-12-26"),"St Stephen’s Day");
+  assert.equal(festiveDate("2027-01-01"),"New Year’s Day");
 });

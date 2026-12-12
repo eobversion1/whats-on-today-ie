@@ -4,6 +4,7 @@ No network calls, entitlement changes, inferred kickoff times or event-ID mergin
 """
 import re
 from .config import key
+from .reconciliation import evidence
 
 # Exact aliases, scoped to a competition: bare city/nickname matches outside
 # the relevant sport can turn ordinary programme names into false fixtures.
@@ -18,6 +19,7 @@ RUGBY = {
     'Sale Sharks': ('Sale',), 'Exeter Chiefs': ('Exeter',),
     'Aviron Bayonnais': ('Bayonne',), 'Scarlets': (), 'Ospreys': (),
     'Edinburgh': ('Edinburgh Rugby',), 'Cardiff': ('Cardiff Rugby',),
+    'Montpellier Hérault Rugby': ('Montpellier',), 'Racing 92': (), 'Gloucester Rugby': ('Gloucester',),
     'Saracens': (), 'Stade Rochelais': ('La Rochelle',), 'Bath Rugby': ('Bath',),
     'Union Bordeaux Bègles': ('Bordeaux Begles',),
     'Stormers': ('DHL Stormers',), 'Bulls': ('Vodacom Bulls',),
@@ -177,7 +179,7 @@ def classify(item):
 
 
 def reconcile_rugby(rows):
-    """Match one independently checked fixture to one Irish EPG transmission.
+    """Match one verified broadcast to one Irish EPG transmission.
 
     Keep the editorial record's own timestamps. An EPG check can corroborate
     coverage but cannot renew the fixture or subscription evidence.
@@ -202,13 +204,19 @@ def reconcile_rugby(rows):
             continue
         manual, provider = sorted(group, key=lambda row: row["source"] != "verified")
         if (manual["source"] != "verified" or manual.get("sportKind") != "live-event"
-                or not all(manual.get(k) for k in ("fixtureStart", "fixtureUrl", "fixtureVerifiedAt", "rightsUrl"))
+                or not manual.get("fixtureStart") or not manual.get("rightsUrl")
+                # A verified Irish broadcast can match without an organiser
+                # reference only with identical confirmed coverage boundaries.
+                # This never adds independent evidence for the kickoff.
+                or not (manual.get("fixtureUrl") and manual.get("fixtureVerifiedAt")
+                        or manual.get("endConfidence") == provider.get("endConfidence") == "confirmed"
+                        and manual.get("end") == provider.get("end") and manual.get("end")
+                        and manual["start"] <= manual["fixtureStart"] < manual["end"])
                 or provider["source"] != "sky-epg-authorised" or provider.get("scheduleRegion") != "IE"
                 or provider.get("sportKind") != "live-labelled-event" or provider.get("corroboration")
                 or any(manual.get(k) and provider.get(k) and manual[k] != provider[k]
                        for k in ("end", "fixtureStart", "eventId"))):
             continue
-        evidence = {"source": provider["source"], "url": provider["url"]}
-        merged[manual["id"]] = {**manual, "corroboration": [*manual.get("corroboration", []), evidence]}
+        merged[manual["id"]] = {**manual, "corroboration": [*manual.get("corroboration", []), evidence(provider)]}
         removed.add(provider["id"])
     return [merged.get(row["id"], row) for row in rows if row["id"] not in removed]

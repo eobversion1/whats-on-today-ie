@@ -6,12 +6,23 @@ A reference contains only timing, classification and source identifiers, not tit
 from collections import defaultdict
 from datetime import date, timedelta
 
-from .config import DUBLIN
-from .model import CATEGORIES, STATES, iso, utc
+from .config import CHANNELS, DUBLIN
+from .model import CATEGORIES, STATES, iso, source_url, utc
 from .streaming import DISCOVERY_SOURCES, confirmed_release
 
 REFERENCE_HOURS = 36
 LINEAR = {"TV", "Films", "News", "Soaps", "Radio"}
+
+
+def advance_announcement(row, now):
+    """Only vetted, still-current festive dates can sit outside the EPG window."""
+    day = date.fromisoformat(row["date"])
+    return (row.get("source") == "verified" and row.get("status") == "announced"
+            and not row.get("start") and not row.get("end") and row.get("verifiedAt")
+            and row.get("category") in {"TV", "Films", "Radio"} and row.get("channel") in CHANNELS
+            and source_url(row.get("url")) and row.get("significance") in (4, 5)
+            and day.strftime("%m-%d") in {"12-24", "12-25", "12-26", "12-31", "01-01"}
+            and 0 < (day - now.astimezone(DUBLIN).date()).days <= 28 and fresh(row, now))
 
 
 def fresh(row, now):
@@ -205,7 +216,7 @@ def validate(document, now):
         raise ValueError("Invalid snapshot date range")
     for row in rows:
         day = date.fromisoformat(row["date"])
-        if not start <= day <= end:
+        if not start <= day <= end and not (day > end and advance_announcement(row, now)):
             raise ValueError("Listing outside snapshot date range")
         if row.get("start") and utc(row["start"]).astimezone(DUBLIN).date() != day:
             raise ValueError("Incorrect local listing date")

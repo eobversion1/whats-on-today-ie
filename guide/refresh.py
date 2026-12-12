@@ -16,6 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from urllib.robotparser import RobotFileParser
 
+from .reconciliation import reconcile_tv
 from . import sources, radio, licensed_feed, streaming, tmdb, sport, quality, public_epg
 from xml.etree.ElementTree import ParseError
 from .config import DATA, DUBLIN, ROOT
@@ -272,7 +273,9 @@ def published_snapshot(units, now, start, end):
             if old:
                 dates.update({day} if day else (item["date"] for item in records))
             for item in records:
-                if start.isoformat() <= item["date"] <= end.isoformat():
+                if (start.isoformat() <= item["date"] <= end.isoformat()
+                        or source == "verified" and not error and item["date"] > end.isoformat()
+                        and quality.advance_announcement({**item, "maxAgeHours": 336}, now)):
                     verified = item.get("verifiedAt") if source == "verified" else item.get("verifiedAt") or old
                     age_limit = (336 if item.get("status") == "announced" and not item.get("start") else 36) if source == "verified" else unit.get("maxAgeHours", 36)
                     enriched = {**item, "retrievedAt": old, "verifiedAt": verified, "maxAgeHours": age_limit}
@@ -304,7 +307,8 @@ def published_snapshot(units, now, start, end):
         })
 
     combined = reconciled(public_epg.deduplicate(rows))
-    listings = sport.reconcile_rugby([sources.episode_credits(sport.classify(row), now) for row in combined])
+    classified = [sources.episode_credits(sport.classify(row), now) for row in combined]
+    listings = reconcile_tv(sport.reconcile_rugby(classified))
     return {
         "schemaVersion": 1, "market": "IE", "timezone": DUBLIN.key,
         "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"] and row["id"] not in PUBLIC_DISCOVERY), default=None),

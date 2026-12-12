@@ -98,3 +98,37 @@ Integrates the tested staging commit ff4455367fa8e2bf49938cd8f826867e853c6804 wi
 [Live guide](https://eobversion1.github.io/whats-on-today-ie/) checked in Chromium at 1440 and 390 pixels using the same TLS-verified transport described above. Confirmed v80, both overview columns, no horizontal overflow, Munster details, presenter and guest searches, and Christmas Around Europe and Emily in Paris in the 14-day planner. The published [offline edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) matched GitHub's SHA-256 digest and passed at 360 pixels with networking disabled. Chromium policy blocked direct file navigation, so the test supplied the unchanged HTML as a local page response.
 
 The 15:57 UTC edition contained 11,571 records. Coverage remained partial. Sky Cinema Family checks failed for 12 and 13 December and TNT Sports 1 failed for 12 December. The audit flagged 31 possible same-channel conflicts, no additional overlapping confirmed intervals, no complete checks without fresh slots and no inconsistent fixture times or missing streaming evidence among the audited records. This does not establish completeness. Recheck dated facts before expiry, especially advance releases, sports and guests. New Year programming still requires current dated evidence.
+
+## Version 85 consolidated release candidate · 12 December 2026
+
+Built on the verified Version 80 production commit 6a0557afae05c5d610908391ee9269aed997b6e4 and the subsequent staging receipt c7ca323. No workflow, request limit, refresh interval, entitlement, data licence or payment changes.
+
+### #81 · Listing accuracy
+
+Replayed the published 15:57:23 UTC schedule at its original clock, SHA-256 2034fbd47ccb5e23aafbca56dc3a490ada26b4408efcdd020d095586d80b8e5a. Applied the new classification and reconciliation to the same input without fetching or adding records. Reran the publication policy and unchanged conflict audit.
+
+| Frozen input | Version 80 | Version 85 |
+| --- | ---: | ---: |
+| Rows | 11,571 | 11,551 |
+| Fresh network-backed rows | 9,217 | 9,197 |
+| Potential same-channel start conflicts | 31 | 11 |
+| Incomplete channel checks | 3 | 3 |
+| Stale rows | 25 | 25 |
+| Other overlaps, inconsistent fixture times, release evidence gaps | 0 | 0 |
+
+All 20 retired IDs remain in source evidence. Checked Montpellier v Bulls and Racing 92 v Gloucester on the [Montpellier](https://www.epcrugby.com/champions-cup/clubs/montpellier-herault-rugby/fixtures-results) and [Racing](https://www.epcrugby.com/champions-cup/clubs/racing-92/fixtures-results) EPCR fixture pages at 16:52 UTC. Kept coverage times, kickoff times and Irish rights evidence separate. Did not renew TV verification. The frozen replay used the original identical confirmed broadcast boundaries even without the new EPCR references.
+
+The other 18 resolved pairs include five 5 News slots, Capital’s Jingle Bell Ball, 7 Lá, Reuben, Junk and Disorderly, two separate episodes of The Read, and seven corroborated series or truncated titles. Retain the Sky outlet and timings and the other feed’s ID, title, market, verification and URL. No regional entitlement transfer. Preserve separate NI broadcasts.
+
+Eleven flagged pairs remain. Traffic Cops, Darbar Festival, Tonight, 24 Hours in Police Custody and The Dyers’ Caravan Park have incompatible numbering. Jamie’s 20 Minute Meals, Grand Designs and National Theatre Live lack sufficient consistent identity. Two abbreviated United Rugby listings lack named teams. Countryfile and Antiques Roadshow compete for the BBC One slot on 20 December. No warning filter added.
+
+Detected 32 film breaks in the full snapshot, requiring the same film ID, title, service, adjacent confirmed intervals and a named five-minute bulletin. Apollo 13 on ITV4 runs 18:15–19:25 and 19:30–21:00 around FYI Daily. The personal edition shows a single screening with break status. Both parts and the bulletin remain searchable.
+
+### #82–85 · Editorial, festive, coverage and stability
+
+- Keep the established sporting order, first-run tests and live-only safeguards. Select by priority and show each shortlist in time order. Group film recommendations, avoid repeated overview cards and late-joining darts outlets, and keep ordinary pool matches in the detailed guide. Named presenter follows require current episode credits. Actor, director and programme matches now have more specific reasons.
+- Use the existing 14-day planner for the five festive dates and separate unconfirmed times. All four Christmas Eve announcements fit. Beyond the EPG range, allow only fresh, high-significance, individually verified date-only festive announcements within 28 days, without extending claimed schedule coverage. No new year inferred. Added three [ITV special presenters](https://www.tvmaze.com/episodes/3843125/capital-jingle-bell-ball-2026-12-12-2026) checked at 16:54 UTC. A scheduled artist list did not establish which performances were broadcast.
+- Additional Virgin Media and UK outlets follow the core weekly checks within the same budget. Source health distinguishes absence in a checked schedule, incomplete coverage, failed checks, expired evidence and unverified access. Retain positive Irish release evidence and separate discovery from publication. RTÉ Gold access remains restricted, Christmas FM supplements remain partial and Classics lacks a confirmed programme grid. The limited platform feeds cannot establish a full Irish premiere calendar.
+- Preserve the two-column rectangle, watchlist IDs, local settings, search focus and elapsed styling. Cache recommendations only to the next verification boundary. Guard offline schedule writes against invalid, rejected, older and failed responses, including across updates. No new dependencies.
+- At a fixed 16:53 Irish time, Chromium on the same input measured 29 daily magazine cards down to 18 and eight IDs repeated from the overview down to the one detailed lead. Magazine height fell from 2,880 to 1,908 CSS pixels at 1440 and 4,516 to 2,885 at 390. Planner heights fell from 9,980 to 5,518 and 20,018 to 12,384 respectively. Dated announcements displayed rose from six to seven. No horizontal overflow.
+- Full local gate passed with 178 Python, 100 JS logic and three service-worker tests, JS syntax, streaming/TMDB/Sky publication suites, preferences and editorial browser suites at 1280 and 393 pixels. Production verification to be recorded against the exact release commit.

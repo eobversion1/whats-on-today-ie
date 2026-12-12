@@ -8,7 +8,9 @@ test("service worker caches exact release assets, revalidates schedules and navi
   const release=source.match(/const CACHE = "wot-ie-public-v(\d+)"/)[1];
   const base="https://example.test/guide/";
   const listeners={}, requests=[], entries=new Map();
-  const response={ok:true,redirected:false,clone(){return this;}};
+  const response={ok:true,redirected:false,clone(){return this;},async json(){
+    return {schemaVersion:1,market:"IE",timezone:"Europe/Dublin",attemptedAt:"2026-01-01T10:00:00Z",listings:[{}],sources:[]};
+  }};
   const cache={match:async request=>entries.get(typeof request==="string"?new URL(request,base).href:request.url),
     put:async(request,value)=>entries.set(request.url,value)};
   let offline=false;
@@ -41,4 +43,28 @@ test("HTML, JS imports, precache and immutable routes use one release version",a
     assert.equal(sw.split(value).length-1,2);
   }
   assert.ok(!sw.match(/\.\/data\/schedule\.json\?v=/));
+});
+
+test("schedule cache survives invalid, older and failed responses and storage quota errors",async()=>{
+  const base="https://example.test/guide/", listeners={}, request={method:"GET",url:base+"data/schedule.json"};
+  const self={location:{origin:"https://example.test"},registration:{scope:base},addEventListener:(name,fn)=>listeners[name]=fn};
+  let saved, next, full=false;
+  const cache={match:async()=>saved,put:async(_,v)=>{if(full) throw Error("quota");saved=v;}};
+  vm.runInNewContext(await readFile(new URL("../site/sw.js",import.meta.url),"utf8"),
+    {self,URL,caches:{open:async()=>cache},fetch:async()=>next});
+  const load=value=>{
+    next=value;
+    let result;listeners.fetch({request,respondWith:p=>result=p});return result;
+  };
+  const doc={schemaVersion:1,market:"IE",timezone:"Europe/Dublin",listings:[{id:"a"}],sources:[],attemptedAt:"2025-01-02T10:00:00Z"};
+  const response=changes=>new Response(JSON.stringify({...doc,...changes}));
+  await load(response({}));
+  for(const candidate of [new Response("bad json"),new Response("",{status:503}),response({market:"GB"}),
+    response({listings:[]}),response({attemptedAt:"2025-01-02T09:00:00Z"}),response({quality:{status:"rejected"}})]) {
+    assert.deepEqual(await (await load(candidate)).clone().json(),doc);
+  }
+  full=true;
+  const newer=response({attemptedAt:"2025-01-02T11:00:00Z"});
+  assert.equal(await load(newer),newer);
+  assert.deepEqual(await saved.json(),doc);
 });

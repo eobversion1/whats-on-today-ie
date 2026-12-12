@@ -43,10 +43,11 @@ class VerificationTests(TestCase):
             row = {k: credits[k] for k in ("title", "date", "url")}
             row.update(source="tvmaze-gb", episodeId=episode, category="TV", status="confirmed")
             now = utc(credits["checkedAt"])
-            self.assertEqual(sources.episode_credits(row, now)["guests"], credits["guests"])
+            for field in sources.CREDIT_FIELDS:
+                self.assertEqual(sources.episode_credits(row, now).get(field), credits.get(field))
             for change in (dict(episodeId="another"), dict(url="https://example.test/"), dict(stale=True),
                            dict(date="2027-01-01"), dict(source="sky-epg-authorised"), dict(status="cancelled")):
-                self.assertNotIn("guests", sources.episode_credits({**row, **change}, now))
+                self.assertNotIn("creditsVerifiedAt", sources.episode_credits({**row, **change}, now))
             for hours in (-1, 37):
                 self.assertNotIn("hosts", sources.episode_credits(row, now+timedelta(hours=hours)))
         self.assertEqual(sources.credit_names(["One", "Two", "One"]), ["One", "Two"])

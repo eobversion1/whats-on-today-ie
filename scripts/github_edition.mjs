@@ -2,7 +2,7 @@ import {mkdir, readFile, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
-import {currentCredits, accessAllowed, canonicalEditorialItem, curatedBroadcasts, curatedRadioPicks, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining, localTime, personalRelevant,
+import {filmBreaks, personalScreenings, currentCredits, accessAllowed, canonicalEditorialItem, curatedBroadcasts, curatedRadioPicks, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining, localTime, personalRelevant,
   makePreferences, normalize, sportCoverageLabel} from "../site/logic.js";
 
 const [site, output, asset, repo] = process.argv.slice(2);
@@ -56,6 +56,7 @@ function link(url, label) {
 function row(item) {
   const time = item.start ? localTime(item.start) : item.category === "Streaming" ? "Release" : "Time TBC";
   const details = [item.outlet ?? "Irish broadcaster unverified", item.timeKind, sportCoverageLabel(item), item.releaseFormat,
+    item.filmBreak && item.filmBreak.title+" "+localTime(item.filmBreak.start)+" · resumes "+localTime(item.filmBreak.resume),
     item.fixtureStart && "kickoff " + localTime(item.fixtureStart),
     ...(item.alternatives ?? []).map(alt => alt.outlet + " " + localTime(alt.start)),
     item.access && item.access !== "free-to-air" && item.access, item.stale && "older verification",
@@ -71,8 +72,8 @@ const lines = [
 const dates = [...new Set([day, ...listings.filter(i => i.date >= day).map(i => i.date)])].sort();
 for (const date of dates) {
   const clock = new Date(attemptedAt);
-  const personal = curatedRadioPicks(curatedBroadcasts(listings.filter(i => i.date === date && accessAllowed(i, prefs))
-    .map(i => canonicalEditorialItem(currentCredits({...i,stale:isStale(i,clock)},clock)))
+  const personal = curatedRadioPicks(curatedBroadcasts(personalScreenings(filmBreaks(listings.filter(i => i.date === date && accessAllowed(i, prefs))
+    .map(i => canonicalEditorialItem(currentCredits({...i,stale:isStale(i,clock)},clock)))),prefs)
     .map(i => ({...i, following:followMatch(i, guide.profile, prefs), editorial:editorialMatch(i, guide.profile, prefs, editorial)}))
     , prefs, clock).filter(i => personalRelevant(i, prefs) &&
       (i.category !== "Sport" || liveSportRemaining(i,clock))), prefs, clock);

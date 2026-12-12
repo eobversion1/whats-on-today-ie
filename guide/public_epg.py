@@ -211,6 +211,13 @@ PRIORITY_WEEKLY_JOBS = {
 }
 
 
+SECONDARY_WEEKLY_JOBS = {
+    (region, sid) for region, seeds in sky_epg.SEEDS.items()
+    for sid, (channel, _, _) in seeds.items()
+    if channel in {"vm-two", "vm-three", "vm-four", "5", "bbc-four", "sky-arts", "sky-one"}
+}
+
+
 def priority_plan(plan, today, previous=None):
     today = today.isoformat()
     previous = previous or {}
@@ -231,12 +238,13 @@ def priority_plan(plan, today, previous=None):
         # specialist film channels. Within a tier, fill the oldest or absent
         # successful checks first, rather than repeatedly starving the same channel.
         tier = (2 if sports and offset <= 2 else 3 if weekly and offset == 1 else
-                4 if media and offset <= 2 else 5 if weekly else 6)
+                4 if media and offset <= 2 else 5 if weekly else
+                6 if parts[0] == "sky" and tuple(parts[1:3]) in SECONDARY_WEEKLY_JOBS else 7)
         old = previous.get(job.name, {})
         last = old.get('succeededAt') or ''
         # For the remainder of the week, fill untouched dates before repeating
         # successful checks on nearer dates. Near-term tiers retain date order.
-        if tier == 5:
+        if tier in (5, 6):
             return (tier, last, job.day)
         return (tier, job.day, last)
     return sorted(plan, key=rank)
@@ -321,6 +329,8 @@ def channel_checks(units):
         state = ('deferred' if unit.get('error') == 'DeferredError' else
                  'failed' if unit.get('error') or not unit.get('succeededAt') else 'complete')
         record = {'status':state, 'rows':len(unit.get('rows', []))}
+        if unit.get('succeededAt') and unit.get('maxAgeHours'):
+            record.update(checkedAt=unit['succeededAt'], maxAgeHours=unit['maxAgeHours'])
         day_checks = checks.setdefault(day, {})
         rank = {'complete':2, 'failed':1, 'deferred':0}
         old = day_checks.get(channel)

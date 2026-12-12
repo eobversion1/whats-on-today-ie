@@ -80,7 +80,7 @@ def main():
                         "ireland-guide-1-1.html","example/synthetic-guide"],check=True)
         portable=edition/"ireland-guide-1-1.html"
         text=portable.read_text()
-        assert "function magazine(items)" in text and "function weekPlanner(" in text
+        assert "function magazine(" in text and "function weekPlanner(" in text
         assert "Synthetic Favourite Film" in text and "Editorial selection" in text
         assert "./logic.js" not in text
         assert 'href="https://www.tvmaze.com/"' not in text
