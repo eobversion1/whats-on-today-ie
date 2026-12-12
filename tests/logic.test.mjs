@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -1179,7 +1179,7 @@ test("a verified completed broadcast is dimmable without an invented end time",(
   assert.ok(flattened(editorialEdition([smackdown],day,now,makePreferences(),true)).some(i=>i.id==="smackdown"));
   for(const changed of [{completionVerifiedAt:day+"T14:00:00Z"},{completionVerifiedAt:day+"T00:00:00Z"},{completionUrl:null},{source:"sky-epg-authorised"},{status:"announced"}])
     assert.equal(completedProgramme({...smackdown,...changed},now),false);
-  assert.equal(stateOf({...smackdown,completionVerifiedAt:undefined,completionUrl:undefined},now),"Start passed");
+  assert.equal(stateOf({...smackdown,completionVerifiedAt:undefined,completionUrl:undefined},now),"3h passed · end unknown");
 });
 
 test("named listening additions remain station-specific and respect radio opt-out",()=>{
@@ -1493,4 +1493,49 @@ test("regional titles alone cannot merge local programmes or displace distinct e
     assert.equal(curatedBroadcasts(rows,makePreferences(),editionNow).length,2);
     assert.equal(flattened(edition(rows)).length,2);
   }
+});
+
+test("unknown ends dim at three elapsed hours in Dublin across midnight, DST and New Year",()=>{
+  for(const [stamp,day,time] of [
+    ["2026-03-29T00:00Z","2026-03-29","04:00"],["2026-10-25T00:00Z","2026-10-25","03:00"],
+    ["2026-12-31T23:30Z","2027-01-01","02:30"],["2026-07-14T21:40Z","2026-07-15","01:40"]]) {
+    const boundary=Date.parse(stamp)+10800000;
+    assert.equal(irelandDate(boundary),day);
+    assert.equal(localTime(boundary),time);
+    for(const category of ["Films","TV","Sport","Radio","News","Soaps"]) {
+      const row=Object.freeze(pickRow("open",{category,start:stamp,verifiedAt:stamp,end:null,endConfidence:null}));
+      assert.equal(elapsedLabel(row,new Date(boundary-1)),"");
+      assert.equal(timeLabel(row,new Date(boundary)),"3h passed · end unknown");
+      assert.equal(completedProgramme(row,new Date(boundary+1)),false);
+      assert.equal(row.end,null);
+      assert.equal(clashes([row,{...row,id:"two"}],new Date(boundary-1)).length,0);
+    }
+  }
+});
+
+test("lifecycle respects evidence and never promotes presentation expiry to completion",()=>{
+  const row=pickRow("open",{source:"verified",start:"2026-12-11T14:00Z",end:null,verifiedAt:"2026-12-11T13:59Z"});
+  for(const change of [{status:"cancelled"},{status:"rescheduled"},{status:"announced"},{status:"unverified"},
+      {start:null},{category:"Streaming"},{end:"2026-12-11T19:00Z"},{end:"2026-12-11T19:00Z",endConfidence:"estimated"}])
+    assert.equal(elapsedLabel({...row,...change},editionNow),"");
+  assert.equal(timeLabel({...row,end:"2026-12-11T17:00Z",endConfidence:"estimated"},editionNow),"Estimated end passed");
+  const live={...row,ongoingVerifiedAt:"2026-12-11T17:50Z",ongoingUrl:"https://example.test/coverage"};
+  assert.equal(observedLive(live,editionNow),true);
+  assert.equal(timeLabel(live,editionNow),"On now");
+  assert.equal(nowAndNext([live],editionNow,preferences).now.id,"open");
+  assert.equal(timeLabel(live,new Date("2026-12-11T18:05Z")),"3h passed · end unknown");
+  assert.equal(timeLabel({...live,completionVerifiedAt:"2026-12-11T17:58Z",completionUrl:"https://example.test/done"},editionNow),"Finished");
+  for(const change of [{ongoingUrl:null},{source:"tvmaze-gb"},{ongoingVerifiedAt:"2026-12-11T18:01Z"},{stale:true}])
+    assert.equal(observedLive({...live,...change},editionNow),false);
+  assert.equal(edition([row]).lead,null);
+  assert.equal(nowAndNext([row],editionNow,preferences).now,undefined);
+});
+
+test("an expired premium event cannot crowd upcoming highlights out of the overview",()=>{
+  const expired=pickRow("premium",{category:"Sport",sportKind:"live-event",source:"verified",competition:"WWE",following:"WWE",
+    releaseFormat:"Premium live event",start:"2026-12-11T14:00Z",end:null});
+  const upcoming=Array.from({length:5},(_,i)=>pickRow("up"+i,{editorial:{fit:5,filmClassic:true}}));
+  const rows=[expired,...upcoming];
+  assert.ok(!eveningEditorial(rows,editionDay,editionNow,preferences).viewing.some(i=>i.id===expired.id));
+  assert.ok(weeklyEditorial(rows,editionDay,1,editionNow,preferences)[0].picks.every(i=>i.id!==expired.id));
 });

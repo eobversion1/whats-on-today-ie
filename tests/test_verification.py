@@ -53,3 +53,21 @@ class VerificationTests(TestCase):
         self.assertEqual(sources.credit_names(["One", "Two", "One"]), ["One", "Two"])
         with self.assertRaises(ValueError):
             sources.credit_names([{"name":"Someone"}])
+
+    def test_live_observation_requires_timestamp_and_source(self):
+        import json
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from guide.sources import verified_entries
+        row = dict(title="Concert", category="Radio", channel="rte-lyric", url="https://example.test/schedule",
+                   start="2026-12-11T14:00:00Z", ongoingUrl="https://example.test/live",
+                   ongoingVerifiedAt="2026-12-11T17:05:00Z")
+        with TemporaryDirectory() as temp:
+            path = Path(temp)/"live.json"
+            path.write_text(json.dumps([row]))
+            self.assertEqual(next(verified_entries(path))["ongoingUrl"], row["ongoingUrl"])
+            for change in (dict(ongoingUrl=None), dict(ongoingVerifiedAt=None), dict(status="cancelled"),
+                           dict(ongoingVerifiedAt="2026-12-11T12:00:00Z")):
+                path.write_text(json.dumps([{**row, **change}]))
+                with self.assertRaises(ValueError):
+                    list(verified_entries(path))

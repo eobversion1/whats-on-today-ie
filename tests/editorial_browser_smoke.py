@@ -11,6 +11,7 @@ from tempfile import TemporaryDirectory
 from unittest.mock import patch
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -61,12 +62,14 @@ def main():
                     start=now.replace(hour=1).isoformat(), competition="WWE",
                     eventId="wwe:synthetic-completed", broadcast="Live", timeKind="Coverage starts",
                     verifiedAt=stamp, completionUrl=source, completionVerifiedAt=stamp),
+            listing("Open duration", "TV", "verified", source, channel="rte2",
+                    start=now.replace(hour=15, minute=1).isoformat(), verifiedAt=stamp),
             stream(1),stream(2)]
     data = published_snapshot({"test":{"source":"verified","day":None,"rows":rows,
                                       "attemptedAt":stamp,"succeededAt":stamp}},now,day,day+timedelta(days=1))
     data["distribution"]="public"
     prefs = {"favouriteFilms":["Synthetic Favourite Film","Synthetic Old Film"],
-             "favouriteTV":["Synthetic Television","Synthetic Series"],
+             "favouriteTV":["Synthetic Television","Synthetic Series","Open duration"],
              "priorityFollows":["Synthetic Team"],"radio":True,
              "priorityRadioStations":["rte-gold"],"genres":["Classical music"]}
     with TemporaryDirectory() as temp:
@@ -158,7 +161,12 @@ def main():
                 expect(page.locator(".guide-shortcuts a[href=\"#streaming-releases\"]")).to_be_visible()
                 expect(page.locator(".guide-shortcuts [data-jump-now]")).to_be_visible()
                 page.locator("#query").focus()
+                open_row=page.locator(".listing").filter(has_text="Open duration")
+                expect(open_row).not_to_have_class(re.compile("elapsed-pick"))
                 page.clock.fast_forward(60000)
+                expect(open_row).to_have_class(re.compile("elapsed-pick"))
+                expect(open_row).to_contain_text("3h passed")
+                expect(open_row).not_to_contain_text("Finished")
                 expect(page.locator(".schedule-now")).to_contain_text("18:01")
                 expect(completed).to_contain_text("Finished")
                 pick = page.locator(".edition-card").filter(has_text="Synthetic Favourite Film")

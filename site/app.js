@@ -1,8 +1,8 @@
 import {
   nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
-  completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=92";
+  elapsedLabel, timeLabel, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
+} from "./logic.js?v=93";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -243,7 +243,7 @@ function filterItems(items) {
     if (!accessAllowed(item, state.preferences)) return false;
     if (state.category && item.category !== state.category) return false;
     if (state.upcoming && (["cancelled", "rescheduled"].includes(item.status) ||
-        item.start && Date.parse(item.end ?? item.start) <= state.now.valueOf())) return false;
+        elapsed(item) || item.start && Date.parse(item.start)<state.now.valueOf() && !item.end && stateOf(item,state.now)!=="On now")) return false;
     if (query && !normalize([item.title, item.sourceTitle, ...(item.alternatives??[]).map(c=>c.outlet), ...(item.corroboration??[]).map(c=>c.title), item.outlet, item.competition, item.hosts, item.guests, item.musicalGuests, item.performers, item.editorial?.director, ...(item.editorial?.cast ?? []), ...(item.teams ?? []), ...(item.sportAliases ?? [])].join(" ")).includes(query)) return false;
     if (state.view === "All Listings") return item.category !== "Streaming";
     if (state.view === "For You") return (item.category !== "Sport" || (state.upcoming ? liveSportRemaining(item,state.now) : liveSportEligible(item))) &&
@@ -255,7 +255,7 @@ function filterItems(items) {
 }
 
 function chips(item) {
-  const behaviour = state.view === "For You" && elapsed(item) ? "Finished" : stateOf(item, state.now);
+  const behaviour = timeLabel(item,state.now) || stateOf(item,state.now);
   const label = behaviour==="Older verification" ? "Check time" : behaviour || item.broadcast;
   const active = label === "On now" ? "live" : label === "Starting soon" ? "soon" : ["Cancelled", "Rescheduled", "Time TBC", "Unconfirmed"].includes(label) ? "warning" : "";
   return `<span class="category-chip ${tonal[item.category]}">${escape(item.category)}</span>`
@@ -322,6 +322,7 @@ function details(item) {
   const movie = item.tmdb ?? item.editorial;
   const categoryDetails = {
     "Provider title": item.sourceTitle || (displayTitle(item)!==item.title ? item.title : null),
+    "Live check": item.ongoingVerifiedAt && localTime(item.ongoingVerifiedAt),
     "Also listed as": (item.corroboration??[]).filter(c=>c.title && c.title!==item.title).map(c=>c.title).join(" · "),
     Episode: episodeLabel(item), "Personal fit":item.editorial?.fit ? `${item.editorial.fit.toFixed(1)} / 5` : null,
     "Source time (UTC offset)": item.originalStart,
@@ -353,24 +354,25 @@ function details(item) {
      <dl>${fields.map(([name, value]) => `<div><dt>${escape(name)}</dt><dd>${escape(value)}</dd></div>`).join("")}</dl>
      ${item.alternatives?.length ? `<div class="alternatives"><strong>Alternative broadcasts</strong><ul>${item.alternatives.map(offer => `<li>${escape(localTime(offer.start))}${offer.end?"–"+(offer.endConfidence==="estimated"?"≈":"")+localTime(offer.end):""} · ${link(offer.url, offer.outlet) || escape(offer.outlet)} · ${escape(offer.access)}</li>`).join("")}</ul></div>` : ""}
      <div class="details-actions">${link(item.url, sourceNames[item.source] ?? "Listing source")}
-     ${playerLinks(item,state.now).map(p=>link(p.url,p.label)).join(" ")} ${link(item.tmdb?.url, "TMDB metadata")} ${link(item.rightsUrl, "Irish availability")} ${link(item.fixtureUrl,"Official fixture") }
+     ${playerLinks(item,state.now).map(p=>link(p.url,p.label)).join(" ")} ${link(item.tmdb?.url, "TMDB metadata")} ${link(item.rightsUrl, "Irish availability")} ${link(item.fixtureUrl,"Official fixture") } ${link(item.ongoingUrl,"Live check")}
      ${(item.corroboration ?? []).map(source => link(source.url, sourceNames[source.source] ?? "Additional source")).join(" ")}
      ${item.editorial && !item.following ? `<button class="text-button quiet" data-hide="${item.id}" type="button">Hide recommendation</button>` : ""}
      </div></div>`;
 }
 
 function elapsed(item) {
-  return completedProgramme(item,state.now);
+  return !!elapsedLabel(item,state.now);
 }
 function liveTiming(item) {
-  return state.view === "For You" && item.category !== "Streaming" && item.status === "confirmed" && item.start ? ` data-live-start="${escape(item.start)}"${item.combinedFilm?` data-break="${escape(item.filmBreak.start)}" data-resume="${escape(item.filmBreak.resume)}"`:""} data-live-end="${escape(item.end ?? "")}" data-live-confidence="${escape(item.endConfidence ?? "")}"${item.source==="verified"&&item.completionUrl&&item.completionVerifiedAt?` data-completion-checked="${escape(item.completionVerifiedAt)}"`:""}` : "";
+  return item.category!=="Streaming" && item.status==="confirmed" && item.start ?
+    ` data-live-id="${escape(item.id)}"` : "";
 }
 function row(item) {
   const selected = state.preferences.saved.includes(item.id);
   const status = stateOf(item, state.now);
   const time = item.category === "Streaming" ? (item.date!==selectedDay()?shortDate.format(new Date(item.date+"T12:00:00Z")):item.stale?"Release":"New") : localTime(item.start);
   const people=featuredPeople(item);
-  return `<article class="listing${status === "On now" ? " on-air" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" id="item-${item.id}"${liveTiming(item)}>
+  return `<article class="listing${status === "On now" ? " on-air" : ""}${elapsed(item) ? " elapsed-pick" : ""}" id="item-${item.id}"${liveTiming(item)}>
     <details data-item="${item.id}"${state.openItems.has(item.id) ? " open" : ""}>
       <summary>
         <div class="row-time"><time${item.start ? ` datetime="${escape(item.start)}"` : ""}>${escape(time)}</time>
@@ -398,8 +400,8 @@ function editorialCard(item, lead = false, compact = false) {
   const shortNote=featuredPeople(item) || (item.editorial?.personalCinema || item.editorial?.strandChannel
     ? reason : item.category==="Films" && item.editorial?.director ? "Dir. "+item.editorial.director : "");
   const people = [item.hosts && `Host: ${creditText(item.hosts)}`, item.guests && `Guests: ${creditText(item.guests)}`, item.musicalGuests && `Music: ${creditText(item.musicalGuests)}`, item.performers && `Performers: ${creditText(item.performers)}`].filter(Boolean).join(" · ");
-  return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}${compact ? " edition-compact" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}>
-    <span class="edition-kicker">${item.editorial?.premiumWrestling ? "Must-watch · " : lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}<span class="edition-live-status">${state.view === "For You" && elapsed(item) ? " · Finished" : state.view === "For You" && stateOf(item,state.now) === "News break" ? " · News break" : state.view === "For You" && stateOf(item,state.now) === "On now" ? " · On now" : state.view === "For You" && stateOf(item,state.now) === "Start passed" ? " · End time unknown" : ""}</span></span></span>
+  return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}${compact ? " edition-compact" : ""}${elapsed(item) ? " elapsed-pick" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}>
+    <span class="edition-kicker">${item.editorial?.premiumWrestling ? "Must-watch · " : lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}<span class="edition-live-status">${timeLabel(item,state.now) ? " · "+escape(timeLabel(item,state.now)) : ""}</span></span></span>
     <strong>${escape(displayTitle(item))}</strong><span class="edition-context">${escape(context)}</span>
     ${coverage ? `<span class="edition-context">${escape(coverage)}</span>` : ""}
     ${shortNote && compact ? `<span class="edition-context">${escape(shortNote)}</span>` : ""}
@@ -448,7 +450,7 @@ function tonightAtAGlance({viewing,listening}) {
   if (!viewing.length && !listening.length) return "";
   const next = shift(day,1);
   const label = item => localTime(item.start)+(item.end?"–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end):"")+(item.date===next?" · "+shortDate.format(new Date(item.start)):"");
-  const line = item => { const status=stateOf(item,state.now); const shown=status==="News break"?"News break":status==="On now"?"On now":status==="Finished"?"Finished":status==="Start passed"?"End time unknown":status==="May be on"?"May be on":""; return `<button type="button" class="tonight-item${elapsed(item)?" elapsed-pick":""}"${premiumWrestling(item)?' data-retain-premium="true"':""} data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${escape(shown)}</small></span><span class="tonight-title"><strong>${escape(displayTitle(item))}</strong><small>${escape(viewingOptions(item))}${eventTime(item)?` · <span class="event-time">${escape(eventTime(item))}</span>`:""}</small></span>${icon("chevron",14)}</button>`; };
+  const line = item => { const shown=timeLabel(item,state.now); return `<button type="button" class="tonight-item${elapsed(item)?" elapsed-pick":""}"${premiumWrestling(item)?' data-retain-premium="true"':""} data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${escape(shown)}</small></span><span class="tonight-title"><strong>${escape(displayTitle(item))}</strong><small>${escape(viewingOptions(item))}${eventTime(item)?` · <span class="event-time">${escape(eventTime(item))}</span>`:""}</small></span>${icon("chevron",14)}</button>`; };
   const panel = (title,rows) => `<div class="tonight-panel"><h3>${escape(title)}</h3>${rows.length?rows.map(line).join(""):'<p class="tonight-empty">No picks yet</p>'}</div>`;
   return `<section class="tonight-overview" aria-label="Daily and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Today at a glance":"Day at a glance"}</h2><span class="secondary">Daytime to 06:00 next morning · Irish time</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
 }
@@ -971,38 +973,30 @@ async function start() {
 
 // Update visible statuses even when a search field or button holds focus.
 function updateLiveSchedule() {
-  if (state.view !== "For You") return;
-  const now = state.now.valueOf();
-  for (const el of body.querySelectorAll("[data-live-start]")) {
-    const start = Date.parse(el.dataset.liveStart), end = Date.parse(el.dataset.liveEnd);
-    const checked=Date.parse(el.dataset.completionChecked);
-    const finished = (Number.isFinite(end) && end <= now) || (Number.isFinite(checked)&&checked>start&&checked<=now);
-    const paused = Date.parse(el.dataset.break)<=now && now<Date.parse(el.dataset.resume);
-    const onNow = !paused && !finished && start <= now && end > now && el.dataset.liveConfidence === "confirmed";
-    const unknownEnd = start <= now && !Number.isFinite(end);
-    el.classList.toggle("elapsed-pick", finished);
-    if (el.matches(".listing")) {
-      el.classList.toggle("on-air", onNow);
-      if (finished || paused || onNow || unknownEnd) {
-        let chip = el.querySelector(".status-chip");
-        if (!chip) { chip = document.createElement("span"); el.querySelector(".category-chip")?.after(chip); }
-        chip.className = "status-chip" + (onNow ? " live" : "");
-        chip.textContent = finished ? "Finished" : paused ? "News break" : onNow ? "On now" : "End time unknown";
-      }
+  if (!isSchedule() || !state.data) return;
+  const now=state.now.valueOf(), all=decorated();
+  const byId=new Map(all.map(i=>[i.id,i]));
+  for(const el of body.querySelectorAll("[data-live-id]")) {
+    const item=byId.get(el.dataset.liveId);
+    if(!item) continue;
+    const label=timeLabel(item,state.now), finished=elapsed(item);
+    el.classList.toggle("elapsed-pick",finished);
+    if(el.matches(".listing")) {
+      el.classList.toggle("on-air",label==="On now");
+      const tags=el.querySelector(".row-tags");
+      const html=chips(item);
+      if(tags && tags.innerHTML!==html) tags.innerHTML=html;
     } else {
-      const status = el.querySelector(".edition-live-status");
-      if (status) status.textContent = finished ? " · Finished" : paused ? " · News break" : onNow ? " · On now" : unknownEnd ? " · End time unknown" : "";
-      if (el.matches(".tonight-item")) {
-        el.hidden = finished && el.dataset.retainPremium!=="true" && !el.contains(document.activeElement);
-        if (status) status.textContent = finished ? "Finished" : paused ? "News break" : onNow ? "On now" : unknownEnd ? "End time unknown" : start<=now && el.dataset.liveConfidence==="estimated" ? "May be on" : "";
-      }
+      const status=el.querySelector(".edition-live-status");
+      const compact=el.matches(".tonight-item");
+      if(status) status.textContent=label && !compact ? " · "+label : label;
+      if(compact) el.hidden=finished && el.dataset.retainPremium!=="true" && !el.contains(document.activeElement);
     }
   }
   const tonight = body.querySelector("#tonight-slot");
   const magazineEl = body.querySelector(".magazine");
   const nowNextEl = body.querySelector("[aria-label=\"Now and next\"]");
   // Refresh only the editorial panels, without interrupting an active search.
-  const all = tonight || magazineEl || nowNextEl ? decorated() : [];
   const overview=tonight||magazineEl?dailyOverview(all):null;
   if (tonight && !tonight.contains(document.activeElement)) tonight.innerHTML = tonightAtAGlance(overview);
   if (magazineEl && !magazineEl.contains(document.activeElement) && magazineEl.querySelector(".edition-lead.elapsed-pick")) magazineEl.outerHTML=magazine(overview);
@@ -1042,7 +1036,8 @@ document.addEventListener("visibilitychange", () => {
 function renderRefresh() {
   if(state.view!=="Settings") render();
 }
-window.addEventListener("online", () => refreshSchedule().then(renderRefresh));
+window.addEventListener("pageshow",event=>{if(event.persisted) tick();});
+window.addEventListener("online", () => { tick(); refreshSchedule().then(renderRefresh); });
 window.addEventListener("offline",renderRefresh);
 if (!portableData && "serviceWorker" in navigator) {
   const hadController=!!navigator.serviceWorker.controller;

@@ -234,16 +234,16 @@ def verified_entries(path):
                 "broadcast", "genres", "episodeId", "eventId", "competition", "teams", "timeKind", "stage", "round",
                 "originalDate", "sourceTimezone", "rightsUrl", "watchUrl", "hosts", "guests",
                 "musicalGuests", "performers", "theme", "releaseFormat", "endConfidence", "significance",
-                "seriesId", "season", "episodeNumber", "mediaType", "releaseYear", "tmdbId", "imdbId", "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt", "fixtureUrl", "fixtureVerifiedAt", "catchupUrl", "catchupUntil", "completionUrl", "completionVerifiedAt"}
+                "seriesId", "season", "episodeNumber", "mediaType", "releaseYear", "tmdbId", "imdbId", "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt", "fixtureUrl", "fixtureVerifiedAt", "catchupUrl", "catchupUntil", "completionUrl", "completionVerifiedAt", "ongoingUrl", "ongoingVerifiedAt"}
     for entry in payload:
         extras = {name: value for name, value in entry.items() if name in accepted}
         for field in CREDIT_FIELDS:
             if field in extras:
                 extras[field] = credit_names(extras[field])
-        for field in ("rightsUrl", "watchUrl", "fixtureUrl", "catchupUrl", "completionUrl"):
+        for field in ("rightsUrl", "watchUrl", "fixtureUrl", "catchupUrl", "completionUrl", "ongoingUrl"):
             if field in extras and not source_url(extras[field]):
                 raise ValueError(f"{field} must be public HTTPS")
-        for field in ("verifiedAt", "fixtureVerifiedAt", "fixtureStart", "catchupUntil", "completionVerifiedAt"):
+        for field in ("verifiedAt", "fixtureVerifiedAt", "fixtureStart", "catchupUntil", "completionVerifiedAt", "ongoingVerifiedAt"):
             if extras.get(field):
                 extras[field] = iso(utc(extras[field]))
         if bool(extras.get("fixtureUrl")) != bool(extras.get("fixtureVerifiedAt")):
@@ -252,6 +252,11 @@ def verified_entries(path):
             if not extras.get("start") or utc(extras["fixtureStart"]) < utc(extras["start"]) or (
                     extras.get("end") and utc(extras["fixtureStart"]) >= utc(extras["end"])):
                 raise ValueError("Fixture falls outside the stated live coverage")
+        if bool(extras.get("ongoingUrl")) != bool(extras.get("ongoingVerifiedAt")) or (
+                extras.get("ongoingVerifiedAt") and (not extras.get("start") or
+                extras.get("status", "confirmed") != "confirmed" or entry.get("category") == "Streaming" or
+                utc(extras["ongoingVerifiedAt"]) < utc(extras["start"]))):
+            raise ValueError("Current live evidence requires URL and check after scheduled start")
         if bool(extras.get("completionUrl")) != bool(extras.get("completionVerifiedAt")):
             raise ValueError("Completion evidence requires URL and check timestamp")
         if extras.get("completionVerifiedAt") and (not extras.get("start") or

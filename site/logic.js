@@ -106,7 +106,7 @@ function explicitKnockoutStage(item) {
 }
 export function liveSportRemaining(item, now) {
   return liveSportEligible(item) && !isStale(item, now) && !!item.start && !completedProgramme(item,now) &&
-    (Date.parse(item.start) >= now.valueOf() ||
+    (Date.parse(item.start) >= now.valueOf() || observedLive(item,now) ||
       item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf());
 }
 
@@ -684,11 +684,37 @@ export function freshChannelCounts(items, day, now) {
 // claimed broadcast end time. Do not apply it to future/other episodes.
 export function completedProgramme(item,now) {
   if(item.category==="Streaming" || item.status!=="confirmed") return false;
-  const clock=now.valueOf(), start=Date.parse(item.start), end=Date.parse(item.end);
-  const checked=Date.parse(item.completionVerifiedAt);
-  return (Number.isFinite(end)&&end<=clock) ||
-    (item.source==="verified"&&typeof item.completionUrl==="string"&&item.completionUrl.startsWith("https://")&&
+  return Date.parse(item.end)<=now.valueOf() || checkedCompletion(item,now);
+}
+function checkedCompletion(item,now) {
+  const clock=now.valueOf(), start=Date.parse(item.start), checked=Date.parse(item.completionVerifiedAt);
+  return (item.source==="verified"&&typeof item.completionUrl==="string"&&item.completionUrl.startsWith("https://")&&
       Number.isFinite(start)&&Number.isFinite(checked)&&checked>start&&checked<=clock);
+}
+// An explicit live observation is short-lived. A fresh schedule or a "Live"
+// label alone is never evidence that a broadcast is still in progress.
+export function observedLive(item,now) {
+  const checked=Date.parse(item.ongoingVerifiedAt);
+  return item.source==="verified" && item.status==="confirmed" && item.category!=="Streaming" &&
+    /^https:\/\//.test(item.ongoingUrl??"") && checked>=Date.parse(item.start) &&
+    now.valueOf()>=checked && now.valueOf()-checked<15*60000 && !isStale(item,now) &&
+    !completedProgramme(item,now);
+}
+
+// Presentation only. Never write an end or infer an interval for clashes.
+export function elapsedLabel(item,now) {
+  if(completedProgramme(item,now)) return item.endConfidence==="estimated" &&
+    !checkedCompletion(item,now) ? "Estimated end passed" : "Finished";
+  if(item.category==="Streaming" || item.status!=="confirmed" || item.end || !item.start ||
+     observedLive(item,now)) return "";
+  return now.valueOf()-Date.parse(item.start)>=3*3600000 ? "3h passed · end unknown" : "";
+}
+export function timeLabel(item,now) {
+  const elapsed=elapsedLabel(item,now);
+  if(elapsed) return elapsed;
+  const status=stateOf(item,now);
+  return status==="Start passed" ? "End time unknown" :
+    ["On now","May be on","News break"].includes(status) ? status : "";
 }
 export function stateOf(item, now) {
   if (item.status === "cancelled") return "Cancelled";
@@ -703,7 +729,9 @@ export function stateOf(item, now) {
   const start = Date.parse(item.start);
   const end = item.end ? Date.parse(item.end) : null;
   const clock = now.valueOf();
-  if (completedProgramme(item,now)) return "Finished";
+  const elapsed=elapsedLabel(item,now);
+  if(elapsed) return elapsed;
+  if(observedLive(item,now)) return "On now";
   if (start <= clock && end && item.endConfidence === "confirmed") return "On now";
   if (start <= clock && end && item.endConfidence === "estimated") return "May be on";
   if (start <= clock) return "Start passed";
@@ -1258,7 +1286,7 @@ function bestShowings(rows,now,preferences,weekly=false) {
   const best=new Map();
   const rank=i=>{
     const time=localTime(i.start);
-    const finished=completedProgramme(i,now);
+    const finished=!!elapsedLabel(i,now);
     const underway=Date.parse(i.start)<now.valueOf();
     return [Number(!finished),Number(preferences.saved.includes(i.id)),Number(!!i.editorial?.newFavourite),
       Number(!underway),Number(i.broadcast==="Premiere" || i.providerNewFlag===true),
@@ -1315,14 +1343,14 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     (["IE", "GB"].includes(item.market) || (item.category === "Radio" && item.access === "online radio")) &&
     item.access !== "UK-only" &&
     (item.category === "Streaming" ? newIrishRelease(item) : !!item.start &&
-      (retainElapsed || Date.parse(item.start) >= clock || (item.endConfidence === "confirmed" && Date.parse(item.end) > clock)));
+      (retainElapsed || !elapsedLabel(item,now) && (Date.parse(item.start)>=clock || stateOf(item,now)==="On now")));
   const fit = item => Number(item.editorial?.fit) || 0;
   const live = item => item.category === "Sport" && item.sportKind === "live-event" && item.market === "IE" && !!(item.channel || item.platform);
   const followedSchedule = item => liveSportEligible(item) && item.sportKind === "live-labelled-event" && !!item.following;
   const wrestling = item => item.category === "Sport" && ["WWE","AEW"].includes(item.competition) &&
     item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
   const premium = item => wrestling(item) && premiumWrestling(item);
-  const score = item => sportingPriority(item) || ((item.editorial?.prioritySNLUK ? 8 : item.editorial?.majorEvent ? 5 : item.editorial?.newFavourite ? 2 : item.editorial?.exceptionalProgramme ? 1.5 : item.editorial?.seasonal ? 1 : 0) + fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
+  const score = item => elapsedLabel(item,now) ? -100+fit(item) : sportingPriority(item) || ((item.editorial?.prioritySNLUK ? 8 : item.editorial?.majorEvent ? 5 : item.editorial?.newFavourite ? 2 : item.editorial?.exceptionalProgramme ? 1.5 : item.editorial?.seasonal ? 1 : 0) + fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0));
   const candidates = groupStreamingReleases(curatedRadioPicks(personalArchivePicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
@@ -1343,8 +1371,8 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     return result;
   }
   const recommended = item => fit(item) >= 3.5 && (item.category !== "Sport" || live(item) || priorityDarts(item) || !!item.editorial?.majorEvent);
-  const stillUseful = item => item.category === "Streaming" || Date.parse(item.start) >= clock ||
-    item.endConfidence === "confirmed" && Date.parse(item.end) > clock;
+  const stillUseful = item => item.category==="Streaming" || !elapsedLabel(item,now) &&
+    (Date.parse(item.start)>=clock || stateOf(item,now)==="On now");
   const lead = pick(today.filter(item => stillUseful(item) && recommended(item) &&
     !(rugbyEditorialScope(item)==="Champions Cup rugby" && !rugbyHighlightPriority(item)) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ??
     pick(today.filter(item => stillUseful(item) && item.category === "Radio" && recommended(item)),1)[0] ?? null;
@@ -1394,7 +1422,7 @@ export function weeklyEditorial(items, start, days, now, preferences) {
       (i.category!=="News" || i.editorial?.exceptionalProgramme || i.editorial?.majorEvent) &&
       (rugbyEditorialScope(i)!=="Champions Cup rugby" || rugbyHighlightPriority(i) ||
         i.teams?.some(team=>normalize(team)===normalize(i.following))) &&
-      (date!==today || i.category==="Streaming" || !i.start || Date.parse(i.start)>=now.valueOf() || (i.endConfidence==="confirmed" && Date.parse(i.end)>now.valueOf()))),date,now,preferences);
+      (date!==today || i.category==="Streaming" || !i.start || Date.parse(i.start)>=now.valueOf() || stateOf(i,now)==="On now")),date,now,preferences);
     filmOptions.push(...[edition.lead,...edition.sections.flatMap(s=>s.items)]
       .filter(i=>i?.category==="Films" && (i.editorial?.fit>=4.5 || i.editorial?.filmClassic)));
     const rows=[...(edition.lead?[edition.lead]:[]), ...edition.sections.flatMap(s=>s.items.slice(0,1))];
@@ -1455,8 +1483,7 @@ export function eveningEditorial(items, day, now, preferences) {
   const picks = [day,next].flatMap(date => {
     const edition = editorialEdition(window,date,now,preferences);
     return [edition.lead,...edition.sections.flatMap(section=>section.items)].filter(Boolean);
-  }).filter(item => item.start && (Date.parse(item.start) >= now.valueOf() ||
-    item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf()));
+  }).filter(item => item.start && (Date.parse(item.start)>=now.valueOf() || stateOf(item,now)==="On now"));
   // Keep the day's premium wrestling on the compact overview even after
   // kickoff. A missing end is not proof of completion or ongoing coverage.
   // Reuse edition eligibility (freshness, access, hidden items, live-only).
@@ -1469,7 +1496,7 @@ export function eveningEditorial(items, day, now, preferences) {
   const priority = item => sportingPriority(item) || ((item.editorial?.prioritySNLUK?15:item.editorial?.newFavourite?4:item.editorial?.majorEvent?10:item.editorial?.exceptionalProgramme?3:item.editorial?.seasonal?2:0) +
       (item.editorial?.radioFavourite?3:0) + (item.editorial?.radioSpecial?3.5:0) +
       (Number(item.editorial?.fit)||0));
-  const ranked = picks.sort((a,b)=>priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
+  const ranked = picks.sort((a,b)=>Number(!!elapsedLabel(a,now))-Number(!!elapsedLabel(b,now))||priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const select = (rows, limit, key) => {
     const seen = new Set();
     return rows.filter(item => !seen.has(key(item)) && seen.add(key(item))).slice(0,limit)
