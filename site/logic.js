@@ -1042,7 +1042,9 @@ export function eveningEditorial(items, day, now, preferences) {
     return [edition.lead,...edition.sections.flatMap(section=>section.items)].filter(Boolean);
   }).filter(item => item.start && (Date.parse(item.start) >= now.valueOf() ||
     item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf()));
-  const priority = item => provincePriority(item) ? 15 + provincePriority(item)*.7 : (premiumWrestling(item)?30:priorityDarts(item)?20:item.editorial?.prioritySNLUK?15:item.editorial?.majorEvent?10:item.editorial?.exceptionalProgramme?3:item.editorial?.seasonal?2:0) +
+  // A compact overview reserves space for provincial rugby and premium events
+  // before other sports. The detailed schedule still retains every live darts session.
+  const priority = item => provincePriority(item) ? 40 + provincePriority(item) : (premiumWrestling(item)?50:priorityDarts(item)?20:item.editorial?.prioritySNLUK?15:item.editorial?.majorEvent?10:item.editorial?.exceptionalProgramme?3:item.editorial?.seasonal?2:0) +
     (item.editorial?.radioFavourite?3:0) + (item.editorial?.radioSpecial?1:0) +
     (Number(item.editorial?.fit)||0);
   const ranked = picks.sort((a,b)=>priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
@@ -1052,7 +1054,7 @@ export function eveningEditorial(items, day, now, preferences) {
       .sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   };
   return {
-    viewing:select(ranked.filter(i=>i.category!=="Radio"&&i.category!=="Soaps"&&(i.category!=="News"||i.editorial?.exceptionalProgramme)),5,i=>i.id),
+    viewing:select(ranked.filter(i=>i.category!=="Radio"&&i.category!=="Soaps"&&(i.category!=="News"||i.editorial?.exceptionalProgramme)),5,i=>priorityDarts(i)?"overview:pdc-world-championship":i.id),
     listening:select(ranked.filter(i=>i.category==="Radio"),5,i=>i.editorial?.radioKey??i.id)
   };
 }

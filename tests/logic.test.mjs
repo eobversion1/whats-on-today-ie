@@ -801,6 +801,22 @@ test("daily overview includes a verified midday premium wrestling event and excl
   assert.equal(eveningEditorial([event],day,now,makePreferences({hidden:["midday-ple"]})).viewing.length,0);
 });
 
+test("compact daily overview keeps provincial rugby and a PLE ahead of repeated darts sessions", () => {
+  const day="2026-12-12", now=new Date(day+"T09:00:00Z"), prefs=makePreferences();
+  const base={date:day,category:"Sport",sportKind:"live-event",source:"verified",verifiedAt:day+"T08:00:00Z",broadcast:"Live",editorial:{fit:5}};
+  const rugby=(id,team,hour)=>pickRow(id,{...base,title:team+" vs Synthetic Opponent",teams:[team,"Synthetic Opponent"],competition:"European Champions Cup",channel:"premier-sports-1",start:day+"T"+hour+":00:00Z",end:day+"T23:00:00Z"});
+  const darts=(id,hour)=>pickRow(id,{...base,title:"Live World Darts Championship",competition:"World Darts Championship",channel:"sky-sports-main-event",source:"sky-epg-authorised",sportKind:"live-labelled-event",start:day+"T"+hour+":00:00Z",end:day+"T23:30:00Z"});
+  const ple=pickRow("ple",{...base,title:"WWE Wrestlepalooza",competition:"WWE",following:"WWE",platform:"Netflix",access:"subscription",releaseFormat:"Premium live event",start:day+"T12:00:00Z",end:null,endConfidence:null});
+  const rows=[darts("d1","11"),darts("d2","15"),darts("d3","20"),rugby("munster","Munster","19"),rugby("leinster","Leinster","17"),rugby("ulster","Ulster","13"),ple];
+  const picks=eveningEditorial(rows,day,now,prefs).viewing;
+  assert.deepEqual(picks.map(i=>i.id),["d1","ple","ulster","leinster","munster"]);
+  assert.equal(flattened(editorialEdition(rows,day,now,prefs)).filter(priorityDarts).length,3);
+  assert.deepEqual(eveningEditorial(rows.filter(priorityDarts),day,now,prefs).viewing.map(i=>i.id),["d1"]);
+  const four=[...rows,rugby("connacht","Connacht","16")];
+  assert.deepEqual(new Set(eveningEditorial(four,day,now,prefs).viewing.map(i=>i.id)),new Set(["ple","munster","leinster","connacht","ulster"]));
+  assert.equal(eveningEditorial([...rows,{...rugby("replay","Connacht","10"),sportKind:"replay",broadcast:"Replay"}],day,now,prefs).viewing.some(i=>i.id==="replay"),false);
+});
+
 test("major occasions and seasonal highlights depend on actual qualified listings", () => {
   const prefs=makePreferences();
   const match=pickRow("irish",{category:"Sport",sportKind:"live-event",competition:"European Champions Cup",teams:["Munster","Bristol Bears"],title:"Munster vs Bristol Bears"});
