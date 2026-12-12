@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
-  acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
+  completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
 
@@ -1166,4 +1166,18 @@ test("concurrent refreshes share work and failures allow a new attempt",async()=
   assert.deepEqual(await Promise.all([load(),load(),load()]),[1,1,1]);
   await assert.rejects(load(),/synthetic/);
   assert.equal(await load(),3);
+});
+
+test("a verified completed broadcast is dimmable without an invented end time",()=>{
+  const day="2026-12-12", now=new Date(day+"T13:07:00Z");
+  const smackdown=pickRow("smackdown",{category:"Sport",title:"WWE SmackDown",competition:"WWE",following:"WWE",source:"verified",
+    date:day,start:day+"T01:00:00Z",end:null,endConfidence:null,verifiedAt:day+"T00:00:00Z",
+    platform:"Netflix",access:"subscription",sportKind:"live-event",broadcast:"Live",completionVerifiedAt:day+"T13:06:55Z",completionUrl:"https://example.test/completion"});
+  assert.equal(completedProgramme(smackdown,now),true);
+  assert.equal(stateOf(smackdown,now),"Finished");
+  assert.equal(liveSportRemaining(smackdown,now),false);
+  assert.ok(flattened(editorialEdition([smackdown],day,now,makePreferences(),true)).some(i=>i.id==="smackdown"));
+  for(const changed of [{completionVerifiedAt:day+"T14:00:00Z"},{completionVerifiedAt:day+"T00:00:00Z"},{completionUrl:null},{source:"sky-epg-authorised"},{status:"announced"}])
+    assert.equal(completedProgramme({...smackdown,...changed},now),false);
+  assert.equal(stateOf({...smackdown,completionVerifiedAt:undefined,completionUrl:undefined},now),"Start passed");
 });

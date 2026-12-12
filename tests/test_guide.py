@@ -208,3 +208,24 @@ class ScheduleTests(TestCase):
         statuses = {source["id"]: source["status"] for source in result["sources"]}
         self.assertEqual(statuses["tvmaze-web-ie"], "failed")
         self.assertEqual(statuses["tvmaze-ie"], "empty")
+
+
+class CompletionEvidenceTests(TestCase):
+    def test_completion_without_end_requires_dated_evidence(self):
+        import json
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from guide.sources import verified_entries
+        row = dict(title="Synthetic broadcast", category="TV", url="https://example.test/programme",
+                   channel="rte-one", start="2026-12-12T01:00:00Z",
+                   completionUrl="https://example.test/complete", completionVerifiedAt="2026-12-12T13:00:00Z")
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "entries.json"
+            path.write_text(json.dumps([row]))
+            item, = verified_entries(path)
+            self.assertIsNone(item["end"])
+            self.assertEqual(item["completionVerifiedAt"], row["completionVerifiedAt"])
+            for change in ({"completionUrl":None},{"completionVerifiedAt":None},{"completionVerifiedAt":"2026-12-12T00:00:00Z"},{"status":"cancelled"}):
+                path.write_text(json.dumps([{**row, **change}]))
+                with self.assertRaises(ValueError):
+                    list(verified_entries(path))

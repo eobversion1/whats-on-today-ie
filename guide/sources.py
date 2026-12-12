@@ -210,17 +210,23 @@ def verified_entries(path):
                 "broadcast", "genres", "episodeId", "eventId", "competition", "teams", "timeKind", "stage", "round",
                 "originalDate", "sourceTimezone", "rightsUrl", "watchUrl", "hosts", "guests",
                 "musicalGuests", "performers", "theme", "releaseFormat", "endConfidence", "significance",
-                "seriesId", "season", "episodeNumber", "mediaType", "releaseYear", "tmdbId", "imdbId", "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt", "fixtureUrl", "fixtureVerifiedAt", "catchupUrl", "catchupUntil"}
+                "seriesId", "season", "episodeNumber", "mediaType", "releaseYear", "tmdbId", "imdbId", "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt", "fixtureUrl", "fixtureVerifiedAt", "catchupUrl", "catchupUntil", "completionUrl", "completionVerifiedAt"}
     for entry in payload:
         extras = {name: value for name, value in entry.items() if name in accepted}
-        for field in ("rightsUrl", "watchUrl", "fixtureUrl", "catchupUrl"):
+        for field in ("rightsUrl", "watchUrl", "fixtureUrl", "catchupUrl", "completionUrl"):
             if field in extras and not source_url(extras[field]):
                 raise ValueError(f"{field} must be public HTTPS")
-        for field in ("verifiedAt", "fixtureVerifiedAt", "catchupUntil"):
+        for field in ("verifiedAt", "fixtureVerifiedAt", "catchupUntil", "completionVerifiedAt"):
             if extras.get(field):
                 extras[field] = iso(utc(extras[field]))
         if bool(extras.get("fixtureUrl")) != bool(extras.get("fixtureVerifiedAt")):
             raise ValueError("Independent fixture evidence requires URL and check timestamp")
+        if bool(extras.get("completionUrl")) != bool(extras.get("completionVerifiedAt")):
+            raise ValueError("Completion evidence requires URL and check timestamp")
+        if extras.get("completionVerifiedAt") and (not extras.get("start") or
+                extras.get("status", "confirmed") != "confirmed" or entry.get("category") == "Streaming" or
+                utc(extras["completionVerifiedAt"]) <= utc(extras["start"])):
+            raise ValueError("Completion check must follow a confirmed broadcast start")
         if extras.get("catchupUrl") and (not extras.get("catchupUntil") or extras.get("market") not in (None, "IE")):
             raise ValueError("Catch-up evidence requires confirmed Irish access and expiry")
         if extras.get("market") == "IE" and extras.get("platform") and not extras.get("rightsUrl"):

@@ -1,7 +1,7 @@
 import {
   accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
-  acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=68";
+  completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
+} from "./logic.js?v=69";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -284,10 +284,10 @@ function details(item) {
 }
 
 function elapsed(item) {
-  return item.category !== "Streaming" && item.status === "confirmed" && !!item.end && Date.parse(item.end) <= state.now.valueOf();
+  return completedProgramme(item,state.now);
 }
 function liveTiming(item) {
-  return state.view === "For You" && item.category !== "Streaming" && item.status === "confirmed" && item.start ? ` data-live-start="${escape(item.start)}" data-live-end="${escape(item.end ?? "")}" data-live-confidence="${escape(item.endConfidence ?? "")}"` : "";
+  return state.view === "For You" && item.category !== "Streaming" && item.status === "confirmed" && item.start ? ` data-live-start="${escape(item.start)}" data-live-end="${escape(item.end ?? "")}" data-live-confidence="${escape(item.endConfidence ?? "")}"${item.source==="verified"&&item.completionUrl&&item.completionVerifiedAt?` data-completion-checked="${escape(item.completionVerifiedAt)}"`:""}` : "";
 }
 function row(item) {
   const selected = state.preferences.saved.includes(item.id);
@@ -850,8 +850,9 @@ function updateLiveSchedule() {
   const now = state.now.valueOf();
   for (const el of body.querySelectorAll("[data-live-start]")) {
     const start = Date.parse(el.dataset.liveStart), end = Date.parse(el.dataset.liveEnd);
-    const finished = Number.isFinite(end) && end <= now;
-    const onNow = start <= now && end > now && el.dataset.liveConfidence === "confirmed";
+    const checked=Date.parse(el.dataset.completionChecked);
+    const finished = (Number.isFinite(end) && end <= now) || (Number.isFinite(checked)&&checked>start&&checked<=now);
+    const onNow = !finished && start <= now && end > now && el.dataset.liveConfidence === "confirmed";
     const unknownEnd = start <= now && !Number.isFinite(end);
     el.classList.toggle("elapsed-pick", finished);
     if (el.matches(".listing")) {

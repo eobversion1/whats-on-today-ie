@@ -105,7 +105,7 @@ function explicitKnockoutStage(item) {
   return 0;
 }
 export function liveSportRemaining(item, now) {
-  return liveSportEligible(item) && !isStale(item, now) && !!item.start &&
+  return liveSportEligible(item) && !isStale(item, now) && !!item.start && !completedProgramme(item,now) &&
     (Date.parse(item.start) >= now.valueOf() ||
       item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf());
 }
@@ -594,6 +594,16 @@ export function freshChannelCounts(items, day, now) {
   }
   return new Map([...slots].map(([channel,rows])=>[channel,rows.size]));
 }
+// A checked completion is evidence that the event has finished, not a
+// claimed broadcast end time. Do not apply it to future/other episodes.
+export function completedProgramme(item,now) {
+  if(item.category==="Streaming" || item.status!=="confirmed") return false;
+  const clock=now.valueOf(), start=Date.parse(item.start), end=Date.parse(item.end);
+  const checked=Date.parse(item.completionVerifiedAt);
+  return (Number.isFinite(end)&&end<=clock) ||
+    (item.source==="verified"&&typeof item.completionUrl==="string"&&item.completionUrl.startsWith("https://")&&
+      Number.isFinite(start)&&Number.isFinite(checked)&&checked>start&&checked<=clock);
+}
 export function stateOf(item, now) {
   if (item.status === "cancelled") return "Cancelled";
   if (item.status === "rescheduled") return "Rescheduled";
@@ -605,7 +615,7 @@ export function stateOf(item, now) {
   const start = Date.parse(item.start);
   const end = item.end ? Date.parse(item.end) : null;
   const clock = now.valueOf();
-  if (end && end <= clock) return "Finished";
+  if (completedProgramme(item,now)) return "Finished";
   if (start <= clock && end && item.endConfidence === "confirmed") return "On now";
   if (start <= clock && end && item.endConfidence === "estimated") return "May be on";
   if (start <= clock) return "Start passed";
@@ -625,7 +635,7 @@ export function period(item) {
 
 export function clashes(items, now) {
   const ordered = items.filter(item => item.start && item.end && item.status === "confirmed" &&
-    item.category !== "Streaming" && !isStale(item, now) && Date.parse(item.end) > now.valueOf())
+    item.category !== "Streaming" && !isStale(item, now) && !completedProgramme(item,now) && Date.parse(item.end) > now.valueOf())
     .sort((a, b) => a.start.localeCompare(b.start));
   const pairs = [];
   for (const [index, first] of ordered.entries()) {

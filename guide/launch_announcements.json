@@ -197,7 +197,9 @@
     "sourceTimezone": "America/New_York",
     "verifiedAt": "2026-12-11T20:34:34Z",
     "significance": 3,
-    "broadcast": "Live"
+    "broadcast": "Live",
+    "completionUrl": "https://www.wwe.com/shows/smackdown/archive",
+    "completionVerifiedAt": "2026-12-12T13:06:55Z"
   },
   {
     "title": "All Elite Wrestling: Dynamite",
