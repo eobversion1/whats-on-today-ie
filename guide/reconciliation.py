@@ -1,10 +1,13 @@
 """Conservative cross-feed matches. No new listings or network calls."""
+import json
 import re
 from collections import defaultdict
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from .config import DUBLIN, key
 from .model import utc
+from .quality import fresh
 
 
 def evidence(row):
@@ -104,3 +107,63 @@ def reconcile_tv(rows):
         merged[sky["id"]] = item
         removed.add(tv["id"])
     return [merged.get(row["id"], row) for row in rows if row["id"] not in removed]
+
+
+def reviewed_slots(rows, now):
+    """Apply short-lived, manually checked facts only to unchanged disputed pairs."""
+    reviews = json.loads(Path(__file__).with_name("schedule_reviews.json").read_text(encoding="utf-8"))
+    changes, removed = {}, set()
+    for fact in reviews:
+        if not 0 <= (now - utc(fact["checked"])).total_seconds() <= 36 * 3600:
+            continue
+        slot = [r for r in rows if r.get("channel") == fact["channel"] and r.get("start") == fact["start"]]
+        if len(slot) != 2 or any(r["date"] != fact["date"] or r["status"] != "confirmed" or not fresh(r, now)
+                                 or r.get("alternatives")
+                                 or r.get("corroboration") or key(r.get("broadcast") or "") in {"repeat", "replay", "rerun"} for r in slot):
+            continue
+        if "correct" in fact:
+            row, other = sorted(slot, key=lambda r: r.get("episodeId") != fact["correct"])
+            if (any(r["source"] != "tvmaze-gb" or r["market"] != "GB" or r["category"] != "TV" for r in slot)
+                    or row.get("episodeId") != fact["correct"] or row["title"] != fact["title"]
+                    or other.get("episodeId") != fact["otherEpisode"] or other["title"] != fact["otherTitle"]
+                    or row.get("endConfidence") != "estimated"
+                    or any(r.get("channel") == fact["channel"] and r.get("start")
+                           and r["start"] < fact["newEnd"] and (r["start"] >= fact["newStart"]
+                           or (r.get("end") or "") > fact["newStart"]) for r in rows)):
+                continue
+            # The London schedule does not establish a Northern Ireland transmission.
+            changes[row["id"]] = {**row, "start": fact["newStart"], "end": fact["newEnd"],
+                                  "endConfidence": "confirmed", "source": "verified", "url": fact["url"],
+                                  "verifiedAt": fact["checked"], "maxAgeHours": 36,
+                                  "changeNote": "BBC One London schedule differs from the original TVmaze time.",
+                                  "originalStart": row["start"], "corroboration": [evidence(row)]}
+            continue
+        sky, other = sorted(slot, key=lambda r: r["source"] != "sky-epg-authorised")
+        if (sky["source"] != "sky-epg-authorised" or sky.get("scheduleRegion") != "IE" or sky["market"] != "IE"
+                or sky["title"] != fact["short"] or sky.get("programmeId") != fact["programmeId"]
+                or sky.get("endConfidence") != "confirmed" or sky.get("episodeNumber") or sky.get("season")
+                or sky.get("episodeId") or sky.get("eventId") or other.get("url") != fact["url"]
+                or any(r.get("end") != fact["end"] for r in slot)):
+            continue
+        if "teams" in fact:
+            if (other["source"] != "verified" or other["market"] != "IE" or sky["category"] != "Sport"
+                    or other["category"] != "Sport" or not other.get("rightsUrl")
+                    or other.get("competition") != "United Rugby Championship" or other.get("teams") != fact["teams"]
+                    or other.get("sportKind") != "live-event" or sky.get("sportKind") != "other"
+                    or sky.get("teams") or sky.get("competition") or sky.get("fixtureStart")
+                    or other.get("endConfidence") != "confirmed"
+                    or not fact["start"] <= (other.get("fixtureStart") or "") < fact["end"]):
+                continue
+            # The EPG corroborates the coverage slot only, never the kick-off or rights.
+            changes[other["id"]] = {**other, "corroboration": [evidence(sky)]}
+            removed.add(sky["id"])
+        elif (other["source"] == "tvmaze-gb" and other["market"] == "GB" and other.get("episodeId") == fact["episodeId"]
+              and other["title"] == fact["title"] and other.get("season") == 1 and not other.get("episodeNumber")
+              and sky["category"] == other["category"] == "TV"):
+            changes[sky["id"]] = {**sky, "sourceTitle": sky["title"], "title": other["title"],
+                                  "episodeId": other["episodeId"], "corroboration": [evidence(other)]}
+            removed.add(other["id"])
+    result = [changes.get(r["id"], r) for r in rows if r["id"] not in removed]
+    if any("originalStart" in row for row in changes.values()):
+        result.sort(key=lambda r: (r["date"], r.get("start") or "", r["title"]))
+    return result

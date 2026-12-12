@@ -234,14 +234,12 @@ export function seasonalPick(item, curated = null) {
   return /\b(?:new year s eve (?:concert|fireworks|special)|(?:jools holland s |jools )?annual hootenanny|new year s day concert from vienna|christmas eve special|christmas day special|christmas special|carols from king s|festival of nine lessons and carols|christmas eve concert|christmas day concert|new year s day concert|vienna new year s concert|christmas carol concert)\b/.test(title) &&
     (item.source==="verified" && Number(item.significance)>=3 || item.providerNewFlag===true || item.providerNewLabel===true || /\b(?:new|live|premiere|first run)\b/.test(normalize(item.broadcast)));
 }
-// Free-to-air/mainstream TV merits a broader blockbuster selection than
+// Mainstream TV merits a broader blockbuster selection than
 // the specialist film channels. Keep UK reception labelled provider-dependent.
 const mainstreamFilmChannels = new Set(["rte-one","rte2","tg4","vm-one","vm-two","vm-three","vm-four",
   "bbc-one","bbc-one-ni","bbc-two","bbc-two-ni","bbc-four","itv1","utv","itv2","itv3","itv4","channel-4","channel-4-ni","5"]);
 export function filmOutletTier(item) {
-  if (item.channel === "film4" || item.channel?.startsWith("sky-cinema") || item.channel === "talking-pictures") return "specialist";
-  if (item.access === "free-to-air" || mainstreamFilmChannels.has(item.channel)) return "mainstream";
-  return "specialist";
+  return mainstreamFilmChannels.has(item.channel) ? "mainstream" : "specialist";
 }
 
 // Give new, evidenced one-offs a route into the existing editorial sections.
@@ -626,7 +624,7 @@ export function playerLinks(item,now) {
 }
 export function accessAllowed(item, preferences) {
   if (!preferences.accessOnly) return true;
-  if (item.access === "Irish online access unverified" || item.market === "unverified" || item.access === "UK-only" || item.access === "PPV") return false;
+  if (!item.access || item.access === "unverified" || item.access === "Irish online access unverified" || item.market === "unverified" || item.access === "UK-only" || item.access === "PPV") return false;
   if (item.channel && preferences.excludedChannels.includes(item.channel)) return false;
   if (item.irishOptions?.some(option => preferences.subscriptions.includes(option))) return true;
   if (item.platform) return preferences.subscriptions.includes(item.platform) ||
@@ -867,6 +865,18 @@ const dailyBulletins = [
   ["five-lunchtime", ["5 news at lunchtime"], ["5"]],
   ["five-at-five", ["5 news at 5"], ["5"]],
 ];
+// Presentation only. Catalogue matching, search and evidence retain the raw title.
+export function displayTitle(item) {
+  if(item.source!=="sky-epg-authorised" || !/^New:\s+\S/.test(item.title)) return item.title;
+  return item.title.replace(/^New:\s+/,"").replace(/:\s+New$/,"");
+}
+
+export function promotionLabel(item) {
+  if(item.source!=="sky-epg-authorised" || item.providerNewFlag===false || editorialReplay(item)) return "";
+  if(item.broadcast==="Premiere") return "Premiere";
+  return displayTitle(item)!==item.title || /^New:\s+/.test(item.sourceTitle) || item.providerNewLabel || item.broadcast==="New" ? "New" : "";
+}
+
 function programmeTitle(item) {
   return normalize(item.title).replace(/^(?:(?:new (?!year\b)|live ))+/, "");
 }
@@ -965,7 +975,8 @@ export function personalArchivePicks(items,preferences,now) {
   for(const item of items) {
     if(item.category!=="TV" || !["the adventures of sherlock holmes","adventures of sherlock holmes"].includes(programmeTitle(item))) {other.push(item);continue;}
     if(item.status!=="confirmed" || !item.start || isStale(item,now) || !accessAllowed(item,preferences) || preferences.hidden.includes(item.id) || editorialReplay(item)) continue;
-    const rank=x=>[Date.parse(x.start)>=now.valueOf() || x.endConfidence==="confirmed"&&Date.parse(x.end)>now.valueOf()?0:1,x.channel==="vm-four"?0:x.market==="IE"?1:2,Date.parse(x.start)];
+    const rank=x=>[Date.parse(x.start)>=now.valueOf() || x.endConfidence==="confirmed"&&Date.parse(x.end)>now.valueOf()?0:1,
+      preferences.saved.includes(x.id)?0:1,x.editorial?.newFavourite?0:1,x.channel==="vm-four"?0:x.market==="IE"?1:2,Date.parse(x.start)];
     const old=groups.get(item.date),r=rank(item),o=old?rank(old):null;
     if(!old || r.some((v,i)=>v<o[i]&&r.slice(0,i).every((n,j)=>n===o[j]))) groups.set(item.date,item);
   }
@@ -1054,6 +1065,20 @@ export function curatedBroadcasts(items, preferences, now) {
     for (let i=0;i<ar.length;i++) if (ar[i] !== br[i]) return ar[i] < br[i];
     return a.id.localeCompare(b.id) < 0;
   };
+  // Derived viewing options never replace the underlying searchable rows.
+  function combine(primary, secondary) {
+    if(isStale(secondary,now) || secondary.status!=="confirmed" || secondary.publicationEligible===false ||
+       editorialReplay(secondary) || primary.id===secondary.id) return primary;
+    const {alternatives=[], ...offer}=secondary;
+    const choices=[...(primary.alternatives??[]),{...offer,simulcast:true},...alternatives];
+    const seen=new Set([primary.channel+"|"+primary.start]);
+    return {...primary,alternatives:choices.filter(x=>{
+      const key=x.channel+"|"+x.start;
+      if(seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })};
+  }
   const news = new Map(), remaining = [], flagships = new Map();
   for (const item of expanded) {
     const flagship = flagshipTV(item);
@@ -1080,25 +1105,41 @@ export function curatedBroadcasts(items, preferences, now) {
     if (!old || prefer(item, old)) news.set(k,item);
   }
   other.push(...news.values(),...flagships.values());
-  // One live match/session, not one row per simulcasting sports channel.
-  // Match exact event IDs or canonical participants/competition in a narrow
-  // time window. Different days and separately timed events remain distinct.
-  const liveGroups = [];
-  const eventKey = x => {
-    if (!x.competition) return "";
-    const teams = (x.teams ?? []).map(normalize).sort();
-    return normalize(x.competition) + "|" + (teams.length >= 2 ? teams.join("|") : programmeTitle(x));
-  };
-  const rest = [];
-  for (const item of remaining) {
-    if (!liveSportEligible(item) || !item.start) { rest.push(item); continue; }
-    const group = liveGroups.find(x => x.date === item.date &&
-      Math.abs(Date.parse(x.start) - Date.parse(item.start)) <= 45 * 60000 &&
-      ((x.eventId && x.eventId === item.eventId) || (eventKey(x) && eventKey(x) === eventKey(item))));
-    if (!group) liveGroups.push(item);
-    else if (better(item,group)) liveGroups[liveGroups.indexOf(group)] = item;
+  // Separate fixtures require independent identity, even with identical titles.
+  // A later join needs the same confirmed finish and a shared session key.
+  const liveGroups = [], rest = [];
+  const participants = x => x.teams?.length>=2 ? x.teams.map(normalize).sort().join("|") : "";
+  function sameLive(a,b) {
+    if(a.date!==b.date || knownConflict(a,b,"eventId") || knownConflict(a,b,"fixtureStart") ||
+       idConflict(a,b,"episodeId") || idConflict(a,b,"seriesId") ||
+       (participants(a) && participants(b) && participants(a)!==participants(b)) ||
+       (a.episodeNumber && b.episodeNumber && a.episodeNumber!==b.episodeNumber)) return false;
+    const difference=Math.abs(Date.parse(a.start)-Date.parse(b.start));
+    if(a.end && Date.parse(a.end)<=Date.parse(b.start) || b.end && Date.parse(b.end)<=Date.parse(a.start)) return false;
+    const fixture=a.eventId && a.eventId===b.eventId ||
+      participants(a) && participants(a)===participants(b) && a.competition && a.competition===b.competition;
+    if(fixture && difference<=45*60000) return true;
+    const session=a.programmeId && a.programmeId===b.programmeId ||
+      priorityDarts(a) && priorityDarts(b) && a.seriesId && a.seriesId===b.seriesId &&
+      a.episodeNumber>0 && a.episodeNumber===b.episodeNumber;
+    return a.channel!==b.channel && (fixture || session) && (!difference ||
+      a.end && a.end===b.end && a.endConfidence==="confirmed" && b.endConfidence==="confirmed");
   }
-  other.push(...liveGroups);
+  for(const item of remaining) {
+    if(!liveSportEligible(item) || !item.start || isStale(item,now) || editorialReplay(item)) {
+      rest.push(item); continue;
+    }
+    const matches=liveGroups.filter(group=>group.every(x=>sameLive(x,item)));
+    if(matches.length===1) matches[0].push(item);
+    else liveGroups.push([item]);
+  }
+  for(const group of liveGroups) {
+    const [main,...offers]=group.sort((a,b)=>
+      Number(stateOf(b,now)==="On now")-Number(stateOf(a,now)==="On now") || sourceRank(a)-sourceRank(b) ||
+      Date.parse(a.start)-Date.parse(b.start) || Number(b.channel==="sky-sports-darts")-Number(a.channel==="sky-sports-darts") ||
+      a.id.localeCompare(b.id));
+    other.push(offers.reduce(combine,main));
+  }
   // Reconcile regional simulcasts before generic identity-based dedup.
   // Limit to confirmed exact title/start/category matches, preserve
   // different known episodes or years, and never rename a channel.
@@ -1111,7 +1152,12 @@ export function curatedBroadcasts(items, preferences, now) {
     const key=JSON.stringify([group[0],item.date,item.start,item.category,soapName(item)]);
     const bucket=regional.get(key)??[];
     const same=bucket.filter(x=>regionalPair(item,x) &&
-      !["season","episodeNumber"].some(field=>knownConflict(item,x,field)) &&
+      // A shared regional title alone is insufficient, particularly for local news.
+      (item.programmeId && item.programmeId===x.programmeId || item.episodeId && item.episodeId===x.episodeId ||
+       item.category==="TV" && item.end===x.end && item.end &&
+        (item.episodeId && x.programmeId || x.episodeId && item.programmeId)) &&
+      !idConflict(item,x,"seriesId") &&
+      !["season","episodeNumber","episodeTitle"].some(field=>knownConflict(item,x,field)) &&
       !["episodeId","programmeId"].some(field=>idConflict(item,x,field)) &&
       !( (item.tmdb?.year??item.releaseYear) && (x.tmdb?.year??x.releaseYear) &&
          Number(item.tmdb?.year??item.releaseYear)!==Number(x.tmdb?.year??x.releaseYear)));
@@ -1120,7 +1166,8 @@ export function curatedBroadcasts(items, preferences, now) {
       const rank=x=>Number(isStale(x,now));
       if(rank(item)<rank(old) || rank(item)===rank(old) &&
         (preferredRegion(item,old)<0 || preferredRegion(item,old)===0&&better(item,old)))
-        bucket[bucket.indexOf(old)]=item;
+        bucket[bucket.indexOf(old)]=combine(item,old);
+      else bucket[bucket.indexOf(old)]=combine(old,item);
     } else bucket.push(item);
     regional.set(key,bucket);
   }
@@ -1135,28 +1182,56 @@ export function curatedBroadcasts(items, preferences, now) {
       other.push(item);
       continue;
     }
-    // Same title and exact start on different channels is a simulcast candidate.
-    // Keep distinct episode numbers, dates and sports coverage types; never
-    // collapse different starts by title alone (double episodes are legitimate).
     const knownSoap = item.category === "Soaps" && soapOutlets.has(soapName(item));
-    const key = JSON.stringify([item.date, item.start, item.category, soapName(item),
-      knownSoap ? item.channel : item.season ?? null, knownSoap ? null : item.episodeNumber ?? null,
-      item.category === "Sport" ? item.sportKind ?? null : null]);
+    const key = JSON.stringify([item.date,item.start,item.category,soapName(item),knownSoap?item.channel:null]);
     const bucket = selected.get(key) ?? [];
-    const conflict = (a,b) => !knownSoap && (["programmeId","episodeId","eventId"].some(field =>
-      a[field] && b[field] && a[field] !== b[field]) ||
-      (a.tmdb?.year && b.tmdb?.year && a.tmdb.year !== b.tmdb.year));
-    const matches = bucket.map((old,index) => ({old,index})).filter(({old}) => !conflict(item,old));
-    // Missing identity is not evidence that two distinct known works coincide.
-    if (matches.length === 1) {
-      const {old,index} = matches[0];
-      if (better(item, old)) bucket[index] = item;
-    } else if (matches.length === 0) bucket.push(item);
-    else if (!matches.some(({old}) => old.id === item.id)) bucket.push(item);
+    const same = old => {
+      if(old.id===item.id || knownSoap) return true;
+      if(old.status!=="confirmed" || item.status!=="confirmed" || item.category==="Sport" ||
+         ["episodeId","seriesId","eventId"].some(k=>idConflict(item,old,k)) ||
+         ["season","episodeNumber","episodeTitle"].some(k=>item[k] && old[k] && knownConflict(item,old,k))) return false;
+      const year=x=>String(x.tmdb?.year??x.releaseYear??x.editorial?.year??"").slice(0,4);
+      if(year(old) && year(item) && year(old)!==year(item)) return false;
+      // RTÉ News uses a different programme ID and zero as an unknown episode.
+      if(item.category==="News" && soapName(item)==="prime time" && item.seriesId && item.seriesId===old.seriesId &&
+         [item.channel,old.channel].sort().join("|")==="rte-news|rte-one" && item.market==="IE" && old.market==="IE" &&
+         item.end && old.end && Math.abs(Date.parse(item.end)-Date.parse(old.end))<=5*60000) return true;
+      return !idConflict(item,old,"programmeId") && (
+        item.episodeId && item.episodeId===old.episodeId || item.programmeId && item.programmeId===old.programmeId ||
+        item.seriesId && item.seriesId===old.seriesId && item.season && item.season===old.season &&
+          item.episodeNumber>0 && item.episodeNumber===old.episodeNumber);
+    };
+    const matches=bucket.filter(same);
+    if(matches.length===1) {
+      const old=matches[0];
+      const preferOne=item.category==="News" && soapName(item)==="prime time" && item.channel!==old.channel &&
+        isStale(item,now)===isStale(old,now);
+      bucket[bucket.indexOf(old)]=(preferOne ? item.channel==="rte-one" : better(item,old)) ?
+        combine(item,old) : combine(old,item);
+    } else if(!matches.some(old=>old.id===item.id)) bucket.push(item);
     selected.set(key,bucket);
   }
   return [...other,...[...selected.values()].flat()].sort((a,b) =>
     (a.start ?? a.date).localeCompare(b.start ?? b.date) || a.id.localeCompare(b.id));
+}
+
+// Read across Irish civil dates but compare instants, including both autumn 01:30s.
+export function nowAndNext(items,now,preferences) {
+  const day=irelandDate(now), first=shift(day,-1), last=shift(day,1), clock=now.valueOf();
+  const window=items.filter(i=>i.date>=first && i.date<=last && i.start && i.category!=="Streaming" &&
+    (["IE","GB"].includes(i.market) || i.category==="Radio" && i.access==="online radio") &&
+    i.access!=="UK-only" && !i.editorial?.radioRoutine && personalRelevant(i,preferences) &&
+    accessAllowed(i,preferences) && !isStale(i,now) && !completedProgramme(i,now) &&
+    (i.category!=="Sport" || liveSportRemaining(i,now)) &&
+    (Date.parse(i.start)>clock || stateOf(i,now)==="On now"));
+  const rows=curatedBroadcasts(window,preferences,now);
+  const rank=(a,b)=>sportingPriority(b)-sportingPriority(a) ||
+    Number(preferences.saved.includes(b.id))-Number(preferences.saved.includes(a.id)) ||
+    (b.editorial?.fit??0)-(a.editorial?.fit??0);
+  return {
+    now:rows.filter(i=>stateOf(i,now)==="On now").sort(rank)[0],
+    next:rows.filter(i=>Date.parse(i.start)>clock).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||rank(a,b))[0]
+  };
 }
 
 // Only editorial selections compete for one slot. All Listings, category
@@ -1170,10 +1245,10 @@ function selectionKey(item,weekly) {
   }
   if(item.category==="TV" && !e.newFavourite && !e.lateNightFavourite && !e.majorEvent) {
     if(!e.personalFavourite && !e.exceptionalProgramme && !e.seasonal && !item.following && !item.providerNewFlag && !item.providerNewLabel &&
-        item.seriesId && !item.guests && !item.performers && normalize(item.broadcast)!=="new")
-      return JSON.stringify(["series",item.seriesId,item.season]);
-    if(weekly && (item.episodeId || item.programmeId))
-      return JSON.stringify(["episode",item.episodeId||item.programmeId,item.season,item.episodeNumber]);
+        item.seriesId && !item.guests && !item.performers && !/\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(normalize(item.broadcast)))
+      return JSON.stringify(["series",item.seriesId,weekly ? null : item.season]);
+    if(weekly && (item.episodeId || item.programmeId) && !item.guests && !item.performers)
+      return JSON.stringify(["episode",item.episodeId||item.programmeId,item.season,item.episodeNumber,item.episodeTitle]);
   }
   if(weekly && item.category==="Radio" && e.radioKey && !e.radioFavourite && !e.radioSpecial && !item.following)
     return JSON.stringify(["radio",item.channel,e.radioKey]);
@@ -1186,7 +1261,8 @@ function bestShowings(rows,now,preferences,weekly=false) {
     const finished=completedProgramme(i,now);
     const underway=Date.parse(i.start)<now.valueOf();
     return [Number(!finished),Number(preferences.saved.includes(i.id)),Number(!!i.editorial?.newFavourite),
-      Number(!underway),Number(weekly && !!festiveDate(i.date) && !!i.editorial?.seasonal),
+      Number(!underway),Number(i.broadcast==="Premiere" || i.providerNewFlag===true),
+      Number(!!i.editorial?.personalFavourite),Number(i.editorial?.fit)||0,Number(weekly && !!festiveDate(i.date) && !!i.editorial?.seasonal),
       Number(time>="17:00"&&time<"23:30"),Number(time>="08:00"),Number(i.market==="IE"),-Date.parse(i.start)];
   };
   for(const item of rows) {
@@ -1200,22 +1276,44 @@ function bestShowings(rows,now,preferences,weekly=false) {
   }
   return rows.filter(item=>{
     const key=selectionKey(item,weekly);
-    return !key || best.get(key)===item;
+    return !key || best.get(key)===item || preferences.saved.includes(item.id) && !completedProgramme(item,now);
+  });
+}
+
+// Only choose between actual eligible highlights. Recompute as screenings
+// finish or preferences change. The timeline and watchlist never use this pool.
+export function promotionPool(items,now,preferences) {
+  const today=irelandDate(now), second=shift(today,7), end=shift(today,14);
+  const byDay=new Map(), weeks=[[],[]];
+  for(const item of items) {
+    if(item.date<today || item.date>=end || !item.start || !item.editorial && !item.following) continue;
+    if(!byDay.has(item.date)) byDay.set(item.date,[]);
+    byDay.get(item.date).push(item);
+  }
+  for(const [date,rows] of byDay) {
+    const {lead,sections}=editorialEdition(rows,date,now,preferences,true);
+    const picks=[lead,...sections.flatMap(s=>s.items)];
+    weeks[Number(date>=second)].push(...picks.filter(i=>i && selectionKey(i,true) &&
+      (Date.parse(i.start)>=now.valueOf() || i.endConfidence==="confirmed" && Date.parse(i.end)>now.valueOf())));
+  }
+  const choices=weeks.map(rows=>new Map(bestShowings(rows,now,preferences,true).map(i=>[selectionKey(i,true),i])));
+  return items.filter(i=>{
+    if(i.date<today || i.date>=end || !i.start || !i.editorial || preferences.saved.includes(i.id) ||
+        completedProgramme(i,now)) return true;
+    const winner=choices[Number(i.date>=second)].get(selectionKey(i,true));
+    return !winner || winner.date===i.date && winner.start===i.start;
   });
 }
 
 export function editorialEdition(items, day, now, preferences, retainElapsed = false) {
   const clock = now.valueOf();
-  const radioScheduleOnly = item => item.category === "Radio" &&
-    item.source === "bbc-rms-authorised" && item.access === "Irish online access unverified" &&
-    !preferences.accessOnly && (Number(item.editorial?.fit) || 0) >= 3;
   const eligible = item => item.date === day && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
     (item.category !== "Sport" || (rugbyEditorialScope(item)!==false && (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now)))) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
     (preferences.categories.includes(item.category) || item.following) &&
     (item.category !== "Radio" || preferences.radio) &&
     (["IE", "GB"].includes(item.market) || (item.category === "Radio" && item.access === "online radio")) &&
-    (!["UK-only", "Irish online access unverified", "unverified"].includes(item.access) || radioScheduleOnly(item)) &&
+    item.access !== "UK-only" &&
     (item.category === "Streaming" ? newIrishRelease(item) : !!item.start &&
       (retainElapsed || Date.parse(item.start) >= clock || (item.endConfidence === "confirmed" && Date.parse(item.end) > clock)));
   const fit = item => Number(item.editorial?.fit) || 0;
@@ -1228,17 +1326,11 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0));
   const candidates = groupStreamingReleases(curatedRadioPicks(personalArchivePicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
-  // An additional channel joining an existing live session in progress
-  // is useful in Sport but does not warrant a second editorial pick.
-  const today = bestShowings(candidates,now,preferences).filter(item => item.date === day && !(priorityDarts(item) &&
-    item.sportKind==="live-labelled-event" && item.endConfidence==="confirmed" &&
-    candidates.some(other=>other!==item && priorityDarts(other) && other.date===day &&
-      other.start<item.start && other.end===item.end && other.endConfidence==="confirmed" &&
-      (other.sportKind==="live-event" || other.programmeId && other.programmeId===item.programmeId))));
+  const today = bestShowings(candidates,now,preferences).filter(item=>item.date===day);
   const used = new Set();
-  const contentKey = item => priorityDarts(item) ? JSON.stringify(["priority-darts",item.date,item.start]) : item.editorial?.lateNightFavourite ? JSON.stringify(["late-night-favourite",item.editorial.lateNightFavourite,item.date]) : JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date] : "",
+  const contentKey = item => priorityDarts(item) ? JSON.stringify(["priority-darts",item.date,item.start,item.id]) : item.editorial?.lateNightFavourite ? JSON.stringify(["late-night-favourite",item.editorial.lateNightFavourite,item.date]) : JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date] : "",
     item.category === "Streaming" ? item.seriesId || item.tmdb?.id || normalize(item.title) :
-      item.eventId || item.episodeId || item.programmeId || (normalize(item.title) + "|" + (item.tmdb?.year ?? item.editorial?.year ?? ""))]);
+      item.eventId || item.episodeId || (item.programmeId ? [item.programmeId,item.season,item.episodeNumber,item.episodeTitle] : item.id)]);
   function pick(rows, count) {
     const result = [];
     for (const item of rows) {

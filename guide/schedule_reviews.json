@@ -1,0 +1,49 @@
+[
+  {
+    "date": "2026-12-20",
+    "channel": "bbc-one",
+    "start": "2026-12-20T19:00:00Z",
+    "url": "https://www.bbc.co.uk/schedules/p00fzl6p/2026/12/20",
+    "checked": "2026-12-12T17:48:47Z",
+    "correct": "tvmaze:3855004",
+    "title": "Countryfile",
+    "otherEpisode": "tvmaze:3849250",
+    "otherTitle": "Antiques Roadshow",
+    "newStart": "2026-12-20T15:50:00Z",
+    "newEnd": "2026-12-20T16:50:00Z"
+  },
+  {
+    "date": "2026-12-14",
+    "channel": "channel-4",
+    "start": "2026-12-14T20:00:00Z",
+    "end": "2026-12-14T21:00:00Z",
+    "url": "https://www.tvmaze.com/episodes/3849297/jamies-20-minute-meals-s01-special-jamies-20-minute-christmas-meals",
+    "checked": "2026-12-12T17:49:32Z",
+    "programmeId": "sky:6cfc4bd5-22a0-429e-9697-bf974eeeabcd",
+    "short": "New: Jamie's 20 Minute",
+    "episodeId": "tvmaze:3849297",
+    "title": "Jamie's 20 Minute Meals"
+  },
+  {
+    "date": "2026-12-18",
+    "channel": "premier-sports-1",
+    "start": "2026-12-18T19:15:00Z",
+    "end": "2026-12-18T22:15:00Z",
+    "url": "https://premiersportsireland.com/",
+    "checked": "2026-12-12T17:49:31Z",
+    "programmeId": "sky:ad56c569-6b15-4689-9dca-f2eb10d27716",
+    "short": "Live United Rugby...",
+    "teams": ["Munster", "Scarlets"]
+  },
+  {
+    "date": "2026-12-18",
+    "channel": "premier-sports-2",
+    "start": "2026-12-18T19:00:00Z",
+    "end": "2026-12-18T22:15:00Z",
+    "url": "https://premiersportsireland.com/",
+    "checked": "2026-12-12T17:49:31Z",
+    "programmeId": "sky:0854debc-c9e5-4e4b-8b47-5beed8d72c33",
+    "short": "Live United Rugby...",
+    "teams": ["Ulster", "Ospreys"]
+  }
+]

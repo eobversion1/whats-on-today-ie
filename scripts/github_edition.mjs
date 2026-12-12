@@ -2,7 +2,7 @@ import {mkdir, readFile, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
-import {filmBreaks, personalScreenings, currentCredits, accessAllowed, canonicalEditorialItem, curatedBroadcasts, curatedRadioPicks, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining, localTime, personalRelevant,
+import {displayTitle, promotionLabel, filmBreaks, personalScreenings, currentCredits, accessAllowed, canonicalEditorialItem, curatedBroadcasts, curatedRadioPicks, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining, localTime, personalRelevant,
   makePreferences, normalize} from "../site/logic.js";
 
 const [site, output, asset, repo] = process.argv.slice(2);
@@ -55,13 +55,13 @@ function link(url, label) {
 }
 function row(item) {
   const time = item.start ? localTime(item.start) : item.category === "Streaming" ? "Release" : "Time TBC";
-  const details = [item.outlet ?? "Channel TBC", item.timeKind, item.releaseFormat,
+  const details = [item.outlet ?? "Channel TBC", promotionLabel(item), item.timeKind, item.releaseFormat,
     item.filmBreak && item.filmBreak.title+" "+localTime(item.filmBreak.start)+" · resumes "+localTime(item.filmBreak.resume),
     item.fixtureStart && item.fixtureStart!==item.start && "event " + localTime(item.fixtureStart),
     ...(item.alternatives ?? []).map(alt => alt.outlet + " " + localTime(alt.start)),
     item.stale && "Check time",
     ["cancelled", "rescheduled"].includes(item.status) && item.status];
-  return "- **" + time + "** " + link(item.url, item.title) + " · " + details.filter(Boolean).map(esc).join(" · ");
+  return "- **" + time + "** " + link(item.url, displayTitle(item)) + " · " + details.filter(Boolean).map(esc).join(" · ");
 }
 const lines = [
   "Checked " + displayDate(day) + " at " + localTime(attemptedAt) + " Irish time. All times use Europe/Dublin.",

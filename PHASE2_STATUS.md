@@ -186,3 +186,34 @@ RTÉ Gold and Christmas FM remain partial supplements. Christmas FM Classics has
 [Live guide](https://eobversion1.github.io/whats-on-today-ie/) inspected with TLS-verified Pages responses in Chromium at 1440×940 and 390×844 mobile emulation. Service workers were blocked for those inspections and tested separately. Both showed the v90 assets, two adjacent overview columns, no page overflow, Munster coverage at 19:45 and kick-off at 20:00, seven elapsed recommendations, and no technical label matches in the daily or planner samples. Confirmed details still contain access information. Checked search, category and date filters, personal and separate Apollo 13 slots, FYI Daily, saving and removing a watchlist entry, a presenter and guest search, diagnostics, four Christmas Eve announcements and the 14-day plan. The [downloadable HTML](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) matched GitHub’s SHA-256 digest and ran at 360 pixels offline, served unchanged as a local page response.
 
 The 17:28:49 UTC public snapshot had 11,549 listings, 9,123 fresh network-backed rows, 24 stale rows, nine potential start conflicts and three incomplete checks. Replaying the candidate at the later clock reproduced 9,123 with no listing ID differences. No degraded groups, conflicting fixture times or missing release evidence in the audit. Partial coverage remains for Sky Cinema Family on 12 and 13 December and TNT Sports 1 on 12 December. Prioritise stronger episode and fixture identifiers, authorised station coverage and expiring festive evidence in future work. Stop at Version 90.
+
+## Version 92 · consolidated workstreams 91 and 92 · 12 December 2026
+
+Started from production 928e882611d17edbda0250e7265e6f259419bb2f plus the Version 90 verification receipt 590a2ba. Reviewed the status, architecture, coverage, sources and workflows. No layout, cadence, permission, request budget, dependency or service changes.
+
+- Confirmed schedules can qualify with unverified viewing entitlement. Access-only remains opt-in. Film outlet tiers depend on channel identity. UK-only restrictions, unknown schedules, streaming evidence, stale data and first-run gates remain separate. Provider titles remain searchable and visible in details. The Sky display strips an explicit New prefix and repeated suffix with a separate status where supported.
+- Now & Next checks the previous, current and next Dublin dates, orders instants across both clock changes and requires a confirmed end for an ongoing programme. The daily timeline stays on the chosen date.
+- Prime Time uses the RTÉ outlet pair, matching series, start and compatible episode data. Both ends are shown. Sports joins need event, participants or session evidence. All Listings and saved entries keep their channel records. The weekly promotion pool ranks qualifying screenings, never records viewing history and reconsiders remaining options as the clock advances. Regular favourites and new episodes retain their own slots.
+- [BBC One London](https://www.bbc.co.uk/schedules/p00fzl6p/2026/12/20) lists Countryfile at 15:50–16:50 and Antiques Roadshow at 19:00 on 20 December. Only the matching disputed network pair qualifies, with a free destination and the original TVmaze evidence retained. No NI correction. [Premier Sports Ireland](https://premiersportsireland.com/) confirms Ulster v Ospreys from 19:00 on 2 and Munster v Scarlets from 19:15 on 1, both to 22:15 on 18 December. The Irish EPG matches these exact windows. No new claim about kick-off verification. The [Channel 4 special](https://www.tvmaze.com/episodes/3849297/jamies-20-minute-meals-s01-special-jamies-20-minute-christmas-meals) matches the abbreviated Jamie listing by slot and reviewed IDs. Manual matches expire after 36 hours, require fresh inputs and do not refresh underlying fixture evidence. Warnings can return if sources remain inconsistent.
+- Keep Traffic Cops, Darbar Festival, Tonight, 24 Hours in Police Custody and The Dyers’ Caravan Park separate pending consistent episode evidence. No changes to the quality audit.
+
+### Controlled comparison
+
+Replayed the published 17:28:49 UTC Version 90 schedule (SHA-256 1658eedbdf3c0a49fac9a0fab68cc5f73127832180599d655bed588b20e307ae) with both versions at 17:50 UTC, after the manual checks. Default preferences, 12–18 December inclusive unless stated. All three consolidated source IDs remain in corroboration. The fourth change switches one timing to manual evidence.
+
+| Measure | 90 | 92 |
+|---|---:|---:|
+| Rows / fresh network-backed | 11,549 / 9,104 | 11,546 / 9,100 |
+| Potential same-channel conflicts | 9 | 5 |
+| Incomplete checks / stale rows | 3 / 23 | 3 / 23 |
+| Prime Time personal entries at 21:35 on 15 December / channels | 2 / 2 | 1 / 2 |
+| Personal live World Darts rows / distinct confirmed session ends | 20 / 13 | 13 / 13 |
+| Daily film picks / distinct works by programme ID or title | 53 / 38 | 39 / 39 |
+| Love Actually / Adventures of Sherlock Holmes daily highlights | 5 / 3 | 1 / 1 |
+| Supporting magazine cards also in overview, excluding leads | 17 | 2 |
+| Daily sports picks / regular radio favourites | 40 / 37 | 40 / 37 |
+| 14-day plan entries including announcements / distinct films | 105 / 15 | 105 / 15 |
+
+Both 1440 and 390 pixel Chromium runs confirmed the overview overlap counts, original Summerfolk title in details, separate Prime Time records in All Listings, no horizontal overflow and two overview columns. Retained all previously selected film identities and TV and sports titles. Preserved the essential pick and specific extra detail for Saturday Night Live and The Graham Norton Show. No additional overlap, fixture-time or release evidence warnings.
+
+Passed 182 Python, 113 JavaScript and three service-worker tests, app syntax, publication validation, three publication smoke suites and Chromium preferences and editorial tests including midnight rollover at 1280 and 393 pixels. Real-snapshot search, navigation, watchlist, import/export, access details and offline checks passed. Tested actual worker recovery from broken JSON, a migrated saved ID, theme persistence and offline reload. No raw schedule or private profile is committed.

@@ -120,8 +120,8 @@ def main():
                 expect(page.locator(".magazine")).not_to_contain_text("Synthetic Series")
                 for card in page.locator(".tonight-item, .edition-card, .listing summary").all_inner_texts():
                     assert not any(term in card.lower() for term in ("subscription","provider-dependent","verified","membership","add-on")),card
-                expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_be_visible()
-                expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_contain_text("22:00–23:00")
+                expect(page.locator(".tonight-item").filter(has_text="Synthetic Concert")).to_contain_text("22:00–23:00")
+                expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_have_count(0)
                 expect(page.locator(".magazine")).not_to_contain_text("Synthetic Overnight Sport")
                 expect(page.locator(".tonight-overview")).to_contain_text("Today at a glance")
                 expect(page.locator(".tonight-overview")).to_have_css("border-top-left-radius", "4px")
@@ -241,6 +241,14 @@ def main():
                 page.locator(".planner-day").first.get_by_role("button",name="Open day").click()
                 expect(page.locator(".week-planner")).to_have_count(0)
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                page.get_by_role("button",name="Today",exact=True).last.click()
+                page.clock.fast_forward(5*3600*1000 + 40*60000)
+                expect(page.locator(".now-item").last).to_contain_text("Synthetic Overnight Sport")
+                expect(page.locator(".now-item").last).to_contain_text("01:00")
+                expect(page.locator(".listing").filter(has_text="Synthetic Overnight Sport")).to_have_count(0)
+                page.clock.fast_forward(90*60000)
+                expect(page.locator(".now-item").first).to_contain_text("Synthetic Overnight Sport")
+                expect(page.locator(".listing").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
                 assert not errors,errors
                 print(f"PASS: {width}px magazine, grouping, overnight picks, details navigation, full category browsing, radio references, no overflow.")
                 ctx.close()

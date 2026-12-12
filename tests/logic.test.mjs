@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -264,7 +264,7 @@ test("magazine favours verified live sport then offers distinct category section
 });
 test("magazine never promotes cancelled, stale, finished, private or uncertain records", () => {
   const invalid = [{status:"cancelled"},{status:"announced"},{stale:true},{publicationEligible:false},
-    {market:"unverified"},{market:null},{market:"US"},{access:"UK-only"},{access:"Irish online access unverified"},
+    {market:"unverified"},{market:null},{market:"US"},{access:"UK-only"},
     {start:"2026-12-11T10:00:00Z",end:"2026-12-11T12:00:00Z"},{start:"2026-12-11T16:00:00Z",endConfidence:"estimated"},
     {category:"Sport",sportKind:"highlights"},{category:"Sport",sportKind:"live-labelled-event"},
     {category:"Sport",sportKind:"fixture"},{category:"Streaming",platform:"Example",market:"GB",start:null,end:null}];
@@ -348,7 +348,7 @@ test("curated dedup keeps distinct episodes and separate broadcast times", () =>
     pickRow("two",{title,channel:"sky-one",source:"tvmaze-gb"}),
     pickRow("different",{title,channel:"sky-one",start:"2026-12-11T22:00:00Z"}),
     pickRow("episode",{title,channel:"sky-one",episodeNumber:2})];
-  assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id).sort(),["different","episode","one"]);
+  assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id).sort(),["different","episode","one","two"]);
 });
 
 test("same-title simultaneous films with distinct known programme identities survive", () => {
@@ -1369,4 +1369,128 @@ test("new favourite series retain distinct episodes ahead of routine series pick
   });
   assert.equal(weeklyEditorial(rows,editionDay,1,editionNow,prefs)[0].picks.length,2);
   assert.equal(weeklyEditorial(rows.map(i=>({...i,editorial:{fit:4},broadcast:undefined})),editionDay,1,editionNow,prefs)[0].picks.length,1);
+});
+
+test("schedule certainty and viewing entitlement are independent",()=>{
+  for(const access of ["subscription","additional subscription","unverified","Irish online access unverified"]) {
+    const row=pickRow("a",{access,market:"GB",channel:"film4"});
+    const free=pickRow("b",{market:"GB",channel:"film4"});
+    assert.equal(edition([free,row]).lead.id,"a");
+    assert.equal(edition([row],{accessOnly:true}).lead,null);
+    assert.equal(edition([{...row,status:"unverified"}]).lead,null);
+    assert.equal(edition([{...row,stale:true}]).lead,null);
+    assert.equal(nowAndNext([row],editionNow,makePreferences()).next.id,"a");
+    assert.equal(nowAndNext([row],editionNow,makePreferences({accessOnly:true})).next,undefined);
+  }
+  const offer=pickRow("provider",{access:"unverified",category:"Streaming",platform:"Example",market:"GB",broadcast:"New"});
+  assert.equal(edition([offer]).lead,null);
+});
+
+test("Now & Next spans Irish midnight without leaking completed or superseded slots",()=>{
+  const prefs=makePreferences();
+  const overnight=pickRow("on",{start:"2026-12-11T23:30:00Z",end:"2026-12-12T00:40:00Z"});
+  const next=pickRow("next",{date:"2026-12-12",start:"2026-12-12T00:45:00Z",end:"2026-12-12T02:00:00Z"});
+  const invalid=[{status:"cancelled"},{status:"rescheduled"},{status:"superseded"},{status:"announced"},
+    {stale:true},{publicationEligible:false},{broadcast:"Repeat"},{market:"unverified"},
+    {category:"Sport",sportKind:"highlights"}].map((x,n)=>({...next,id:"bad"+n,start:"2026-12-12T00:35:00Z",...x}));
+  const at=t=>nowAndNext([next,overnight,...invalid],new Date(t),prefs);
+  for(const t of ["2026-12-11T23:55:00Z","2026-12-12T00:15:00Z"]) {
+    assert.equal(at(t).now.id,"on");
+    assert.equal(at(t).next.id,"next");
+  }
+  assert.equal(at("2026-12-12T00:40:00Z").now,undefined);
+  assert.equal(at("2026-12-12T00:45:00Z").now.id,"next");
+  assert.equal(at("2026-12-12T02:00:00Z").now,undefined);
+  const completed={...overnight,source:"verified",completionUrl:"https://example.test/ended",completionVerifiedAt:"2026-12-11T23:50:00Z"};
+  for(const row of [completed,{...overnight,endConfidence:"estimated"},{...overnight,end:null}])
+    assert.equal(nowAndNext([row],new Date("2026-12-11T23:55:00Z"),prefs).now,undefined);
+});
+
+test("overnight ordering follows Dublin summer time and both clock changes",()=>{
+  for(const [clock,start,label] of [
+    ["2026-07-12T22:59Z","2026-07-12T23:05Z","00:05"],
+    ["2026-03-29T00:59Z","2026-03-29T01:05Z","02:05"],
+    ["2026-10-25T00:45Z","2026-10-25T01:30Z","01:30"]]) {
+    const now=new Date(clock);
+    const row=pickRow("next",{start,date:irelandDate(start),end:new Date(Date.parse(start)+3600000).toISOString(),verifiedAt:clock});
+    const result=nowAndNext([row],now,makePreferences());
+    assert.equal(localTime(result.next.start),label);
+    assert.equal(result.now,undefined);
+  }
+});
+
+test("promotional wrappers are display-only and do not rewrite meaningful names",()=>{
+  const row=pickRow("sky",{source:"sky-epg-authorised",title:"New: Summerfolk: National Theatre Live: New"});
+  assert.equal(displayTitle(row),"Summerfolk: National Theatre Live");
+  assert.equal(promotionLabel(row),"New");
+  assert.equal(displayTitle({...row,source:"verified"}),row.title);
+  assert.equal(promotionLabel({...row,broadcast:"Premiere"}),"Premiere");
+  assert.equal(promotionLabel({...row,providerNewFlag:false}),"");
+  for(const title of ["New Year Live","New York","Brand New","What's New","A Story: New","Blade Runner 2049 (2017)","Die Hard 2","Christmas Special: Episode 3"]) {
+    assert.equal(displayTitle({...row,title}),title);
+    if(!title.endsWith(": New")) assert.equal(displayTitle({...row,title:"New: "+title}),title);
+  }
+  assert.equal(row.title,"New: Summerfolk: National Theatre Live: New");
+});
+
+test("Prime Time preserves both actual ends and the secondary source ID",()=>{
+  const one=pickRow("one",{category:"News",title:"Prime Time",seriesId:"sky:series",programmeId:"sky:1",season:2026,episodeNumber:88});
+  const news={...one,id:"news",channel:"rte-news",programmeId:"sky:2",episodeNumber:0,end:"2026-12-11T21:55:00Z"};
+  const group=(r,p={})=>curatedBroadcasts(r,makePreferences(p),editionNow);
+  for(const rows of [[one,news],[news,one]]) {
+    const result=group(rows);
+    assert.equal(result.length,1);
+    assert.equal(result[0].id,"one");
+    assert.equal(result[0].end,one.end);
+    assert.equal(result[0].alternatives[0].id,"news");
+    assert.equal(result[0].alternatives[0].end,news.end);
+    assert.equal(one.alternatives,undefined);
+    assert.equal(group(rows,{hidden:["one"]})[0].id,"news");
+    assert.equal(group(rows,{accessOnly:true,excludedChannels:["rte-one"]})[0].id,"news");
+  }
+  for(const change of [{episodeNumber:89},{seriesId:"sky:other"},{seriesId:null},{channel:"unknown"},{start:"2026-12-11T20:01:00Z"},{end:"2026-12-11T21:00:00Z"}])
+    assert.equal(group([one,{...news,...change}]).length,2);
+  assert.equal(group([{...one,channel:"bbc-one"},{...news,channel:"bbc-one-ni",episodeNumber:89}]).length,2);
+});
+
+test("later sports joins need a shared session and retain each outlet's time",()=>{
+  const main=pickRow("main",{category:"Sport",title:"Live World Darts Championship",source:"sky-epg-authorised",channel:"sky-sports-darts",
+    seriesId:"sky:championship",episodeNumber:6,sportKind:"live-labelled-event",competition:"World Darts Championship",start:"2026-12-11T19:00:00Z"});
+  const join={...main,id:"join",channel:"sky-sports-main-event",start:"2026-12-11T21:00:00Z"};
+  const grouped=x=>curatedBroadcasts([x,main],makePreferences(),editionNow);
+  assert.equal(grouped(join).length,1);
+  assert.equal(grouped(join)[0].alternatives[0].start,join.start);
+  assert.equal(grouped(join)[0].start,main.start);
+  for(const change of [{episodeNumber:7},{seriesId:null},{endConfidence:"estimated"},{end:"2026-12-11T23:00:00Z"},{channel:main.channel},
+    {start:main.start,seriesId:null}]) assert.equal(grouped({...join,...change}).length,2);
+});
+
+test("weekly promotion selects useful alternatives without watch history or lost episodes",()=>{
+  const movie=pickRow("late",{title:"Love Actually",programmeId:"film",start:"2026-12-11T23:55:00Z",end:"2026-12-12T02:00:00Z"});
+  const evening={...movie,id:"evening",date:"2026-12-12",start:"2026-12-12T19:00:00Z",end:"2026-12-12T21:30:00Z"};
+  const archive={...movie,id:"classic",category:"TV",title:"The Adventures of Sherlock Holmes",seriesId:"show",episodeNumber:1,programmeId:"one"};
+  const later={...evening,id:"later",category:"TV",title:archive.title,seriesId:"show",episodeNumber:2,programmeId:"two"};
+  const rows=[movie,evening,archive,later];
+  const picks=(rows,p={})=>promotionPool(rows,editionNow,makePreferences(p)).map(i=>i.id);
+  assert.deepEqual(picks(rows),["evening","later"]);
+  assert.deepEqual(picks(rows,{saved:["late","classic"]}),["late","classic"]);
+  assert.ok(picks(rows,{hidden:["evening"]}).includes("late"));
+  assert.equal(curatedBroadcasts(rows,makePreferences(),editionNow).length,4);
+  const fresh=[archive,later].map(i=>({...i,editorial:{fit:5,newFavourite:true},broadcast:"New"}));
+  assert.deepEqual(picks(fresh),["classic","later"]);
+  const regular=[archive,later].map(i=>({...i,category:"Radio",editorial:{fit:4,radioKey:"music"}}));
+  assert.equal(picks(regular).length,1);
+  assert.equal(picks(regular.map(i=>({...i,editorial:{...i.editorial,radioFavourite:true}}))).length,2);
+  const laterClock=new Date("2026-12-12T03:00:00Z");
+  assert.ok(promotionPool(rows,laterClock,makePreferences({saved:["late"]})).includes(evening));
+});
+
+test("regional titles alone cannot merge local programmes or displace distinct episodes",()=>{
+  const base=pickRow("network",{category:"TV",channel:"bbc-one",title:"Regional magazine"});
+  const local={...base,id:"local",channel:"bbc-one-ni"};
+  for(const rows of [[base,local],[{...base,programmeId:"s:1",episodeTitle:"London"},
+    {...local,programmeId:"s:1",episodeTitle:"Belfast"}]]) {
+    assert.equal(curatedBroadcasts(rows,makePreferences(),editionNow).length,2);
+    assert.equal(flattened(edition(rows)).length,2);
+  }
 });

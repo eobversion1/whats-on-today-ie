@@ -80,3 +80,71 @@ class ReconciliationTests(TestCase):
             for change in (dict(title="New: " + series.split()[0]), dict(episodeNumber=6),
                            dict(channel="another"), dict(broadcast="Repeat")):
                 self.assertEqual(len(reconcile_tv([{**a, **change}, b])), 2)
+
+
+class ReviewedSlotTests(TestCase):
+    def setUp(self):
+        import json
+        from pathlib import Path
+        from guide import reconciliation
+        self.facts = json.loads(Path(reconciliation.__file__).with_name("schedule_reviews.json").read_text())
+        self.apply = reconciliation.reviewed_slots
+        self.now = utc("2026-12-12T18:00:00Z")
+
+    def pair(self, fact):
+        return dict(date=fact["date"], channel=fact["channel"], start=fact["start"], end=fact.get("end"),
+                    status="confirmed", verifiedAt="2026-12-12T14:00:00Z", market="IE", endConfidence="confirmed")
+
+    def test_timing_correction_requires_the_same_conflict_and_a_free_destination(self):
+        fact = next(f for f in self.facts if "correct" in f)
+        common = dict(self.pair(fact), category="TV", market="GB", source="tvmaze-gb", endConfidence="estimated")
+        row = dict(common, id="a", title=fact["title"], episodeId=fact["correct"])
+        other = dict(common, id="b", title=fact["otherTitle"], episodeId=fact["otherEpisode"])
+        result = self.apply([row, other], self.now)
+        self.assertEqual(result[0]["start"], "2026-12-20T15:50:00Z")
+        self.assertEqual(result[0]["end"], "2026-12-20T16:50:00Z")
+        self.assertEqual(result[0]["corroboration"][0]["start"], row["start"])
+        self.assertEqual(result[1], other)
+        for changes in (dict(stale=True), dict(episodeId="another"), dict(channel="bbc-one-ni"),
+                        dict(endConfidence="confirmed"), dict(status="cancelled"), dict(publicationEligible=False)):
+            pair = [dict(row, **changes), other]
+            self.assertEqual(self.apply(pair, self.now), pair)
+        occupied = [row, other, dict(other, start=fact["newStart"], id="c")]
+        self.assertEqual(self.apply(occupied, self.now), occupied)
+        self.assertEqual(self.apply([row], self.now), [row])
+        self.assertEqual(self.apply([row, other], self.now + timedelta(hours=36)), [row, other])
+        self.assertEqual(self.apply([row, other], self.now - timedelta(hours=1)), [row, other])
+
+    def test_reviewed_rugby_windows_preserve_kickoff_and_legacy_id(self):
+        for fact in (f for f in self.facts if "teams" in f):
+            common = dict(self.pair(fact), category="Sport")
+            sky = dict(common, id="sky", source="sky-epg-authorised", scheduleRegion="IE", title=fact["short"],
+                       programmeId=fact["programmeId"], sportKind="other")
+            verified = dict(common, id="v", source="verified", teams=fact["teams"], url=fact["url"],
+                            competition="United Rugby Championship", fixtureStart="2026-12-18T19:45:00Z",
+                            sportKind="live-event", rightsUrl="https://example.test/rights")
+            row, = self.apply([sky, verified], self.now)
+            self.assertEqual(row["corroboration"][0]["id"], "sky")
+            self.assertEqual(row["fixtureStart"], verified["fixtureStart"])
+            self.assertEqual(row["verifiedAt"], verified["verifiedAt"])
+            self.assertNotIn("fixtureVerifiedAt", row)
+            for change in (dict(teams=["A", "B"]), dict(end=None), dict(rightsUrl=None), dict(stale=True),
+                           dict(sportKind="replay"), dict(endConfidence="estimated")):
+                self.assertEqual(len(self.apply([sky, dict(verified, **change)], self.now)), 2)
+            for change in (dict(programmeId="other"), dict(scheduleRegion="NI"), dict(teams=["A", "B"])):
+                self.assertEqual(len(self.apply([dict(sky, **change), verified], self.now)), 2)
+
+    def test_reviewed_abbreviation_requires_exact_episode_and_slot(self):
+        fact = next(f for f in self.facts if f.get("episodeId"))
+        common = dict(self.pair(fact), category="TV")
+        sky = dict(common, id="sky", source="sky-epg-authorised", scheduleRegion="IE", title=fact["short"],
+                   programmeId=fact["programmeId"])
+        other = dict(common, id="tv", source="tvmaze-gb", market="GB", title=fact["title"], url=fact["url"],
+                     season=1, episodeId=fact["episodeId"])
+        row, = self.apply([other, sky], self.now)
+        self.assertEqual(row["title"], other["title"])
+        self.assertEqual(row["sourceTitle"], sky["title"])
+        self.assertEqual(row["corroboration"][0]["id"], "tv")
+        for change in (dict(episodeId="different"), dict(title="another"), dict(episodeNumber=1),
+                       dict(end=None), dict(url="https://example.test"), dict(status="cancelled")):
+            self.assertEqual(len(self.apply([sky, dict(other, **change)], self.now)), 2)
