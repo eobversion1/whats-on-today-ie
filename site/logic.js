@@ -96,6 +96,8 @@ function explicitKnockoutStage(item) {
   if (/\b(?:qualifying|qualifiers?|qualifications?|preview|highlights?|replay|repeat|archive|build up|road to)\b/.test(title)) return 0;
   const stage=normalize([item.stage??"",item.round??""].join(" "));
   const label=stage||title;
+  if (stage && /^(?:qf|quarter final stage|round of 8)$/.test(stage)) return 1;
+  if (stage && /^(?:sf|semi final stage|round of 4)$/.test(stage)) return 2;
   if (/\b(?:qualifying|qualifiers?|qualifications?)\b/.test(label)) return 0;
   if (/\b(?:quarter finals?|quarterfinals?|last 8|last eight)\b/.test(label)) return 1;
   if (/\b(?:semi finals?|semifinals?|last 4|last four)\b/.test(label)) return 2;
@@ -284,6 +286,14 @@ export function editorialMatch(item, profile, preferences, editorial) {
     return {...known,fit:priority ? 5 : 4.8,lateNightFavourite:comedy,prioritySNLUK:priority,
       why:priority ? "Priority personal pick: Saturday Night Live UK." : "One of your regular late-night comedy and satire favourites."};
   }
+  // A dated broadcaster announcement is not a timed listing. Preserve
+  // notable festive specials even before a complete schedule is available.
+  if (item.status==="announced" && item.source==="verified" && !item.start &&
+      ["TV","Radio"].includes(item.category) && item.publicationEligible!==false &&
+      Number(item.significance)>=4 && validDate(item.date) &&
+      (item.date.slice(5)>="12-01" || item.date.slice(5)<="01-06") &&
+      /\b(?:christmas|new year s|new year|festive|messiah|carols?)\b/.test(normalize([item.title,item.theme].join(" "))))
+    return {fit:4.7,seasonal:true,why:item.theme||"Notable dated festive announcement; airtime to be checked."};
   const event = majorEvent(item);
   const seasonal = seasonalPick(item,curated);
   if (event && item.category !== "Sport") return {...known,fit:4.9,majorEvent:event,why:event+" with confirmed schedule evidence."};
@@ -1087,7 +1097,9 @@ export function weeklyEditorial(items, start, days, now, preferences) {
       ["TV","Radio","Films"].includes(i.category) && !editorialReplay(i) && lateNightFirstRunAllowed(i) && !preferences.hidden.includes(i.id) &&
       preferences.categories.includes(i.category) && (i.category!=="Radio"||preferences.radio) &&
       accessAllowed(i,preferences) && !isStale(i,now) && (i.following || Number(i.editorial?.fit)>=3.5))
-      .slice(0,2);
+      .filter(i=>i.publicationEligible!==false && (!i.start || Date.parse(i.start)>=now.valueOf()))
+      .sort((a,b)=>(Number(b.significance)||0)-(Number(a.significance)||0)||(Number(b.editorial?.fit)||0)-(Number(a.editorial?.fit)||0)||a.id.localeCompare(b.id))
+      .slice(0,3);
     return {date,picks,announced};
   });
 }

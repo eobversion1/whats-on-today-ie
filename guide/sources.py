@@ -207,7 +207,7 @@ def verified_entries(path):
     if not isinstance(payload, list):
         raise ValueError("Verified release and correction entries must be an array")
     accepted = {"start", "end", "day", "channel", "platform", "status", "identity", "market", "access",
-                "broadcast", "genres", "episodeId", "eventId", "competition", "teams", "timeKind",
+                "broadcast", "genres", "episodeId", "eventId", "competition", "teams", "timeKind", "stage", "round",
                 "originalDate", "sourceTimezone", "rightsUrl", "watchUrl", "hosts", "guests",
                 "musicalGuests", "performers", "theme", "releaseFormat", "endConfidence", "significance",
                 "seriesId", "season", "episodeNumber", "mediaType", "releaseYear", "tmdbId", "imdbId", "irishOptions", "fixtureStart", "preliminaryStart", "mainCardStart", "ringWalkEstimate", "changeNote", "verifiedAt", "fixtureUrl", "fixtureVerifiedAt", "catchupUrl", "catchupUntil"}

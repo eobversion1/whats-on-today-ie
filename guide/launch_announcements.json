@@ -850,5 +850,37 @@
     "category": "Radio",
     "status": "announced",
     "verifiedAt": "2026-12-12T11:45:24Z"
+  },
+  {
+    "title": "A Shamrock Diary: Chris Rea and the Irishman",
+    "day": "2026-12-24",
+    "channel": "rte-radio-1",
+    "theme": "Christmas Eve tribute to Chris Rea and his friendship with Paul Casey. RTÉ announces 19:00; full schedule duration not yet checked.",
+    "genres": [
+      "Oldies",
+      "Music documentary"
+    ],
+    "watchUrl": "https://www.rte.ie/radio/radio1/",
+    "url": "https://about.rte.ie/2026/12/02/christmas-crackers-on-rte-cant-wait/",
+    "category": "Radio",
+    "status": "announced",
+    "significance": 4,
+    "verifiedAt": "2026-12-12T11:49:00Z"
+  },
+  {
+    "title": "First Class Takes at Christmas",
+    "day": "2026-12-24",
+    "channel": "rte-one",
+    "hosts": "Tony Cantwell",
+    "theme": "Christmas Eve comedy special featuring schoolchildren's views of Christmas. Airtime to be confirmed.",
+    "genres": [
+      "Comedy"
+    ],
+    "watchUrl": "https://www.rte.ie/player/",
+    "url": "https://about.rte.ie/2026/12/02/christmas-crackers-on-rte-cant-wait/",
+    "category": "TV",
+    "status": "announced",
+    "significance": 4,
+    "verifiedAt": "2026-12-12T11:49:00Z"
   }
 ]

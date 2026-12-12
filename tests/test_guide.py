@@ -12,6 +12,18 @@ SOURCE = "https://example.test/synthetic"
 FIXTURES = Path(__file__).parent / "fixtures"
 
 
+class VerifiedStageTests(TestCase):
+    def test_explicit_stage_metadata_survives_verified_import(self):
+        import json
+        from tempfile import TemporaryDirectory
+        from guide.sources import verified_entries
+        with TemporaryDirectory() as temp:
+            path = Path(temp) / "entries.json"
+            path.write_text(json.dumps([{"title":"Synthetic World Darts Championship", "category":"Sport", "url":SOURCE, "channel":"sky-sports-main-event", "start":"2026-12-11T20:00:00Z", "stage":"QF"}]))
+            row = next(verified_entries(path))
+            self.assertEqual(row["stage"], "QF")
+            self.assertEqual(row["source"], "verified")
+
 class TimeTests(TestCase):
     def test_winter_and_summer_overnight(self):
         for stamp, day in (("2026-01-08T20:00:00-05:00", "2026-01-09"),

@@ -1067,6 +1067,28 @@ test("date-only verified announcements expire separately and remain untimed",()=
   assert.equal(weeklyEditorial([item],"2026-12-12",1,editionNow,makePreferences())[0].announced[0].id,"festive");
 });
 
+test("significant dated festive announcements are separate, eligible and expire normally",()=>{
+  const day="2026-12-24",now=later("2026-12-12T12:00:00Z"),prefs=makePreferences();
+  const raw=pickRow("festive-advance",{date:day,title:"Synthetic Christmas Eve music special",category:"Radio",channel:"rte-radio-1",source:"verified",status:"announced",start:null,end:null,verifiedAt:"2026-12-12T11:00:00Z",maxAgeHours:336,significance:4,theme:"Special Christmas music",editorial:null});
+  const item={...raw,editorial:editorialMatch(raw,profile,prefs,{})};
+  assert.ok(item.editorial.seasonal);
+  assert.equal(weeklyEditorial([item],day,1,now,prefs)[0].announced[0].id,item.id);
+  assert.deepEqual(eveningEditorial([item],day,now,prefs).viewing,[]);
+  assert.deepEqual(eveningEditorial([item],day,now,prefs).listening,[]);
+  assert.deepEqual(weeklyEditorial([{...item,publicationEligible:false}],day,1,now,prefs)[0].announced,[]);
+  assert.deepEqual(weeklyEditorial([item],day,1,now,makePreferences({radio:false}))[0].announced,[]);
+  assert.deepEqual(weeklyEditorial([item],day,1,later("2026-12-27T12:00:00Z"),prefs)[0].announced,[]);
+  assert.ok(!editorialMatch({...raw,source:"unverified"},profile,prefs,{})?.seasonal);
+});
+test("structured tournament stages affect priority without inventing match identity",()=>{
+  const prefs=makePreferences(),day=editionDay;
+  const generic=pickRow("darts-stage",{category:"Sport",title:"Live World Darts Championship",competition:"World Darts Championship",sportKind:"live-event",source:"verified"});
+  const munster=pickRow("munster-stage",{category:"Sport",title:"Munster vs Bristol",competition:"European Champions Cup",teams:["Munster","Bristol"],sportKind:"live-event",source:"verified"});
+  const leinster={...munster,id:"leinster-stage",title:"Leinster vs Sale",teams:["Leinster","Sale"]};
+  assert.equal(clashAdvice({...generic,stage:"QF"},leinster,editionNow).preferred.id,generic.id);
+  assert.equal(clashAdvice({...generic,stage:"SF"},munster,editionNow).preferred.id,munster.id);
+  assert.equal(clashAdvice({...generic,stage:"First round"},leinster,editionNow).preferred.id,leinster.id);
+});
 test("Sherlock Holmes personal archive recommendation is once per day, prefers Irish channel",()=>{
   const base=pickRow("sherlock",{category:"TV",title:"The Adventures of Sherlock Holmes",channel:"itv4",market:"GB",start:"2026-12-11T19:00:00Z",end:"2026-12-11T20:00:00Z"});
   const vm={...base,id:"vm",channel:"vm-four",market:"IE",start:"2026-12-11T20:00:00Z",end:"2026-12-11T21:00:00Z"};
