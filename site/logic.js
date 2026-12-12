@@ -1042,11 +1042,19 @@ export function eveningEditorial(items, day, now, preferences) {
     return [edition.lead,...edition.sections.flatMap(section=>section.items)].filter(Boolean);
   }).filter(item => item.start && (Date.parse(item.start) >= now.valueOf() ||
     item.endConfidence === "confirmed" && Date.parse(item.end) > now.valueOf()));
-  // A compact overview reserves space for provincial rugby and premium events
-  // before other sports. The detailed schedule still retains every live darts session.
-  const priority = item => provincePriority(item) ? 40 + provincePriority(item) : (premiumWrestling(item)?50:priorityDarts(item)?20:item.editorial?.prioritySNLUK?15:item.editorial?.majorEvent?10:item.editorial?.exceptionalProgramme?3:item.editorial?.seasonal?2:0) +
-    (item.editorial?.radioFavourite?3:0) + (item.editorial?.radioSpecial?1:0) +
-    (Number(item.editorial?.fit)||0);
+  // Overview-only editorial order: PLE/PPV, Munster, Leinster, Connacht,
+  // one live world darts session, Ulster, then other picks. Fixed tiers
+  // prevent fit scores from reversing this preference. Full listings are unchanged.
+  const priority = item => {
+    const province = provincePriority(item);
+    if (premiumWrestling(item)) return 60;
+    if (province > 1) return 50 + province;
+    if (priorityDarts(item)) return 51;
+    if (province === 1) return 50;
+    return (item.editorial?.prioritySNLUK?15:item.editorial?.majorEvent?10:item.editorial?.exceptionalProgramme?3:item.editorial?.seasonal?2:0) +
+      (item.editorial?.radioFavourite?3:0) + (item.editorial?.radioSpecial?1:0) +
+      (Number(item.editorial?.fit)||0);
+  };
   const ranked = picks.sort((a,b)=>priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const select = (rows, limit, key) => {
     const seen = new Set();

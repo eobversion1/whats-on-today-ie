@@ -801,7 +801,7 @@ test("daily overview includes a verified midday premium wrestling event and excl
   assert.equal(eveningEditorial([event],day,now,makePreferences({hidden:["midday-ple"]})).viewing.length,0);
 });
 
-test("compact daily overview keeps provincial rugby and a PLE ahead of repeated darts sessions", () => {
+test("compact daily overview balances premium wrestling, provincial rugby and one live darts session", () => {
   const day="2026-12-12", now=new Date(day+"T09:00:00Z"), prefs=makePreferences();
   const base={date:day,category:"Sport",sportKind:"live-event",source:"verified",verifiedAt:day+"T08:00:00Z",broadcast:"Live",editorial:{fit:5}};
   const rugby=(id,team,hour)=>pickRow(id,{...base,title:team+" vs Synthetic Opponent",teams:[team,"Synthetic Opponent"],competition:"European Champions Cup",channel:"premier-sports-1",start:day+"T"+hour+":00:00Z",end:day+"T23:00:00Z"});
@@ -813,7 +813,10 @@ test("compact daily overview keeps provincial rugby and a PLE ahead of repeated 
   assert.equal(flattened(editorialEdition(rows,day,now,prefs)).filter(priorityDarts).length,3);
   assert.deepEqual(eveningEditorial(rows.filter(priorityDarts),day,now,prefs).viewing.map(i=>i.id),["d1"]);
   const four=[...rows,rugby("connacht","Connacht","16")];
-  assert.deepEqual(new Set(eveningEditorial(four,day,now,prefs).viewing.map(i=>i.id)),new Set(["ple","munster","leinster","connacht","ulster"]));
+  assert.deepEqual(new Set(eveningEditorial(four,day,now,prefs).viewing.map(i=>i.id)),new Set(["ple","munster","leinster","connacht","d1"]));
+  assert.deepEqual(new Set(eveningEditorial(four.filter(i=>!priorityDarts(i)),day,now,prefs).viewing.map(i=>i.id)),new Set(["ple","munster","leinster","connacht","ulster"]));
+  const secondPLE={...ple,id:"second-ple",title:"AEW Synthetic PPV",competition:"AEW",following:"AEW",start:day+"T21:00:00Z",releaseFormat:"Pay-per-view"};
+  assert.deepEqual(new Set(eveningEditorial([...rows,secondPLE],day,now,prefs).viewing.map(i=>i.id)),new Set(["ple","second-ple","munster","leinster","d1"]));
   assert.equal(eveningEditorial([...rows,{...rugby("replay","Connacht","10"),sportKind:"replay",broadcast:"Replay"}],day,now,prefs).viewing.some(i=>i.id==="replay"),false);
 });
 
