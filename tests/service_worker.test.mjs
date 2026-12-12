@@ -23,7 +23,7 @@ test("service worker caches exact release assets, revalidates schedules and navi
     put:async(request,value)=>entries.set(request.url,value)};
   let offline=false;
   const self={location:{origin:"https://example.test"},registration:{scope:base},addEventListener:(name,fn)=>listeners[name]=fn};
-  vm.runInNewContext(worker,{acceptableSnapshot,self,URL,caches:{open:async()=>cache},fetch:async(req)=>{requests.push(req.url);if(offline)throw Error("offline");return response;}});
+  vm.runInNewContext(worker,{acceptableSnapshot,self,URL,caches:{open:async()=>cache,keys:async()=>[]},fetch:async(req)=>{requests.push(req.url);if(offline)throw Error("offline");return response;}});
   function load(path,mode="cors"){
     const request={url:new URL(path,base).href,method:"GET",mode};
     let result;listeners.fetch({request,respondWith:p=>result=p});return result;
@@ -59,7 +59,7 @@ test("schedule cache survives invalid, older and failed responses and storage qu
   let saved, next, full=false;
   const cache={match:async()=>saved,put:async(_,v)=>{if(full) throw Error("quota");saved=v;}};
   vm.runInNewContext(worker,
-    {acceptableSnapshot,self,URL,caches:{open:async()=>cache},fetch:async()=>next});
+    {acceptableSnapshot,self,URL,caches:{open:async()=>cache,keys:async()=>[]},fetch:async()=>next});
   const load=value=>{
     next=value;
     let result;listeners.fetch({request,respondWith:p=>result=p});return result;
@@ -101,7 +101,7 @@ test("two tabs finishing refresh in reverse order preserve the newest valid cach
   let saved;
   const cache={match:async()=>saved,put:async(_,v)=>{saved=v;}};
   const replies=[];
-  vm.runInNewContext(worker,{acceptableSnapshot,self,URL,caches:{open:async()=>cache},
+  vm.runInNewContext(worker,{acceptableSnapshot,self,URL,caches:{open:async()=>cache,keys:async()=>[]},
     fetch:()=>new Promise(resolve=>replies.push(resolve))});
   const load=()=>new Promise(resolve=>listeners.fetch({request,respondWith:resolve}));
   const older=load(), newer=load();
@@ -120,7 +120,7 @@ test("failed shell install never activates and transient errors serve the prior 
   const self={location:{origin:"https://example.test"},registration:{scope},addEventListener:(k,fn)=>listeners[k]=fn,
     skipWaiting(){skipped=true;}};
   const cache={addAll:async()=>{throw Error("interrupted");},match:async k=>k==="./index.html"?"prior shell":undefined};
-  vm.runInNewContext(worker,{acceptableSnapshot,self,URL,Request:class {},caches:{open:async()=>cache},
+  vm.runInNewContext(worker,{acceptableSnapshot,self,URL,Request:class {},caches:{open:async()=>cache,keys:async()=>[]},
     fetch:async()=>new Response("unavailable",{status:503})});
   let install;
   listeners.install({waitUntil:p=>install=p});
@@ -128,4 +128,28 @@ test("failed shell install never activates and transient errors serve the prior 
   assert.equal(skipped,false);
   const request={url:scope+"?view=films",method:"GET",mode:"navigate"};
   assert.equal(await new Promise(resolve=>listeners.fetch({request,respondWith:resolve})),"prior shell");
+});
+
+test("offline and stale network recover newest retained compatible schedule after quota-limited migration",async()=>{
+  const scope="https://example.test/guide/", listeners={}, request={method:"GET",url:scope+"data/schedule.json"};
+  const self={registration:{scope},location:{origin:"https://example.test"},addEventListener:(k,fn)=>listeners[k]=fn};
+  const latest={...sample,attemptedAt:"2025-01-02T11:00:00Z"};
+  let saved=Response.json(sample), full=true, offline=true;
+  const cache={match:async()=>saved,put:async(_,v)=>{if(full)throw Error("quota");saved=v;}};
+  const caches={keys:async()=>["wot-ie-public-v100","wot-ie-public-v98","wot-ie-public-v99","other"],
+    open:async k=>k==="wot-ie-public-v100"?{match:async()=>Response.json(latest)}:
+      k==="wot-ie-public-v98"?{match:async()=>Response.json(sample)}:
+      k==="wot-ie-public-v99"?{match:async()=>Response.json({...latest,listings:[]})}:cache};
+  vm.runInNewContext(worker,{acceptableSnapshot,self,caches,URL,Response,fetch:async()=>{
+    if(offline)throw Error("offline");return Response.json(sample);
+  }});
+  const load=()=>new Promise(resolve=>listeners.fetch({request,respondWith:resolve}));
+  assert.deepEqual(await (await load()).json(),latest);
+  saved=Response.json({...sample,listings:[]});
+  assert.deepEqual(await (await load()).json(),latest);
+  offline=false;
+  assert.deepEqual(await (await load()).json(),latest);
+  full=false;
+  assert.deepEqual(await (await load()).json(),latest);
+  assert.deepEqual(await saved.json(),latest);
 });

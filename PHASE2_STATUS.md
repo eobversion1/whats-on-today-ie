@@ -309,3 +309,8 @@ Version 100 ends the planned programme. After verification, retain the annotated
 #### Version 100 release gate correction
 
 The first push at 39ebce0 failed the reconnect assertion in both GitHub browsers. The gate stopped before provider refresh, Pages or download publication. Version 98 stayed live. Reproduced locally under CI's Playwright 1.56.0 by serving changed files with the same whole-second modification date. The loopback server returned HTTP 304 for the changed response. Give each fixture revision a distinct HTTP timestamp, independent of the scheduled timestamp under test. Three repeated reconnect cases received the new, older and invalid responses and passed. Repeated the full gate successfully. Production logic, test assertions, refresh cadence and permissions are unchanged by this fix.
+
+
+## Version 100.1 maintenance candidate
+
+Targeted maintenance of the v100 functional baseline. Watchlist now participates in the existing in-place clock update, and the worker searches retained compatible schedule caches when migration could not store the latest data. Added browser and worker regressions. Cache asset key 1001 is the internal identifier for maintenance release 100.1. No change to source budgets, permissions, refresh cadence, editorial logic or visual design. The permanent v100 reference remains unchanged. Release verification and broader security review remain separate from this candidate.
