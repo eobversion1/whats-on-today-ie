@@ -323,6 +323,14 @@ PUBLIC_SOURCES = {"tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "rnz", 
 
 
 def refresh(output, cache_dir, now, horizon, force, public=False):
+    # Jobs are serialised by Actions or the standalone scheduler. Reject a
+    # runner with an older clock before spending any of the feed budget.
+    reference_path = cache_dir / "quality-reference.json"
+    previous_reference = read_json(reference_path, None)
+    if (previous_reference and previous_reference.get("distribution") == ("public" if public else "private")
+            and previous_reference.get("at") and now < utc(previous_reference["at"])):
+        LOG.error("A newer publication is already recorded")
+        return 1
     today = now.astimezone(DUBLIN).date()
     start, end = today - timedelta(days=1), today + timedelta(days=horizon - 1)
     state_path = cache_dir / "units.json"
@@ -340,8 +348,6 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
     if public:
         document["distribution"] = "public"
         document["channelChecks"] = public_epg.channel_checks(results)
-    reference_path = cache_dir / "quality-reference.json"
-    previous_reference = read_json(reference_path, None)
     if previous_reference is None and previous:
         # Upgrade from the old cache. Use its actual check time, never today's time.
         previous_snapshot = published_snapshot({k: v for k, v in previous.items()

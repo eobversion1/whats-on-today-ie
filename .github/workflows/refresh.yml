@@ -27,6 +27,7 @@ jobs:
           set -o pipefail
           gh api "repos/$GITHUB_REPOSITORY" | jq -e --arg ref "$GITHUB_REF" \
             '(.visibility == "public") and ($ref == ("refs/heads/" + .default_branch))'
+          test "$(git ls-remote --exit-code origin "$GITHUB_REF" | cut -f1)" = "$GITHUB_SHA"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"

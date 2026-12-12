@@ -23,6 +23,66 @@ from guide.refresh import published_snapshot
 from scripts import build as builder
 
 
+def check_recovery(browser, url, dist, data, expect):
+    """Use a real worker and local responses only. No provider traffic."""
+    from copy import deepcopy
+    path = dist/"data/schedule.json"
+    # Historical worker timestamps work regardless of the CI runner's date.
+    first = json.loads(json.dumps(data).replace("2026-12-", "2020-12-"))
+    title = 'Original <test-tag> " & text'
+    record = next(i for i in first["listings"] if i["title"] == "Synthetic Television")
+    record["title"] = title
+    path.write_text(json.dumps(first))
+    ctx = browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
+    page = ctx.new_page()
+    errors = []
+    page.on("pageerror",lambda e: errors.append(str(e)))
+    page.clock.set_fixed_time(datetime(2020,12,11,18,3,tzinfo=UTC))
+    page.add_init_script("""if(!localStorage.getItem('wot-ie-preferences-v1'))
+        localStorage.setItem('wot-ie-preferences-v1',JSON.stringify({theme:'light',saved:['old-key']}));""")
+    page.goto(url)
+    page.wait_for_function("""async()=>!!navigator.serviceWorker.controller &&
+        !!(await caches.match(new URL('./data/schedule.json',location.href)))""",timeout=12000)
+    page.get_by_role("button",name="All Listings",exact=True).click()
+    row = page.locator(".listing").filter(has_text=title)
+    expect(row).to_be_visible()
+    assert not page.locator("test-tag").count()
+    assert not page.evaluate("""() => [...document.querySelectorAll('button')].some(b=>
+        !b.textContent.trim() && !b.getAttribute('aria-label'))""")
+    page.keyboard.press("/")
+    expect(page.locator("#query")).to_be_focused()
+    row.locator("summary").focus()
+    page.keyboard.press("Enter")
+    expect(row.locator("details")).to_have_attribute("open","")
+    row.locator("[data-save]").focus()
+    page.keyboard.press("Space")
+    expect(row.locator("[data-save]")).to_have_attribute("aria-pressed","true")
+    ctx.set_offline(True)
+    page.reload()
+    expect(row).to_be_visible()
+    expect(page.locator(".data-alert")).to_contain_text("Offline")
+    expect(page.locator("html")).to_have_attribute("data-theme","light")
+    expect(row.locator("[data-save]")).to_have_attribute("aria-pressed","true")
+    updated = deepcopy(first)
+    updated["attemptedAt"] = "2020-12-11T18:02:00Z"
+    next(i for i in updated["listings"] if i["id"] == record["id"])["title"] = "Recovered programme"
+    path.write_text(json.dumps(updated))
+    ctx.set_offline(False)
+    recovered = page.locator(".listing").filter(has_text="Recovered programme")
+    expect(recovered).to_be_visible()
+    expect(recovered.locator("[data-save]")).to_have_attribute("aria-pressed","true")
+    for rejected in (first,dict(updated,attemptedAt="2020-12-11T18:03:00Z",listings=[{}])):
+        path.write_text(json.dumps(rejected))
+        page.reload()
+        expect(recovered).to_be_visible()
+    ctx.set_offline(True)
+    page.reload()
+    expect(recovered).to_be_visible()
+    assert not errors,errors
+    ctx.close()
+    print("PASS: 390px keyboard, labels, literal text, first-visit offline, newer recovery and invalid/older rollback prevention.")
+
+
 def main():
     now = datetime(2026, 12, 11, 18, tzinfo=UTC)
     day = now.date()
@@ -260,6 +320,8 @@ def main():
                 assert not errors,errors
                 print(f"PASS: {width}px magazine, grouping, overnight picks, details navigation, full category browsing, radio references, no overflow.")
                 ctx.close()
+            with serve(dist) as local:
+                check_recovery(browser,local,dist,data,expect)
             browser.close()
 
 

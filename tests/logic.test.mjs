@@ -1154,10 +1154,13 @@ test("coverage counts only distinct fresh confirmed broadcasts on the actual Iri
 
 test("snapshot updates cannot regress to stale cached data or rejected builds",()=>{
   const now=new Date("2026-12-12T12:00:00Z");
-  const row={schemaVersion:1,market:"IE",timezone:"Europe/Dublin",attemptedAt:"2026-12-12T11:00:00Z",listings:[],sources:[]};
+  const row={schemaVersion:1,market:"IE",timezone:"Europe/Dublin",attemptedAt:"2026-12-12T11:00:00Z",range:[editionDay,"2026-12-12"],
+    listings:[pickRow("a",{source:"verified"})],sources:[{id:"verified",status:"ok"}]};
   assert.equal(acceptableSnapshot(row,null,now),true);
   assert.equal(acceptableSnapshot({...row,attemptedAt:"2026-12-12T11:30:00Z"},row,now),true);
-  for(const candidate of [null,{...row,attemptedAt:"2026-12-12T10:00:00Z"},{...row,attemptedAt:"2026-12-12T13:00:00Z"},{...row,attemptedAt:null},{...row,market:"GB"},{...row,quality:{status:"rejected"}},{...row,listings:null}])
+  for(const candidate of [null,{...row,attemptedAt:"2026-12-12T10:00:00Z"},{...row,attemptedAt:"2026-12-12T13:00:00Z"},{...row,attemptedAt:null},{...row,market:"GB"},{...row,quality:{status:"rejected"}},{...row,listings:null},{...row,listings:[]},{...row,sources:[null]},
+    {...row,listings:[...row.listings,...row.listings]},...[{id:""},{title:null},{date:"2026-12-12"},{start:"garbage"},
+      {end:editionDay+"T17:00:00Z"},{teams:"bad"},{corroboration:[null]}].map(changes=>({...row,listings:[{...row.listings[0],...changes}]}))])
     assert.equal(acceptableSnapshot(candidate,row,now),false);
 });
 test("concurrent refreshes share work and failures allow a new attempt",async()=>{
@@ -1522,6 +1525,8 @@ test("lifecycle respects evidence and never promotes presentation expiry to comp
   const live={...row,ongoingVerifiedAt:"2026-12-11T17:50Z",ongoingUrl:"https://example.test/coverage"};
   assert.equal(observedLive(live,editionNow),true);
   assert.equal(timeLabel(live,editionNow),"On now");
+  assert.equal(timeLabel({...live,end:"2026-12-11T17:00Z",endConfidence:"estimated"},editionNow),"On now");
+  assert.equal(timeLabel({...live,end:"2026-12-11T17:00Z",endConfidence:"confirmed"},editionNow),"Finished");
   assert.equal(nowAndNext([live],editionNow,preferences).now.id,"open");
   assert.equal(timeLabel(live,new Date("2026-12-11T18:05Z")),"3h passed · end unknown");
   assert.equal(timeLabel({...live,completionVerifiedAt:"2026-12-11T17:58Z",completionUrl:"https://example.test/done"},editionNow),"Finished");
@@ -1668,4 +1673,21 @@ test("coverage checks distinguish failed soap and incomplete current affairs sch
   const result=favouriteGaps({channelChecks:{[editionDay]:{tg4:{status:"failed"}}}},editionDay,editionNow,profile,preferences);
   assert.match(result.find(i=>i.name==="Ros na Rún").reason,/failed/);
   assert.match(result.find(i=>i.name==="Prime Time").reason,/Incomplete/);
+});
+
+test("postponements remain clear after the old slot and never become active again",()=>{
+  const item=pickRow("moved",{postponed:true,status:"rescheduled",start:editionDay+"T12:00Z",end:null});
+  assert.equal(stateOf(item,editionNow),"Postponed");
+  assert.equal(elapsedLabel(item,editionNow),"");
+  assert.equal(flattened(edition([item])).length,0);
+});
+
+test("older backups keep explicit access, watchlist, hidden entries and local follows",()=>{
+  const old={theme:"light",saved:["old-key"],hidden:["old-hidden"],favouriteTV:["Series"],actors:["Actor"],
+    favouriteFilms:["Film"],directors:["Director"],radio:false,accessOnly:true,availableChannels:["film4"],
+    priorityFollows:["Team"],extraFollows:["Show"],priorityRadioStations:["gold"],subscriptions:["NOW"]};
+  const prefs=importPreferences(old,preferences);
+  for(const [name,value] of Object.entries(old)) assert.deepEqual(prefs[name],value);
+  assert.deepEqual(importPreferences(JSON.parse(JSON.stringify(prefs)),preferences),prefs);
+  assert.deepEqual(importPreferences({actors:["Another"]},prefs,true),{...prefs,actors:["Another"]});
 });

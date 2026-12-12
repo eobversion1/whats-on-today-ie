@@ -32,9 +32,19 @@ export function validDate(day) {
 export function monday(day) {
   return shift(day, -((new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7));
 }
+// Shared names, aliases and genres recur thousands of times per edition.
+// Bound this memory-only cache and leave long strings uncached.
+const normalForms=new Map();
 export function normalize(value = "") {
-  return String(value).replaceAll("’", "'").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
+  const text=String(value);
+  if(normalForms.has(text)) return normalForms.get(text);
+  const result=text.replaceAll("’", "'").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase()
     .replace(/[^a-z0-9]+/g, " ").trim();
+  if(text.length<=120) {
+    if(normalForms.size>=16384) normalForms.clear();
+    normalForms.set(text,result);
+  }
+  return result;
 }
 
 function findGroup(item, groups) {
@@ -722,18 +732,45 @@ export function isStale(item, now) {
   return !Number.isFinite(age) || age < -5000 || age > maxHours * 3600000;
 }
 
-// Channel counts describe fresh, confirmed timed transmissions, not stale
-// retained listings, untimed announcements or cancelled slots.
-// Refuse invalid, future-dated, rejected or older snapshots, including
-// responses served by an offline cache after a newer edition was loaded.
+// Both the reader and the service worker check the same snapshot before use.
+// Publication policy and the rolling coverage comparison run upstream.
+const states=new Set(["confirmed","announced","unverified","rescheduled","cancelled"]);
+const timestamp=value=>typeof value==="string" && /T.*(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
+const textField=value=>typeof value==="string" && value.trim().length>0;
+const lists=["genres","teams","sportAliases","hosts","guests","performers","musicalGuests"];
 export function acceptableSnapshot(candidate,current,now) {
-  if(!candidate||candidate.schemaVersion!==1||candidate.market!=="IE"||
-      candidate.timezone!=="Europe/Dublin"||!Array.isArray(candidate.listings)||
-      !Array.isArray(candidate.sources)||candidate.quality?.status==="rejected") return false;
+  if(!candidate || candidate.schemaVersion!==1 || candidate.market!=="IE" || candidate.timezone!==zone ||
+      !Array.isArray(candidate.listings) || !candidate.listings.length ||
+      !Array.isArray(candidate.sources) || !candidate.sources.length ||
+      !candidate.sources.every(s=>textField(s?.id) && textField(s.status)) ||
+      !Array.isArray(candidate.range) || candidate.range.length!==2 ||
+      !candidate.range.every(validDate) || candidate.range[0]>candidate.range[1] ||
+      candidate.quality && !["partial","accepted"].includes(candidate.quality.status) ||
+      !timestamp(candidate.attemptedAt)) return false;
   const stamp=Date.parse(candidate.attemptedAt), previous=Date.parse(current?.attemptedAt);
-  return Number.isFinite(stamp)&&stamp<=now.valueOf()+300000&&
-    (!Number.isFinite(previous)||stamp>=previous);
+  if(!Number.isFinite(now.valueOf()) || stamp>now.valueOf()+300000 || stamp<previous) return false;
+  const ids=new Set(),dates=new Set();
+  for(const row of candidate.listings) {
+    if(!textField(row?.id) || ids.has(row.id) || !textField(row.title) || !textField(row.source) ||
+        !categories.includes(row.category) || !states.has(row.status) ||
+        typeof row.date!=="string" || !dates.has(row.date) && !validDate(row.date) ||
+        row.date<candidate.range[0] || row.date>candidate.range[1] &&
+          !(row.status==="announced" && row.source==="verified" && !row.start && festiveDate(row.date) &&
+            [4,5].includes(row.significance) && row.date<=shift(irelandDate(stamp),28)) ||
+        !timestamp(row.verifiedAt || row.retrievedAt) ||
+        row.start!=null && (!timestamp(row.start) || irelandDate(row.start)!==row.date) ||
+        row.end!=null && (!timestamp(row.end) || !row.start || Date.parse(row.end)<=Date.parse(row.start)) ||
+        row.category==="Streaming" && (row.start || !textField(row.platform) || row.market!=="IE") ||
+        row.category!=="Streaming" && row.status==="confirmed" && !row.start ||
+        lists.some(k=>row[k]!=null && (!Array.isArray(row[k]) || !row[k].every(textField))) ||
+        ["alternatives","corroboration"].some(k=>row[k]!=null &&
+          (!Array.isArray(row[k]) || !row[k].every(r=>textField(r?.source))))) return false;
+    ids.add(row.id);
+    dates.add(row.date);
+  }
+  return true;
 }
+
 // Only migrate a disappearing identity to a single compatible transmission.
 // Keep unmatched IDs for older editions and temporary gaps.
 export function migrateBroadcasts(previous,next,prefs,now) {
@@ -766,6 +803,7 @@ export function singleFlight(load) {
     return pending;
   };
 }
+// Count fresh confirmed transmissions, including their alternative outlets.
 export function freshChannelCounts(items, day, now) {
   const slots=new Map();
   for(const item of items) {
@@ -785,7 +823,8 @@ export function freshChannelCounts(items, day, now) {
 // claimed broadcast end time. Do not apply it to future/other episodes.
 export function completedProgramme(item,now) {
   if(item.category==="Streaming" || item.status!=="confirmed") return false;
-  return Date.parse(item.end)<=now.valueOf() || checkedCompletion(item,now);
+  return checkedCompletion(item,now) || Date.parse(item.end)<=now.valueOf() &&
+    (item.endConfidence!=="estimated" || !observedLive(item,now));
 }
 function checkedCompletion(item,now) {
   const clock=now.valueOf(), start=Date.parse(item.start), checked=Date.parse(item.completionVerifiedAt);
@@ -799,7 +838,7 @@ export function observedLive(item,now) {
   return item.source==="verified" && item.status==="confirmed" && item.category!=="Streaming" &&
     /^https:\/\//.test(item.ongoingUrl??"") && checked>=Date.parse(item.start) &&
     now.valueOf()>=checked && now.valueOf()-checked<15*60000 && !isStale(item,now) &&
-    !completedProgramme(item,now);
+    !checkedCompletion(item,now) && (!item.end || item.endConfidence==="estimated" || Date.parse(item.end)>now.valueOf());
 }
 
 // Presentation only. Never write an end or infer an interval for clashes.
@@ -819,7 +858,7 @@ export function timeLabel(item,now) {
 }
 export function stateOf(item, now) {
   if (item.status === "cancelled") return "Cancelled";
-  if (item.status === "rescheduled") return "Rescheduled";
+  if (item.status === "rescheduled") return item.postponed===true ? "Postponed" : "Rescheduled";
   if (item.status === "announced") return "Time TBC";
   if (item.status === "unverified") return "Unconfirmed";
   if (isStale(item, now)) return "Older verification";

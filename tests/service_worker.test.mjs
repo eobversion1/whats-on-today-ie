@@ -2,6 +2,14 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import vm from "node:vm";
+import {acceptableSnapshot} from "../site/logic.js";
+
+const script=await readFile(new URL("../site/sw.js",import.meta.url),"utf8");
+const worker=script.replace(/^import .*?;\n/,"");
+const sample={schemaVersion:1,market:"IE",timezone:"Europe/Dublin",attemptedAt:"2025-01-02T10:00:00Z",
+  range:["2025-01-02","2025-01-02"],sources:[{id:"synthetic",status:"ok"}],
+  listings:[{id:"a",source:"synthetic",title:"Example",date:"2025-01-02",start:"2025-01-02T12:00:00Z",
+    verifiedAt:"2025-01-02T10:00:00Z",category:"TV",status:"confirmed"}]};
 
 test("service worker caches exact release assets, revalidates schedules and navigation",async()=>{
   const source=await readFile(new URL("../site/sw.js",import.meta.url),"utf8");
@@ -9,13 +17,13 @@ test("service worker caches exact release assets, revalidates schedules and navi
   const base="https://example.test/guide/";
   const listeners={}, requests=[], entries=new Map();
   const response={ok:true,redirected:false,clone(){return this;},async json(){
-    return {schemaVersion:1,market:"IE",timezone:"Europe/Dublin",attemptedAt:"2026-01-01T10:00:00Z",listings:[{}],sources:[]};
+    return sample;
   }};
   const cache={match:async request=>entries.get(typeof request==="string"?new URL(request,base).href:request.url),
     put:async(request,value)=>entries.set(request.url,value)};
   let offline=false;
   const self={location:{origin:"https://example.test"},registration:{scope:base},addEventListener:(name,fn)=>listeners[name]=fn};
-  vm.runInNewContext(source,{self,URL,caches:{open:async()=>cache},fetch:async(req)=>{requests.push(req.url);if(offline)throw Error("offline");return response;}});
+  vm.runInNewContext(worker,{acceptableSnapshot,self,URL,caches:{open:async()=>cache},fetch:async(req)=>{requests.push(req.url);if(offline)throw Error("offline");return response;}});
   function load(path,mode="cors"){
     const request={url:new URL(path,base).href,method:"GET",mode};
     let result;listeners.fetch({request,respondWith:p=>result=p});return result;
@@ -40,7 +48,7 @@ test("HTML, JS imports, precache and immutable routes use one release version",a
   assert.ok(app.includes('from "./logic.js?v='+version+'"'));
   for(const name of ["app.js","logic.js","style.css"]){
     const value="./"+name+"?v="+version;
-    assert.equal(sw.split(value).length-1,2);
+    assert.equal(sw.split(value).length-1,name==="logic.js"?3:2);
   }
   assert.ok(!sw.match(/\.\/data\/schedule\.json\?v=/));
 });
@@ -50,21 +58,74 @@ test("schedule cache survives invalid, older and failed responses and storage qu
   const self={location:{origin:"https://example.test"},registration:{scope:base},addEventListener:(name,fn)=>listeners[name]=fn};
   let saved, next, full=false;
   const cache={match:async()=>saved,put:async(_,v)=>{if(full) throw Error("quota");saved=v;}};
-  vm.runInNewContext(await readFile(new URL("../site/sw.js",import.meta.url),"utf8"),
-    {self,URL,caches:{open:async()=>cache},fetch:async()=>next});
+  vm.runInNewContext(worker,
+    {acceptableSnapshot,self,URL,caches:{open:async()=>cache},fetch:async()=>next});
   const load=value=>{
     next=value;
     let result;listeners.fetch({request,respondWith:p=>result=p});return result;
   };
-  const doc={schemaVersion:1,market:"IE",timezone:"Europe/Dublin",listings:[{id:"a"}],sources:[],attemptedAt:"2025-01-02T10:00:00Z"};
+  const doc=sample;
   const response=changes=>new Response(JSON.stringify({...doc,...changes}));
   await load(response({}));
   for(const candidate of [new Response("bad json"),new Response("",{status:503}),response({market:"GB"}),
-    response({listings:[]}),response({attemptedAt:"2025-01-02T09:00:00Z"}),response({quality:{status:"rejected"}})]) {
+    response({listings:[]}),response({listings:[{}],attemptedAt:"2025-01-02T10:30:00Z"}),response({attemptedAt:"2025-01-02T09:00:00Z"}),response({quality:{status:"rejected"}})]) {
     assert.deepEqual(await (await load(candidate)).clone().json(),doc);
   }
   full=true;
   const newer=response({attemptedAt:"2025-01-02T11:00:00Z"});
   assert.equal(await load(newer),newer);
   assert.deepEqual(await saved.json(),doc);
+});
+
+test("stale worker migration retains newer data and preserves the old cache on quota failure",async()=>{
+  for(const full of [false,true]) {
+    const listeners={},scope="https://example.test/guide/",old="wot-ie-public-v70",other="another-app";
+    const self={registration:{scope},clients:{claim:async()=>{}},addEventListener:(k,fn)=>listeners[k]=fn};
+    const deleted=[];
+    let saved;
+    const cache={match:async()=>saved,put:async(_,v)=>{if(full)throw Error("quota");saved=v;}};
+    const caches={open:async k=>k===old?{match:async()=>Response.json(sample)}:cache,
+      keys:async()=>[old,other],delete:async k=>deleted.push(k)};
+    vm.runInNewContext(worker,{acceptableSnapshot,self,caches,URL,Response});
+    let done;
+    listeners.activate({waitUntil:p=>done=p});
+    await done;
+    assert.deepEqual(deleted,full?[]:[old]);
+    if(!full)assert.deepEqual(await saved.json(),sample);
+  }
+});
+
+test("two tabs finishing refresh in reverse order preserve the newest valid cache",async()=>{
+  const listeners={},scope="https://example.test/guide/",request={url:scope+"data/schedule.json",method:"GET"};
+  const self={location:{origin:"https://example.test"},registration:{scope},addEventListener:(k,fn)=>listeners[k]=fn};
+  let saved;
+  const cache={match:async()=>saved,put:async(_,v)=>{saved=v;}};
+  const replies=[];
+  vm.runInNewContext(worker,{acceptableSnapshot,self,URL,caches:{open:async()=>cache},
+    fetch:()=>new Promise(resolve=>replies.push(resolve))});
+  const load=()=>new Promise(resolve=>listeners.fetch({request,respondWith:resolve}));
+  const older=load(), newer=load();
+  await new Promise(resolve=>setImmediate(resolve));
+  const latest={...sample,attemptedAt:"2025-01-02T10:05:00Z"};
+  replies[1](Response.json(latest));
+  await newer;
+  replies[0](Response.json(sample));
+  assert.deepEqual(await (await older).clone().json(),latest);
+  assert.deepEqual(await saved.json(),latest);
+});
+
+test("failed shell install never activates and transient errors serve the prior shell",async()=>{
+  const listeners={},scope="https://example.test/guide/";
+  let skipped=false;
+  const self={location:{origin:"https://example.test"},registration:{scope},addEventListener:(k,fn)=>listeners[k]=fn,
+    skipWaiting(){skipped=true;}};
+  const cache={addAll:async()=>{throw Error("interrupted");},match:async k=>k==="./index.html"?"prior shell":undefined};
+  vm.runInNewContext(worker,{acceptableSnapshot,self,URL,Request:class {},caches:{open:async()=>cache},
+    fetch:async()=>new Response("unavailable",{status:503})});
+  let install;
+  listeners.install({waitUntil:p=>install=p});
+  await assert.rejects(install,/interrupted/);
+  assert.equal(skipped,false);
+  const request={url:scope+"?view=films",method:"GET",mode:"navigate"};
+  assert.equal(await new Promise(resolve=>listeners.fetch({request,respondWith:resolve})),"prior shell");
 });

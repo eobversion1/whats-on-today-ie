@@ -1,3 +1,7 @@
+# Public coverage · Version 100
+
+See the [final coverage review](#coverage-review-for-the-final-programme) and live Source health for current evidence. Earlier pilot notes below are historical. The authorised public Sky EPG and BBC radio schedules supersede several launch limitations. Dedicated Virgin and private fixture integrations remain separate.
+
 # Pilot coverage
 
 The source health view reports the actual checks, dates, source counts and known gaps for the deployed snapshot. The registry includes more channels and competitions than any active feed supplies.

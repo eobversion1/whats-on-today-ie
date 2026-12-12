@@ -1,17 +1,43 @@
-# Independent deployment
+# Public operations and recovery
 
-The daily guide is a static website. Its Python updater, Actions jobs and standalone scheduler operate independently of Sites. Use a private repository and restrict readers to the intended audience. The desktop and phone can be switched off.
+[Production](https://eobversion1.github.io/whats-on-today-ie/) · [Refresh runs](https://github.com/eobversion1/whats-on-today-ie/actions/workflows/refresh.yml) · [Tests](https://github.com/eobversion1/whats-on-today-ie/actions/workflows/test.yml)
 
-## Host the full private guide
+## Normal operation
 
-1. On an always-on Linux host, give the guide a permanent HTTPS hostname. Install Python 3.12+, Caddy and, for GitHub-driven deployment, a dedicated self-hosted GitHub Actions runner labelled `guide-private`. Register this runner only to the private repository. Use a runner service that starts automatically after boot.
-2. Set `GUIDE_DEPLOY_ROOT` to an absolute, private directory writable by the runner. Grant the Caddy service user traversal of the root and read/traverse permission on the release directories and files. One Linux option is a default read ACL for the Caddy user on `releases`, plus traversal permission on its ancestors. Keep `state` private to the updater. Confirm the web service can read a published file before enabling the hostname.
-3. Configure Caddy with [Caddyfile](Caddyfile). Set `GUIDE_DOMAIN`, `GUIDE_DEPLOY_ROOT` and a bcrypt `GUIDE_PASSWORD_HASH` in its service environment. Generate the hash interactively using `caddy hash-password`. Keep the plaintext password in a password manager. Only `current` is a web root. The root, JSON, icons and worker all require the same login. Use a private browser profile on shared devices because the guide supports offline storage.
-4. In the private repository, set Actions variable `GUIDE_HOST=self-hosted`. For personal use on the owner-only host, set `GUIDE_PRIVATE_VIRGIN=1`. An authorised XMLTV export can be supplied as secret `GUIDE_XMLTV_URL` with variable `GUIDE_XMLTV_PROVENANCE` set to the provider’s separate public source page. Keep provider terms, territory and retention rights with the subscription.
-5. The default-branch workflow runs after a main-branch push, six times daily, or via **Actions → Refresh and deploy Irish guide → Run workflow**. The manual trigger forces fresh checks. Tests, ingestion and publication checks precede an atomic switch to the new release. Persistent data lives in `state`. The two latest releases are available for recovery.
-6. Verify anonymous HTTPS requests to both `/` and `/data/schedule.json` return 401. Sign in, inspect **Source health**, and compare its update timestamp after a scheduled run. The Pages and self-hosted branches of the workflow deploy to different targets.
+GitHub Actions requests a refresh at 06:07, 09:07, 12:07, 15:07, 18:07 and 21:07 Europe/Dublin. A main push also builds. Dispatch forces checks, so reserve it for a genuine operational need. GitHub may delay a scheduled run or suspend inactive schedules. The browser checks for a newer snapshot every five minutes while visible and online, and on reconnect. Local clock updates do not contact providers.
 
-GitHub Actions requests publication at 06:07, 09:07, 12:07, 15:07, 18:07 and 21:07 in Europe/Dublin. GitHub applies daylight-saving changes. The seven-minute offset avoids the busiest minute of each hour. Actions can queue or miss a scheduled event. The release heading gives the actual check time. The Actions **schedule** event filter shows timer-triggered runs separately from pushes and manual refreshes.
+Only the public default branch deploys. The independent-guide concurrency group serialises runs. The eligible unit cache and quality reference provide continuity. Release validation compares remaining coverage within the same dates. A failed gate leaves the existing publication available. The Pages and rolling public-guide release jobs consume the same successful build and finish independently. The rolling tag is unsuitable for code rollback. Keep the annotated v100 tag fixed.
+
+## Diagnose and repair
+
+1. Compare Source health, the attempted time in data/schedule.json, latest successful verification and the Actions run summary. Check the right civil date, outlet, programme ID, evidence age, channel status and alternative offers. An empty successful check has limited scope. A failed or deferred check cannot establish absence.
+2. If the run failed, identify the first failing step. Distinguish stale units, rate limits, malformed responses, coverage loss, policy rejection, build errors and hosting failures. Check both publishers by commit. For an interrupted upload, inspect the current download link and hash before removing any older asset. Preserve the last successful publication. Retry the failed publisher on the current commit if its artifact is still available.
+3. For an outdated device compare the current page and schedule with the production commit. Reconnect, wait for the worker and use Guide updated · Reload. Download a current edition if needed. Export settings before any site-data reset.
+4. For a broken adapter verify existing permission, geography, terms, endpoint and schema. Reproduce with minimal synthetic fixtures. Fix parsing in guide/, preserving dates, evidence, status, retry limits, provider pauses and attribution. Test successful, empty, expired, malformed and failed responses. Keep failures visible. Only use a replacement within existing permissions and budgets. Obtain approval before changing either. Never renew a manual observation without checking it. Preserve the public allowlist and validate nested evidence.
+5. The public EPG fetcher retains a 100-request ceiling per run and its existing pacing. Check cache restore, request deferrals and provider status before considering intervention. No regular manual refresh is required.
+
+## Safe deployment
+
+Start from freshly fetched origin/main on an isolated branch. Record the expected SHA. Review concurrent changes and stage only intended paths. Run the [release gate](../README.md) and compare at an identical input and Irish clock. Check git diff --cached --check. Before publishing, fetch again, require the expected SHA and fast-forward ancestry, then use an ordinary push to main. Stop and reconcile on any mismatch. Never force a publication. Verify both Actions workflows, the Pages deployment SHA and success time, downloaded HTML digest, offline operation and the live desktop and phone layouts. Record the evidence without triggering another production push.
+
+## Restore the functional baseline
+
+Fetch origin and the v100 tag. Compare the peeled commit with the release receipt. In a clean recovery branch from current origin/main inspect changes since v100. Prefer a new revert commit for the specific faulty change. To recover the whole functional tree, review all intervening changes first, including security fixes, permissions and evidence updates. In that isolated worktree only, use the commands below.
+
+```sh
+git fetch origin --tags
+git rev-parse 'v100^{commit}'
+git switch -c recover-functional-baseline origin/main
+git diff --stat v100..HEAD
+git restore --source=v100 --staged --worktree -- .
+git diff --cached --stat
+```
+
+Preserve any required later fixes and newer source restrictions. Run the release gate and publish a new guarded commit as above. The tag restores code and rules. Generate a current schedule through the normal workflow. Never present an archived snapshot as current. Keep the storage key, test an exported backup and verify a worker upgrade.
+
+## Separate private host
+
+Historical private deployments are independent of this public workflow. Never enable private feeds for Pages. The standalone scheduler and private publisher require an isolated checkout, HTTPS authentication, separate credentials and non-public state. Retain the Caddy access boundary. Verify anonymous access fails for both the page and JSON.
 
 ## Run without GitHub scheduling
 
@@ -29,9 +55,3 @@ python scripts/check_publication.py site/data/schedule.json
 python scripts/build.py
 python scripts/publish_private.py dist "$GUIDE_DEPLOY_ROOT"
 ```
-
-## GitHub Pages
-
-GitHub documents private Pages publication for organisations using Enterprise Cloud. Private source repositories can otherwise publish publicly. For an eligible organisation with owner-only repository access, enable Pages using GitHub Actions, set its visibility to private, then set the Actions variable `GUIDE_HOST=pages`. Both build and deploy check the Pages API for private visibility. This route disables the private Virgin Media integration and subscription XMLTV import. The deployment URL comes from the successful `deploy-pages` job. [GitHub Pages visibility](https://docs.github.com/en/pages/getting-started-with-github-pages/changing-the-visibility-of-your-github-pages-site)
-
-With no hosting variable configured, Actions publishes the signed-in GitHub edition at the stable daily-guide release and records source counts in its job summary. A validated HTML snapshot and a chronological release description are produced from the same refresh. GitHub serves the attachment as a download. It opens locally with settings, search and date navigation. The release excludes private-only upstream feeds. An existing Linux server can avoid additional hosting charges. Hardware, a domain, GitHub plan and runner-minute allowances depend on the owner’s setup.

@@ -2,7 +2,7 @@ import {
   nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=98";
+} from "./logic.js?v=100";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -356,7 +356,7 @@ function details(item) {
      <div class="details-actions">${link(item.url, sourceNames[item.source] ?? "Listing source")}
      ${playerLinks(item,state.now).map(p=>link(p.url,p.label)).join(" ")} ${link(item.tmdb?.url, "TMDB metadata")} ${link(item.rightsUrl, "Irish availability")} ${link(item.fixtureUrl,"Official fixture") } ${link(item.ongoingUrl,"Live check")}
      ${(item.corroboration ?? []).map(source => link(source.url, sourceNames[source.source] ?? "Additional source")).join(" ")}
-     ${item.editorial && !item.following ? `<button class="text-button quiet" data-hide="${item.id}" type="button">Hide recommendation</button>` : ""}
+     ${item.editorial && !item.following ? `<button class="text-button quiet" data-hide="${escape(item.id)}" type="button">Hide recommendation</button>` : ""}
      </div></div>`;
 }
 
@@ -372,8 +372,8 @@ function row(item) {
   const status = stateOf(item, state.now);
   const time = item.category === "Streaming" ? (item.date!==selectedDay()?shortDate.format(new Date(item.date+"T12:00:00Z")):item.stale?"Release":"New") : localTime(item.start);
   const people=featuredPeople(item);
-  return `<article class="listing${status === "On now" ? " on-air" : ""}${elapsed(item) ? " elapsed-pick" : ""}" id="item-${item.id}"${liveTiming(item)}>
-    <details data-item="${item.id}"${state.openItems.has(item.id) ? " open" : ""}>
+  return `<article class="listing${status === "On now" ? " on-air" : ""}${elapsed(item) ? " elapsed-pick" : ""}" id="item-${escape(item.id)}"${liveTiming(item)}>
+    <details data-item="${escape(item.id)}"${state.openItems.has(item.id) ? " open" : ""}>
       <summary>
         <div class="row-time"><time${item.start ? ` datetime="${escape(item.start)}"` : ""}>${escape(time)}</time>
         ${item.end ? `<small>${item.endConfidence === "estimated" ? "≈ " : ""}${localTime(item.end)}</small>` : item.releaseEpisodes ? `<small>${item.releaseEpisodes.length} episodes</small>` : ""}</div>
@@ -383,7 +383,7 @@ function row(item) {
       </summary>
       ${details(item)}
     </details>
-    <button type="button" class="save-button${selected ? " saved" : ""}" aria-label="${selected ? "Remove from" : "Save to"} watchlist, ${escape(displayTitle(item))}" aria-pressed="${selected}" data-save="${item.id}">${icon("bookmark", 18)}</button>
+    <button type="button" class="save-button${selected ? " saved" : ""}" aria-label="${selected ? "Remove from" : "Save to"} watchlist, ${escape(displayTitle(item))}" aria-pressed="${selected}" data-save="${escape(item.id)}">${icon("bookmark", 18)}</button>
   </article>`;
 }
 
@@ -563,7 +563,7 @@ function streaming(items, standalone = false) {
 
 function nowNext(items) {
   const {now,next}=nowAndNext(items,state.now,state.preferences);
-  const content = (name, item) => item ? `<button class="now-item" type="button" data-open="${item.id}" data-open-date="${item.date}">
+  const content = (name, item) => item ? `<button class="now-item" type="button" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}">
       <span class="now-label ${name === "On now" ? "now-live" : ""}"><span></span>${name}</span>
       <strong>${escape(displayTitle(item))}</strong><span>${item.date !== currentDay() ? shortDate.format(new Date(item.start)) + " · " : ""}${localTime(item.start)} · ${escape(viewingOptions(item))}</span>
     </button>` : `<div class="now-item inactive"><span class="now-label">${name}</span><span>${name === "On now" ? "No confirmed programme on now" : "No upcoming confirmed listing"}</span></div>`;
@@ -839,7 +839,7 @@ document.addEventListener("click", event => {
     savePreferences();
     announce(saved ? "Removed from watchlist" : "Saved to watchlist");
     render();
-    document.querySelector(`[data-save="${data.save}"]`)?.focus({preventScroll: true});
+    document.querySelector(`[data-save="${CSS.escape(data.save)}"]`)?.focus({preventScroll: true});
   } else if (data.hide) {
     modifyList("hidden", data.hide, true);
     savePreferences();
@@ -938,7 +938,7 @@ async function fetchJSON(name) {
   if (portableData) return portableData[name];
   const filename = name === "profile" ? "public-defaults" : name;
   const response = await fetch(`./data/${filename}.json`, {cache: "no-cache"});
-  if (!response.ok) throw new Error(`Could not load ${name}`);
+  if (!response.ok || response.redirected) throw new Error(`Could not load ${name}`);
   return response.json();
 }
 
@@ -946,12 +946,18 @@ let lastRefreshAttempt=0;
 const refreshSchedule=singleFlight(async()=>{
   lastRefreshAttempt=Date.now();
   try {
+    const firstVisit=!portableData && "serviceWorker" in navigator && !navigator.serviceWorker.controller;
     const data = await fetchJSON("schedule");
     if (!acceptableSnapshot(data,state.data,new Date())) throw new Error("Invalid or older snapshot");
     // Identical immutable snapshot: retain decoration cache and data identity.
     if(!state.data||state.data.attemptedAt!==data.attemptedAt) {
       const migrated=migrateBroadcasts(state.data,data,state.preferences,new Date());
       state.data=data;
+      // The first request can finish before the worker takes control. Seed
+      // its validated cache from this response without a second network read.
+      if(firstVisit) navigator.serviceWorker.ready.then(registration=>{
+        registration.active?.postMessage({type:"initial-schedule",data});
+      }).catch(()=>{});
       if(migrated!==state.preferences) {
         state.preferences=migrated;
         savePreferences();
@@ -1055,7 +1061,7 @@ if (!portableData && "serviceWorker" in navigator) {
     notice.addEventListener("click",()=>location.reload());
     document.querySelector(".top-actions")?.prepend(notice);
   });
-  navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(registration=>{
+  navigator.serviceWorker.register("./sw.js",{type:"module",updateViaCache:"none"}).then(registration=>{
     registration.update().catch(()=>{});
     document.addEventListener("visibilitychange",()=>{
       if (!document.hidden && navigator.onLine) registration.update().catch(()=>{});

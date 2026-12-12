@@ -2,7 +2,7 @@ import {mkdir, readFile, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
-import {displayTitle, promotionLabel, filmBreaks, personalScreenings, currentCredits, canonicalEditorialItem,
+import {acceptableSnapshot, displayTitle, promotionLabel, filmBreaks, personalScreenings, currentCredits, canonicalEditorialItem,
   displayDate, editorialMatch, followMatch, irelandDate, isStale, localTime, editorialEdition, promotionPool,
   makePreferences, normalize} from "../site/logic.js";
 
@@ -20,7 +20,7 @@ const {listings, sources, attemptedAt} = guide.schedule;
 // The GitHub edition is generated from feeds permitted for this distribution only.
 execFileSync("python", [fileURLToPath(new URL("./publication_policy.py", import.meta.url)),
   path.join(site, "data/schedule.json")], {stdio: "inherit"});
-if (guide.schedule.quality?.status === "rejected") throw Error("Refresh rejected; retain previous deployment");
+if (!acceptableSnapshot(guide.schedule,null,new Date(attemptedAt))) throw Error("Unreadable snapshot. Keep the previous deployment.");
 const releaseURL = 'https://github.com/' + repo + '/releases/tag/public-guide';
 const assetURL = 'https://github.com/' + repo + '/releases/download/public-guide/' + asset;
 const embed = JSON.stringify(guide).replaceAll("<", "\\u003c");

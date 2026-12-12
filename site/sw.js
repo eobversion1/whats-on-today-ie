@@ -1,5 +1,7 @@
-const CACHE = "wot-ie-public-v98";
-const SHELL = ["./", "./index.html", "./style.css?v=98", "./app.js?v=98", "./logic.js?v=98", "./icon.svg", "./manifest.webmanifest",
+import {acceptableSnapshot} from "./logic.js?v=100";
+
+const CACHE = "wot-ie-public-v100";
+const SHELL = ["./", "./index.html", "./style.css?v=100", "./app.js?v=100", "./logic.js?v=100", "./icon.svg", "./manifest.webmanifest",
   "./data/channels.json", "./data/public-defaults.json", "./data/editorial.json"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(url=>new Request(url,{cache:"reload"})))).then(() => self.skipWaiting()));
@@ -8,10 +10,8 @@ const scheduleURL=new URL("./data/schedule.json",self.registration.scope).href;
 async function snapshotStamp(response) {
   if(!response?.ok || response.redirected) return 0;
   try {
-    const data=await response.clone().json(), stamp=Date.parse(data.attemptedAt);
-    return data.schemaVersion===1 && data.market==="IE" && data.timezone==="Europe/Dublin" &&
-      Array.isArray(data.listings) && data.listings.length && Array.isArray(data.sources) &&
-      data.quality?.status!=="rejected" && stamp<=Date.now()+300000 ? stamp : 0;
+    const data=await response.clone().json();
+    return acceptableSnapshot(data,null,new Date()) ? Date.parse(data.attemptedAt) : 0;
   } catch { return 0; }
 }
 // Serialize writes across tabs so a delayed refresh cannot roll back the cache.
@@ -27,13 +27,22 @@ function storeSchedule(cache,request,response) {
   pending=operation.catch(()=>{});
   return operation;
 }
+self.addEventListener("message", event=>{
+  if(event.data?.type!=="initial-schedule" || !event.source?.url?.startsWith(self.registration.scope)) return;
+  event.waitUntil(caches.open(CACHE).then(cache=>storeSchedule(cache,scheduleURL,
+    new Response(JSON.stringify(event.data.data),{headers:{"Content-Type":"application/json"}}))).catch(()=>{}));
+});
 self.addEventListener("activate", event => {
   event.waitUntil((async()=>{
     const cache=await caches.open(CACHE);
     for(const key of await caches.keys()) {
-      if(!key.startsWith("wot-ie-") || key===CACHE) continue;
+      if(!/^wot-ie-public-v\d+$/.test(key) || key===CACHE) continue;
       const previous=await (await caches.open(key)).match(scheduleURL);
-      if(previous) await storeSchedule(cache,scheduleURL,previous);
+      if(previous) {
+        await storeSchedule(cache,scheduleURL,previous);
+        // Keep the older copy when quota pressure prevented migration.
+        if(await snapshotStamp(previous)>await snapshotStamp(await cache.match(scheduleURL))) continue;
+      }
       await caches.delete(key);
     }
     await self.clients.claim();
@@ -48,7 +57,7 @@ self.addEventListener("fetch", event => {
     // Only the exact versioned code assets are immutable within this release.
     // Always revalidate schedule JSON, navigation and unversioned resources.
     const url=new URL(request.url);
-    const immutable=["./app.js?v=98","./logic.js?v=98","./style.css?v=98"]
+    const immutable=["./app.js?v=100","./logic.js?v=100","./style.css?v=100"]
       .some(path=>new URL(path,self.registration.scope).href===url.href);
     if(immutable){
       const hit=await cache.match(request);
@@ -57,7 +66,14 @@ self.addEventListener("fetch", event => {
     try {
       const response = await fetch(request,{cache:"no-cache"});
       if(url.href===scheduleURL) return await storeSchedule(cache,request,response);
-      if (response.ok && !response.redirected) await cache.put(request, response.clone()).catch(()=>{});
+      if(response.status>=500 || response.status===429) {
+        const saved=await cache.match(request) || request.mode==="navigate" && await cache.match("./index.html");
+        if(saved) return saved;
+      }
+      // Never replace a complete offline shell with individual files from an
+      // interrupted rollout. Navigation URLs can contain local view parameters.
+      if ((immutable || url.href===new URL("./tmdb-logo.png",self.registration.scope).href) &&
+          response.ok && !response.redirected) await cache.put(request, response.clone()).catch(()=>{});
       return response;
     } catch (error) {
       const offline = await cache.match(request) || request.mode === "navigate" && await cache.match("./index.html");

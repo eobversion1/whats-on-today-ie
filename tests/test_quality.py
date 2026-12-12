@@ -224,3 +224,57 @@ class AuditTests(TestCase):
         report = quality.schedule_audit(document([match,row(category="Streaming")]), NOW)
         self.assertEqual(report["fixtureTimeConflicts"], 1)
         self.assertEqual(report["releaseEvidenceGaps"], 1)
+
+
+class RecoveryTests(TestCase):
+    def test_newer_reference_blocks_old_runner_before_fetching(self):
+        with TemporaryDirectory() as folder, patch.object(refresh, "jobs") as jobs:
+            path = Path(folder)
+            out = path / "schedule.json"
+            out.write_text("last valid publication")
+            prior = quality.reference(document([row()]), NOW)
+            refresh.write_json(path / "quality-reference.json", prior)
+            result = refresh.refresh(out, path, NOW - timedelta(seconds=1), 2, False, public=True)
+            self.assertEqual(result, 1)
+            jobs.assert_not_called()
+            self.assertEqual(out.read_text(), "last valid publication")
+            self.assertEqual(refresh.read_json(path / "quality-reference.json", {}), prior)
+
+    def test_interruption_before_atomic_replace_leaves_last_publication(self):
+        with TemporaryDirectory() as folder:
+            out = Path(folder) / "schedule.json"
+            refresh.write_json(out, document([row()]))
+            before = out.read_bytes()
+            with patch.object(refresh.os, "replace", side_effect=OSError("interrupted")), self.assertRaises(OSError):
+                refresh.write_json(out, document([row(1)]))
+            self.assertEqual(out.read_bytes(), before)
+            self.assertEqual(list(Path(folder).iterdir()), [out])
+
+    def test_simultaneous_rate_limit_bad_json_and_outage_keep_last_evidence(self):
+        from urllib.error import HTTPError
+        with TemporaryDirectory() as folder, patch.object(refresh, "urlopen") as opener:
+            opener.side_effect = HTTPError(URL, 429, "slow", {"Retry-After": "120"}, None)
+            cache = refresh.Cache(Path(folder), NOW)
+            jobs = [("tvmaze-ie", lambda: cache.request(URL, 0)),
+                    ("tvmaze-gb", lambda: json.loads("broken")),
+                    ("rnz", lambda: (_ for _ in ()).throw(URLError("offline")))]
+            failed = {}
+            for name, run in jobs:
+                old = dict(source=name, day=DAY, rows=[row(source=name)], succeededAt=iso(NOW))
+                unit = refresh.run_job(refresh.Job(name, name, DAY, 3, run), old, NOW + timedelta(hours=1), True)
+                self.assertEqual(unit["succeededAt"], old["succeededAt"])
+                self.assertEqual(unit["rows"], old["rows"])
+                self.assertIn("error", unit)
+                failed[name] = unit
+            self.assertEqual(failed["tvmaze-ie"]["error"], "HTTP 429")
+            opener.assert_called_once()
+            snapshot = refresh.published_snapshot(failed, NOW + timedelta(hours=1), NOW.date(), NOW.date())
+            self.assertEqual(quality.assess(snapshot, NOW + timedelta(hours=1))["status"], "rejected")
+
+    def test_postponement_does_not_confirm_a_new_airtime(self):
+        from guide.sources import sportsdb
+        item, = sportsdb({"events": [{"strLeague": "NBA", "idEvent": "one", "strEvent": "A v B",
+                                      "strStatus": "Postponed", "dateEvent": DAY}]}, queried_date=DAY)
+        self.assertTrue(item["postponed"])
+        self.assertEqual(item["status"], "rescheduled")
+        self.assertIsNone(item["start"])

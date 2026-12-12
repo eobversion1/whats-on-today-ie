@@ -1,3 +1,7 @@
+# Functional release history
+
+[Final programme and validation evidence](#final-functional-programme--12-december-2026) · [Operations](deploy/README.md). Earlier release notes describe their own deployment dates.
+
 # Phase 2 consolidated release — Version 50
 
 Version 40 was deployed successfully before this batch. Version 50 is a combined milestone at the owner's request, not a claim that every external source is integrated.
@@ -255,3 +259,49 @@ Replayed the Version 93 publication at 18:18:27 UTC. Daily TV selections for 12�
 #98 Added Gregorian Easter and Irish bank holidays, date-specific seasonal matching, uncapped eligible saved planner transmissions and unique identity migration across loaded snapshots. Ambiguous changes retain the old key. No extended schedule claim.
 
 Version 95 frozen replay at 18:23:29 UTC reduced 11,547 rows to 11,545 with both displaced IDs retained. Fresh network rows changed from 9,060 to 9,058. Older rows remained 22. Same-start warnings fell from five to four and overlaps from one to zero. Same lead, 39 distinct films, 40 sports selections, 13 darts sessions and 103 planner entries. Passed 188 Python, 128 JS and three worker tests, syntax, publication validation and all five publication/browser suites.
+
+[Version 98 tests](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49010492737) and [publication](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49010492741) passed on 576da38ca263f136a3fca8bd53f67254c7d2b0d0. Pages success at 18:33:03 UTC. Both published browser widths and the offline HTML digest and rendering passed. The snapshot had 11,545 listings, four remaining same-start warnings and no flagged overlaps.
+
+### Version 100 · functional baseline
+
+#99 Shared snapshot checks reject empty or malformed data before display or cache replacement. Preserve existing source budgets, cadence and job permissions. An obsolete branch or older refresh clock stops before provider work. Keep the whole offline shell through interrupted updates. Seed a first-visit cache from the existing response, migrate valid older schedules and preserve fallback data on quota failure. Escape dynamic attributes. Mark a supplied postponement distinctly. A checked live observation can supersede an estimated finish. No personal data collection, paid integration, new runtime package or visual redesign.
+
+#100 See [architecture and design contracts](ARCHITECTURE.md), [operations and rollback](deploy/README.md), [coverage](COVERAGE.md), [security](SECURITY.md) and [sources](DATA_SOURCES.md). Public code and workflows were reviewed for private files, obvious credential patterns, dependency scope, permissions, escaping, source limits and storage. No matching credentials were found in the tracked tree. This was not a comprehensive third-party security audit.
+
+#### Comparison with Version 92
+
+Replayed the public 12 December snapshot at its original 18:01:43 UTC clock and public defaults. Applied the new evidence reconciliation to those records without contacting providers. Counts are for the audit, seven daily selections through the 18th and the 14-day planner. The specific snapshot hash is in the Version 93 entry. Both removed IDs remain as evidence. The test cannot establish missing broadcasts outside the feeds.
+
+| Measure | Version 92 | Version 100 |
+| --- | ---: | ---: |
+| Rows | 11,547 | 11,545 |
+| Fresh network rows | 9,069 | 9,067 |
+| Older rows | 22 | 22 |
+| Same-start warnings | 5 | 4 |
+| Other overlaps | 1 | 0 |
+| Incomplete checks | 3 | 3 |
+| Unknown ends dimmable after three hours | 1 of 4 | 4 of 4 |
+| TV selections | 18 | 23 |
+| Distinct films | 39 | 39 |
+| Sport selections | 40 | 40 |
+| Selected darts sessions | 13 | 13 |
+| Planner entries / distinct titles | 105 / 63 | 104 / 63 |
+
+The separate identical-input check against Version 98 at 18:32:32 UTC retained the same measured lead, overview, TV and film titles, sports counts and planner entries. No private device profile was available. Synthetic follows and legacy imports exercised personal overrides.
+
+#### Performance and acceptance
+
+Local Chromium on the same 11,547-row input and fixed clock. One cold load to the lead element, then four warm renders after one warm-up, reported as medians in milliseconds. Heap after collection in MiB. Mobile is an emulated 390px viewport. Local timings exclude public network variability. A bounded cache of normalised names and aliases reduced repeated work.
+
+| Build / width | Lead | 14 days | Return | Tomorrow | Today | Films filter | Search | Heap |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 92 / 1440 | 3338 | 228 | 365 | 328 | 356 | 44 | 35 | 15.3 |
+| 98 / 1440 | 2743 | 275 | 395 | 383 | 419 | 44 | 38 | 15.4 |
+| 100 / 1440 | 2871 | 120 | 178 | 161 | 172 | 19 | 15 | 15.7 |
+| 92 / 390 | 2724 | 215 | 333 | 301 | 326 | 36 | 32 | 15.2 |
+| 98 / 390 | 2481 | 290 | 435 | 420 | 433 | 40 | 39 | 15.4 |
+| 100 / 390 | 1926 | 121 | 173 | 164 | 183 | 20 | 16 | 15.6 |
+
+Passed 192 Python, 130 JS and six service worker tests, syntax checks, publication validation, both builders, three publication smoke suites and browser checks at 1440, 1280, 393 and 390 pixels. Covered DST, rollover, expiry, live sports priority, duplicate identities, split films, current credits, trailers, grouped releases, quiet and busy days, filters, keyboard navigation, button labels, touch targets, watchlist, hidden entries, theme, local imports and exports. A real Chromium worker migrated from Version 98 to Version 100, keeping the bookmarked split film offline. A separate first-visit test reconnected, accepted newer evidence and rejected malformed and older updates. Simulated rate limiting, simultaneous outages, interrupted writes and shell installation, reverse-order responses and quota failure. No deliberate production outage. Accessibility checks were targeted. No timed owner study or full assistive technology certification.
+
+Version 100 ends the planned programme. After verification, retain the annotated v100 reference independently from the rolling public-guide release. Functional maintenance only. The visual project requires its own brief.

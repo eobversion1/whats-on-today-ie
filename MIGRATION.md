@@ -1,3 +1,5 @@
+> Historical record only. Public Pages and the public-guide download now operate under [current deployment instructions](deploy/README.md).
+
 # Private migration verification · 10 December 2026
 
 ## Release status

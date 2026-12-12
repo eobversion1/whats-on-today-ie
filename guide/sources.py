@@ -153,7 +153,7 @@ def sportsdb(payload, *, queried_date):
                       platform="NBA League Pass" if live_access else None, market="IE" if live_access else "unverified",
                       access="additional subscription" if live_access else "unverified",
                       rightsUrl=NBA_RIGHTS if live_access else None, broadcast="Live sport" if live_access else None,
-                      significance=significance)
+                      significance=significance, **({"postponed": True} if status == "rescheduled" else {}))
 
 
 def f1(payload):

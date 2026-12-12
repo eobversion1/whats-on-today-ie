@@ -1,3 +1,7 @@
+# Public source register · Version 100
+
+Current controls are in [publication policy](scripts/publication_policy.json) and guide/public_epg.py. See [EPG activation](#authorised-epg-activation-for-the-existing-github-pages-guide) and the [December access review](#authorised-access-review--12-december-2026). Earlier feasibility checks are historical. Only approved minimal schedule facts enter the public guide. A bounded programme form may be derived from an authorised description. Raw descriptions, discovery titles and private profiles stay out.
+
 # Data source feasibility
 
 Probes on 10 December 2026 used public programme guides or documented developer endpoints. A successful response establishes accessibility only. The pilot excludes broadcaster pages where terms disallow extraction or where reuse permission is unclear.
