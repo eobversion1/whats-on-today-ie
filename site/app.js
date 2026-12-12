@@ -1,7 +1,7 @@
 import {
   accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=65";
+} from "./logic.js?v=66";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -309,7 +309,7 @@ function row(item) {
   </article>`;
 }
 
-function editorialCard(item, lead = false) {
+function editorialCard(item, lead = false, compact = false) {
   const year = item.tmdb?.year ?? item.editorial?.year;
   const time = item.category === "Streaming" ? "New release" : localTime(item.start) + (item.end ? "–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end) : "");
   const timing = item.date !== selectedDay() ? `${shortDate.format(new Date(item.start??item.date+"T12:00:00Z"))} · ${time}` : time;
@@ -320,19 +320,19 @@ function editorialCard(item, lead = false) {
     ? `${item.timeKind ?? "Coverage"} ${localTime(item.start)} · Event ${localTime(item.fixtureStart)}` : "";
   const reason = item.editorial?.why ?? (item.following ? "A programme you follow." : "");
   const people = [item.hosts && `Host: ${item.hosts}`, item.guests && `Guests: ${item.guests}`, item.musicalGuests && `Music: ${item.musicalGuests}`, item.performers && `Performers: ${item.performers}`].filter(Boolean).join(" · ");
-  return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}>
+  return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}${compact ? " edition-compact" : ""}${state.view === "For You" && elapsed(item) ? " elapsed-pick" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}>
     <span class="edition-kicker">${item.editorial?.premiumWrestling ? "Must-watch · " : lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}<span class="edition-live-status">${state.view === "For You" && elapsed(item) ? " · Finished" : state.view === "For You" && stateOf(item,state.now) === "On now" ? " · On now" : state.view === "For You" && stateOf(item,state.now) === "Start passed" ? " · End time unknown" : ""}</span></span></span>
     <strong>${escape(item.title)}</strong><span class="edition-context">${escape(context)}</span>
     ${coverage ? `<span class="edition-context">${escape(coverage)}</span>` : ""}
-    ${people ? `<span class="edition-context">${escape(people)}</span>` : ""}
-    ${reason ? `<span class="edition-reason">${escape(reason)}</span>` : ""}
-    <span class="edition-action">Programme details ${icon("chevron", 14)}</span></button>`;
+    ${people && !compact ? `<span class="edition-context">${escape(people)}</span>` : ""}
+    ${reason && !compact ? `<span class="edition-reason">${escape(reason)}</span>` : ""}
+    <span class="edition-action">${compact ? `<span class="visually-hidden">Programme details</span>` : "Programme details"} ${icon("chevron", 14)}</span></button>`;
 }
 function planningCoverage(day) {
   const checks=Object.values(state.data?.channelChecks?.[day] ?? {});
   const complete=checks.filter(c=>c.status==="complete").length;
   return checks.length ? (complete===checks.length ? "" : "Partial schedule coverage — details in Source Health.") :
-    "Advance announcements only — full channel schedule not available.";
+    "Full channel schedule not established for this date.";
 }
 function weekPlanner(items,days=state.range,start=selectedDay()) {
   const edition=weeklyEditorial(items,start,days,state.now,state.preferences);
@@ -359,7 +359,7 @@ function tonightAtAGlance(items) {
 function upcomingEvents(items) {
   const rows=upcomingExceptional(items,selectedDay(),state.now,state.preferences);
   if (!rows.length) return "";
-  return `<section class="edition-section"><div class="section-caption"><h2>Coming up this week</h2></div><div class="edition-grid">${rows.map(i=>editorialCard(i)).join("")}</div></section>`;
+  return `<section class="edition-section"><div class="section-caption"><h2>Coming up this week</h2></div><div class="edition-grid">${rows.map(i=>editorialCard(i,false,true)).join("")}</div></section>`;
 }
 function guideShortcuts(showStreaming,hasNow) {
   return `<nav class="guide-shortcuts" aria-label="Daily guide shortcuts">
@@ -372,7 +372,7 @@ function guideShortcuts(showStreaming,hasNow) {
 function magazine(items) {
   const {lead, sections} = editorialEdition(items, selectedDay(), state.now, state.preferences, true);
   if (!lead && !sections.length) return `<section class="edition-quiet"><h2>No verified personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
-  const cards = (name, view, rows) => `<section class="edition-section"><div class="section-caption"><h2>${escape(name)}</h2>${view ? `<button type="button" data-view="${escape(view)}" class="text-button">All ${escape(view === "TV" ? "TV" : view.toLowerCase())} ${icon("chevron", 14)}</button>` : ""}</div><div class="edition-grid">${rows.map(item => editorialCard(item)).join("")}</div></section>`;
+  const cards = (name, view, rows) => `<section class="edition-section"><div class="section-caption"><h2>${escape(name)}</h2>${view ? `<button type="button" data-view="${escape(view)}" class="text-button">All ${escape(view === "TV" ? "TV" : view.toLowerCase())} ${icon("chevron", 14)}</button>` : ""}</div><div class="edition-grid">${rows.map(item => editorialCard(item,false,true)).join("")}</div></section>`;
   return `<div class="magazine" aria-label="Editorial selection">
     <div class="edition-mast"><div><span class="eyebrow">The daily edition</span><h2>${escape(displayDate(selectedDay()))}</h2><p>Highlights, films, sport and listening picks — before the full schedule.</p></div><button class="text-button" type="button" data-view="Source health">Coverage &amp; freshness ${icon("chevron",14)}</button></div>
     ${!state.preferences.radio ? '<p class="secondary">Radio recommendations are disabled. <button type="button" class="text-button" data-view="Settings">Enable in Settings</button></p>' : ""}

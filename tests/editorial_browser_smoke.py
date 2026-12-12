@@ -103,6 +103,12 @@ def main():
                 page.locator('[data-view="For You"]').first.click()
                 expect(page.locator(".edition-lead")).to_contain_text("Synthetic Live Match",timeout=5000)
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Favourite Film")).to_be_visible()
+                compact = page.locator(".edition-compact").filter(has_text="Synthetic Favourite Film")
+                expect(compact).to_have_count(1)
+                expect(compact.locator(".edition-reason")).to_have_count(0)
+                expect(compact.locator(".edition-action")).to_be_visible()
+                expect(page.locator(".edition-lead .edition-reason")).to_be_visible()
+                assert compact.bounding_box()["height"] < page.locator(".edition-lead").bounding_box()["height"]
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Series")).to_contain_text("2 episodes released")
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_be_visible()
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Concert")).to_contain_text("22:00–23:00")

@@ -110,9 +110,12 @@ def reconciled(entries):
                     for field in ("providerNewFlag", "providerNewLabel"):
                         if field not in previous and type(item.get(field)) is bool:
                             previous[field] = item[field]
-                for field in ("episodeId", "genres", "externalRating", "eventId", "seriesId", "season", "episodeNumber"):
-                    if not previous.get(field) and item.get(field):
-                        previous[field] = item[field]
+                # Identity and descriptive metadata need the same freshness
+                # and compatibility checks as the provider's new-episode flags.
+                if compatible and not item.get("stale") and item.get("publicationEligible") is not False:
+                    for field in ("episodeId", "genres", "externalRating", "eventId", "seriesId", "season", "episodeNumber"):
+                        if not previous.get(field) and item.get(field):
+                            previous[field] = item[field]
             continue
         selected[slot] = dict(item)
 

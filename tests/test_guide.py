@@ -125,6 +125,18 @@ class ScheduleTests(TestCase):
         row, = reconciled([{**fresh, "providerNewFlag": False}, official])
         self.assertFalse(row["providerNewFlag"])
 
+    def test_same_slot_does_not_import_stale_or_conflicting_metadata(self):
+        manual = listing("Synthetic programme", "TV", "verified", SOURCE,
+                         channel="rte-one", start="2026-12-11T20:00:00Z", episodeId="ep:1")
+        other = listing("Synthetic programme", "TV", "tvmaze-ie", SOURCE,
+                        channel="rte-one", start=manual["start"], episodeId="ep:2", seriesId="series:2")
+        result, = reconciled([manual, other])
+        self.assertNotIn("seriesId", result)
+        compatible = {**other, "episodeId": "ep:1"}
+        self.assertEqual(reconciled([manual, compatible])[0]["seriesId"], "series:2")
+        self.assertNotIn("seriesId", reconciled([manual, {**compatible, "stale": True}])[0])
+        self.assertNotIn("seriesId", reconciled([manual, {**compatible, "publicationEligible": False}])[0])
+
     def test_announcement_freshness_is_separate_from_broadcast(self):
         from guide.quality import fresh
         now=utc("2026-12-18T12:00:00Z")
