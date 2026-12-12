@@ -194,7 +194,7 @@ class ScheduleTests(TestCase):
 
         started = datetime(2026, 12, 10, 9, tzinfo=UTC)
         job = Job("synthetic", "xmltv", "2026-12-10", 0, unreachable)
-        unit = run_job(job, {"rows": [self.soap], "succeededAt": "2026-12-10T06:00:00Z"}, started, False)
+        unit = run_job(job, {"source": "xmltv", "day": "2026-12-10", "rows": [self.soap], "succeededAt": "2026-12-10T06:00:00Z"}, started, False)
         result = published_snapshot({"synthetic": unit}, started, date(2026, 12, 10), date(2026, 12, 11))
         self.assertTrue(result["listings"][0]["stale"])
         self.assertEqual(result["lastSuccessful"], "2026-12-10T06:00:00Z")
