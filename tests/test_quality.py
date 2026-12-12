@@ -120,6 +120,24 @@ class QualityTests(TestCase):
             with self.assertRaises(ValueError):
                 quality.validate(candidate, NOW)
 
+    def test_same_channel_simultaneous_slots_flagged_without_rejecting(self):
+        first = row()
+        second = row(1, source='tvmaze-gb', start=first['start'], end=first['end'])
+        result = quality.assess(document([first, second]), NOW)
+        self.assertEqual(result['status'], 'accepted')
+        warning = next(w for w in result['warnings'] if 'start-time conflicts' in w)
+        self.assertTrue(warning.startswith('1 potential'))
+        self.assertNotIn('Synthetic', warning)
+
+    def test_slot_audit_ignores_distinct_channels_repeats_and_ineligible_rows(self):
+        first = row()
+        others = [row(channel='rte2'), row(1),
+                  row(source='tvmaze-gb', stale=True),
+                  row(source='verified', publicationEligible=False),
+                  row(source='tvmaze-gb', status='cancelled'),
+                  row(category='Streaming')]
+        self.assertEqual(quality.slot_audit([first, *others], NOW), 0)
+
     def test_reference_never_copies_title_or_metadata(self):
         ref = self.baseline([row()])
         self.assertNotIn('Synthetic', json.dumps(ref))

@@ -56,6 +56,22 @@ def groups(rows, now):
     return result
 
 
+def slot_audit(rows, now):
+    """Count potential same-outlet slot collisions without guessing which is right.
+
+    Exact simultaneous starts are a narrow signal, not proof of a schedule error.
+    Distinct channels, later repeats, untimed releases and stale/blocked entries
+    are deliberately excluded. Never copy titles or programme details into diagnostics.
+    """
+    slots = defaultdict(int)
+    for row in rows:
+        if row.get("status") != "confirmed" or not fresh(row, now) or not remaining(row, now):
+            continue
+        if row.get("channel") and row.get("start"):
+            slots[(row["channel"], iso(utc(row["start"])))] += 1
+    return sum(count > 1 for count in slots.values())
+
+
 def assess(document, now, previous=None):
     rows = document["listings"]
     usable = [row for row in rows if network(row) and fresh(row, now) and remaining(row, now)]
@@ -69,6 +85,9 @@ def assess(document, now, previous=None):
         warnings.append("One or more listing feeds failed or returned partial coverage.")
     if stale:
         warnings.append("Some current or upcoming listings have older verification.")
+    collisions = slot_audit(rows, now)
+    if collisions:
+        warnings.append(f"{collisions} potential same-channel start-time conflicts or duplicate listings; review required.")
     ref_at = None
     if previous and previous.get("version") == 1 and previous.get("distribution") == document.get("distribution", "private"):
         age = (now - utc(previous["at"])).total_seconds() / 3600
