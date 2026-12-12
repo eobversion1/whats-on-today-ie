@@ -408,10 +408,13 @@ button.now-item:hover strong { color: var(--accent); }
 .schedule-now::before, .schedule-now::after { content:""; flex:1; height:2px; background:currentColor; }
 
 /* Compact evening overview; no repeated full editorial cards. */
-.tonight-overview {box-sizing:border-box;width:100%;margin:12px 0 18px;padding:12px 15px;border:1px solid var(--line);border-radius:4px;background:var(--surface);}
+.tonight-overview {box-sizing:border-box;width:100%;margin:12px 0 18px;padding:12px 15px;border:2px solid var(--accent-line);border-radius:4px;background:var(--surface);}
 .tonight-overview .section-caption {margin:0 0 8px;flex-wrap:wrap;}
 .tonight-overview .section-caption .secondary {font-size:.77rem;}
-.tonight-columns {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px;}
+.tonight-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;}
+.tonight-panel {min-width:0;}
+.tonight-panel + .tonight-panel {border-left:1px solid var(--line);padding-left:14px;}
+.tonight-empty {font-size:.8rem;color:var(--muted);margin:8px 0;}
 .tonight-panel h3 {font-size:.88rem;color:var(--muted);margin:7px 0;}
 .tonight-item {display:grid;grid-template-columns:minmax(66px,auto) 1fr 14px;align-items:center;gap:10px;text-align:left;width:100%;padding:8px 0;border:0;border-top:1px solid var(--subtle-line);background:transparent;color:var(--text);font:inherit;}
 .tonight-item:hover .tonight-title strong {color:var(--accent);}
@@ -419,7 +422,15 @@ button.now-item:hover strong { color: var(--accent); }
 .tonight-title {min-width:0;}
 .tonight-title strong {display:block;font-size:.92rem;line-height:1.25;}
 .tonight-item small {display:block;color:var(--muted);font-size:.73rem;}
-@media(max-width:600px){.tonight-overview{padding:10px}.tonight-columns{gap:9px}}
+@media(max-width:600px){
+  .tonight-overview{padding:10px}
+  .tonight-columns{gap:8px}
+  .tonight-panel + .tonight-panel{padding-left:8px}
+  .tonight-item{grid-template-columns:minmax(0,1fr);gap:3px;align-items:start}
+  .tonight-item > svg{display:none}
+  .tonight-title,.tonight-time{overflow-wrap:anywhere;min-width:0}
+  .tonight-time{max-width:none}
+}
 
 .tonight-item[hidden] {display:none;}
 .tonight-item .edition-live-status:empty {display:none;}

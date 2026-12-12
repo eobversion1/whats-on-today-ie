@@ -110,6 +110,22 @@ def main():
                 expect(page.locator(".tonight-overview")).to_contain_text("Today at a glance")
                 expect(page.locator(".tonight-overview")).to_have_css("border-top-left-radius", "4px")
                 expect(page.locator(".tonight-overview")).to_have_css("border-top-style", "solid")
+                expect(page.locator(".tonight-overview")).to_have_css("border-top-width", "2px")
+                expect(page.locator(".tonight-panel")).to_have_count(2)
+                expect(page.locator(".tonight-panel").nth(0)).to_contain_text("What to watch")
+                expect(page.locator(".tonight-panel").nth(1)).to_contain_text("What to listen to")
+                # Verify actual rendered positions, not just CSS declarations.
+                for check_width in ([width,360] if width<600 else [width]):
+                    page.set_viewport_size({"width":check_width,"height":900})
+                    boxes=[page.locator(".tonight-panel").nth(i).bounding_box() for i in range(2)]
+                    outer=page.locator(".tonight-overview").bounding_box()
+                    assert all(boxes) and outer
+                    left,right=boxes
+                    assert abs(left["y"]-right["y"])<2, boxes
+                    assert left["x"]+left["width"]<=right["x"]+1, boxes
+                    assert right["x"]+right["width"]<=outer["x"]+outer["width"], boxes
+                    assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+                page.set_viewport_size({"width":width,"height":900})
                 expect(page.locator(".tonight-overview")).to_contain_text("Synthetic Overnight Sport")
                 expect(page.locator(".tonight-overview")).to_contain_text("01:00")
                 expect(page.get_by_role("heading",name="Radio station links")).to_have_count(0)
