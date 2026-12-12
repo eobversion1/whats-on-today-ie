@@ -48,7 +48,7 @@ export function followMatch(item, profile, preferences) {
   const lists = sport ? [profile.follow.Teams, profile.follow["Competitions and wrestling"]]
     : [profile.follow.Soaps, profile.follow.News, profile.follow.Comedy, profile.follow.TV ?? []];
   const top = findGroup(item, (preferences.priorityFollows ?? []).map(name => [name]));
-  if (top) return top;
+  if (top && !preferences.unfollowed.includes(top)) return top;
   const explicit = findGroup(item, preferences.extraFollows.map(name => [name]));
   if (explicit && !preferences.unfollowed.includes(explicit)) return explicit;
   const found = findGroup(item, lists.flat());
@@ -96,9 +96,10 @@ function explicitKnockoutStage(item) {
   if (/\b(?:qualifying|qualifiers?|qualifications?|preview|highlights?|replay|repeat|archive|build up|road to)\b/.test(title)) return 0;
   const stage=normalize([item.stage??"",item.round??""].join(" "));
   const label=stage||title;
-  if (stage && /^(?:qf|quarter final stage|round of 8)$/.test(stage)) return 1;
-  if (stage && /^(?:sf|semi final stage|round of 4)$/.test(stage)) return 2;
-  if (/\b(?:qualifying|qualifiers?|qualifications?)\b/.test(label)) return 0;
+  if (/\b(?:qualifying|qualifiers?|qualifications?|preliminary|round robin|group stage)\b/.test(label)) return 0;
+  if (/\b(?:qf|quarter final stage|round of 8|last eight)\b/.test(label)) return 1;
+  if (/\b(?:sf|semi final stage|round of 4|last four)\b/.test(label)) return 2;
+  if (/\b(?:title decider|championship decider|championship deciding match)\b/.test(label)) return 3;
   if (/\b(?:quarter finals?|quarterfinals?|last 8|last eight)\b/.test(label)) return 1;
   if (/\b(?:semi finals?|semifinals?|last 4|last four)\b/.test(label)) return 2;
   if (/\b(?:grand final|finals?)\b/.test(label) && !/\b(?:final session of|final frame of|final round of|final day of|final match of|last 16|last sixteen|round [1-9]|first round|second round|third round|fourth round)\b/.test(label)) return 3;
@@ -185,6 +186,8 @@ export function sportingPriority(item) {
   if (province>1) return 70+province;
   if (priorityDarts(item)) return 71;
   if (province===1) return 70;
+  if (item.editorial?.priorityTeam) return 60;
+  if (item.editorial?.decider) return 55;
   return 0;
 }
 export function daytimeFilmWindow(item) {
@@ -240,6 +243,43 @@ const mainstreamFilmChannels = new Set(["rte-one","rte2","tg4","vm-one","vm-two"
   "bbc-one","bbc-one-ni","bbc-two","bbc-two-ni","bbc-four","itv1","utv","itv2","itv3","itv4","channel-4","channel-4-ni","5"]);
 export function filmOutletTier(item) {
   return mainstreamFilmChannels.has(item.channel) ? "mainstream" : "specialist";
+}
+
+// Distinguish a specific long-form broadcast from a series or a short promo.
+// These are subject matches, not first-run, critic or award claims.
+export function discoverProgramme(item,wanted) {
+  if(!["TV","News"].includes(item.category) || item.status!=="confirmed" || !item.start ||
+     item.stale || item.publicationEligible===false || editorialReplay(item) ||
+     !["sky-epg-authorised","tvmaze-ie","tvmaze-gb","verified"].includes(item.source) ||
+     !(mainstreamFilmChannels.has(item.channel) || ["sky-arts","bbc-news","sky-documentaries","talking-pictures"].includes(item.channel))) return null;
+  const title=programmeTitle(item), form=item.programmeForm;
+  const minutes=(Date.parse(item.end)-Date.parse(item.start))/60000;
+  if(!(minutes>=40 && minutes<=240) || /(?:\.{3}|…)$/.test(item.title) ||
+     /\b(?:preview|trailer|highlights|countdown|round up|daily|breakfast|catch up|omnibus|rerun|best bits|news bulletin)\b/.test(title)) return null;
+  const likes=re=>wanted.some(g=>re.test(normalize(g)));
+  const arts=["sky-arts","bbc-four","bbc-two","bbc-two-ni","rte-one","rte2","tg4"].includes(item.channel);
+  const music=likes(/music|orchestral|oldies|classic hits/);
+  const docs=likes(/documentary|history|politics|current affairs/);
+  const newShow=item.providerNewFlag!==false && (item.providerNewFlag || item.providerNewLabel ||
+    /\b(?:new|premiere|first run|live)\b/.test(normalize(item.broadcast)));
+  const single=!item.episodeNumber && !item.season;
+  const genres=(item.genres??[]).map(normalize);
+  if(music && arts && (single || newShow || form==="concert") &&
+      (form==="concert" || /\b(?:in concert|symphony orchestra|philharmonic|film scores?|concert from|anniversary show|at the bbc|behind the legend)\b/.test(title)) &&
+      !/^(?:at the bbc|in concert|anniversary show)$/.test(title))
+    return "An extended music or performance selection.";
+  if(docs && (single || newShow) && (form==="interview" ||
+     /^(?:the big interview|in conversation with|the newsnight interview) .+/.test(title)))
+    return "A long-form interview for your current affairs interests.";
+  if(docs && (single || newShow || form==="retrospective") &&
+     (["behind the scenes","retrospective"].includes(form) ||
+      /\b(?:the making of|behind the scenes of|a history of|years of|a life in|in (?:his|her|their) own words)\b/.test(title) ||
+      (form==="documentary" || genres.includes("documentary")) &&
+      (newShow || genres.some(g=>["history","politics","music"].includes(g)))))
+    return "A special feature for your documentary and history interests.";
+  if(likes(/comedy/) && (single || newShow) && (form==="stand-up" || /\bstand up (?:comedy )?special\b/.test(title)))
+    return "A stand-up special for your comedy interests.";
+  return null;
 }
 
 // Give new, evidenced one-offs a route into the existing editorial sections.
@@ -369,6 +409,17 @@ export function editorialMatch(item, profile, preferences, editorial) {
         ? `Coverage begins ${localTime(item.start)} for ${province}’s ${localTime(item.fixtureStart)} kick-off.` : event+".";
       return {fit:5,majorEvent:event,why};
     }
+    if(followed && ["NBA","NFL"].includes(item.competition) && item.teams?.length===2) {
+      const match=normalize(followed);
+      const priorityTeam=match!==normalize(item.competition) &&
+        [...item.teams,...(item.sportAliases??[])].some(n=>normalize(n)===match);
+      const decider=/\b(?:game 7|conference championship|conference finals|super bowl|nba finals|title decider)\b/.test(normalize([item.stage,item.round,item.title].join(" ")));
+      const rivalry=[["boston celtics","los angeles lakers"],["green bay packers","chicago bears"],
+        ["philadelphia eagles","dallas cowboys"],["pittsburgh steelers","baltimore ravens"],
+        ["san francisco 49ers","seattle seahawks"]].some(pair=>pair.every(n=>item.teams.map(normalize).includes(n)));
+      return {fit:priorityTeam?5:decider?4.9:rivalry?4.5:4,priorityTeam,decider,rivalry,
+        why:priorityTeam?`You follow ${followed}.`:decider?"A decisive game in a competition you follow.":rivalry?"A rivalry game in a competition you follow.":`You follow ${followed}.`};
+    }
     if (item.sportKind === "live-labelled-event" && followed) {
       const primary = !!findGroup(item, (preferences.priorityFollows ?? []).map(name => [name]));
       return {fit: primary ? 4.8 : 4.2, why: `You follow ${followed}.`};
@@ -424,6 +475,8 @@ export function editorialMatch(item, profile, preferences, editorial) {
   const matches = genres.filter(genre => wanted.some(name => normalize(name) === genre));
   const exceptional=exceptionalProgramme(item,genres,wanted,curated);
   if (exceptional) return {...known,fit:4.7,exceptionalProgramme:exceptional,why:item.theme||curated?.why||exceptional+"."};
+  const discovery=discoverProgramme(item,wanted);
+  if(discovery) return {fit:4.35,discovery:true,why:discovery};
   const tmdbAcclaimed = Number(metadata?.voteCount) >= 100 && Number(metadata?.rating) >= 8.0;
   const acclaimed = Number(item.externalRating) >= 8.2 || tmdbAcclaimed;
   const director = known?.director && [...profile.directors, ...preferences.directors].some(name => known.director.split(", ").some(d => normalize(d) === normalize(name)));
@@ -431,6 +484,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
   if (item.category === "Films" && item.channel) {
     const outlet = filmOutletTier(item), rating = Number(metadata?.rating), votes = Number(metadata?.voteCount);
     const tier = curated?.filmTier;
+    if(years.some(y=>y!==actualYear)) return null;
     const classic = tier === "classic" || (Number(actualYear) >= 1900 && Number(actualYear) <= 1979 && votes >= 250 && rating >= 7.8);
     if (classic || seasonal) return {...known,fit:4.9,filmClassic:classic,seasonal,filmOutlet:outlet,
       personalCinema:!!(director||actor),
@@ -450,6 +504,11 @@ export function editorialMatch(item, profile, preferences, editorial) {
       why:curated?.why ?? "A major film on a main television channel."};
     if (outlet === "specialist" && (strong || strongPersonal)) return {...known,fit:strong?4.6:4.1,filmOutlet:outlet,
       why:curated?.why ?? "A strong film recommendation based on available audience metadata."};
+    // Give well-received, precisely identified smaller films a route in.
+    // The outlet is never used to guess country of origin or language.
+    if(metadata?.id && actualYear && matches.length && votes>=100 && rating>=7.4 &&
+       ["exact-title-year","tmdb-id","imdb-id"].includes(metadata.matchMethod))
+      return {...known,fit:4.25,discovery:true,filmOutlet:outlet,why:"A well-rated film matching your "+matches[0]+" interests."};
     const daytime=daytimeFilmWindow(item);
     const weekend=daytime==="weekend";
     const sufficient = Number(curated?.reputation)>=2 || tier==="major" ||
@@ -767,7 +826,7 @@ export function clashes(items, now) {
 }
 
 export function clashAdvice(first,second,now,preferences=makePreferences()) {
-  const score=i=>sportingPriority(i)||((liveSportEligible(i)?40:i.editorial?.prioritySNLUK?30:0)+(Number(i.editorial?.fit)||0)+(i.following?1:0));
+  const score=i=>editorialPriority(i,preferences);
   const a=score(first), b=score(second);
   if (a===b) return null;
   const preferred=a>b?first:second, other=a>b?second:first;
@@ -1253,7 +1312,7 @@ export function nowAndNext(items,now,preferences) {
     (i.category!=="Sport" || liveSportRemaining(i,now)) &&
     (Date.parse(i.start)>clock || stateOf(i,now)==="On now"));
   const rows=curatedBroadcasts(window,preferences,now);
-  const rank=(a,b)=>sportingPriority(b)-sportingPriority(a) ||
+  const rank=(a,b)=>editorialPriority(b,preferences)-editorialPriority(a,preferences) ||
     Number(preferences.saved.includes(b.id))-Number(preferences.saved.includes(a.id)) ||
     (b.editorial?.fit??0)-(a.editorial?.fit??0);
   return {
@@ -1333,6 +1392,22 @@ export function promotionPool(items,now,preferences) {
   });
 }
 
+// Shared ordering for shortlists, overview, planning and clash advice.
+// Eligibility is decided separately. Payment and provider are not weights.
+export function editorialPriority(item,preferences) {
+  const e=item.editorial??{}, fit=Number(e.fit)||0;
+  const sport=sportingPriority(item);
+  if(sport) return sport;
+  const special=e.prioritySNLUK?20:e.majorEvent?14:e.newFavourite?9:e.exceptionalProgramme?7:
+    e.personalFavourite || e.personalCinema?6:e.lateNightFavourite || e.radioSpecial?5:
+    e.radioFavourite?4:e.seasonal?3:e.discovery?1:0;
+  const live=liveSportEligible(item);
+  const explicit=item.following && [...preferences.priorityFollows,...preferences.extraFollows].includes(item.following);
+  const bonus=live ? (e.rivalry?3:item.sportKind==="live-event"?1.5:0) : 0;
+  return fit + special + bonus + (preferences.saved.includes(item.id)?10:0) +
+    (explicit ? (live ? 8 : 5) : 0) + (item.broadcast==="Premiere" ? .25 : 0);
+}
+
 export function editorialEdition(items, day, now, preferences, retainElapsed = false) {
   const clock = now.valueOf();
   const eligible = item => item.date === day && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
@@ -1350,8 +1425,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const wrestling = item => item.category === "Sport" && ["WWE","AEW"].includes(item.competition) &&
     item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
   const premium = item => wrestling(item) && premiumWrestling(item);
-  const score = item => elapsedLabel(item,now) ? -100+fit(item) : sportingPriority(item) || ((item.editorial?.prioritySNLUK ? 8 : item.editorial?.majorEvent ? 5 : item.editorial?.newFavourite ? 2 : item.editorial?.exceptionalProgramme ? 1.5 : item.editorial?.seasonal ? 1 : 0) + fit(item) + (live(item) ? 2 : followedSchedule(item) ? 1 : 0) + (wrestling(item) ? .6 : 0) + (item.market === "IE" ? .4 : 0) +
-    (preferences.saved.includes(item.id) ? .4 : 0) + (item.broadcast === "Premiere" ? .25 : 0));
+  const score = item => elapsedLabel(item,now) ? -100+fit(item) : editorialPriority(item,preferences);
   const candidates = groupStreamingReleases(curatedRadioPicks(personalArchivePicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = bestShowings(candidates,now,preferences).filter(item=>item.date===day);
@@ -1370,7 +1444,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     }
     return result;
   }
-  const recommended = item => fit(item) >= 3.5 && (item.category !== "Sport" || live(item) || priorityDarts(item) || !!item.editorial?.majorEvent);
+  const recommended = item => fit(item) >= 3.5 && (item.category !== "Sport" || live(item) || priorityDarts(item) || item.editorial?.priorityTeam || item.editorial?.decider || !!item.editorial?.majorEvent);
   const stillUseful = item => item.category==="Streaming" || !elapsedLabel(item,now) &&
     (Date.parse(item.start)>=clock || stateOf(item,now)==="On now");
   const lead = pick(today.filter(item => stillUseful(item) && recommended(item) &&
@@ -1438,7 +1512,7 @@ export function weeklyEditorial(items, start, days, now, preferences) {
     // Keep eligible one-offs even when a busy day fills the ordinary shortlist.
     const favourites=[edition.lead,...edition.sections.flatMap(s=>s.items)].filter(i=>i && (
       i.editorial?.radioFavourite || i.editorial?.filmClassic || i.editorial?.lateNightFavourite ||
-      i.editorial?.exceptionalProgramme || i.editorial?.newFavourite || i.editorial?.personalCinema || advanceSpecial(i) || i.category==="Streaming"));
+      preferences.saved.includes(i.id) || i.editorial?.priorityTeam || i.editorial?.decider || i.editorial?.exceptionalProgramme || i.editorial?.newFavourite || i.editorial?.personalCinema || advanceSpecial(i) || i.category==="Streaming"));
     picks.push(...favourites.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id)));
     // Official dated announcements are separate and do not pretend to have
     // confirmed airtimes or qualify as live sport.
@@ -1493,9 +1567,7 @@ export function eveningEditorial(items, day, now, preferences) {
     const included=new Set(picks.map(i=>i.id));
     picks.push(...retained.filter(i=>!included.has(i.id)));
   }
-  const priority = item => sportingPriority(item) || ((item.editorial?.prioritySNLUK?15:item.editorial?.newFavourite?4:item.editorial?.majorEvent?10:item.editorial?.exceptionalProgramme?3:item.editorial?.seasonal?2:0) +
-      (item.editorial?.radioFavourite?3:0) + (item.editorial?.radioSpecial?3.5:0) +
-      (Number(item.editorial?.fit)||0));
+  const priority=item=>editorialPriority(item,preferences);
   const ranked = picks.sort((a,b)=>Number(!!elapsedLabel(a,now))-Number(!!elapsedLabel(b,now))||priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const select = (rows, limit, key) => {
     const seen = new Set();

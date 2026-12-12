@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -1538,4 +1538,75 @@ test("an expired premium event cannot crowd upcoming highlights out of the overv
   const rows=[expired,...upcoming];
   assert.ok(!eveningEditorial(rows,editionDay,editionNow,preferences).viewing.some(i=>i.id===expired.id));
   assert.ok(weeklyEditorial(rows,editionDay,1,editionNow,preferences)[0].picks.every(i=>i.id!==expired.id));
+});
+
+test("long-form discoveries need a relevant subject, outlet, time and usable evidence",()=>{
+  const base=pickRow("documentary",{title:"The Making of a Cinema Classic",category:"TV",channel:"bbc-four",source:"sky-epg-authorised"});
+  const pick=(change={},genres)=>editorialMatch({...base,...change},profile,makePreferences({genres}),{});
+  assert.equal(pick().discovery,true);
+  for(const [programmeForm,interest] of [["concert","Classical music"],["stand-up","Comedy"],["retrospective","History"],
+    ["interview","Current affairs"],["behind the scenes","Documentary"],["documentary","History"]]) {
+    const row={title:"A specific subject",programmeForm,providerNewFlag:true};
+    assert.equal(pick(row,[interest]).discovery,true);
+    assert.equal(pick(row,[]),null);
+  }
+  for(const invalid of [{stale:true},{providerNewFlag:false,episodeNumber:12},{source:"private"},{channel:"unknown"},
+      {status:"unverified"},{broadcast:"Repeat"},{publicationEligible:false},{end:null},{end:"2026-12-11T20:12Z"},
+      {title:"The Making of a..."},{title:"At the BBC"},{title:"The Making of a Classic Preview"}])
+    assert.equal(pick(invalid),null);
+});
+
+test("smaller film discoveries require unambiguous identity and audience evidence",()=>{
+  const tmdb={id:1234,year:2022,genres:["Drama"],voteCount:120,rating:7.6,matchMethod:"exact-title-year"};
+  const film=pickRow("small",{title:"Sample Film",channel:"film4",releaseYear:2022,tmdb});
+  const match=change=>editorialMatch({...film,...change},profile,preferences,{});
+  assert.equal(match({}).discovery,true);
+  assert.equal(match({releaseYear:1987}),null);
+  for(const change of [{matchMethod:null},{voteCount:9},{rating:6.4},{genres:[]}])
+    assert.equal(match({tmdb:{...tmdb,...change}}),null);
+});
+
+test("local basketball and football team follows outrank routine games and respect opt-outs",()=>{
+  const row=pickRow("game",{category:"Sport",sportKind:"live-labelled-event",source:"sky-epg-authorised"});
+  for(const [league,team] of [["NBA","Boston Celtics"],["NBA","Chicago Bulls"],["NFL","Philadelphia Eagles"],["NFL","Pittsburgh Steelers"],["NFL","San Francisco 49ers"]]) {
+    const prefs=makePreferences({priorityFollows:[team]});
+    const game=(teams,p=prefs,extras={})=>{
+      const r={...row,teams,competition:league,id:teams[0],...extras};
+      return {...r,following:followMatch(r,profile,p),editorial:editorialMatch(r,profile,p,{})};
+    };
+    const chosen=game([team,"Other"]), ordinary=game(["Another","Rival"]);
+    assert.equal(chosen.editorial.priorityTeam,true);
+    assert.ok(editorialPriority(chosen,prefs)>editorialPriority(ordinary,prefs));
+    assert.equal(edition([ordinary,chosen],prefs).lead.id,team);
+    assert.equal(weeklyEditorial([ordinary,chosen],editionDay,1,editionNow,prefs)[0].picks[0].id,team);
+    assert.ok(!game([team,"Other"],makePreferences({unfollowed:[team]})).editorial?.priorityTeam);
+    assert.equal(game([team,"Other"],prefs,{broadcast:"Replay"}).editorial,null);
+  }
+});
+
+test("sporting hierarchy protects senior rugby and premium events above deciding sessions and routine fixtures",()=>{
+  const game=(title,competition,teams=[],change={})=>pickRow(title,{category:"Sport",title,competition,teams,source:"verified",sportKind:"live-event",...change});
+  const score=(...args)=>sportingPriority(game(...args));
+  const top=score("Munster v Ulster","United Rugby Championship",["Munster","Ulster"]);
+  assert.equal(top,score("Ireland v France","Six Nations",["Ireland","France"]));
+  for(const competition of ["WWE","AEW"]) {
+    const premium=score("Event",competition,[],{releaseFormat:"PPV"});
+    assert.ok(top>premium && premium>score("Final","European Champions Cup"));
+  }
+  for(const team of ["South Africa","New Zealand"]) {
+    assert.ok(score(team+" v France","Test Rugby",[team,"France"])>score("Leinster","United Rugby Championship",["Leinster","Ulster"]));
+    assert.equal(score(team+" v France","Under 20 Test Rugby",[team,"France"]),0);
+  }
+  for(const stage of ["QF 2","SF 1","Championship decider","Final"])
+    assert.ok(score("World Snooker Championship","Snooker",[],{stage})>score("Leinster","United Rugby Championship",["Leinster","Ulster"]));
+  assert.equal(score("World Snooker Championship","Snooker",[],{stage:"Qualifying SF 1"}),0);
+});
+
+test("an explicit save or new favourite can beat an ordinary league game",()=>{
+  const game=pickRow("league",{category:"Sport",competition:"NFL",sportKind:"live-event",following:"NFL",editorial:{fit:4}});
+  const film=pickRow("film",{editorial:{fit:4}});
+  const fresh=pickRow("fresh",{category:"TV",editorial:{fit:5,newFavourite:true}});
+  assert.equal(edition([game,fresh]).lead.id,"fresh");
+  assert.equal(edition([game,film],{saved:["film"]}).lead.id,"film");
+  assert.equal(clashAdvice(game,film,editionNow,makePreferences({saved:["film"]})).preferred.id,"film");
 });

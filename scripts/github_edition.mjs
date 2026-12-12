@@ -2,7 +2,8 @@ import {mkdir, readFile, writeFile} from "node:fs/promises";
 import path from "node:path";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
-import {displayTitle, promotionLabel, filmBreaks, personalScreenings, currentCredits, accessAllowed, canonicalEditorialItem, curatedBroadcasts, curatedRadioPicks, displayDate, editorialMatch, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining, localTime, personalRelevant,
+import {displayTitle, promotionLabel, filmBreaks, personalScreenings, currentCredits, canonicalEditorialItem,
+  displayDate, editorialMatch, followMatch, irelandDate, isStale, localTime, editorialEdition, promotionPool,
   makePreferences, normalize} from "../site/logic.js";
 
 const [site, output, asset, repo] = process.argv.slice(2);
@@ -70,20 +71,22 @@ const lines = [
     " listings. Open the downloaded HTML file in a browser. This release page carries the latest edition.",
 ];
 const dates = [...new Set([day, ...listings.filter(i => i.date >= day).map(i => i.date)])].sort();
+const clock=new Date(attemptedAt);
+const broadcasts=listings.map(raw=>{
+  const i=canonicalEditorialItem(currentCredits({...raw,stale:isStale(raw,clock)},clock));
+  return {...i,following:followMatch(i,guide.profile,prefs),editorial:editorialMatch(i,guide.profile,prefs,editorial)};
+});
+const pool=promotionPool(personalScreenings(filmBreaks(broadcasts),prefs),clock,prefs);
 for (const date of dates) {
-  const clock = new Date(attemptedAt);
-  const personal = curatedRadioPicks(curatedBroadcasts(personalScreenings(filmBreaks(listings.filter(i => i.date === date && accessAllowed(i, prefs))
-    .map(i => canonicalEditorialItem(currentCredits({...i,stale:isStale(i,clock)},clock)))),prefs)
-    .map(i => ({...i, following:followMatch(i, guide.profile, prefs), editorial:editorialMatch(i, guide.profile, prefs, editorial)}))
-    , prefs, clock).filter(i => personalRelevant(i, prefs) &&
-      (i.category !== "Sport" || liveSportRemaining(i,clock))), prefs, clock);
+  const {lead,sections}=editorialEdition(pool.filter(i=>i.date===date),date,clock,prefs);
+  const personal=[lead,...sections.flatMap(s=>s.items)].filter(Boolean);
   const body = [];
   for (const [heading, check] of [
     ["", i => !["Streaming", "Radio"].includes(i.category)],
     ["New on streaming", i => i.category === "Streaming"],
     ["Radio", i => i.category === "Radio"],
   ]) {
-    const rows = groupStreamingReleases(personal.filter(check)).sort((a,b) => (a.start ?? "~").localeCompare(b.start ?? "~"));
+    const rows = personal.filter(check).sort((a,b) => (a.start ?? "~").localeCompare(b.start ?? "~"));
     if (rows.length) body.push(...(heading ? ["**" + heading + "**", ""] : []), ...rows.map(row), "");
   }
   if (!body.length) body.push("No personal picks for this date.");

@@ -34,6 +34,17 @@ class PublicEPGTests(TestCase):
         with self.assertRaises(ValueError):
             check_public({'distribution':'public','listings':[{**row,'url':'https://example.test/'}],'sources':[]})
 
+    def test_only_bounded_form_crosses_the_boundary(self):
+        raw = dict(self.sky(), category="TV")
+        for text, form in [("This documentary examines a city", "documentary"),
+                           ("A behind-the-scenes look", "behind the scenes"),
+                           ("An exclusive interview with a writer", "interview"),
+                           ("Recorded in concert", "concert"), ("A stand-up special", "stand-up")]:
+            row = epg.schedule_row(dict(raw, synopsis=text+" PRIVATE_COPY"))
+            self.assertEqual(row["programmeForm"], form)
+            self.assertNotIn("PRIVATE_COPY", json.dumps(row))
+        self.assertNotIn("programmeForm", epg.schedule_row(dict(raw, category="Sport", synopsis="In concert")))
+
     def test_bbc_no_artwork_or_playback_claim(self):
         service='bbc_radio_three_unwind'
         raw=bbc_rms.parse_schedule({'data':[radio_event(end='2026-12-12T00:00:00Z',service=service)]},service_id=service,requested_day=DAY)[0]

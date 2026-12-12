@@ -4,6 +4,7 @@ The offline parsers remain restricted. Only the minimal schedule facts produced
 here may enter the public edition. Never use private Site credentials or caches.
 """
 import json
+import re
 import time
 from datetime import timedelta
 from urllib.error import HTTPError
@@ -87,10 +88,22 @@ class EPGFetcher:
             raise
 
 
+# Derive only a closed programme form from explicit language. No provider
+# prose, names, claims about quality or results cross the publication boundary.
+FORMS = (
+    ("retrospective", r"\b(?:a retrospective|looks? back at the career|celebrates? the life of)\b"),
+    ("behind the scenes", r"\b(?:behind.the.scenes (?:look|documentary)|making.of documentary)\b"),
+    ("documentary", r"\b(?:this documentary|one.off documentary|feature.length documentary|documentary (?:examines|explores|tells|traces))\b"),
+    ("interview", r"\b(?:in.depth interview|exclusive interview with|in conversation with)\b"),
+    ("concert", r"\b(?:in concert|orchestral concert|concert recorded|performs? live at)\b"),
+    ("stand-up", r"\bstand.up (?:comedy )?special\b"),
+)
+
+
 def schedule_row(row):
     """Build a new allowlisted record, never flip the offline parser's flag.
 
-    Programme facts and derived sports classification only. No raw descriptions,
+    Programme facts, bounded form tags and derived sports classification only. No raw descriptions,
     artwork, playback data, private preferences or credentials are retained.
     """
     sources = {sky_epg.SOURCE: SKY, bbc_rms.SOURCE: BBC, 'virgin': VIRGIN}
@@ -104,6 +117,11 @@ def schedule_row(row):
               'bbcServiceId', 'bbcBroadcastId', 'programmeId', 'seriesId',
               'season', 'episodeNumber', 'teams', 'competition',
               'sportAliases', 'coverageType') if k in row}
+    if source == SKY and row.get("category") == "TV" and isinstance(row.get("synopsis"), str):
+        for form, pattern in FORMS:
+            if re.search(pattern, row["synopsis"][:1500], re.I):
+                fields["programmeForm"] = form
+                break
     # Preserve only explicit boolean new-episode evidence, not provider descriptions.
     for flag in ('providerNewFlag', 'providerNewLabel'):
         if type(row.get(flag)) is bool:
