@@ -187,10 +187,67 @@ export function rugbyHighlightPriority(item) {
   return 0;
 }
 // One ranking for personal sporting recommendations, overview and clashes.
+// Match senior Irish football qualification with positive competition and
+// participant evidence. The rule is identical for men's and women's teams.
+export function irishFootballQualifier(item) {
+  if (!liveSportEligible(item) || editorialReplay(item) || item.market!=="IE") return false;
+  const label=normalize([item.competition,item.title,item.stage,item.round,...(item.sportAliases??[])].join(" "));
+  if (/\b(?:rugby|cricket|hockey|basketball|futsal|under \d+|u\d+|youth|academy|friendly|friendlies)\b/.test(label)) return false;
+  if (!/\b(?:world cup|euro(?:s| \d{4})?|european championship)\b/.test(label) ||
+      !/\b(?:qualifying|qualifiers?|qualification|play offs?|playoffs?)\b/.test(label)) return false;
+  if (!/\b(?:fifa|uefa|football|soccer|world cup qualifier|euro qualifier|european championship qualifier|world cup qualifying|euro qualifying)\b/.test(label)) return false;
+  const team=name=>/^(?:republic of ireland|ireland)(?: (?:women s|men s|women|men|wnt|mnt))?$/.test(normalize(name));
+  const teams=Array.isArray(item.teams)?item.teams:[];
+  if (teams.length) return teams.some(team);
+  const title=programmeTitle(item);
+  if (/\bnorthern ireland\b/.test(title)) return /\brepublic of ireland\b/.test(title) && /\b(?:v|vs|versus)\b/.test(title);
+  return /\b(?:republic of ireland|ireland)(?: women s| men s| women| men)? (?:v|vs|versus)\b/.test(title) ||
+    /\b(?:v|vs|versus) (?:republic of ireland|ireland)(?: women s| men s| women| men)?\b/.test(title);
+}
+function footballFinalsTournament(item) {
+  if (!liveSportEligible(item) || editorialReplay(item)) return false;
+  const label=normalize([item.competition,item.title,item.stage,item.round].join(" "));
+  if (/\b(?:qualifying|qualifiers?|qualification|friendly|friendlies|under \d+|u\d+|youth|futsal|club world cup)\b/.test(label)) return false;
+  return /\b(?:fifa (?:women s )?world cup|uefa (?:women s )?euro(?: \d{4})?|uefa (?:women s )?european championship|rugby world cup)\b/.test(label);
+}
+export function weekdayEditorial(day,time="12:00") {
+  if (!validDate(day)) return false;
+  const weekday=new Date(day+"T12:00:00Z").getUTCDay();
+  return weekday>=1 && weekday<=4 || weekday===5 && time<"18:00";
+}
+export function protectedWeekdaySport(item,preferences) {
+  if (!liveSportEligible(item) || editorialReplay(item)) return false;
+  if (preferences.saved.includes(item.id) || irishFootballQualifier(item) || footballFinalsTournament(item) ||
+      rugbyHighlightPriority(item)>=79 || premiumWrestling(item) || championshipStage(item)>0) return true;
+  const label=normalize([item.competition,item.title,item.stage,item.round].join(" "));
+  return /\b(?:nfl|super bowl)\b/.test(label) && /\b(?:playoffs?|wild card|divisional round|conference championship|super bowl)\b/.test(label) ||
+    /\bnba finals\b/.test(label) ||
+    /\b(?:uefa champions league|uefa europa league|uefa conference league|fa cup)\b/.test(label) && explicitKnockoutStage(item)===3;
+}
+export function firstRunSoap(item) {
+  if (item.category!=="Soaps" || editorialReplay(item) || item.providerNewFlag===false) return false;
+  return item.providerNewFlag===true || item.providerNewLabel===true ||
+    /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(normalize(item.broadcast??"")) ||
+    /^\s*(?:new|premiere)\s*:/i.test(item.title??"");
+}
+export function dailyEditorialPriority(item,preferences,day=item.date,time=item.start?localTime(item.start):"12:00") {
+  const base=editorialPriority(item,preferences);
+  if (!weekdayEditorial(day,time) || preferences.saved.includes(item.id)) return base;
+  if (item.category==="Sport") {
+    if (protectedWeekdaySport(item,preferences)) return Math.max(base,85);
+    return Math.min(base,5)+Number(item.editorial?.fit||0)/4;
+  }
+  if (item.category==="News" && (item.following || item.editorial?.exceptionalProgramme)) return Math.max(base,24);
+  if (item.category==="Soaps" && item.following && firstRunSoap(item)) return Math.max(base,23);
+  if (item.category==="Films" && qualifiedSelection(item)) return base+3;
+  return base;
+}
 export function sportingPriority(item) {
   if (!liveSportEligible(item) || editorialReplay(item)) return 0;
+  if (irishFootballQualifier(item)) return 96;
   const rugby=rugbyHighlightPriority(item), province=provincePriority(item);
   if (rugby===100) return 100;
+  if (footballFinalsTournament(item)) return 88;
   if (premiumWrestling(item)) return 90;
   if (rugby>80) return 83+(rugby-80);
   const stage=championshipStage(item);
@@ -217,6 +274,8 @@ export function majorEvent(item) {
   const title = programmeTitle(item), competition = normalize(item.competition);
   if (/\b(?:highlights?|preview|countdown|review|recap|archive|documentary|behind the scenes|classic|replay|repeat)\b/.test(title)) return null;
   if (item.category === "Sport" && liveSportEligible(item)) {
+    if (irishFootballQualifier(item)) return "Republic of Ireland football qualifier";
+    if (footballFinalsTournament(item)) return "Major international tournament";
     if (worldSnooker(item) && championshipStage(item)) return "World Snooker Championship knockout stage";
     const rugbyScope=rugbyEditorialScope(item);
     if (rugbyHighlightPriority(item)>0 && rugbyScope===false) return "Major international rugby";
@@ -682,7 +741,7 @@ export function personalRelevant(item, preferences) {
   if (!qualifiedSelection(item) || !accessAllowed(item,preferences) || item.access==="UK-only" ||
       item.category === "Streaming" && !newIrishRelease(item)) return false;
   if (item.category === "Sport") return ["IE","GB"].includes(item.market) && liveSportEligible(item) &&
-    rugbyEditorialScope(item)!==false && (protectedNFL(item) || protectedDarts(item) || Number(item.editorial?.fit) >= 3.5);
+    rugbyEditorialScope(item)!==false && (irishFootballQualifier(item) || footballFinalsTournament(item) || protectedNFL(item) || protectedDarts(item) || Number(item.editorial?.fit) >= 3.5);
   if (item.category === "Radio" || item.category === "Films") return Number(item.editorial?.fit) >= 3.5;
   return !!(item.following || item.editorial);
 }
@@ -1719,13 +1778,33 @@ export function nowAndNext(items,now,preferences) {
     (i.category!=="Sport" || liveSportRemaining(i,now)) &&
     (Date.parse(i.start)>clock || stateOf(i,now)==="On now"));
   const rows=curatedBroadcasts(window,preferences,now);
-  const rank=(a,b)=>editorialPriority(b,preferences)-editorialPriority(a,preferences) ||
+  const rank=(a,b)=>dailyEditorialPriority(b,preferences,day,localTime(now))-dailyEditorialPriority(a,preferences,day,localTime(now)) ||
     Number(preferences.saved.includes(b.id))-Number(preferences.saved.includes(a.id)) ||
     (b.editorial?.fit??0)-(a.editorial?.fit??0);
   return {
     now:rows.filter(i=>stateOf(i,now)==="On now").sort(rank)[0],
     next:rows.filter(i=>Date.parse(i.start)>clock).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||rank(a,b))[0]
   };
+}
+
+// A small current-day sampler makes TV and radio independently discoverable.
+// Keep the original civil date, confirmed end, access and freshness checks.
+export function currentPersonalChoices(items,now,preferences) {
+  const day=irelandDate(now), clock=now.valueOf(), first=shift(day,-1), last=shift(day,1);
+  const rows=curatedBroadcasts(items.filter(i=>i.date>=first && i.date<=last &&
+    i.category!=="Streaming" && i.start && editorialEligible(i,i.date,now,preferences) &&
+    personalRelevant(i,preferences) && !completedProgramme(i,now) &&
+    (i.category!=="Soaps" || firstRunSoap(i)) &&
+    (stateOf(i,now)==="On now" || Date.parse(i.start)>clock && Date.parse(i.start)<=clock+90*60000)),preferences,now)
+    .filter(i=>editorialEligible(i,i.date,now,preferences) && personalRelevant(i,preferences));
+  const rank=(a,b)=>dailyEditorialPriority(b,preferences,day,localTime(now))-dailyEditorialPriority(a,preferences,day,localTime(now)) ||
+    a.start.localeCompare(b.start) || a.id.localeCompare(b.id);
+  const choose=radio=>{
+    const candidates=rows.filter(i=>(i.category==="Radio")===radio);
+    return candidates.filter(i=>stateOf(i,now)==="On now").sort(rank)[0] ??
+      candidates.filter(i=>Date.parse(i.start)>clock).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||rank(a,b))[0];
+  };
+  return {watch:choose(false),listen:choose(true)};
 }
 
 // Only editorial selections compete for one slot. All Listings, category
@@ -1920,8 +1999,9 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const wrestling = item => item.category === "Sport" && ["WWE","AEW"].includes(item.competition) &&
     item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
   const premium = item => wrestling(item) && premiumWrestling(item);
+  const weekday=weekdayEditorial(day,day===irelandDate(now)?localTime(now):"12:00");
   const score = item => elapsedLabel(item,now) ? -100+fit(item) :
-    imminentClassic(item,now) ? 76 : editorialPriority(item,preferences);
+    imminentClassic(item,now) ? 76 : dailyEditorialPriority(item,preferences,day);
   const candidates = groupStreamingReleases(curatedRadioPicks(personalArchivePicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = bestShowings(candidates,now,preferences).filter(item=>item.date===day);
@@ -1940,16 +2020,18 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     }
     return result;
   }
-  const recommended = item => protectedNFL(item) && nflOverviewRank(item)>0 || protectedDarts(item) || fit(item) >= 3.5 && (item.category !== "Sport" || live(item) || item.editorial?.priorityTeam || item.editorial?.decider || !!item.editorial?.majorEvent);
+  const recommended = item => irishFootballQualifier(item) || footballFinalsTournament(item) || protectedNFL(item) && nflOverviewRank(item)>0 || protectedDarts(item) || fit(item) >= 3.5 && (item.category !== "Sport" || live(item) || item.editorial?.priorityTeam || item.editorial?.decider || !!item.editorial?.majorEvent);
   const stillUseful = item => item.category==="Streaming" || !elapsedLabel(item,now) &&
     (Date.parse(item.start)>=clock || stateOf(item,now)==="On now");
   const lead = pick(today.filter(item => stillUseful(item) && recommended(item) &&
     (!item.editorial?.forYouOnly || preferences.saved.includes(item.id)) &&
     (!protectedNFL(item) || headlineNFL(item,preferences)) &&
+    (!weekdayEditorial(day,localTime(item.start)) || item.category!=="Sport" || protectedWeekdaySport(item,preferences)) &&
     !(rugbyEditorialScope(item)==="Champions Cup rugby" && !rugbyHighlightPriority(item)) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ??
     pick(today.filter(item => stillUseful(item) && item.category === "Radio" && recommended(item)),1)[0] ?? null;
   const weekend=[0,6].includes(new Date(day+"T12:00:00Z").getUTCDay());
   const definitions = [
+    ["Sport", "Republic of Ireland football", item => irishFootballQualifier(item), Number.MAX_SAFE_INTEGER],
     ["Sport", "Must-watch · WWE PLEs & AEW PPVs", item => premium(item), Number.MAX_SAFE_INTEGER],
     ["Sport", "PDC World Darts Championship", item => priorityDarts(item), Number.MAX_SAFE_INTEGER],
     ["Sport", "Other live darts", item => protectedDarts(item) && !priorityDarts(item), Number.MAX_SAFE_INTEGER],
@@ -1974,10 +2056,15 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     ["News", "News & current affairs", item => item.category === "News" && (item.following || item.editorial?.exceptionalProgramme), 3],
     ["Soaps", "Soaps you follow", item => item.category === "Soaps" && item.following, 3],
   ];
+  if(weekday) {
+    // Put regular weekday viewing first without hiding any sporting section.
+    const order=([view,title])=>title==="Republic of Ireland football"||title.startsWith("Must-watch")?0:view==="News"?1:view==="Soaps"?2:view==="Films"?3:view==="TV"||view==="Radio"?4:5;
+    definitions.sort((a,b)=>order(a)-order(b));
+  }
   const sections = definitions.map(([view, title, predicate, count]) => ({view, title,
     // A non-sport lead must not shrink the five-place overview's eligible
     // sports pool to the four-place magazine section before protection runs.
-    items: pick(today.filter(predicate), forOverview && view==="Sport" ? Math.max(5,count) : count)})).filter(section => section.items.length);
+    items: pick(today.filter(predicate).filter(item=>!weekday || view!=="Soaps" || firstRunSoap(item)), forOverview && view==="Sport" ? Math.max(5,count) : count)})).filter(section => section.items.length);
   // Multi-day recommendations are rendered only by the separate planner.
   return {lead, sections, upcoming:[], upcomingPremium:[]};
 }
@@ -2114,7 +2201,7 @@ export function eveningEditorial(items, day, now, preferences) {
   }
   // Owner-reviewed cinema preferences affect only this compact overview.
   const overviewFilm=item=>item.category==="Films" && item.editorial?.overviewPriority===true;
-  const priority=item=>editorialPriority(item,preferences)+(overviewFilm(item)?12:0);
+  const priority=item=>dailyEditorialPriority(item,preferences,day)+(overviewFilm(item)?12:0);
   const ranked = picks.sort((a,b)=>Number(!!elapsedLabel(a,now))-Number(!!elapsedLabel(b,now))||priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const select = (rows, limit, key) => {
     const seen = new Set();
@@ -2155,7 +2242,7 @@ export function eveningEditorial(items, day, now, preferences) {
         i.editorial?.filmTier==="acclaimed" || i.editorial?.exceptionalProgramme))
     : null);
   if(alternative && !viewing.some(i=>key(i)===key(alternative))) {
-    const replaceable=viewing.filter(i=>sportingPriority(i)<79&&!preferences.saved.includes(i.id))
+    const replaceable=viewing.filter(i=>!protectedWeekdaySport(i,preferences)&&sportingPriority(i)<79&&!preferences.saved.includes(i.id))
       .sort((a,b)=>priority(a)-priority(b)||b.start.localeCompare(a.start))[0];
     if(viewing.length<5 || replaceable || imminent) {
       if(viewing.length>=5 && replaceable) viewing=viewing.filter(i=>i.id!==replaceable.id);
@@ -2176,8 +2263,8 @@ export function eveningEditorial(items, day, now, preferences) {
   for (const predicate of [protectedNFL, protectedDarts]) {
     if (viewing.some(predicate)) continue;
     const candidate = predicate===protectedNFL ? nfl : watch.find(predicate);
-    if (!candidate) continue;
-    const replaceable = viewing.filter(i=>!protectedNFL(i)&&!protectedDarts(i)&&!premiumWrestling(i)&&!imminentClassic(i,now)&&sportingPriority(i)<79&&!preferences.saved.includes(i.id))
+    if (!candidate || weekdayEditorial(day,localTime(candidate.start)) && !protectedWeekdaySport(candidate,preferences)) continue;
+    const replaceable = viewing.filter(i=>!protectedNFL(i)&&!protectedDarts(i)&&!premiumWrestling(i)&&!protectedWeekdaySport(i,preferences)&&!imminentClassic(i,now)&&sportingPriority(i)<79&&!preferences.saved.includes(i.id))
       .sort((a,b)=>priority(a)-priority(b)||b.start.localeCompare(a.start))[0];
     if (viewing.length>=5 && replaceable) viewing=viewing.filter(i=>i.id!==replaceable.id);
     viewing.push(candidate);

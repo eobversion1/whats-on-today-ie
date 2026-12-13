@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
+  weekdayEditorial, firstRunSoap, irishFootballQualifier, protectedWeekdaySport, dailyEditorialPriority, currentPersonalChoices,
   shift, normalize, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
@@ -2366,4 +2367,66 @@ test("verified weekly WWE shows appear in the preceding evening without moving t
   assert.equal(picks([{...row,source:"sky-epg-authorised"}]).length,0);
   assert.equal(picks([row],makePreferences({hidden:[row.id]})).length,0);
   assert.equal(picks([{...row,start:next+"T06:00:00Z"}]).length,0);
+});
+
+
+test("weekday editorial priorities are contextual, with Friday evening and weekend transition",()=>{
+  const day="2026-12-14", now=new Date(day+"T17:00:00Z"), prefs=makePreferences();
+  const base={date:day,start:day+"T18:00:00Z",end:day+"T20:00:00Z",verifiedAt:day+"T16:00:00Z"};
+  const news=pickRow("news",{...base,title:"News",category:"News",following:"News",editorial:null});
+  const soap=pickRow("soap",{...base,title:"Coronation Street",category:"Soaps",channel:"itv-one",following:"Coronation Street",providerNewFlag:true,editorial:null});
+  const repeat={...soap,id:"repeat",providerNewFlag:false};
+  const unknown={...soap,id:"unknown",providerNewFlag:undefined};
+  const film=pickRow("film",{...base,title:"Reviewed film",editorial:{fit:4.7,filmClassic:true}});
+  const routine=pickRow("darts",{...base,title:"Live World Darts Championship",category:"Sport",competition:"World Darts Championship",sportKind:"live-event",stage:"First round",source:"verified",editorial:{fit:5}});
+  const later={...routine,id:"later",stage:"Quarter-finals"};
+  assert.ok(dailyEditorialPriority(news,prefs)>dailyEditorialPriority(routine,prefs));
+  assert.ok(dailyEditorialPriority(soap,prefs)>dailyEditorialPriority(routine,prefs));
+  assert.ok(dailyEditorialPriority(film,prefs)>dailyEditorialPriority(routine,prefs));
+  assert.ok(dailyEditorialPriority(later,prefs)>dailyEditorialPriority(news,prefs));
+  assert.equal(firstRunSoap(repeat),false);assert.equal(firstRunSoap(unknown),false);assert.equal(firstRunSoap(soap),true);
+  assert.equal(weekdayEditorial("2026-12-18","17:59"),true);
+  assert.equal(weekdayEditorial("2026-12-18","18:00"),false);
+  assert.equal(weekdayEditorial("2026-12-19"),false);
+  assert.equal(editorialEdition([routine,film],day,now,prefs).lead.id,film.id);
+  assert.ok(flattened(editorialEdition([routine,film],day,now,prefs)).some(i=>i.id===routine.id));
+  const result=editorialEdition([routine,film,news],day,now,prefs);
+  assert.ok(result.sections.findIndex(s=>s.view==="News")<result.sections.findIndex(s=>s.view==="Sport"));
+});
+
+test("Irish senior football qualifiers receive equal protected selection; no inferred events",()=>{
+  const day="2026-12-14", now=new Date(day+"T17:00:00Z"), prefs=makePreferences();
+  const base={date:day,start:day+"T19:45:00Z",end:day+"T22:00:00Z",verifiedAt:day+"T16:00:00Z",
+    category:"Sport",sportKind:"live-event",source:"verified",broadcast:"Live",editorial:null};
+  const men=pickRow("men",{...base,title:"Republic of Ireland v France",teams:["Republic of Ireland","France"],competition:"FIFA World Cup Qualifiers"});
+  const women=pickRow("women",{...base,title:"Republic of Ireland Women v France Women",teams:["Republic of Ireland Women","France Women"],competition:"UEFA Women's Euro Qualifiers"});
+  for(const item of [men,women]){
+    assert.equal(irishFootballQualifier(item),true);
+    assert.equal(protectedWeekdaySport(item,prefs),true);
+    assert.equal(personalRelevant(item,prefs),true);
+    assert.equal(editorialMatch(item,profile,prefs,{}).fit,5);
+    assert.ok(flattened(editorialEdition([item],day,now,prefs)).some(i=>i.id===item.id));
+    assert.ok(eveningEditorial([item],day,now,prefs).viewing.some(i=>i.id===item.id));
+    assert.equal(editorialEdition([{...item,stale:true}],day,now,prefs).lead,null);
+    assert.equal(editorialEdition([item],day,now,makePreferences({hidden:[item.id]})).lead,null);
+  }
+  assert.equal(sportingPriority(men),sportingPriority(women));
+  for(const bad of [{teams:["Northern Ireland","France"]},{competition:"UEFA Under 19 Euro Qualifiers"},
+    {competition:"Rugby World Cup Qualifiers"},{competition:"International Friendly"},{broadcast:"Replay"},{market:"UK-only"},{stale:true}])
+    assert.equal(irishFootballQualifier({...men,...bad}),false);
+});
+
+test("current choices surface independently verified watch and listen options without forced fillers",()=>{
+  const day="2026-12-14", now=new Date(day+"T19:10:00Z"), prefs=makePreferences();
+  const base={date:day,start:day+"T19:00:00Z",end:day+"T20:00:00Z",verifiedAt:day+"T18:00:00Z"};
+  const news=pickRow("news-now",{...base,category:"News",title:"News",following:"News",editorial:null});
+  const film=pickRow("film-now",{...base,editorial:{fit:4.5,filmClassic:true}});
+  const radio=pickRow("radio-now",{...base,category:"Radio",channel:"bbc-radio-3-unwind",editorial:{fit:4.5,radioRoutine:true}});
+  const choose=(rows,p=prefs)=>currentPersonalChoices(rows,now,p);
+  assert.equal(choose([news,film,radio]).watch.id,news.id);
+  assert.equal(choose([news,film,radio]).listen.id,radio.id);
+  assert.equal(choose([film,radio],makePreferences({radio:false})).listen,undefined);
+  assert.equal(choose([{...film,stale:true},{...radio,endConfidence:"estimated"}]).watch,undefined);
+  assert.equal(choose([{...radio,endConfidence:"estimated"}]).listen,undefined);
+  assert.equal(choose([{...film,editorial:{fit:2}}]).watch,undefined);
 });
