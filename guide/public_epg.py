@@ -45,6 +45,25 @@ class DeferredError(ValueError):
     pass
 
 
+class ScheduleGapError(ValueError):
+    pass
+
+
+class ScheduleOverlapError(ValueError):
+    pass
+
+
+class ScheduleIdentityError(ValueError):
+    pass
+
+
+def coverage_error(coverage):
+    if coverage["overlapSeconds"]:
+        raise ScheduleOverlapError("Overlapping schedule day")
+    if coverage["gapSeconds"]:
+        raise ScheduleGapError("Incomplete schedule day")
+
+
 class EPGFetcher:
     """One bounded, paced client; no redirects, retries, login or raw-body cache."""
     def __init__(self, budget=100, interval=1.5, opener=None):
@@ -154,13 +173,12 @@ def planned_jobs(fetch, today, horizon, enabled):
     def sky_day(region, sid, day):
         service = directory(region).get(sid)
         if service is None:
-            raise ValueError('Service absent or identity changed')
+            raise ScheduleIdentityError('Service absent or identity changed')
         compact = day.replace('-', '')
         rows = sky_epg.parse_schedule(json.loads(fetch(f'{sky_epg.ROOT}/schedule/{compact}/{sid}')),
                                       service=service, requested_day=compact)
         coverage = sky_epg.coverage(rows, requested_day=compact)
-        if coverage['gapSeconds'] or coverage['overlapSeconds']:
-            raise ValueError('Incomplete or overlapping Sky schedule day')
+        coverage_error(coverage)
         return [schedule_row(row) for row in rows if row['date'] <= day and
                 utc(row['end']).astimezone(DUBLIN).date().isoformat() >= day]
 
@@ -168,8 +186,7 @@ def planned_jobs(fetch, today, horizon, enabled):
         rows = bbc_rms.parse_schedule(json.loads(fetch(f'{bbc_rms.ROOT}/{service}/{day}')),
                                       service_id=service, requested_day=day)
         coverage = bbc_rms.coverage(rows, requested_day=day)
-        if coverage['gapSeconds'] or coverage['overlapSeconds']:
-            raise ValueError('Incomplete or overlapping BBC schedule day')
+        coverage_error(coverage)
         return [schedule_row(row) for row in rows if row['date'] <= day and
                 utc(row['end']).astimezone(DUBLIN).date().isoformat() >= day]
 
@@ -239,13 +256,20 @@ SECONDARY_WEEKLY_JOBS = {
 def priority_plan(plan, today, previous=None):
     today = today.isoformat()
     previous = previous or {}
+    def last_check(job):
+        old = previous.get(job.name, {})
+        # Do not let a repeatedly failing day consume the front of a tier.
+        # A budget deferral is not a real provider check.
+        if old.get("error") and old["error"] != "DeferredError":
+            return old.get("attemptedAt") or old.get("succeededAt") or ""
+        return old.get("succeededAt") or ""
     def rank(job):
         if job.day is None:
             return (0, '', '')
         if job.day == today:
             # Rotate within the highest-priority day; a missed service should
             # not remain behind repeatedly checked peers when a budget is tight.
-            return (1, '', previous.get(job.name, {}).get('succeededAt') or '')
+            return (1, '', last_check(job))
         parts = job.name.split(':')
         sports = len(parts) == 4 and parts[0] == 'sky' and tuple(parts[1:3]) in PRIORITY_SKY_JOBS
         from datetime import date
@@ -260,8 +284,7 @@ def priority_plan(plan, today, previous=None):
         tier = (2 if sports and offset <= 2 else 3 if weekly and offset == 1 else
                 4 if media and offset <= 2 else 5 if weekly else
                 6 if parts[0] == "sky" and tuple(parts[1:3]) in SECONDARY_WEEKLY_JOBS else 7)
-        old = previous.get(job.name, {})
-        last = old.get('succeededAt') or ''
+        last = last_check(job)
         # For the remainder of the week, fill untouched dates before repeating
         # successful checks on nearer dates. Near-term tiers retain date order.
         if tier in (5, 6):
@@ -349,6 +372,9 @@ def channel_checks(units):
         state = ('deferred' if unit.get('error') == 'DeferredError' else
                  'failed' if unit.get('error') or not unit.get('succeededAt') else 'complete')
         record = {'status':state, 'rows':len(unit.get('rows', []))}
+        failure_kinds = {'ScheduleGapError':'incomplete day', 'ScheduleOverlapError':'overlapping schedule', 'ScheduleIdentityError':'service identity changed'}
+        if unit.get('error') in failure_kinds:
+            record['failureKind'] = failure_kinds[unit['error']]
         if unit.get('succeededAt') and unit.get('maxAgeHours'):
             record.update(checkedAt=unit['succeededAt'], maxAgeHours=unit['maxAgeHours'])
         day_checks = checks.setdefault(day, {})

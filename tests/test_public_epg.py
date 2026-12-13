@@ -166,3 +166,21 @@ class CoverageBudgetTests(TestCase):
         names=[j.name for j in epg.priority_plan(plan,NOW.date(),{checked:{'succeededAt':iso(NOW)}})]
         self.assertLess(names.index(missing),names.index(checked))
         self.assertLess(names.index(checked),names.index('sky:IE:4022:2026-12-13'))
+
+    def test_failed_checks_rotate_behind_unattempted_peers(self):
+        plan = list(epg.planned_jobs(lambda u: None, NOW.date(), 7, ('sky','bbc','film')))
+        failed='sky:IE:2816:'+DAY
+        untouched='sky:IE:4063:'+DAY
+        prev={failed:{'attemptedAt':iso(NOW),'error':'ScheduleGapError'}}
+        ordered=[j.name for j in epg.priority_plan(plan,NOW.date(),prev)]
+        self.assertLess(ordered.index(untouched),ordered.index(failed))
+        self.assertLess(ordered.index(failed),ordered.index('sky:IE:4022:2026-12-13'))
+    def test_incomplete_and_overlapping_days_remain_rejected(self):
+        for coverage, error in [({'gapSeconds':60,'overlapSeconds':0},epg.ScheduleGapError),
+                                ({'gapSeconds':0,'overlapSeconds':60},epg.ScheduleOverlapError)]:
+            with self.assertRaises(error):
+                epg.coverage_error(coverage)
+        epg.coverage_error({'gapSeconds':0,'overlapSeconds':0})
+        unit={'source':epg.SKY,'day':DAY,'error':'ScheduleGapError','rows':[]}
+        self.assertEqual(epg.channel_checks({'sky:IE:2816:'+DAY:unit})[DAY]['rte-one'],
+                         {'status':'failed','rows':0,'failureKind':'incomplete day'})

@@ -61,3 +61,6 @@ Frozen public snapshot at 01:18:43 UTC, covering dates from 12 to 26 December. T
 - **Metadata**. TMDB was disabled. Activation requires owner approval, the approved attribution asset and a credential in the existing secret store. The local editorial catalogue is selective. An undated title cannot unambiguously distinguish every remake. Check explicit years and identifiers before adding further credits.
 
 Only 13 dated rows were available for Christmas Day. A date-only RTÉ Gold announcement can still be useful, with no inferred start or end. The absence of a full schedule is displayed separately.
+
+## Version 290 evidence audit
+The actual Version 200 public snapshot at 01:51:08Z on 13 December had 66 planned checks and 65 complete per date 13–19 December. Only one supported Irish streaming release remained (24 December); global candidates were not published. No new permissions or sources were assumed. The EPG failure taxonomy distinguishes a gap, overlap and service identity mismatch while keeping the full-day completeness gate. Failed units retain their original verified timestamps and rotate fairly within their existing priority tier. Further streaming, metadata and unsupported station coverage requires authorised, territory-specific sources or owner decisions. No claim of comprehensive coverage.

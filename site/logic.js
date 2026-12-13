@@ -246,7 +246,7 @@ export function seasonalPick(item, curated = null) {
     return match.test(programmeTitle(item)) && /\b(?:concert|special|festival|parade|gala|performance)\b/.test(programmeTitle(item));
   }
   const title = item.category==="Films" ? programmeTitle({...item,title:item.title.replace(/\s+\((?:18|19|20)\d{2}\)\s*$/,"")}).replace(item.channel==="tg4"?/^scannan /:/(?!)/,"") : programmeTitle(item);
-  const knownFilm = /^(?:white christmas|scrooge|the bishop s wife|the shop around the corner|meet me in st louis|it s a wonderful life|the muppet christmas carol|the nightmare before christmas|national lampoon s christmas vacation|home alone(?: 2 lost in new york)?|miracle on 34th street|a christmas carol|the polar express|elf|love actually|the snowman)$/.test(title);
+  const knownFilm = /^(?:white christmas|scrooge|the bishop s wife|the shop around the corner|meet me in st louis|it s a wonderful life|the muppet christmas carol|the nightmare before christmas|national lampoon s christmas vacation|home alone(?: 2 lost in new york)?|miracle on 34th street|a christmas carol|the polar express|elf|love actually|the snowman|arthur christmas|a boy called christmas|nativity)$/.test(title);
   if (item.category === "Films") return knownFilm && !!curated;
   if (!["TV","Radio"].includes(item.category)) return false;
   // Named radio strands can have several dated instalments. The schedule
@@ -356,11 +356,12 @@ export function editorialMatch(item, profile, preferences, editorial) {
   // TG4 uses Scannán as a strand prefix. Keep the original label on screen.
   const rawTitle = datedFilm ? programmeTitle({title:item.title.slice(0,datedFilm.index)}) : programmeTitle(item);
   const title = item.category==="Films" && item.channel==="tg4" ? rawTitle.replace(/^scannan /,"") : rawTitle;
-  const catalogueEntry = editorial[title];
   const years = (metadata?.year || item.releaseYear || datedFilm) ?
     [metadata?.year,item.releaseYear,datedFilm?.[1]]
       .map(value=>Number(/^(\d{4})(?:-|$)/.exec(value)?.[1])).filter(Number.isFinite) : [];
   const actualYear = years[0];
+  const conflictingYears = years.some(y=>y!==actualYear);
+  const catalogueEntry = conflictingYears ? null : (actualYear && editorial[normalize(title+" "+actualYear)] || editorial[title]);
   const compatible = !catalogueEntry?.category ||
     (mediaType==="movie" ? catalogueEntry.category==="Films" : mediaType==="tv" ? catalogueEntry.category==="TV" : catalogueEntry.category===item.category);
   const curated = compatible && catalogueEntry && (!catalogueEntry.strandChannel || catalogueEntry.strandChannel===item.channel) && (!catalogueEntry.year || years.every(y=>Number(catalogueEntry.year)===y)) ? catalogueEntry : null;
@@ -532,7 +533,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
     // duration, a genre match or the existence of an EPG row.
     const strongPersonal = votes >= 250 && rating >= 7.5 && matches.length > 0;
     const enduringModern = Number(actualYear) >= 1980 && Number(actualYear) <= Number((item.date ?? "").slice(0,4))-15 && votes >= 1000 && rating >= 8.0;
-    if (enduringModern) return {...known,fit:4.8,filmOutlet:outlet,modernClassic:true,why:"A well-established modern classic with strong audience reception."};
+    if (enduringModern || curated?.modernClassic) return {...known,fit:4.8,filmOutlet:outlet,modernClassic:true,why:curated?.why??"A well-established modern classic with strong audience reception."};
     if (outlet === "mainstream" && major) return {...known,fit:strong?4.7:4.3,filmOutlet:outlet,
       why:curated?.why ?? "A major film on a main television channel."};
     if (outlet === "specialist" && (strong || strongPersonal)) return {...known,fit:strong?4.6:4.1,filmOutlet:outlet,
@@ -649,6 +650,15 @@ export function curatedRadioPicks(items, preferences, now, retainElapsed = false
       seen.add(title); stations.add(item.channel); themes.add(theme);
       picks.push(item);
       if (++count === 3) break;
+    }
+    // If diverse outlets leave a spare place, a different evidenced special
+    // on an already represented station is more useful than a generic block.
+    for (const item of ranked) {
+      if(count>=3) break;
+      if(!item.editorial?.radioSpecial || item.editorial?.radioRoutine || item.editorial?.radioFavourite) continue;
+      const title=keyOf(item),theme=item.editorial.radioTheme??"Other";
+      if(seen.has(title)||themes.has(theme))continue;
+      seen.add(title);themes.add(theme);picks.push(item);count++;
     }
   }
   return [...others,...picks].sort((a,b)=>(a.start ?? a.date).localeCompare(b.start ?? b.date) || a.id.localeCompare(b.id));
@@ -942,6 +952,7 @@ export function contextualFollows(item) {
 }
 
 export function editorialDiscoveries(items, now, excluded=new Set(), limit=3) {
+  if(limit<=0) return [];
   const candidates=items.filter(item=>{
     const e=item.editorial??{};
     return !excluded.has(item.id)&&item.publicationEligible!==false&&item.status==="confirmed"&&
@@ -952,15 +963,22 @@ export function editorialDiscoveries(items, now, excluded=new Set(), limit=3) {
   }).sort((a,b)=>Number(seasonalClassic(b))-Number(seasonalClassic(a))||Number(b.editorial.fit)-Number(a.editorial.fit)||(a.start??"").localeCompare(b.start??"")||a.id.localeCompare(b.id));
   // Keep the strongest story first, then offer a different form when
   // available. Every candidate has already cleared the same quality floor.
-  const result=[],titles=new Set();
+  const result=[],titles=new Set(),outlets=new Set();
   const first=candidates[0];
   const contrast=limit>1 && candidates.find(i=>(i.category==="Films")!==(first.category==="Films"));
-  for(const item of contrast ? [first,contrast,...candidates.slice(1)] : candidates) {
-    const key=normalize(displayTitle(item));
-    if(titles.has(key)) continue;
-    titles.add(key);result.push(item);
+  const ordered=contrast ? [first,contrast,...candidates.slice(1)] : candidates;
+  const add=item=>{
+    const key=item.category==="Films"?(selectionKey(item,true)??normalize(displayTitle(item))):normalize(displayTitle(item));
+    if(titles.has(key)) return;
+    titles.add(key);outlets.add(item.channel??item.platform??"");result.push(item);
+  };
+  for(const item of ordered) {
     if(result.length>=limit) break;
+    if(result.length>=2 && outlets.has(item.channel??item.platform??"")) continue;
+    add(item);
   }
+  // Diversity is a preference, not a reason to leave a strong shelf empty.
+  for(const item of ordered) {if(result.length>=limit) break;add(item);}
   return result;
 }
 
@@ -1533,7 +1551,7 @@ function selectionKey(item,weekly) {
   return null;
 }
 export function seasonalClassic(item) {
-  return item.category==="Films"&&!!item.editorial?.seasonal&&!!item.editorial?.filmClassic;
+  return item.category==="Films"&&!!item.editorial?.seasonal&&!!(item.editorial?.filmClassic||item.editorial?.modernClassic);
 }
 // Between an ordinary provincial fixture (73) and a major international
 // (79), only while this opportunity is close enough to act on.

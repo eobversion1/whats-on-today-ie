@@ -1,10 +1,10 @@
-# What's On Today Ireland · Version 200
+# What's On Today Ireland · Version 290
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
 The guide uses Irish local time. Start with the essential pick and Today at a glance. The date strip opens on the coming seven days. Open a card for programme details, viewing options and evidence. Use the date strip or the planner for future dates. Use Search for all loaded dates, All Listings for original linear transmissions and Streaming for dated Irish releases. The live guide refreshes automatically. A download contains the schedule at build time and continues to update elapsed labels offline.
 
-Version 200 keeps seasonal classics visible when you follow them, protects major live sport, and varies the discovery selection across films and factual features. Date-only announcements stay separate from timed picks. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-200) and [coverage audit](COVERAGE.md#version-200-audit--13-december-2026). Existing provider permissions, refresh cadence and request limits are unchanged.
+Version 290 builds on Version 200, with a larger reviewed film catalogue, explicit year-specific matching, wider discovery and clearer channel recovery diagnostics. Version 200 keeps seasonal classics visible when you follow them, protects major live sport, and varies the discovery selection across films and factual features. Date-only announcements stay separate from timed picks. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-200) and [coverage audit](COVERAGE.md#version-200-audit--13-december-2026). Existing provider permissions, refresh cadence and request limits are unchanged.
 
 ## Personalise
 

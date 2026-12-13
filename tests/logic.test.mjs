@@ -1824,3 +1824,35 @@ test("a run of reviewed features leaves space for another outlet and still fills
   assert.equal(picks(features).length,3);
   assert.equal(picks([...features,...films]).filter(i=>i.channel==="film4").length,3);
 });
+
+test("year-specific film catalogue variants require actual matching identity",()=>{
+  const catalogue={"true grit 1969":{category:"Films",year:1969,filmTier:"classic",director:"Henry Hathaway"},
+    "true grit 2010":{category:"Films",year:2010,filmTier:"acclaimed",director:"Joel Coen, Ethan Coen"}};
+  const item=pickRow("variant",{title:"True Grit (1969)",channel:"sky-cinema-drama"});
+  assert.equal(editorialMatch(item,profile,makePreferences(),catalogue).director,"Henry Hathaway");
+  assert.equal(editorialMatch({...item,title:"True Grit (2010)"},profile,makePreferences(),catalogue).year,2010);
+  assert.equal(editorialMatch({...item,title:"True Grit"},profile,makePreferences(),catalogue),null);
+  assert.equal(editorialMatch({...item,releaseYear:2010},profile,makePreferences(),catalogue),null);
+});
+test("modern seasonal classics retain protection for a favourite",()=>{
+  const item=pickRow("arthur",{title:"Arthur Christmas",channel:"sky-cinema-christmas"});
+  const catalogue={"arthur christmas":{category:"Films",year:2011,filmTier:"acclaimed",modernClassic:true,why:"A festive animated film."}};
+  const prefs=makePreferences({favouriteFilms:["Arthur Christmas"]});
+  const match=editorialMatch(item,profile,prefs,catalogue);
+  assert.ok(seasonalClassic({...item,editorial:match}));
+  assert.equal(match.personalFavourite,true);
+  assert.equal(seasonalClassic({...item,editorial:editorialMatch({...item,date:"2026-07-11"},profile,prefs,catalogue)}),false);
+});
+test("discovery diversity prefers a third different outlet but does not lose strong titles",()=>{
+  const film=(id,channel)=>pickRow(id,{title:id,channel,editorial:{filmClassic:true,fit:4.9,why:"A classic."}});
+  const a=film("a","film4"),b=film("b","film4"),c=film("c","talking-pictures");
+  const doc=pickRow("d",{title:"Feature",channel:"sky-arts",category:"TV",editorial:{discovery:true,fit:4.4,why:"Feature."}});
+  assert.deepEqual(editorialDiscoveries([a,b,c,doc],editionNow).map(i=>i.id),["a","d","c"]);
+  assert.deepEqual(editorialDiscoveries([a,b,doc],editionNow).map(i=>i.id),["a","d","b"]);
+  assert.deepEqual(editorialDiscoveries([a,b],editionNow,new Set(),0),[]);
+});
+test("radio permits a different evidenced special when the diverse quota has a spare slot",()=>{
+  const radio=(id,theme,radioSpecial)=>pickRow(id,{category:"Radio",channel:"bbc-radio-3",editorial:{fit:4.7,radioTheme:theme,radioSpecial}});
+  const rows=[radio("concert","Classical music",true),radio("soundtrack","Film music",true),radio("routine","Ambient music",false)];
+  assert.deepEqual(curatedRadioPicks(rows,makePreferences(),editionNow).map(i=>i.id),["concert","soundtrack"]);
+});

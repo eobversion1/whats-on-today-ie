@@ -929,7 +929,7 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "Will Ferrell brings North Pole enthusiasm to a New York family Christmas.",
+    "why": "Will Ferrell’s enduring festive comedy.",
     "year": 2003,
     "director": "Jon Favreau",
     "cast": [
@@ -938,7 +938,8 @@
     ],
     "genres": [
       "Comedy"
-    ]
+    ],
+    "modernClassic": true
   },
   "The Polar Express": {
     "category": "Films",
@@ -1446,19 +1447,28 @@
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A defining family Christmas comedy.",
+    "year": 1990,
+    "director": "Chris Columbus",
+    "modernClassic": true
   },
   "The Muppet Christmas Carol": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Dickens’ Christmas story in a musical Muppet adaptation.",
+    "year": 1992,
+    "director": "Brian Henson",
+    "modernClassic": true
   },
   "The Nightmare Before Christmas": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A distinctive stop-motion seasonal musical.",
+    "year": 1993,
+    "director": "Henry Selick",
+    "modernClassic": true
   },
   "Harry Potter and the Philosopher's Stone": {
     "category": "Films",
@@ -2020,5 +2030,577 @@
       "Documentary"
     ],
     "why": "A closer look at how a painting is attributed to Leonardo."
+  },
+  "Sweet Charity": {
+    "category": "Films",
+    "year": 1969,
+    "director": "Bob Fosse",
+    "cast": [
+      "Shirley MacLaine",
+      "John McMartin"
+    ],
+    "genres": [
+      "Musical",
+      "Drama"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "A chance to enjoy Bob Fosse’s film choreography."
+  },
+  "Bend of the River": {
+    "category": "Films",
+    "year": 1952,
+    "director": "Anthony Mann",
+    "cast": [
+      "James Stewart",
+      "Arthur Kennedy"
+    ],
+    "genres": [
+      "Western"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "Anthony Mann and James Stewart’s Western collaboration."
+  },
+  "It Came from Outer Space": {
+    "category": "Films",
+    "year": 1953,
+    "director": "Jack Arnold",
+    "cast": [
+      "Richard Carlson",
+      "Barbara Rush"
+    ],
+    "genres": [
+      "Science Fiction"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "An influential example of 1950s science-fiction cinema."
+  },
+  "The Railway Children (1970)": {
+    "category": "Films",
+    "year": 1970,
+    "director": "Lionel Jeffries",
+    "cast": [
+      "Jenny Agutter",
+      "Bernard Cribbins"
+    ],
+    "genres": [
+      "Drama",
+      "Family"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "A classic British family film with Jenny Agutter."
+  },
+  "True Grit (1969)": {
+    "category": "Films",
+    "year": 1969,
+    "director": "Henry Hathaway",
+    "cast": [
+      "John Wayne",
+      "Kim Darby"
+    ],
+    "genres": [
+      "Western"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "John Wayne’s Oscar-winning performance as Rooster Cogburn."
+  },
+  "True Grit (2010)": {
+    "category": "Films",
+    "year": 2010,
+    "director": "Joel Coen, Ethan Coen",
+    "cast": [
+      "Jeff Bridges",
+      "Hailee Steinfeld"
+    ],
+    "genres": [
+      "Western",
+      "Drama"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "The Coens’ distinctive interpretation of the Western novel."
+  },
+  "Ghostbusters (1984)": {
+    "category": "Films",
+    "year": 1984,
+    "director": "Ivan Reitman",
+    "cast": [
+      "Bill Murray",
+      "Dan Aykroyd",
+      "Sigourney Weaver"
+    ],
+    "genres": [
+      "Comedy",
+      "Fantasy"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "A defining eighties supernatural comedy.",
+    "modernClassic": true
+  },
+  "Rocketman (2019)": {
+    "category": "Films",
+    "year": 2019,
+    "director": "Dexter Fletcher",
+    "cast": [
+      "Taron Egerton",
+      "Jamie Bell"
+    ],
+    "genres": [
+      "Music",
+      "Drama"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "Elton John’s songs drive an imaginative musical biopic."
+  },
+  "The Pursuit of Happyness": {
+    "category": "Films",
+    "year": 2006,
+    "director": "Gabriele Muccino",
+    "cast": [
+      "Will Smith",
+      "Jaden Smith"
+    ],
+    "genres": [
+      "Drama"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "A performance-led family drama."
+  },
+  "The Bourne Supremacy": {
+    "category": "Films",
+    "year": 2004,
+    "director": "Paul Greengrass",
+    "cast": [
+      "Matt Damon",
+      "Joan Allen"
+    ],
+    "genres": [
+      "Thriller",
+      "Action"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "Paul Greengrass’s tense espionage sequel.",
+    "modernClassic": true
+  },
+  "The Bourne Identity (2002)": {
+    "category": "Films",
+    "year": 2002,
+    "director": "Doug Liman",
+    "cast": [
+      "Matt Damon",
+      "Franka Potente"
+    ],
+    "genres": [
+      "Thriller",
+      "Action"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "The film that established the modern Bourne series."
+  },
+  "I, Tonya": {
+    "category": "Films",
+    "year": 2017,
+    "director": "Craig Gillespie",
+    "cast": [
+      "Margot Robbie",
+      "Allison Janney"
+    ],
+    "genres": [
+      "Drama",
+      "Comedy"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "An unconventional portrait of a figure-skating career."
+  },
+  "A Boy Called Christmas": {
+    "category": "Films",
+    "year": 2021,
+    "director": "Gil Kenan",
+    "cast": [
+      "Henry Lawfull",
+      "Maggie Smith"
+    ],
+    "genres": [
+      "Fantasy",
+      "Family"
+    ],
+    "filmTier": "major",
+    "reputation": 2,
+    "why": "A festive fantasy with a notable supporting cast."
+  },
+  "Nativity!": {
+    "category": "Films",
+    "year": 2009,
+    "director": "Debbie Isitt",
+    "cast": [
+      "Martin Freeman",
+      "Marc Wootton"
+    ],
+    "genres": [
+      "Comedy",
+      "Family"
+    ],
+    "filmTier": "major",
+    "reputation": 2,
+    "why": "A British school Christmas comedy."
+  },
+  "Sleepless in Seattle": {
+    "category": "Films",
+    "year": 1993,
+    "director": "Nora Ephron",
+    "cast": [
+      "Tom Hanks",
+      "Meg Ryan"
+    ],
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "Nora Ephron’s romantic comedy with Hanks and Ryan.",
+    "modernClassic": true
+  },
+  "You've Got Mail": {
+    "category": "Films",
+    "year": 1998,
+    "director": "Nora Ephron",
+    "cast": [
+      "Tom Hanks",
+      "Meg Ryan"
+    ],
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "A second Ephron collaboration with Hanks and Ryan."
+  },
+  "Notting Hill": {
+    "category": "Films",
+    "year": 1999,
+    "director": "Roger Michell",
+    "cast": [
+      "Julia Roberts",
+      "Hugh Grant"
+    ],
+    "genres": [
+      "Romance",
+      "Comedy"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "A defining British romantic comedy from the late nineties.",
+    "modernClassic": true
+  },
+  "Ferris Bueller's Day Off": {
+    "category": "Films",
+    "year": 1986,
+    "director": "John Hughes",
+    "cast": [
+      "Matthew Broderick",
+      "Alan Ruck"
+    ],
+    "genres": [
+      "Comedy"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "A signature John Hughes high-school comedy.",
+    "modernClassic": true
+  },
+  "Chicken Run": {
+    "category": "Films",
+    "year": 2000,
+    "director": "Peter Lord, Nick Park",
+    "cast": [
+      "Julia Sawalha",
+      "Mel Gibson"
+    ],
+    "genres": [
+      "Animation",
+      "Comedy"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "Aardman’s stop-motion feature built around an inventive escape story.",
+    "modernClassic": true
+  },
+  "Shaun the Sheep the Movie": {
+    "category": "Films",
+    "year": 2015,
+    "director": "Mark Burton, Richard Starzak",
+    "cast": [
+      "Justin Fletcher",
+      "John Sparkes"
+    ],
+    "genres": [
+      "Animation",
+      "Comedy"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "Aardman’s almost wordless feature-length comedy."
+  },
+  "Cloudy with a Chance of Meatballs": {
+    "category": "Films",
+    "year": 2009,
+    "director": "Phil Lord, Christopher Miller",
+    "cast": [
+      "Bill Hader",
+      "Anna Faris"
+    ],
+    "genres": [
+      "Animation",
+      "Comedy"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "Inventive animated comedy from Lord and Miller."
+  },
+  "Snatch": {
+    "category": "Films",
+    "year": 2000,
+    "director": "Guy Ritchie",
+    "cast": [
+      "Jason Statham",
+      "Brad Pitt"
+    ],
+    "genres": [
+      "Crime",
+      "Comedy"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "A fast-moving ensemble crime comedy."
+  },
+  "The Long Kiss Goodnight": {
+    "category": "Films",
+    "year": 1996,
+    "director": "Renny Harlin",
+    "cast": [
+      "Geena Davis",
+      "Samuel L. Jackson"
+    ],
+    "genres": [
+      "Action",
+      "Thriller"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "A Shane Black-scripted action thriller with Davis and Jackson."
+  },
+  "The Phoenician Scheme": {
+    "category": "Films",
+    "year": 2025,
+    "director": "Wes Anderson",
+    "cast": [
+      "Benicio del Toro",
+      "Mia Threapleton"
+    ],
+    "genres": [
+      "Comedy",
+      "Drama"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "A distinctive Wes Anderson ensemble feature."
+  },
+  "Crooks Anonymous": {
+    "category": "Films",
+    "year": 1962,
+    "director": "Ken Annakin",
+    "cast": [
+      "Leslie Phillips",
+      "Stanley Baxter"
+    ],
+    "genres": [
+      "Comedy"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "A British comedy with Leslie Phillips and Stanley Baxter."
+  },
+  "Tales of Manhattan": {
+    "category": "Films",
+    "year": 1942,
+    "director": "Julien Duvivier",
+    "cast": [
+      "Charles Boyer",
+      "Rita Hayworth"
+    ],
+    "genres": [
+      "Drama",
+      "Comedy"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "An anthology film linking stories through a shared object."
+  },
+  "Cactus Flower": {
+    "category": "Films",
+    "year": 1969,
+    "director": "Gene Saks",
+    "cast": [
+      "Walter Matthau",
+      "Ingrid Bergman",
+      "Goldie Hawn"
+    ],
+    "genres": [
+      "Comedy",
+      "Romance"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "An ensemble comedy featuring Goldie Hawn’s Oscar-winning performance."
+  },
+  "Bob & Carol & Ted & Alice": {
+    "category": "Films",
+    "year": 1969,
+    "director": "Paul Mazursky",
+    "cast": [
+      "Natalie Wood",
+      "Robert Culp",
+      "Elliott Gould"
+    ],
+    "genres": [
+      "Comedy",
+      "Drama"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "A period-defining Paul Mazursky relationship comedy."
+  },
+  "The Leather Boys": {
+    "category": "Films",
+    "year": 1964,
+    "director": "Sidney J. Furie",
+    "cast": [
+      "Rita Tushingham",
+      "Colin Campbell"
+    ],
+    "genres": [
+      "Drama"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "A noteworthy example of British social-realist cinema."
+  },
+  "The Young Mr. Pitt": {
+    "category": "Films",
+    "year": 1942,
+    "director": "Carol Reed",
+    "cast": [
+      "Robert Donat",
+      "Robert Morley"
+    ],
+    "genres": [
+      "History",
+      "Drama"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "A Carol Reed historical drama with Robert Donat."
+  },
+  "Appointment in London": {
+    "category": "Films",
+    "year": 1953,
+    "director": "Philip Leacock",
+    "cast": [
+      "Dirk Bogarde",
+      "Ian Hunter"
+    ],
+    "genres": [
+      "War",
+      "Drama"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "A British wartime drama led by Dirk Bogarde."
+  },
+  "British Intelligence": {
+    "category": "Films",
+    "year": 1940,
+    "director": "Terry O. Morse",
+    "cast": [
+      "Boris Karloff",
+      "Margaret Lindsay"
+    ],
+    "genres": [
+      "Thriller",
+      "War"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "A vintage espionage film featuring Boris Karloff."
+  },
+  "Tawny Pipit": {
+    "category": "Films",
+    "year": 1944,
+    "director": "Bernard Miles, Charles Saunders",
+    "cast": [
+      "Bernard Miles",
+      "Rosamund John"
+    ],
+    "genres": [
+      "Comedy",
+      "Drama"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "A British wartime village comedy."
+  },
+  "The Steel Key": {
+    "category": "Films",
+    "year": 1953,
+    "director": "Robert S. Baker",
+    "cast": [
+      "Terence Morgan",
+      "Joan Rice"
+    ],
+    "genres": [
+      "Thriller",
+      "Crime"
+    ],
+    "filmTier": "classic",
+    "reputation": 3,
+    "why": "A British mystery feature from the early fifties."
+  },
+  "Christmas Hits: The Videos That Sleighed": {
+    "category": "TV",
+    "strandChannel": "bbc-two-ni",
+    "genres": [
+      "Documentary",
+      "Oldies"
+    ],
+    "why": "A festive music-video retrospective."
+  },
+  "Blur: To The End": {
+    "category": "TV",
+    "strandChannel": "sky-arts",
+    "genres": [
+      "Documentary",
+      "Oldies"
+    ],
+    "why": "A documentary about Blur, on the arts schedule."
+  },
+  "New: Policing Dublin City": {
+    "category": "TV",
+    "strandChannel": "vm-one",
+    "genres": [
+      "Documentary"
+    ],
+    "why": "A factual series concerning policing in Dublin."
   }
 }
