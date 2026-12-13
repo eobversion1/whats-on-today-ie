@@ -681,7 +681,8 @@ export function personalRelevant(item, preferences) {
       item.publicationEligible === false || item.status !== "confirmed" || item.stale || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return false;
   if (!qualifiedSelection(item) || !accessAllowed(item,preferences) || item.access==="UK-only" ||
       item.category === "Streaming" && !newIrishRelease(item)) return false;
-  if (item.category === "Sport") return liveSportEligible(item) && rugbyEditorialScope(item)!==false && Number(item.editorial?.fit) >= 3.5;
+  if (item.category === "Sport") return ["IE","GB"].includes(item.market) && liveSportEligible(item) &&
+    rugbyEditorialScope(item)!==false && (protectedNFL(item) || protectedDarts(item) || Number(item.editorial?.fit) >= 3.5);
   if (item.category === "Radio" || item.category === "Films") return Number(item.editorial?.fit) >= 3.5;
   return !!(item.following || item.editorial);
 }

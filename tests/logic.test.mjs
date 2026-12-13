@@ -2060,3 +2060,22 @@ test("reused provider event IDs cannot collapse separate NFL games or RedZone",(
   assert.deepEqual(new Set(flattened(edition(rows)).map(i=>i.id)),new Set(["eagles","steelers","redzone"]));
   assert.ok(eveningEditorial(rows,editionDay,editionNow,makePreferences()).viewing.some(i=>i.id==="eagles"));
 });
+
+test("live NFL and darts survive generic timeline fit thresholds without bypassing eligibility",()=>{
+  const base={category:"Sport",sportKind:"live-labelled-event",source:"sky-epg-authorised",broadcast:"Live",editorial:null};
+  const rows=[
+    pickRow("ordinary-nfl",{...base,title:"Live NFL Falcons @ Browns",competition:"NFL",channel:"sky-sports-nfl"}),
+    pickRow("redzone",{...base,title:"Live NFL Red Zone",competition:"NFL",channel:"sky-sports-mix",editorial:{fit:1}}),
+    pickRow("darts",{...base,title:"Live World Darts Championship",competition:"World Darts Championship",channel:"sky-sports-darts"})
+  ];
+  for(const row of rows){
+    assert.equal(personalRelevant(row,makePreferences()),true);
+    assert.equal(personalRelevant(row,makePreferences({hidden:[row.id]})),false);
+    assert.equal(personalRelevant(row,makePreferences({categories:["Films"]})),false);
+    for(const change of [{sportKind:"replay"},{broadcast:"Highlights"},{market:"unverified"},{access:"UK-only"},
+      {stale:true},{publicationEligible:false},{status:"unverified"},{source:"unverified"}])
+      assert.equal(personalRelevant({...row,...change},makePreferences()),false);
+  }
+  assert.equal(personalRelevant(pickRow("ordinary-other",{...base,title:"Live Synthetic Cup",competition:"Synthetic Cup"}),makePreferences()),false);
+  assert.deepEqual(new Set(flattened(edition(rows)).map(i=>i.id)),new Set(rows.map(i=>i.id)));
+});
