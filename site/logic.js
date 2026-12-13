@@ -853,10 +853,31 @@ function readableEvidence(row,depth=0) {
   return ["alternatives","corroboration"].every(k=>row[k]==null||
     Array.isArray(row[k])&&row[k].every(child=>readableEvidence(child,depth+1)));
 }
+const validCount=value=>Number.isSafeInteger(value)&&value>=0;
+const optionalCount=value=>value==null||validCount(value);
+const countFields=(value,keys)=>record(value)&&keys.every(key=>optionalCount(value[key]));
+const datedMap=(value,check)=>value==null||record(value)&&Object.entries(value).every(([day,entry])=>validDate(day)&&check(entry));
 function readableSource(s) {
-  return record(s)&&textField(s.id)&&textField(s.status)&&
+  return record(s)&&textField(s.id)&&["ok","empty","partial","failed","unsupported"].includes(s.status)&&
+    countFields(s,["count","candidateCount"])&&
     ["errors","channels","competitions","range"].every(k=>s[k]==null||stringList(s[k]))&&
     ["lastAttempt","lastSuccess"].every(k=>optionalTime(s[k]));
+}
+function readableDiagnostics(data) {
+  const quality=data.quality, meta=data.metadata, streaming=data.streamingCoverage;
+  if(quality!=null&&(!countFields(quality,["freshNetworkRows","staleRows"])||
+      !["partial","accepted"].includes(quality.status)||
+      quality.warnings!=null&&!stringList(quality.warnings))) return false;
+  if(meta!=null&&(!record(meta)||meta.tmdb!=null&&!countFields(meta.tmdb,["enrichedListings"]))) return false;
+  if(!datedMap(data.channelChecks,checks=>record(checks)&&Object.values(checks).every(check=>
+      countFields(check,["rows"])&&["complete","failed","deferred"].includes(check.status)&&
+      optionalTime(check.checkedAt)&&(check.maxAgeHours==null||
+        Number.isFinite(check.maxAgeHours)&&check.maxAgeHours>0)))) return false;
+  if(streaming!=null&&(!record(streaming)||
+      streaming.services!=null&&!stringList(streaming.services)||
+      !datedMap(streaming.byDate,day=>record(day)&&Object.values(day).every(c=>countFields(c,["confirmed","unverifiedEpisodes"])))||
+      !datedMap(streaming.filmCandidatesByDate,c=>countFields(c,["awaitingConfirmation","unknownPlatform","olderEvidence"])))) return false;
+  return true;
 }
 export function acceptableSnapshot(candidate,current,now) {
   if(!candidate || candidate.schemaVersion!==1 || candidate.market!=="IE" || candidate.timezone!==zone ||
@@ -864,10 +885,9 @@ export function acceptableSnapshot(candidate,current,now) {
       !Array.isArray(candidate.sources) || !candidate.sources.length ||
       !candidate.sources.every(readableSource) ||
       !optionalTime(candidate.lastSuccessful) ||
-      candidate.quality && candidate.quality.warnings!=null && !stringList(candidate.quality.warnings) ||
+      !readableDiagnostics(candidate) ||
       !Array.isArray(candidate.range) || candidate.range.length!==2 ||
       !candidate.range.every(validDate) || candidate.range[0]>candidate.range[1] ||
-      candidate.quality && !["partial","accepted"].includes(candidate.quality.status) ||
       !timestamp(candidate.attemptedAt)) return false;
   const stamp=Date.parse(candidate.attemptedAt), previous=Date.parse(current?.attemptedAt);
   if(!Number.isFinite(now.valueOf()) || stamp>now.valueOf()+300000 || stamp<previous) return false;
