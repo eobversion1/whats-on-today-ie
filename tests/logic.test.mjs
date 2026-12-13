@@ -2219,3 +2219,19 @@ test("snapshot diagnostics reject nonnumeric counts and malformed coverage maps"
   for(const key of ["quality","metadata","channelChecks","streamingCoverage"]) delete legacy[key];
   assert.equal(acceptableSnapshot(legacy,null,now),true);
 });
+
+test("editorial notices omit routine service failures while health counts stay accurate",async()=>{
+  const {dayCoverage,editorialCoverageNote}=await import("../site/logic.js");
+  const now=new Date("2026-12-13T14:00:00Z");
+  const check={status:"complete",checkedAt:"2026-12-13T13:00:00Z",maxAgeHours:12,rows:24};
+  const checks=Object.fromEntries(Array.from({length:66},(_,i)=>["channel-"+i,i<64?check:{status:"failed",rows:0}]));
+  const data={channelChecks:{"2026-12-13":checks,"2026-12-14":{"channel-0":{status:"deferred",rows:0}}}};
+  const today=dayCoverage(data,"2026-12-13",now);
+  assert.equal(today.current,64);
+  assert.equal(today.failed,2);
+  assert.match(today.message,/64 of 66 known service checks current/);
+  assert.equal(editorialCoverageNote(today),"");
+  assert.equal(editorialCoverageNote(dayCoverage(data,"2026-12-14",now)),"Limited schedule information for this date.");
+  assert.equal(editorialCoverageNote(dayCoverage(data,"2026-12-20",now)),"Limited schedule information for this date.");
+  assert.equal(editorialCoverageNote(dayCoverage({channelChecks:{"2026-12-13":{"channel-0":check}}},"2026-12-13",now)),"");
+});
