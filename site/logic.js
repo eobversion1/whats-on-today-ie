@@ -247,7 +247,8 @@ export function seasonalPick(item, curated = null) {
   }
   const title = item.category==="Films" ? programmeTitle({...item,title:item.title.replace(/\s+\((?:18|19|20)\d{2}\)\s*$/,"")}).replace(item.channel==="tg4"?/^scannan /:/(?!)/,"") : programmeTitle(item);
   const knownFilm = /^(?:white christmas|scrooge|the bishop s wife|the shop around the corner|meet me in st louis|it s a wonderful life|the muppet christmas carol|the nightmare before christmas|national lampoon s christmas vacation|home alone(?: 2 lost in new york)?|miracle on 34th street|a christmas carol|the polar express|elf|love actually|the snowman|arthur christmas|a boy called christmas|nativity)$/.test(title);
-  if (item.category === "Films") return knownFilm && !!curated;
+  if (item.category === "Films") return knownFilm && !!curated && curated.recommendationEligible!==false &&
+    (["classic","acclaimed"].includes(curated.filmTier) || curated.modernClassic===true);
   if (!["TV","Radio"].includes(item.category)) return false;
   // Named radio strands can have several dated instalments. The schedule
   // establishes an airing only, with no first-run or playback claim.
@@ -365,6 +366,10 @@ export function editorialMatch(item, profile, preferences, editorial) {
   const compatible = !catalogueEntry?.category ||
     (mediaType==="movie" ? catalogueEntry.category==="Films" : mediaType==="tv" ? catalogueEntry.category==="TV" : catalogueEntry.category===item.category);
   const curated = compatible && catalogueEntry && (!catalogueEntry.strandChannel || catalogueEntry.strandChannel===item.channel) && (!catalogueEntry.year || years.every(y=>Number(catalogueEntry.year)===y)) ? catalogueEntry : null;
+  // Explicit editorial exclusions precede every recommendation score.
+  // Retain original schedule records for browsing, search and manual saves.
+  if (mediaType==="movie" && [editorial[title],catalogueEntry].some(entry=>
+      entry?.category==="Films" && entry.recommendationEligible===false)) return null;
   const known = metadata ? {...metadata, ...curated} : curated;
   const favourites = mediaType === "movie" ? [...profile.favouriteFilms, ...preferences.favouriteFilms]
     : mediaType === "tv" ? [...profile.favouriteTV, ...preferences.favouriteTV] : [];
@@ -534,7 +539,10 @@ export function editorialMatch(item, profile, preferences, editorial) {
     const strongPersonal = votes >= 250 && rating >= 7.5 && matches.length > 0;
     const enduringModern = Number(actualYear) >= 1980 && Number(actualYear) <= Number((item.date ?? "").slice(0,4))-15 && votes >= 1000 && rating >= 8.0;
     if (enduringModern || curated?.modernClassic) return {...known,fit:4.8,filmOutlet:outlet,modernClassic:true,why:curated?.why??"A well-established modern classic with strong audience reception."};
-    if(tier==="vintage" && matches.length && curated?.why) return {...known,fit:4.35,discovery:true,filmOutlet:outlet,why:curated.why};
+    // A vintage genre match is not itself quality evidence.
+    if(tier==="vintage") return matches.length && curated?.why && votes>=250 && rating>=7.8 &&
+      metadata?.id && ["exact-title-year","tmdb-id","imdb-id"].includes(metadata.matchMethod) && actualYear
+      ? {...known,fit:4.35,discovery:true,filmOutlet:outlet,why:curated.why} : null;
     if (outlet === "mainstream" && major) return {...known,fit:strong?4.7:4.3,filmOutlet:outlet,
       why:curated?.why ?? "A major film on a main television channel."};
     if (outlet === "specialist" && (strong || strongPersonal)) return {...known,fit:strong?4.6:4.1,filmOutlet:outlet,

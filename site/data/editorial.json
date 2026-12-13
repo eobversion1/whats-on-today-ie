@@ -2238,7 +2238,8 @@
     ],
     "filmTier": "major",
     "reputation": 2,
-    "why": "A festive fantasy with a notable supporting cast."
+    "why": "A festive fantasy with a notable supporting cast.",
+    "recommendationEligible": false
   },
   "Nativity!": {
     "category": "Films",
@@ -2353,7 +2354,8 @@
     ],
     "filmTier": "acclaimed",
     "reputation": 3,
-    "why": "Aardman’s almost wordless feature-length comedy."
+    "why": "Aardman’s almost wordless feature-length comedy.",
+    "recommendationEligible": false
   },
   "Cloudy with a Chance of Meatballs": {
     "category": "Films",
@@ -2417,7 +2419,8 @@
     ],
     "filmTier": "acclaimed",
     "reputation": 3,
-    "why": "A distinctive Wes Anderson ensemble feature."
+    "why": "A distinctive Wes Anderson ensemble feature.",
+    "recommendationEligible": false
   },
   "Crooks Anonymous": {
     "category": "Films",
@@ -2577,7 +2580,8 @@
     ],
     "filmTier": "vintage",
     "reputation": 2,
-    "why": "A British mystery feature from the early fifties."
+    "why": "A British mystery feature from the early fifties.",
+    "recommendationEligible": false
   },
   "Christmas Hits: The Videos That Sleighed": {
     "category": "TV",
@@ -2604,5 +2608,22 @@
       "Documentary"
     ],
     "why": "A factual series concerning policing in Dublin."
+  },
+  "Shaun the Sheep Movie": {
+    "category": "Films",
+    "year": 2015,
+    "director": "Mark Burton, Richard Starzak",
+    "cast": [
+      "Justin Fletcher",
+      "John Sparkes"
+    ],
+    "genres": [
+      "Animation",
+      "Comedy"
+    ],
+    "filmTier": "acclaimed",
+    "reputation": 3,
+    "why": "Aardman’s almost wordless feature-length comedy.",
+    "recommendationEligible": false
   }
 }

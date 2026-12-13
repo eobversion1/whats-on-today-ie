@@ -142,6 +142,10 @@ def main():
                   market="IE", broadcast="Live", timeKind="Coverage starts", teams=["Synthetic Team","Synthetic Opponent"], significance=3),
             timed("Synthetic Favourite Film", "Films", "film4", 21),
             timed("Synthetic Unranked Film", "Films", "film4", 23),
+            timed("Shaun the Sheep Movie", "Films", "sky-cinema-animation", 19),
+            timed("The Phoenician Scheme", "Films", "sky-cinema-comedy", 20),
+            timed("A Boy Called Christmas", "Films", "sky-cinema-christmas", 21),
+            timed("The Steel Key", "Films", "talking-pictures", 22),
             timed("Synthetic Television", "TV", "rte-one", 19, hosts=["Presenter One", "Presenter Two"],
                   guests=["Invited Artist"], musicalGuests=["Test Ensemble"]),
             timed("Shetland", "TV", "bbc-one-ni", 21, programmeId="sky:synthetic"),
@@ -211,6 +215,13 @@ def main():
                 expect(page.locator("#guide-body")).to_contain_text("Episode data from TVmaze under")
                 page.locator('[data-view="For You"]').first.click()
                 expect(page.locator(".edition-lead")).to_contain_text("Synthetic Live Match",timeout=5000)
+                excluded_titles=["Shaun the Sheep Movie","The Phoenician Scheme","A Boy Called Christmas","The Steel Key"]
+                for title in excluded_titles:
+                    expect(page.locator("#guide-body")).not_to_contain_text(title)
+                page.get_by_role("button",name="All Listings",exact=True).click()
+                for title in excluded_titles:
+                    expect(page.locator(".listing").filter(has_text=title)).to_be_visible()
+                page.locator('[data-view="For You"]').first.click()
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Favourite Film")).to_be_visible()
                 compact = page.locator(".edition-compact").filter(has_text="Synthetic Favourite Film")
                 expect(compact).to_have_count(1)

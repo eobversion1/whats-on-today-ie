@@ -1857,10 +1857,37 @@ test("radio permits a different evidenced special when the diverse quota has a s
   assert.deepEqual(curatedRadioPicks(rows,makePreferences(),editionNow).map(i=>i.id),["concert","soundtrack"]);
 });
 
-test("a reviewed vintage title is a genre-led discovery, not automatically a major classic",()=>{
+test("a reviewed vintage title needs independent quality evidence",()=>{
   const row=pickRow("vintage",{title:"Synthetic vintage",channel:"talking-pictures"});
   const catalogue={"synthetic vintage":{category:"Films",year:1953,filmTier:"vintage",reputation:2,genres:["History"],why:"A reviewed historical film."}};
   const e=editorialMatch(row,profile,makePreferences({genres:["History"]}),catalogue);
-  assert.equal(e.fit,4.35);assert.equal(e.discovery,true);assert.ok(!e.filmClassic);
+  assert.equal(e,null);
+  assert.equal(editorialMatch({...row,start:"2026-12-11T14:00:00Z",end:"2026-12-11T16:00:00Z"},profile,makePreferences({genres:["History"]}),catalogue),null);
+  const tmdb={id:1234,year:1953,rating:7.9,voteCount:400,matchMethod:"exact-title-year"};
+  assert.ok(editorialMatch({...row,tmdb},profile,makePreferences({genres:["History"]}),catalogue)?.fit>=4.35);
   assert.equal(editorialMatch(row,profile,makePreferences({genres:["Science Fiction"]}),catalogue),null);
+});
+
+test("catalogue exclusions precede favourite, seasonal, genre, outlet and metadata scoring",async()=>{
+  const catalogue=Object.fromEntries(Object.entries(JSON.parse(await readFile(new URL("../site/data/editorial.json",import.meta.url),"utf8"))).map(([name,value])=>[normalize(name),value]));
+  const names=["Shaun the Sheep the Movie","Shaun the Sheep Movie","The Phoenician Scheme","A Boy Called Christmas","The Steel Key"];
+  const prefs=makePreferences({genres:["Comedy","Crime","Fantasy","Drama","Family","Animation"],favouriteFilms:names,actors:["Maggie Smith","Justin Fletcher"],directors:["Wes Anderson"]});
+  const rows=names.map((title,n)=>{
+    const row=pickRow("excluded"+n,{title,channel:n%2?"film4":"rte-one"});
+    for(const variant of [row,{...row,channel:"sky-cinema-christmas",start:"2026-12-11T14:00:00Z",end:"2026-12-11T16:00:00Z"},{...row,title:"New: "+title+" ("+catalogue[normalize(title)].year+")"},{...row,tmdb:{id:1234,year:catalogue[normalize(title)].year,rating:9,voteCount:2000,matchMethod:"exact-title-year"}}]){
+      assert.equal(editorialMatch(variant,profile,prefs,catalogue),null,title);
+    }
+    const decorated={...row,editorial:editorialMatch(row,profile,prefs,catalogue)};
+    assert.equal(personalRelevant(decorated,prefs),false,title);
+    return decorated;
+  });
+  assert.equal(flattened(editorialEdition(rows,editionDay,editionNow,prefs)).length,0);
+  assert.equal(eveningEditorial(rows,editionDay,editionNow,prefs).viewing.length,0);
+  assert.equal(weeklyEditorial(rows,editionDay,1,editionNow,prefs)[0].picks.length,0);
+  assert.equal(editorialDiscoveries(rows,editionNow).length,0);
+  const classic=pickRow("classic-control",{title:"It's A Wonderful Life",channel:"sky-cinema-christmas"});
+  assert.ok(seasonalClassic({...classic,editorial:editorialMatch(classic,profile,prefs,catalogue)}));
+  const discovery=pickRow("discovery-control",{title:"Scannán: Scent of a Woman",channel:"tg4"});
+  assert.ok(editorialMatch(discovery,profile,prefs,catalogue)?.fit>=4.35);
+  assert.equal(seasonalPick(pickRow("seasonal-weak",{title:"Nativity!"}),{category:"Films",filmTier:"major"}),false);
 });
