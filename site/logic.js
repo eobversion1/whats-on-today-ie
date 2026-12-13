@@ -1504,6 +1504,14 @@ export function curatedBroadcasts(items, preferences, now) {
        (a.episodeNumber && b.episodeNumber && a.episodeNumber!==b.episodeNumber)) return false;
     const difference=Math.abs(Date.parse(a.start)-Date.parse(b.start));
     if(a.end && Date.parse(a.end)<=Date.parse(b.start) || b.end && Date.parse(b.end)<=Date.parse(a.start)) return false;
+    // The named RedZone broadcast can appear on multiple Sky outlets with
+    // unrelated provider IDs. Match only a corroborating, exact coverage slot;
+    // conflicting explicit event IDs and different sessions remain distinct.
+    const redZoneOutlets=["sky-sports-mix","sky-sports-nfl","sky-sports-main-event"];
+    if(redZoneSession(a) && redZoneSession(b) && protectedNFL(a) && protectedNFL(b) &&
+       a.channel!==b.channel && redZoneOutlets.includes(a.channel) && redZoneOutlets.includes(b.channel) &&
+       difference===0 && a.end && a.end===b.end &&
+       a.endConfidence==="confirmed" && b.endConfidence==="confirmed") return true;
     const fixture=a.eventId && a.eventId===b.eventId ||
       participants(a) && participants(a)===participants(b) && a.competition && a.competition===b.competition;
     // A provider can join late. Without a shared event key or kick-off, require

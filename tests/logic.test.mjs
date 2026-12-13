@@ -2079,3 +2079,20 @@ test("live NFL and darts survive generic timeline fit thresholds without bypassi
   assert.equal(personalRelevant(pickRow("ordinary-other",{...base,title:"Live Synthetic Cup",competition:"Synthetic Cup"}),makePreferences()),false);
   assert.deepEqual(new Set(flattened(edition(rows)).map(i=>i.id)),new Set(rows.map(i=>i.id)));
 });
+
+test("RedZone aliases reconcile only corroborated simulcasts without shared IDs",()=>{
+  const base={category:"Sport",competition:"NFL",source:"sky-epg-authorised",sportKind:"live-labelled-event",
+    broadcast:"Live",editorial:{fit:4.2}};
+  const mix=pickRow("mix",{...base,title:"Live NFL RedZone",channel:"sky-sports-mix"});
+  const nfl=pickRow("nfl",{...base,title:"Live NFL Red Zone",channel:"sky-sports-nfl"});
+  const main=pickRow("main",{...base,title:"Live RedZone",channel:"sky-sports-main-event"});
+  const prefs=makePreferences();
+  const combined=curatedBroadcasts([mix,nfl,main],prefs,editionNow);
+  assert.equal(combined.length,1);
+  assert.equal(combined[0].alternatives.length,2);
+  assert.equal(flattened(edition([mix,nfl,main])).length,1);
+  for(const changed of [{start:"2026-12-11T20:30:00Z"},{end:"2026-12-11T23:00:00Z"},
+    {endConfidence:"estimated"},{channel:"unrelated-channel"}])
+    assert.equal(curatedBroadcasts([mix,{...nfl,...changed}],prefs,editionNow).length,2);
+  assert.equal(curatedBroadcasts([{...mix,eventId:"one"},{...nfl,eventId:"two"}],prefs,editionNow).length,2);
+});
