@@ -67,6 +67,17 @@ def same_programme(sky, tv):
                 and title.removesuffix(" new") == play + " national theatre live")
     if not numbers or not sky.get("episodeNumber") or not sky.get("season") and channel != "bbc-four":
         return False
+    # A seasonal episode can have a more specific broadcaster title than
+    # the series name. Require both providers' explicit S/E, the exact
+    # series slug, a specific Christmas-special slug and the same market.
+    subject = key(slug[numbers.end():])
+    if (sky["market"] == tv["market"] and sky.get("seriesId")
+            and all(type(row.get(field)) is int and row[field] > 0
+                    for row in (sky, tv) for field in ("season", "episodeNumber"))
+            and sky["season"] == tv["season"] and sky["episodeNumber"] == tv["episodeNumber"]
+            and title == series + " christmas special" and key(slug[:numbers.start()]) == series
+            and (subject == "christmas special" or subject.startswith("christmas special "))):
+        return True
     # This unmarked cut-off needs the full series slug and matching S/E.
     if channel == "channel-4" and title == "grand designs house of":
         return (series == "grand designs house of the year" and sky.get("seriesId") is not None
