@@ -565,3 +565,28 @@ button.now-item:hover strong { color: var(--accent); }
   .edition-discoveries .edition-card > strong{font-size:1.22rem;}
   .edition-columns .edition-section{padding:10px 0 0;}
 }
+
+/* Final pre-review refinements: clear reading order and comfortable controls. */
+#edition-status {font-size:.77rem;color:var(--muted);}
+.tonight-item.seasonal-classic .tonight-title strong {font-weight:760;}
+.tonight-item.seasonal-classic .tonight-reason {color:var(--amber)!important;font-size:.73rem;font-weight:650;}
+.search-more {display:block;margin:16px auto;min-height:44px;}
+.search-limit {padding:8px 0;border-bottom:1px solid var(--subtle-line);}
+.search-edition .day-heading {font-family:Georgia,"Times New Roman",serif;font-size:1.12rem;}
+.edition-card:focus-visible,.tonight-item:focus-visible {outline-offset:3px;}
+.row-detail .context-follows {margin-bottom:10px;}
+.tonight-item {min-height:44px;}
+.date-actions button,.guide-shortcuts button,.guide-shortcuts a {min-height:40px;}
+@media(max-width:480px) {
+  .edition-kicker {gap:4px 8px;}
+  .edition-kicker > span {max-width:100%;overflow-wrap:anywhere;}
+  .edition-card .edition-context,.edition-card .edition-reason {line-height:1.45;}
+  .tonight-title strong {overflow-wrap:anywhere;}
+  .date-actions {flex-wrap:wrap;}
+  .footer-brand {gap:6px 12px;}
+  .save-button {min-width:40px;min-height:44px;}
+}
+@media (prefers-contrast:more) {
+  .elapsed-pick {opacity:1;}
+  .edition-card,.listing,.date-cell.selected,.tonight-overview {border-color:var(--muted);}
+}

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  remainingTime, contextualFollows, editorialDiscoveries, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -1720,4 +1720,39 @@ test("discovery shelf prioritises evidenced non-routine discoveries without repe
   assert.deepEqual(editorialDiscoveries([row,doc,routine,{...row,id:"copy"}],now).map(i=>i.id),["copy","doc"]);
   assert.deepEqual(editorialDiscoveries([row,doc,routine],now,new Set(["film"])).map(i=>i.id),["doc"]);
   assert.deepEqual(editorialDiscoveries([{...row,stale:true},{...doc,following:"Series"}],now),[]);
+});
+
+test("overnight seasonal classic remains an immediate discovery even with a later weekly repeat",()=>{
+  const now=new Date("2026-12-13T00:15:00Z"),day="2026-12-13",prefs=makePreferences();
+  const base=pickRow("early",{date:day,title:"It's a Wonderful Life (1946)",source:"sky-epg-authorised",channel:"sky-cinema-christmas",programmeId:"classic-film",start:"2026-12-13T02:50:00Z",end:"2026-12-13T05:10:00Z",verifiedAt:"2026-12-13T00:00:00Z"});
+  const catalogue={"it s a wonderful life":{category:"Films",year:1946,filmTier:"classic",reputation:3}};
+  const early={...base,editorial:editorialMatch(base,profile,prefs,catalogue)};
+  const repeat={...early,id:"prime",start:"2026-12-13T20:00:00Z",end:"2026-12-13T22:20:00Z"};
+  const tomorrow={...repeat,id:"tomorrow",date:"2026-12-14",start:"2026-12-14T20:00:00Z",end:"2026-12-14T22:20:00Z"};
+  assert.equal(seasonalClassic(early),true);
+  assert.match(early.editorial.why,/seasonal classic/);
+  const routine=Array.from({length:6},(_,n)=>({...early,id:"routine"+n,title:"Routine "+n,programmeId:"routine"+n,category:"TV",editorial:{fit:5,why:"Routine"},start:"2026-12-13T01:00:00Z",end:"2026-12-13T02:00:00Z"}));
+  const rows=[early,repeat,tomorrow,...routine];
+  const pool=promotionPool(rows,now,prefs);
+  assert.ok(pool.some(i=>i.id==="early"));
+  assert.equal(editorialEdition(pool,day,now,prefs).lead.id,"early");
+  assert.ok(eveningEditorial(pool,day,now,prefs).viewing.some(i=>i.id==="early"));
+  assert.equal(weeklyEditorial(rows,day,2,now,prefs).flatMap(d=>d.picks).filter(i=>i.programmeId==="classic-film").length,1);
+  assert.ok(!eveningEditorial(pool,day,now,makePreferences({hidden:["early"]})).viewing.some(i=>i.id==="early"));
+  assert.ok(!eveningEditorial(pool,day,new Date("2026-12-13T06:00:00Z"),prefs).viewing.some(i=>i.id==="early"));
+  assert.ok(!seasonalClassic({...early,editorial:editorialMatch({...base,date:"2026-07-13"},profile,prefs,catalogue)}));
+  const rugby={...early,id:"munster",title:"Munster vs Bath",category:"Sport",sportKind:"live-event",competition:"European Champions Cup",teams:["Munster","Bath"],editorial:{fit:5,majorEvent:"Champions Cup rugby"},source:"verified"};
+  assert.ok(editorialPriority(rugby,prefs)>editorialPriority(early,prefs));
+});
+test("search prioritises current and future evidence without losing history or mutating input",()=>{
+  const upcoming=pickRow("up"),past=pickRow("past",{start:"2026-12-11T10:00:00Z",end:"2026-12-11T12:00:00Z"}),stale=pickRow("old",{stale:true});
+  const rows=[past,stale,upcoming];
+  assert.equal(rankSearchResults(rows,editionNow)[0].id,"up");
+  assert.equal(rankSearchResults(rows,editionNow).length,3);
+  assert.equal(rows[0].id,"past");
+});
+test("soap follows use the same explicit programme matching as the editorial engine",()=>{
+  const row=pickRow("soap",{category:"Soaps",title:"Fair City"});
+  assert.deepEqual(contextualFollows(row),[{key:"extraFollows",name:"Fair City"}]);
+  assert.equal(followMatch(row,profile,makePreferences({extraFollows:["Fair City"]})),"Fair City");
 });

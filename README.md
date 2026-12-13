@@ -1,10 +1,10 @@
-# What's On Today Ireland · Version 180 candidate
+# What's On Today Ireland · Version 199 candidate
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
 The guide uses Irish local time. Start with Today at a glance and the lead pick. Open a card for programme details, viewing options and evidence. Use the date strip or the planner for future dates. Search All Listings for the original linear transmissions and Streaming for dated Irish releases. The live guide refreshes automatically. A download contains the schedule at build time and continues to update elapsed labels offline.
 
-Version 180 integrates editorial readiness, personalisation, all-date search and a restrained magazine-style visual system. Version 200 still requires real-owner visual and editorial review and sustainable coverage decisions. Existing provider permissions, refresh cadence and request limits are unchanged.
+Version 199 refines the integrated editorial edition with seasonal classic priority, searchable current/future opportunities and accessibility improvements. Version 200 remains subject to real-owner visual and editorial review and sustainable coverage decisions. Existing provider permissions, refresh cadence and request limits are unchanged.
 
 ## Personalise
 

@@ -242,7 +242,7 @@ export function seasonalPick(item, curated = null) {
       occasion==="St Patrick’s Day" ? /\bst patrick s day\b/ : /\bbank holiday\b/;
     return match.test(programmeTitle(item)) && /\b(?:concert|special|festival|parade|gala|performance)\b/.test(programmeTitle(item));
   }
-  const title = programmeTitle(item);
+  const title = item.category==="Films" ? programmeTitle({...item,title:item.title.replace(/\s+\((?:18|19|20)\d{2}\)\s*$/,"")}).replace(item.channel==="tg4"?/^scannan /:/(?!)/,"") : programmeTitle(item);
   const knownFilm = /^(?:white christmas|scrooge|the bishop s wife|the shop around the corner|meet me in st louis|it s a wonderful life|the muppet christmas carol|the nightmare before christmas|national lampoon s christmas vacation|home alone(?: 2 lost in new york)?|miracle on 34th street|a christmas carol|the polar express|elf|love actually|the snowman)$/.test(title);
   if (item.category === "Films") return knownFilm && !!curated;
   if (!["TV","Radio"].includes(item.category)) return false;
@@ -517,7 +517,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
     if (classic || seasonal) return {...known,fit:4.9,filmClassic:classic,seasonal,filmOutlet:outlet,
       personalCinema:!!(director||actor),
       why:director ? `Directed by ${known.director}${actor?" with "+actor:""}.` :
-        actor ? `Features ${actor}, one of your favourite actors.` : curated?.why ?? "An established classic with strong audience reception."};
+        actor ? `Features ${actor}, one of your favourite actors.` : seasonal && classic ? "A celebrated seasonal classic, worth catching even at an unusual hour." : curated?.why ?? "An established classic with strong audience reception."};
     if (director || actor) return {...known,fit:director && actor ? 4.9 : director ? 4.7 : 4.5,filmOutlet:outlet,personalCinema:true,
       why:director ? `Directed by ${known.director}${actor ? " with "+actor : ""}.` : `Features ${actor}, one of your favourite actors.`};
     const strong = tier === "acclaimed" || votes >= 250 && rating >= 7.8;
@@ -925,8 +925,10 @@ export function contextualFollows(item) {
     // Use an explicit year only if it can match the underlying listing on repeat.
     const dated=!!(item.tmdb?.year||item.releaseYear||/\(((?:18|19|20)\d{2})\)\s*$/.test(item.title));
     add("favouriteFilms",title+(dated&&/^(?:18|19|20)\d{2}$/.test(String(year))?" ("+year+")":""));
-  } else if(item.category==="Soaps" || (["TV","Streaming"].includes(item.category) &&
-             (item.programmeId||item.seriesId||item.season||item.episodeNumber))) {
+  } else if(item.category==="Soaps") {
+    add("extraFollows",displayTitle(item).replace(/^(?:New|Live):\s*/i,""));
+  } else if(["TV","Streaming"].includes(item.category) &&
+             (item.seriesId||item.season||item.episodeNumber)) {
     add("favouriteTV",displayTitle(item).replace(/^(?:New|Live):\s*/i,""));
   } else if(item.category==="Radio" && isRadioChannel(item.channel)) {
     add("priorityRadioStations",item.channel);
@@ -938,11 +940,11 @@ export function editorialDiscoveries(items, now, excluded=new Set(), limit=3) {
   const candidates=items.filter(item=>{
     const e=item.editorial??{};
     return !excluded.has(item.id)&&item.publicationEligible!==false&&item.status==="confirmed"&&
-      !item.stale&&!elapsedLabel(item,now)&&!editorialReplay(item)&&!item.following&&
+      !isStale(item,now)&&!elapsedLabel(item,now)&&!editorialReplay(item)&&!item.following&&
       !e.personalFavourite&&Number(e.fit)>=4.35&&typeof e.why==="string"&&!!e.why.trim()&&
       (["TV","News"].includes(item.category)&&(e.discovery||e.exceptionalProgramme)||
        item.category==="Films"&&(e.discovery||e.filmClassic||e.modernClassic||e.filmTier==="acclaimed"));
-  }).sort((a,b)=>Number(b.editorial.fit)-Number(a.editorial.fit)||(a.start??"").localeCompare(b.start??"")||a.id.localeCompare(b.id));
+  }).sort((a,b)=>Number(seasonalClassic(b))-Number(seasonalClassic(a))||Number(b.editorial.fit)-Number(a.editorial.fit)||(a.start??"").localeCompare(b.start??"")||a.id.localeCompare(b.id));
   const result=[],titles=new Set();
   for(const item of candidates) {
     const key=normalize(displayTitle(item));
@@ -951,6 +953,14 @@ export function editorialDiscoveries(items, now, excluded=new Set(), limit=3) {
     if(result.length>=limit) break;
   }
   return result;
+}
+
+export function rankSearchResults(items,now) {
+  const tier=i=>i.status==="confirmed"&&!isStale(i,now)&&!elapsedLabel(i,now)&&
+    (i.category==="Streaming"?i.date>=irelandDate(now):!!i.start&&
+      (Date.parse(i.start)>=now.valueOf()||["On now","May be on","News break"].includes(stateOf(i,now))))?0:1;
+  return [...items].sort((a,b)=>tier(a)-tier(b)||a.date.localeCompare(b.date)||
+    (a.start??"~").localeCompare(b.start??"~")||a.id.localeCompare(b.id));
 }
 
 export function matchesListingSearch(item, query) {
@@ -1510,13 +1520,19 @@ function selectionKey(item,weekly) {
     return JSON.stringify(["radio",item.channel,e.radioKey]);
   return null;
 }
+export function seasonalClassic(item) {
+  return item.category==="Films"&&!!item.editorial?.seasonal&&!!item.editorial?.filmClassic;
+}
 function bestShowings(rows,now,preferences,weekly=false) {
   const best=new Map();
   const rank=i=>{
     const time=localTime(i.start);
     const finished=!!elapsedLabel(i,now);
     const underway=Date.parse(i.start)<now.valueOf();
-    return [Number(!finished),Number(preferences.saved.includes(i.id)),Number(!!i.editorial?.newFavourite),
+    // A seasonal classic airing overnight soon is a real opportunity.
+    const nearOvernight=!weekly&&seasonalClassic(i)&&time<"06:00"&&!finished&&
+      (stateOf(i,now)==="On now" || Date.parse(i.start)>=now.valueOf()&&Date.parse(i.start)-now.valueOf()<=6*3600000);
+    return [Number(!finished),Number(preferences.saved.includes(i.id)),Number(nearOvernight),Number(!!i.editorial?.newFavourite),
       Number(!underway),Number(i.broadcast==="Premiere" || i.providerNewFlag===true),
       Number(!!i.editorial?.personalFavourite),Number(i.editorial?.fit)||0,Number(weekly && !!festiveDate(i.date) && !!i.editorial?.seasonal),
       Number(time>="17:00"&&time<"23:30"),Number(time>="08:00"),Number(i.market==="IE"),-Date.parse(i.start)];
@@ -1556,6 +1572,9 @@ export function promotionPool(items,now,preferences) {
   return items.filter(i=>{
     if(i.date<today || i.date>=end || !i.start || !i.editorial || preferences.saved.includes(i.id) ||
         completedProgramme(i,now)) return true;
+    // Preserve each civil day’s seasonal classic in the daily edition, while
+    // the separate weekly planner still selects one best screening.
+    if(seasonalClassic(i)) return true;
     const winner=choices[Number(i.date>=second)].get(selectionKey(i,true));
     return !winner || winner.date===i.date && winner.start===i.start;
   });
@@ -1567,7 +1586,7 @@ export function editorialPriority(item,preferences) {
   const e=item.editorial??{}, fit=Number(e.fit)||0;
   const sport=sportingPriority(item);
   if(sport) return sport;
-  const special=e.prioritySNLUK?20:e.majorEvent?14:e.newFavourite?9:e.exceptionalProgramme?7:
+  const special=seasonalClassic(item)?30:e.prioritySNLUK?20:e.majorEvent?14:e.newFavourite?9:e.exceptionalProgramme?7:
     e.personalFavourite || e.personalCinema?6:e.lateNightFavourite || e.radioSpecial?5:
     e.radioFavourite?4:e.seasonal?3:e.discovery?1:0;
   const live=liveSportEligible(item);
@@ -1759,7 +1778,7 @@ export function eveningEditorial(items, day, now, preferences) {
     // Ordinary non-provincial Champions Cup matches belong in the detailed
     // guide, not as filler in the compact overview. Knockout ties still qualify.
     !(rugbyEditorialScope(i)==="Champions Cup rugby" && !rugbyHighlightPriority(i)));
-  const key=i=>priorityDarts(i)?"overview:pdc-world-championship":worldSnooker(i)?"overview:world-snooker-championship":i.id;
+  const key=i=>priorityDarts(i)?"overview:pdc-world-championship":worldSnooker(i)?"overview:world-snooker-championship":seasonalClassic(i)?selectionKey(i,true)??i.id:i.id;
   let viewing=select(watch,5,key);
   // Owner explicitly prefers one championship darts session instead of an
   // ordinary Ulster fixture in this compact overview, even if both would fit.
