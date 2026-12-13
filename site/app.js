@@ -2,7 +2,7 @@ import {
   nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=3010";
+} from "./logic.js?v=3020";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -652,7 +652,7 @@ function scheduleList(items) {
   const days = [...new Map(items.map(item => [item.date, 0])).keys()].sort();
   return days.map(day => {
     const daily = items.filter(item => item.date === day);
-    const live = state.view === "For You" && day === currentDay();
+    const live = state.view !== searchView && day === currentDay();
     const next = live ? daily.find(item => item.start && Date.parse(item.start) > state.now.valueOf()) : null;
     const marker = `<div class="schedule-now" id="schedule-now"><span>NOW · ${escape(localTime(state.now))}</span></div>`;
     return `<section class="listing-day">
@@ -896,7 +896,7 @@ function render() {
           <aside class="guide-side">${selectedDay() === currentDay() ? nowNext(all) : ""}${clashBox(timed)}</aside>
         </div>`;
     } else {
-      body.innerHTML = warning + toolbar(items.length) + scheduleList(items) + (state.view === "Sport" ? `<section class="radio-references"><div class="section-caption"><h2>Official live wrestling schedules</h2></div><p class="secondary">Weekly live broadcasts, special events and Irish viewing options. The archive and delayed broadcasts are not live recommendations.</p><div class="radio-reference-grid"><div><strong>WWE Raw, SmackDown and NXT</strong><span>${link("https://www.wwe.com/article/wwe-upcoming-events","WWE upcoming schedule")} ${link("https://www.netflix.com/ie/title/81788927","Netflix Ireland")}</span></div><div><strong>AEW Dynamite and Collision</strong><span>${link("https://myaew.com/","MyAEW live events")} ${link("https://www.allelitewrestling.com/aew-dynamite","Dynamite schedule")} ${link("https://www.allelitewrestling.com/aew-collision","Collision schedule")}</span></div></div></section>` : "");
+      body.innerHTML = warning + (items.some(i=>i.date===currentDay()&&i.start)?`<nav class="guide-shortcuts" aria-label="Schedule shortcuts"><a href="#schedule-now" data-jump-now>${icon("clock",15)} Jump to now</a></nav>`:"") + toolbar(items.length) + scheduleList(items) + (state.view === "Sport" ? `<section class="radio-references"><div class="section-caption"><h2>Official live wrestling schedules</h2></div><p class="secondary">Weekly live broadcasts, special events and Irish viewing options. The archive and delayed broadcasts are not live recommendations.</p><div class="radio-reference-grid"><div><strong>WWE Raw, SmackDown and NXT</strong><span>${link("https://www.wwe.com/article/wwe-upcoming-events","WWE upcoming schedule")} ${link("https://www.netflix.com/ie/title/81788927","Netflix Ireland")}</span></div><div><strong>AEW Dynamite and Collision</strong><span>${link("https://myaew.com/","MyAEW live events")} ${link("https://www.allelitewrestling.com/aew-dynamite","Dynamite schedule")} ${link("https://www.allelitewrestling.com/aew-collision","Collision schedule")}</span></div></div></section>` : "");
     }
   }
   body.setAttribute("aria-busy", "false");
