@@ -11,16 +11,58 @@ ALLOWED = frozenset(POLICY['listings'])
 DISCOVERY = frozenset(POLICY['discoveryDiagnostics'])
 
 
+def _provider_link(item):
+    """Recognise only existing authorised adapter URL shapes, not URL prefixes.
+
+    Corroboration may contain only a URL, while full records also carry service
+    metadata. Validate that metadata when present; never infer a channel.
+    """
+    from guide import bbc_rms, sky_services
+    source = item["source"]
+    url = item.get("url")
+    if not isinstance(url, str):
+        return False
+    if source == "sky-epg-authorised":
+        match = re.fullmatch(r"https://awk\.epgsky\.com/hawk/linear/schedule/([0-9]{8})/([0-9]+)", url)
+        if not match:
+            return False
+        day, service = match.groups()
+        try:
+            date.fromisoformat(day)
+        except ValueError:
+            return False
+        region = item.get("scheduleRegion")
+        if region is not None and (not isinstance(region, str) or region not in sky_services.SEEDS):
+            return False
+        directories = (sky_services.SEEDS[region],) if region else sky_services.SEEDS.values()
+        channels = {seeds[service][0] for seeds in directories if service in seeds}
+        return (bool(channels) and item.get("skyServiceId", service) == service
+                and (item.get("channel") is None or item["channel"] in channels))
+    if source == "bbc-rms-authorised":
+        match = re.fullmatch(r"https://rms\.api\.bbc\.co\.uk/v2/broadcasts/schedules/([a-z0-9_]+)/([0-9]{4}-[0-9]{2}-[0-9]{2})", url)
+        if not match:
+            return False
+        service, day = match.groups()
+        try:
+            date.fromisoformat(day)
+        except ValueError:
+            return False
+        channel = bbc_rms.SERVICES.get(service)
+        return (channel is not None and item.get("bbcServiceId", service) == service
+                and (item.get("channel") is None or item["channel"] == channel))
+    if source == "virgin-authorised":
+        # The existing fallback adapter emits /access-services-tv-guide and
+        # an optional quoted programme anchor. Keep the historical /tv-guide
+        # path compatible, without allowing arbitrary suffixes or queries.
+        return bool(re.fullmatch(
+            r"https://www\.virginmediatelevision\.ie/(?:access-services-tv-guide|tv-guide)(?:#[A-Za-z0-9._~/%-]+)?", url))
+    return True
+
+
 def _eligible(item):
     if not isinstance(item, dict) or item.get('source') not in ALLOWED or item.get('publicationEligible') is False:
         return False
-    origins = {
-        'sky-epg-authorised': 'https://awk.epgsky.com/hawk/linear/schedule/',
-        'bbc-rms-authorised': 'https://rms.api.bbc.co.uk/v2/broadcasts/schedules/',
-        'virgin-authorised': 'https://www.virginmediatelevision.ie/tv-guide',
-    }
-    origin = origins.get(item.get('source'))
-    if origin and (not isinstance(item.get('url'), str) or not item['url'].startswith(origin)):
+    if not _provider_link(item):
         return False
     for name in ('alternatives', 'corroboration'):
         nested = item.get(name, [])

@@ -34,6 +34,52 @@ class PublicEPGTests(TestCase):
         with self.assertRaises(ValueError):
             check_public({'distribution':'public','listings':[{**row,'url':'https://example.test/'}],'sources':[]})
 
+    def test_authorised_provider_links_require_exact_registered_schedule_paths(self):
+        sky = epg.schedule_row(self.sky())
+        base = sky["url"]
+        def validate(item):
+            check_public({"distribution":"public", "listings":[item], "sources":[]})
+        validate(sky)
+        # Compact corroboration intentionally need not repeat service metadata.
+        validate({**sky, "corroboration":[{"source":epg.SKY, "url":base}]})
+        for url in (base+"/extra", base+"?token=synthetic", base+"#fragment",
+                    base.replace("20261211", "20260230"), base.replace("/2816", "/999999"),
+                    base.replace("awk.epgsky.com", "awkXepgskyXcom"),
+                    base.replace("/2816", "/../2816")):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                validate({**sky, "url":url})
+        for changes in ({"skyServiceId":"1270"}, {"channel":"rte2"}, {"scheduleRegion":"NI"}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                validate({**sky, **changes})
+        service = "bbc_radio_three_unwind"
+        raw = bbc_rms.parse_schedule({"data":[radio_event(end="2026-12-12T00:00:00Z",service=service)]},
+                                     service_id=service, requested_day=DAY)[0]
+        radio = epg.schedule_row(raw)
+        validate(radio)
+        for changes in ({"url":radio["url"]+"?raw=1"},
+                        {"url":radio["url"].replace(service,"bbc_radio_four")},
+                        {"bbcServiceId":"bbc_radio_three"}, {"channel":"bbc-radio-3"}):
+            with self.subTest(changes=changes), self.assertRaises(ValueError):
+                validate({**radio, **changes})
+        with self.assertRaises(ValueError):
+            validate({**sky, "corroboration":[{"source":epg.SKY, "url":base+"?raw=1"}]})
+
+    def test_existing_virgin_fallback_adapter_url_is_publishable(self):
+        from guide.model import listing
+        from guide.sources import VIRGIN_GUIDE
+        raw = listing("Synthetic Virgin programme", "TV", "virgin",
+                      VIRGIN_GUIDE+"#programme%20one", start="2026-12-11T13:00:00Z",
+                      end="2026-12-11T14:00:00Z", channel="vm-one")
+        row = epg.schedule_row(raw)
+        def validate(item):
+            check_public({"distribution":"public", "listings":[item], "sources":[]})
+        validate(row)
+        validate({**row, "url":"https://www.virginmediatelevision.ie/tv-guide"})
+        for url in (VIRGIN_GUIDE+"?token=synthetic", VIRGIN_GUIDE+"/private",
+                    "https://www.virginmediatelevision.ie/tv-guide-extra"):
+            with self.subTest(url=url), self.assertRaises(ValueError):
+                validate({**row, "url":url})
+
     def test_only_bounded_form_crosses_the_boundary(self):
         raw = dict(self.sky(), category="TV")
         for text, form in [("This documentary examines a city", "documentary"),
