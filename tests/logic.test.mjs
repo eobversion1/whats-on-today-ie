@@ -2185,3 +2185,37 @@ test("dated service coverage distinguishes empty, expired, failed, deferred and 
   assert.equal(channelCheckState(complete,new Date("2026-12-14T03:00:00Z")),"expired");
   assert.equal(dayCoverage({}, "2026-12-20",now).current,0);
 });
+
+test("snapshot diagnostics reject nonnumeric counts and malformed coverage maps",()=>{
+  const now=new Date("2026-12-12T12:00:00Z");
+  const source={id:"verified",status:"ok",count:1,candidateCount:0};
+  const day=editionDay;
+  const check={status:"complete",rows:24,checkedAt:day+"T09:00:00Z",maxAgeHours:12};
+  const coverage={services:["Netflix"],byDate:{[day]:{Netflix:{confirmed:0,unverifiedEpisodes:1}}},
+    filmCandidatesByDate:{[day]:{awaitingConfirmation:1,unknownPlatform:0,olderEvidence:0}}};
+  const snapshot={schemaVersion:1,market:"IE",timezone:"Europe/Dublin",attemptedAt:"2026-12-12T11:00:00Z",
+    range:[day,"2026-12-12"],listings:[pickRow("a",{source:"verified"})],sources:[source],
+    quality:{status:"partial",freshNetworkRows:1,staleRows:0},metadata:{tmdb:{enrichedListings:0}},
+    channelChecks:{[day]:{"rte-one":check}},streamingCoverage:coverage};
+  assert.equal(acceptableSnapshot(snapshot,null,now),true);
+  const marker="<b>unexpected markup</b>";
+  for(const value of [marker,"1",-1,1.5,true,Number.MAX_SAFE_INTEGER+1,{}]){
+    for(const changes of [
+      {sources:[{...source,count:value}]},{sources:[{...source,candidateCount:value}]},
+      {quality:{...snapshot.quality,freshNetworkRows:value}},
+      {metadata:{tmdb:{enrichedListings:value}}},
+      {channelChecks:{[day]:{"rte-one":{...check,rows:value}}}},
+      {streamingCoverage:{...coverage,byDate:{[day]:{Netflix:{confirmed:value}}}}},
+      {streamingCoverage:{...coverage,byDate:{[day]:{Netflix:{unverifiedEpisodes:value}}}}},
+      {streamingCoverage:{...coverage,filmCandidatesByDate:{[day]:{awaitingConfirmation:value}}}}
+    ]) assert.equal(acceptableSnapshot({...snapshot,...changes},null,now),false);
+  }
+  for(const changes of [{channelChecks:[]},{channelChecks:{[day]:null}},{channelChecks:{bad:{}}},
+    {channelChecks:{[day]:{"rte-one":null}}},{streamingCoverage:{services:"Netflix"}},
+    {streamingCoverage:{byDate:{[day]:{Netflix:null}}}},{metadata:{tmdb:[]}},
+    {sources:[{...source,status:"unknown"}]}])
+    assert.equal(acceptableSnapshot({...snapshot,...changes},null,now),false);
+  const legacy={...snapshot};
+  for(const key of ["quality","metadata","channelChecks","streamingCoverage"]) delete legacy[key];
+  assert.equal(acceptableSnapshot(legacy,null,now),true);
+});
