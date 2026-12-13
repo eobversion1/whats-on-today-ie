@@ -1,12 +1,20 @@
-name: Editorial quality evidence audit
+name: Compare editorial precision candidate
 on:
   push:
     branches: [editorial-quality-299]
 permissions:
   contents: read
 jobs:
-  audit:
+  compare:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - run: node tests/editorial-quality-audit.mjs
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: e060e2c2550ca08ca87c57c6d07669a434fe4714
+          path: baseline
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: f0c37cd0e50dd2baa158eaa61f4e2f13b1e9290e
+          path: candidate
+      - run: node tests/compare-editorial-precision.mjs
