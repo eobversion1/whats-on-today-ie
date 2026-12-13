@@ -55,11 +55,15 @@ def tvmaze(payload, *, market, day, web=False):
         if not channel or not start or not episode.get("airtime"):
             continue
         end = iso(utc(start) + timedelta(minutes=episode["runtime"])) if episode.get("runtime") else None
+        # The linear endpoint supplies the same structured episode number as
+        # the web endpoint. Do not infer one from a title or a URL slug.
+        number = episode.get("number")
+        identity_fields = {"episodeNumber": number} if type(number) is int and number >= 0 else {}
         rows.append(listing(title, category_for(title), source, source_link, start=start, end=end,
                             channel=channel, episodeId=episode_id, genres=genres, externalRating=rating,
                             mediaType="tv", releaseYear=series.get("premiered"), imdbId=(series.get("externals") or {}).get("imdb"),
                             season=episode.get("season"), originalDate=episode.get("airdate"), sourceTimezone="Europe/Dublin" if market == "IE" else "Europe/London",
-                            broadcast="New", endConfidence="estimated" if end else None))
+                            broadcast="New", endConfidence="estimated" if end else None, **identity_fields))
     return rows
 
 

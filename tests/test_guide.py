@@ -255,3 +255,19 @@ class CompletionEvidenceTests(TestCase):
                 path.write_text(json.dumps([{**row, **change}]))
                 with self.assertRaises(ValueError):
                     list(verified_entries(path))
+
+
+class LinearEpisodeEvidenceTests(TestCase):
+    def test_explicit_episode_number_is_preserved_without_inference(self):
+        episode = {"id":123, "url":"https://www.tvmaze.com/episodes/123/synthetic-2x03-episode-3",
+                   "airstamp":"2026-12-11T20:00:00Z", "airtime":"20:00", "runtime":60,
+                   "season":2, "airdate":"2026-12-11",
+                   "show":{"name":"Synthetic series","network":{"name":"RTÉ One","country":{"code":"IE"}}}}
+        for number in (3, 0):
+            item, = tvmaze([{**episode, "number":number}], market="IE", day="2026-12-11")
+            self.assertEqual(item["episodeNumber"], number)
+        for number in (None, -1, True, "3", 3.5):
+            item, = tvmaze([{**episode, "number":number}], market="IE", day="2026-12-11")
+            self.assertNotIn("episodeNumber", item)
+        item, = tvmaze([episode], market="IE", day="2026-12-11")
+        self.assertNotIn("episodeNumber", item)

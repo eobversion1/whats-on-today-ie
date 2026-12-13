@@ -184,3 +184,15 @@ Malformed HTTP cache records cannot supply a cached response or conditional
 request headers. Recovery follows the existing bounded request policy and
 normal publication gates. The authorised EPG reference migration also applies
 the service-day identity check. No cadence, budget or source permission changes.
+
+
+## V321 — linear episode identity evidence
+
+The TVmaze linear schedule adapter retains an explicitly supplied non-negative
+integer episode number. Missing or malformed values are not inferred from
+titles or URL slugs. A broadcaster Christmas-special title may corroborate
+the corresponding series episode only with exact channel, slot, market,
+structured season/episode and matching series/special slug evidence.
+Explicit episode or season disagreements remain unresolved. Existing cached
+rows acquire the new field on their normal authorised recheck; no forced
+provider refresh or additional request budget is introduced.

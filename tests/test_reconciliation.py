@@ -187,3 +187,35 @@ class CoverageTests(TestCase):
             self.assertTrue(quality.occasion(date.fromisoformat(day)), day)
         for day in ("2027-03-30", "2030-02-04", "2027-04-16", "2027-10-18"):
             self.assertFalse(quality.occasion(date.fromisoformat(day)), day)
+
+
+class SeasonalEpisodeEvidenceTests(TestCase):
+    def test_christmas_special_requires_positive_structured_identity(self):
+        common = dict(category="TV", status="confirmed", channel="5", market="GB",
+                      date="2026-12-17", start="2026-12-17T20:00:00Z", end="2026-12-17T21:00:00Z",
+                      season=4, episodeNumber=1)
+        sky = dict(common, title="New: Synthetic Series: Christmas Special", programmeId="sky:episode",
+                   seriesId="sky:series", id="a", source="sky-epg-authorised", endConfidence="confirmed")
+        other = dict(common, title="Synthetic Series", source="tvmaze-gb", id="b", episodeId="tvmaze:123",
+                     endConfidence="estimated",
+                     url="https://www.tvmaze.com/episodes/123/synthetic-series-4x01-christmas-special-city")
+        item, = reconcile_tv([other, sky])
+        self.assertEqual(item["id"], "a")
+        self.assertEqual(item["title"], sky["title"])
+        self.assertEqual(item["corroboration"][0]["id"], "b")
+        self.assertEqual(item["corroboration"][0]["episodeNumber"], 1)
+        for changes in (dict(episodeNumber=None), dict(episodeNumber=2), dict(season=5),
+                        dict(url=other["url"].replace("christmas-special-city","episode-1")),
+                        dict(url=other["url"].replace("synthetic-series","different-series")),
+                        dict(stale=True), dict(broadcast="Repeat"), dict(market="IE"),
+                        dict(start="2026-12-17T20:05:00Z"), dict(end="2026-12-17T21:05:00Z")):
+            with self.subTest(changes=changes):
+                self.assertEqual(len(reconcile_tv([sky, {**other, **changes}])), 2)
+        for changes in (dict(seriesId=None), dict(title="New: Synthetic Series: Holiday Special"),
+                        dict(episodeNumber=None)):
+            self.assertEqual(len(reconcile_tv([{**sky, **changes}, other])), 2)
+
+    def test_explicit_episode_disagreement_remains_unresolved(self):
+        left = dict(season=13, episodeNumber=35)
+        right = dict(season=13, episodeNumber=17)
+        self.assertEqual(quality.slot_reason([left, right]), "episode-disagreement")
