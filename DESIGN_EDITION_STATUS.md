@@ -144,3 +144,10 @@ Five interleaved runs per reader on the same Chromium host and schedule used the
 | JS heap, MB | 44 | 29 |
 
 Returning visits, the planner and following were slightly slower in these runs. This sample cannot establish a general speed improvement. See [coverage](COVERAGE.md#version-300) and [rollback](deploy/README.md#version-300-rollback).
+
+
+## Version 345 · competitive benchmarking and UX refinement (first increment)
+- Compared What's On TV Now Ireland's public current/next listings, remaining-time cues, search and category navigation with V344. Retain the personalised editorial opening and radio/streaming coverage.
+- Separate programme timing/outlet and remaining duration visually, refine current television/listening cards, make search and selected navigation clearer, and keep narrow-layout wrapping. No change to editorial selection, data eligibility, privacy or source rules.
+- Increment all shell asset/cache references together. No new dependencies, source requests, credentials or refresh cadence.
+- Focused first increment, not a complete comparative visual audit: AndyTV was unavailable in the public web check; JustWatch and RTÉ Guide comparisons and real-device visual acceptance remain outstanding. Existing automated browser and publication gates must pass before live publication.
