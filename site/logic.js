@@ -1797,7 +1797,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     }
     return result;
   }
-  const recommended = item => fit(item) >= 3.5 && (item.category !== "Sport" || live(item) || priorityDarts(item) || item.editorial?.priorityTeam || item.editorial?.decider || !!item.editorial?.majorEvent);
+  const recommended = item => protectedNFL(item) && nflOverviewRank(item)>0 || protectedDarts(item) || fit(item) >= 3.5 && (item.category !== "Sport" || live(item) || item.editorial?.priorityTeam || item.editorial?.decider || !!item.editorial?.majorEvent);
   const stillUseful = item => item.category==="Streaming" || !elapsedLabel(item,now) &&
     (Date.parse(item.start)>=clock || stateOf(item,now)==="On now");
   const lead = pick(today.filter(item => stillUseful(item) && recommended(item) &&
