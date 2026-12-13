@@ -92,6 +92,37 @@ def check_recovery(browser, url, dist, data, expect):
     print("PASS: 390px keyboard, labels, literal text, first-visit offline, newer recovery and invalid/older rollback prevention.")
 
 
+def check_seasonal(browser, url, dist, data, expect):
+    """Following a title must not take away the seasonal overview slot."""
+    frozen = json.loads(json.dumps(data).replace("2026-12-", "2020-12-"))
+    film = next(i for i in frozen["listings"] if i["title"] == "Synthetic Favourite Film")
+    film.update(title="White Christmas", programmeId="synthetic-classic")
+    later = dict(film, id="second", start="2020-12-12T20:00:00Z", end="2020-12-12T22:00:00Z",
+                 date="2020-12-12")
+    frozen["listings"] = [film, later]
+    (dist / "data/schedule.json").write_text(json.dumps(frozen))
+    ctx = browser.new_context(viewport={"width": 320, "height": 800}, is_mobile=True, has_touch=True,
+                              timezone_id="America/Chicago", reduced_motion="reduce")
+    page = ctx.new_page()
+    page.clock.set_fixed_time(datetime(2020, 12, 11, 18, 3, tzinfo=UTC))
+    page.goto(url)
+    pick = page.locator(".tonight-item.seasonal-classic")
+    expect(pick).to_contain_text("White Christmas")
+    pick.press("Enter")
+    row = page.locator(".listing:has(details[open])")
+    expect(row.locator("summary")).to_be_focused()
+    row.locator("[data-context-follow=favouriteFilms]").click()
+    expect(pick).to_have_count(1)
+    page.reload()
+    expect(pick).to_contain_text("21:00")
+    expect(page.locator(".edition-lead")).to_contain_text("White Christmas")
+    assert page.evaluate("""() => ['.week','.tabs','.date-strip','body'].every(s=>{
+        const el=document.querySelector(s); return el.scrollWidth <= el.clientWidth+1;
+    })""")
+    ctx.close()
+    print("PASS: following a seasonal film retains the daily pick after reload at 320px.")
+
+
 def main():
     now = datetime(2026, 12, 11, 18, tzinfo=UTC)
     day = now.date()
@@ -360,6 +391,7 @@ def main():
                 ctx.close()
             with serve(dist) as local:
                 check_recovery(browser,local,dist,data,expect)
+                check_seasonal(browser,local,dist,data,expect)
             browser.close()
 
 

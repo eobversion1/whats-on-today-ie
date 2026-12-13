@@ -48,6 +48,7 @@ export function normalize(value = "") {
 }
 
 function findGroup(item, groups) {
+  if (!groups.length) return undefined;
   const aliases = item.category === "News" ? (bulletinIdentity(item)?.[1] ?? []) : [];
   const searchable = [item.title, programmeTitle(item), ...aliases, item.competition, ...(item.teams ?? []), ...(item.category === "Sport" ? item.sportAliases ?? [] : [])].map(normalize);
   return groups.find(group => group.some(alias => searchable.includes(normalize(alias))))?.[0];
@@ -61,8 +62,10 @@ export function followMatch(item, profile, preferences) {
   if (top && !preferences.unfollowed.includes(top)) return top;
   const explicit = findGroup(item, preferences.extraFollows.map(name => [name]));
   if (explicit && !preferences.unfollowed.includes(explicit)) return explicit;
-  const found = findGroup(item, lists.flat());
-  if (found && !preferences.unfollowed.includes(found)) return found;
+  for(const groups of lists) {
+    const found=findGroup(item,groups??[]);
+    if(found) return preferences.unfollowed.includes(found) ? undefined : found;
+  }
   return undefined;
 }
 
@@ -285,7 +288,7 @@ export function discoverProgramme(item,wanted) {
   const single=!item.episodeNumber && !item.season;
   const genres=(item.genres??[]).map(normalize);
   if(music && arts && (single || newShow || form==="concert") &&
-      (form==="concert" || /\b(?:in concert|symphony orchestra|philharmonic|film scores?|concert from|anniversary show|at the bbc|behind the legend)\b/.test(title)) &&
+      (form==="concert" || /\b(?:in concert|symphony orchestra|philharmonic|film scores?|concert from|anniversary show|at the bbc|behind the legend|live at montreux|classic albums|sacred arias|requiem from)\b/.test(title)) &&
       !/^(?:at the bbc|in concert|anniversary show)$/.test(title))
     return "An extended music or performance selection.";
   if(docs && (single || newShow) && (form==="interview" ||
@@ -373,8 +376,11 @@ export function editorialMatch(item, profile, preferences, editorial) {
     });
   const firstRun=item.providerNewFlag!==false && (item.providerNewLabel===true || item.providerNewFlag===true ||
     /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(normalize(item.broadcast??"")));
-  if (favourite) return {...known, fit:5, personalFavourite:true, newFavourite:mediaType==="tv" && firstRun, filmClassic: mediaType === "movie" && curated?.filmTier === "classic",
-    why: mediaType==="tv" && firstRun ? "New from a series you follow." : "One of your favourites."};
+  // A local favourite adds affinity without erasing independently established
+  // occasion and film evidence used by the daily and weekly selectors.
+  const seasonal = seasonalPick(item,curated);
+  if (favourite) return {...known, seasonal, fit:5, personalFavourite:true, newFavourite:mediaType==="tv" && firstRun, filmClassic: mediaType === "movie" && curated?.filmTier === "classic",
+    why: seasonal && curated?.why ? curated.why : mediaType==="tv" && firstRun ? "New from a series you follow." : "One of your favourites."};
   // Explicit late-night favourites do not depend on critic ratings or genre metadata.
   const comedy = ["TV","Streaming"].includes(item.category) && item.mediaType !== "movie" &&
     findGroup(item, profile.follow.Comedy ?? []);
@@ -400,7 +406,6 @@ export function editorialMatch(item, profile, preferences, editorial) {
     return {...curated,fit:4.6,exceptionalProgramme:"Editorial selection",why:curated.why};
   }
   const event = majorEvent(item);
-  const seasonal = seasonalPick(item,curated);
   if (event && item.category !== "Sport") return {...known,fit:4.9,majorEvent:event,why:event+" with confirmed schedule evidence."};
   if (seasonal && item.category === "TV") return {...known,fit:4.8,seasonal:true,why:"A notable seasonal programme."};
   if (["TV","Radio"].includes(item.category) && item.start && item.status==="confirmed" &&
@@ -482,8 +487,8 @@ export function editorialMatch(item, profile, preferences, editorial) {
     if (!pick && ["bbc-radio-3","bbc-radio-3-unwind","rte-lyric","classic-fm"].includes(item.channel) &&
         item.status==="confirmed" && item.start && Date.parse(item.end)-Date.parse(item.start)>=45*60000 &&
         !editorialReplay(item) && !preferences.unfollowed.some(n=>normalize(n)===title)) {
-      const theme=/\b(?:film scores?|film music|movie soundtracks?|cinema soundtracks?)\b/.test(title) ? "Film music" :
-        /\b(?:symphony orchestra|philharmonic|orchestral concert|opera gala|proms concert)\b/.test(title) ? "Classical music" : null;
+      const theme=/\b(?:film scores?|film music|movie soundtracks?|cinema(?:tic)? soundtracks?|music from the movies)\b/.test(title) ? "Film music" :
+        /\b(?:symphony orchestra|philharmonic|orchestral concert|opera gala|opera on 3|metropolitan opera|proms concert)\b/.test(title) ? "Classical music" : null;
       if(theme && wants(theme)) return {fit:4.6,radioTheme:theme,radioSpecial:true,radioKey:title,
         why:"An extended "+theme.toLowerCase()+" programme on a classical station."};
     }
@@ -517,7 +522,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
     if (classic || seasonal) return {...known,fit:4.9,filmClassic:classic,seasonal,filmOutlet:outlet,
       personalCinema:!!(director||actor),
       why:director ? `Directed by ${known.director}${actor?" with "+actor:""}.` :
-        actor ? `Features ${actor}, one of your favourite actors.` : seasonal && classic ? "A celebrated seasonal classic, worth catching even at an unusual hour." : curated?.why ?? "An established classic with strong audience reception."};
+        actor ? `Features ${actor}, one of your favourite actors.` : seasonal && classic ? curated?.why ?? "A celebrated seasonal classic, worth catching even at an unusual hour." : curated?.why ?? "An established classic with strong audience reception."};
     if (director || actor) return {...known,fit:director && actor ? 4.9 : director ? 4.7 : 4.5,filmOutlet:outlet,personalCinema:true,
       why:director ? `Directed by ${known.director}${actor ? " with "+actor : ""}.` : `Features ${actor}, one of your favourite actors.`};
     const strong = tier === "acclaimed" || votes >= 250 && rating >= 7.8;
@@ -920,7 +925,7 @@ export function contextualFollows(item) {
     for(const team of item.teams??[]) add("extraFollows",team);
     add("extraFollows",item.competition);
   } else if(item.category==="Films" || item.mediaType==="movie") {
-    const title=displayTitle(item).replace(item.channel==="tg4"?/^Scannán:\s*/i:/(?!)/,"").replace(/\s+\((?:18|19|20)\d{2}\)\s*$/,"");
+    const title=displayTitle(item).replace(/^(?:New|Live):\s*/i,"").replace(item.channel==="tg4"?/^Scannán:\s*/i:/(?!)/,"").replace(/\s+\((?:18|19|20)\d{2}\)\s*$/,"");
     const year=item.tmdb?.year??item.releaseYear??item.editorial?.year??/\(((?:18|19|20)\d{2})\)\s*$/.exec(item.title)?.[1];
     // Use an explicit year only if it can match the underlying listing on repeat.
     const dated=!!(item.tmdb?.year||item.releaseYear||/\(((?:18|19|20)\d{2})\)\s*$/.test(item.title));
@@ -945,8 +950,12 @@ export function editorialDiscoveries(items, now, excluded=new Set(), limit=3) {
       (["TV","News"].includes(item.category)&&(e.discovery||e.exceptionalProgramme)||
        item.category==="Films"&&(e.discovery||e.filmClassic||e.modernClassic||e.filmTier==="acclaimed"));
   }).sort((a,b)=>Number(seasonalClassic(b))-Number(seasonalClassic(a))||Number(b.editorial.fit)-Number(a.editorial.fit)||(a.start??"").localeCompare(b.start??"")||a.id.localeCompare(b.id));
+  // Keep the strongest story first, then offer a different form when
+  // available. Every candidate has already cleared the same quality floor.
   const result=[],titles=new Set();
-  for(const item of candidates) {
+  const first=candidates[0];
+  const contrast=limit>1 && candidates.find(i=>(i.category==="Films")!==(first.category==="Films"));
+  for(const item of contrast ? [first,contrast,...candidates.slice(1)] : candidates) {
     const key=normalize(displayTitle(item));
     if(titles.has(key)) continue;
     titles.add(key);result.push(item);
@@ -963,11 +972,14 @@ export function rankSearchResults(items,now) {
     (a.start??"~").localeCompare(b.start??"~")||a.id.localeCompare(b.id));
 }
 
-export function matchesListingSearch(item, query) {
-  return normalize([item.title,item.sourceTitle,item.outlet,item.platform,item.competition,
+export function matchesListingSearch(item, query, index) {
+  // The reader supplies a WeakMap keyed by the immutable decorated row.
+  const text=index?.get(item) ?? normalize([item.title,item.sourceTitle,item.outlet,item.platform,item.competition,
     ...(item.alternatives??[]).map(c=>c.outlet),...(item.corroboration??[]).map(c=>c.title),
     item.hosts,item.guests,item.musicalGuests,item.performers,item.editorial?.director,item.tmdb?.director,
-    ...(item.editorial?.cast??[]),...(item.tmdb?.cast??[]),...(item.teams??[]),...(item.sportAliases??[])].join(" ")).includes(normalize(query));
+    ...(item.editorial?.cast??[]),...(item.tmdb?.cast??[]),...(item.teams??[]),...(item.sportAliases??[])].join(" "));
+  index?.set(item,text);
+  return text.includes(normalize(query));
 }
 
 export function period(item) {
@@ -1523,6 +1535,13 @@ function selectionKey(item,weekly) {
 export function seasonalClassic(item) {
   return item.category==="Films"&&!!item.editorial?.seasonal&&!!item.editorial?.filmClassic;
 }
+// Between an ordinary provincial fixture (73) and a major international
+// (79), only while this opportunity is close enough to act on.
+function imminentClassic(item,now) {
+  const wait=Date.parse(item.start)-now.valueOf();
+  return seasonalClassic(item) && !elapsedLabel(item,now) &&
+    (stateOf(item,now)==="On now" || wait>=0 && wait<=6*3600000);
+}
 function bestShowings(rows,now,preferences,weekly=false) {
   const best=new Map();
   const rank=i=>{
@@ -1530,8 +1549,7 @@ function bestShowings(rows,now,preferences,weekly=false) {
     const finished=!!elapsedLabel(i,now);
     const underway=Date.parse(i.start)<now.valueOf();
     // A seasonal classic airing overnight soon is a real opportunity.
-    const nearOvernight=!weekly&&seasonalClassic(i)&&time<"06:00"&&!finished&&
-      (stateOf(i,now)==="On now" || Date.parse(i.start)>=now.valueOf()&&Date.parse(i.start)-now.valueOf()<=6*3600000);
+    const nearOvernight=!weekly && time<"06:00" && imminentClassic(i,now);
     return [Number(!finished),Number(preferences.saved.includes(i.id)),Number(nearOvernight),Number(!!i.editorial?.newFavourite),
       Number(!underway),Number(i.broadcast==="Premiere" || i.providerNewFlag===true),
       Number(!!i.editorial?.personalFavourite),Number(i.editorial?.fit)||0,Number(weekly && !!festiveDate(i.date) && !!i.editorial?.seasonal),
@@ -1609,7 +1627,7 @@ function editorialEligible(item,day,now,preferences,retainElapsed=false) {
       (retainElapsed || !elapsedLabel(item,now) && (Date.parse(item.start)>=clock || stateOf(item,now)==="On now")));
 }
 
-export function editorialEdition(items, day, now, preferences, retainElapsed = false) {
+export function editorialEdition(items, day, now, preferences, retainElapsed = false, forOverview = false) {
   const clock=now.valueOf();
   const eligible = item => editorialEligible(item,day,now,preferences,retainElapsed);
   const fit = item => Number(item.editorial?.fit) || 0;
@@ -1618,7 +1636,8 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const wrestling = item => item.category === "Sport" && ["WWE","AEW"].includes(item.competition) &&
     item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
   const premium = item => wrestling(item) && premiumWrestling(item);
-  const score = item => elapsedLabel(item,now) ? -100+fit(item) : editorialPriority(item,preferences);
+  const score = item => elapsedLabel(item,now) ? -100+fit(item) :
+    imminentClassic(item,now) ? 76 : editorialPriority(item,preferences);
   const candidates = groupStreamingReleases(curatedRadioPicks(personalArchivePicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = bestShowings(candidates,now,preferences).filter(item=>item.date===day);
@@ -1667,7 +1686,9 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     ["Soaps", "Soaps you follow", item => item.category === "Soaps" && item.following, 3],
   ];
   const sections = definitions.map(([view, title, predicate, count]) => ({view, title,
-    items: pick(today.filter(predicate), count)})).filter(section => section.items.length);
+    // A non-sport lead must not shrink the five-place overview's eligible
+    // sports pool to the four-place magazine section before protection runs.
+    items: pick(today.filter(predicate), forOverview && view==="Sport" ? Math.max(5,count) : count)})).filter(section => section.items.length);
   // Multi-day recommendations are rendered only by the separate planner.
   return {lead, sections, upcoming:[], upcomingPremium:[]};
 }
@@ -1755,7 +1776,7 @@ export function eveningEditorial(items, day, now, preferences) {
     return startDay === day;
   });
   const picks = [day,next].flatMap(date => {
-    const edition = editorialEdition(window,date,now,preferences);
+    const edition = editorialEdition(window,date,now,preferences,false,true);
     return [edition.lead,...edition.sections.flatMap(section=>section.items)].filter(Boolean);
   }).filter(item => item.start && (Date.parse(item.start)>=now.valueOf() || stateOf(item,now)==="On now"));
   // Keep the day's premium wrestling on the compact overview even after
@@ -1778,29 +1799,42 @@ export function eveningEditorial(items, day, now, preferences) {
     // Ordinary non-provincial Champions Cup matches belong in the detailed
     // guide, not as filler in the compact overview. Knockout ties still qualify.
     !(rugbyEditorialScope(i)==="Champions Cup rugby" && !rugbyHighlightPriority(i)));
-  const key=i=>priorityDarts(i)?"overview:pdc-world-championship":worldSnooker(i)?"overview:world-snooker-championship":seasonalClassic(i)?selectionKey(i,true)??i.id:i.id;
-  let viewing=select(watch,5,key);
+  const key=i=>priorityDarts(i)?"overview:pdc-world-championship":worldSnooker(i)?"overview:world-snooker-championship":i.category==="Films"?selectionKey(i,true)??i.id:i.eventId??i.id;
+  // A run of catalogue features from one station can crowd out every
+  // other choice. Keep the two strongest first and fill spare places later.
+  const stations=new Map(), first=[], reserve=[];
+  for(const item of watch) {
+    const feature=item.category==="TV" && item.editorial?.strandChannel &&
+      !item.following && !preferences.saved.includes(item.id);
+    const count=stations.get(item.channel)??0;
+    if(feature) stations.set(item.channel,count+1);
+    (feature && count>=2 ? reserve : first).push(item);
+  }
+  const varied=[...first,...reserve];
+  let viewing=select(varied,5,key);
   // Owner explicitly prefers one championship darts session instead of an
   // ordinary Ulster fixture in this compact overview, even if both would fit.
   // Never suppress a late Champions Cup tie or a higher-priority fixture.
   if(viewing.some(priorityDarts) && viewing.some(i=>provincePriority(i)===1&&!rugbyHighlightPriority(i)))
-    viewing=select(watch.filter(i=>provincePriority(i)!==1||rugbyHighlightPriority(i)>0),5,key);
-  // Protect an imminent overnight seasonal classic against a crowded sports
-  // shortlist, including locally followed teams. Keep high-priority events
-  // and explicit saves; add one extra slot only if all five are protected.
-  const imminent=watch.filter(i=>seasonalClassic(i)&&localTime(i.start)<"06:00"&&
-    !elapsedLabel(i,now)&&(stateOf(i,now)==="On now"||
-      Date.parse(i.start)>=now.valueOf()&&Date.parse(i.start)-now.valueOf()<=6*3600000))
-    .sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id))[0];
-  if(imminent&&!viewing.some(i=>key(i)===key(imminent))) {
+    viewing=select(varied.filter(i=>provincePriority(i)!==1||rugbyHighlightPriority(i)>0),5,key);
+  // One editorial opening on a sports-heavy day. Only an imminent
+  // seasonal classic may extend a full set of protected picks.
+  const imminent=watch.filter(i=>imminentClassic(i,now)).sort((a,b)=>a.start.localeCompare(b.start))[0];
+  const alternative=imminent ?? (viewing.length===5 && viewing.every(i=>i.category==="Sport")
+    ? watch.find(i=>i.editorial?.filmClassic || i.editorial?.modernClassic ||
+        i.editorial?.filmTier==="acclaimed" || i.editorial?.exceptionalProgramme)
+    : null);
+  if(alternative && !viewing.some(i=>key(i)===key(alternative))) {
     const replaceable=viewing.filter(i=>sportingPriority(i)<79&&!preferences.saved.includes(i.id))
       .sort((a,b)=>priority(a)-priority(b)||b.start.localeCompare(a.start))[0];
-    if(viewing.length>=5&&replaceable) viewing=viewing.filter(i=>i.id!==replaceable.id);
-    viewing=[...viewing,imminent].sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
+    if(viewing.length<5 || replaceable || imminent) {
+      if(viewing.length>=5 && replaceable) viewing=viewing.filter(i=>i.id!==replaceable.id);
+      viewing=[...viewing,alternative].sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
+    }
   }
   return {
     viewing,
-    listening:select(ranked.filter(i=>i.category==="Radio"),5,i=>i.editorial?.radioKey??i.id)
+    listening:select(ranked.filter(i=>i.category==="Radio"),5,i=>i.editorial?.radioKey??JSON.stringify([i.channel,programmeTitle(i)]))
   };
 }
 

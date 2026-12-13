@@ -2,7 +2,7 @@ import {
   nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=1991";
+} from "./logic.js?v=2000";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -108,8 +108,13 @@ function currentDay() {
 function selectedDay() {
   return state.date ?? currentDay();
 }
+let noticeTimeout;
 function announce(message) {
-  $("#announcement").textContent = message;
+  const notice=$("#announcement");
+  notice.textContent=message;
+  notice.classList.remove("visually-hidden");
+  clearTimeout(noticeTimeout);
+  noticeTimeout=setTimeout(()=>notice.classList.add("visually-hidden"),3500);
 }
 function savePreferences() {
   try {
@@ -137,11 +142,18 @@ function navigate(changes, push = true) {
 
 function renderHeader() {
   document.documentElement.dataset.theme = state.preferences.theme;
+  document.querySelector(".page-heading").classList.toggle("daily-heading",state.view==="For You");
   const active = name => name === state.view ? ' aria-current="page"' : "";
-  const previousNav=document.activeElement?.closest("#primary")?.dataset.view;
+  const previousNav=document.activeElement?.closest("#primary button")?.dataset.view;
   $("#primary").innerHTML = Object.entries(views).map(([name, glyph]) =>
     `<button data-view="${name}" type="button"${active(name)}>${icon(glyph, 16)}<span>${name}</span></button>`
   ).join("");
+  const activeTab=$("#primary [aria-current]");
+  if(activeTab) {
+    const nav=$("#primary");
+    if(activeTab.offsetLeft<nav.scrollLeft || activeTab.offsetLeft+activeTab.offsetWidth>nav.scrollLeft+nav.clientWidth)
+      nav.scrollLeft=activeTab.offsetLeft-(nav.clientWidth-activeTab.offsetWidth)/2;
+  }
   if(previousNav) [...$("#primary").querySelectorAll("button")].find(b=>b.dataset.view===previousNav)?.focus({preventScroll:true});
   for (const [id, glyph, name] of [["search-shortcut", "search", searchView], ["watchlist-shortcut", "bookmark", "Watchlist"], ["settings-shortcut", "settings", "Settings"]]) {
     const button = $("#" + id);
@@ -154,18 +166,20 @@ function renderHeader() {
   $("#clock").innerHTML = `<div class="clock-face">${icon("clock", 19)}<time>${localTime(state.now)}</time></div><span>Irish time</span>`;
   controls.hidden = !isSchedule()||state.view===searchView;
   if (controls.hidden) return;
-  const mondayDate = monday(selectedDay());
+  // Keep the next six dates within reach even late in the calendar week.
+  const stripStart = selectedDay()>=currentDay() && selectedDay()<=shift(currentDay(),6)
+    ? currentDay() : monday(selectedDay());
   const week = Array.from({length: 7}, (_, index) => {
-    const day = shift(mondayDate, index);
+    const day = shift(stripStart, index);
     const date = new Date(day + "T12:00:00Z");
     return `<button type="button" class="date-cell${day === selectedDay() ? " selected" : ""}" data-date="${day}" aria-pressed="${day === selectedDay()}" aria-label="${displayDate(day)}">
-      <span>${day === currentDay() ? "Today" : weekday.format(date)}</span><strong>${shortDate.format(date)}</strong>
+      <span>${day === currentDay() ? '<span class="full-day">Today</span><span class="narrow-day">'+weekday.format(date)+'</span>' : weekday.format(date)}</span><strong><span class="full-day">${shortDate.format(date)}</span><span class="narrow-day">${Number(day.slice(-2))}</span></strong>
     </button>`;
   }).join("");
   const range = n => `<button type="button" data-range="${n}" aria-pressed="${state.range === n}">${n} days</button>`;
   controls.innerHTML = `<div class="day-panel">
     <div class="date-strip"><button class="day-step" type="button" data-step="-1" aria-label="Previous day">${icon("left")}</button>
-    <div class="week" aria-label="Week beginning ${displayDate(mondayDate)}">${week}</div>
+    <div class="week" aria-label="Seven days from ${displayDate(stripStart)}">${week}</div>
     <button class="day-step" type="button" data-step="1" aria-label="Next day">${icon("chevron")}</button></div>
     <div class="date-actions" aria-label="Schedule range">
       <button type="button" class="date-today" data-date="today">Today</button><button type="button" data-date="tomorrow">Tomorrow</button>
@@ -190,9 +204,26 @@ function decorated() {
       if(ids.some(id=>aliases.has(id))) state.preferences[key]=[...new Set(ids.map(id=>aliases.get(id)??id))];
     }
   }
-  const prefs=JSON.stringify(state.preferences), now=state.now.valueOf();
-  if(decorationCache && decorationCache.data===state.data && decorationCache.profile===state.profile && decorationCache.editorial===state.editorial && decorationCache.prefs===prefs && now>=decorationCache.now && now<decorationCache.until)
-    return displayItems(decorationCache);
+  // Only a changed bookmark can change its own base score. Filtering,
+  // split-film projection and ranking still run against the full preference set.
+  const {saved,hidden,theme,...taste}=state.preferences;
+  const prefs=JSON.stringify(taste), now=state.now.valueOf();
+  if(decorationCache && decorationCache.data===state.data && decorationCache.profile===state.profile && decorationCache.editorial===state.editorial && decorationCache.prefs===prefs && now>=decorationCache.now && now<decorationCache.until) {
+    const cache=decorationCache;
+    const changes=new Set(saved);
+    for(const id of cache.saved) if(!changes.delete(id)) changes.add(id);
+    if(changes.size) {
+      cache.items=cache.items.map(i=>changes.has(i.id) ?
+        {...i,editorial:editorialMatch(i,state.profile,state.preferences,state.editorial)} : i);
+      cache.saved=[...saved];
+    }
+    if(changes.size || cache.hidden!==JSON.stringify(hidden)) {
+      promotionCache=null;
+      cache.personal=personalScreenings(cache.items,state.preferences);
+      cache.hidden=JSON.stringify(hidden);
+    }
+    return displayItems(cache);
+  }
   // No scores depend on the clock between freshness boundaries.
   let until=Infinity;
   function boundary(row) {
@@ -221,7 +252,8 @@ function decorated() {
     return {...item, following, editorial};
   }));
   const personal=personalScreenings(items,state.preferences);
-  decorationCache={data:state.data,profile:state.profile,editorial:state.editorial,prefs,now,until,items,personal};
+  promotionCache=null;
+  decorationCache={data:state.data,profile:state.profile,editorial:state.editorial,prefs,now,until,items,personal,saved:[...saved],hidden:JSON.stringify(hidden)};
   return displayItems(decorationCache);
 }
 function displayItems(cache) {
@@ -241,6 +273,7 @@ function relevant(item) {
   return personalRelevant(item, state.preferences);
 }
 
+const searchIndex=new WeakMap();
 function filterItems(items) {
   const query = normalize(state.query);
   return items.filter(item => {
@@ -249,7 +282,7 @@ function filterItems(items) {
     if (state.category && item.category !== state.category) return false;
     if (state.upcoming && (["cancelled", "rescheduled"].includes(item.status) ||
         elapsed(item) || item.start && Date.parse(item.start)<state.now.valueOf() && !item.end && stateOf(item,state.now)!=="On now")) return false;
-    if (query && !matchesListingSearch(item, query)) return false;
+    if (query && !matchesListingSearch(item, query, searchIndex)) return false;
     if (state.view === searchView) return item.category!=="Streaming" || newIrishRelease(item)&&!item.stale;
     if (state.view === "All Listings") return item.category !== "Streaming";
     if (state.view === "For You") return (item.category !== "Sport" || (state.upcoming ? liveSportRemaining(item,state.now) : liveSportEligible(item))) &&
@@ -406,6 +439,48 @@ function row(item) {
   </article>`;
 }
 
+// Original, decorative edition artwork. The landscape is illustrative and
+// conveys no claim about a filming location, cast or broadcast rights.
+function coverArt(item) {
+  const stadium=item.category==="Sport" && (rugbyEditorialScope(item) || item.competition==="NFL");
+  const winter=!!item.editorial?.seasonal && /^(12|01)$/.test(item.date.slice(5,7));
+  const repeat=(n,draw)=>Array.from({length:n},(_,i)=>draw(i)).join("");
+  const lights=(x,y,n,step)=>repeat(n,i=>`<rect x="${x+step*i}" y="${y}" width="3" height="5" fill="#ffd491"/>`);
+  const house=(x,y,w,paint)=>`<g transform="translate(${x} ${y})">
+    <path fill="${paint}" d="M0 0h${w}v25H0z"/><path fill="#102f3a" d="M-3 1l8-12h${w-10}l8 12zM6-16h4v11H6z"/>
+    <path stroke="${winter?"#c5e3dd":"#648c85"}" stroke-width="2" d="M-2 0l7-11h${w-10}"/>
+    ${lights(4,4,Math.floor(w/9),9)}${lights(4,15,Math.floor(w/10),9)}</g>`;
+  const pine=(x,y,size)=>`<path transform="translate(${x} ${y}) scale(${size})" d="M0-65l-10 23 5-2-10 20 7-3-13 22h18v7h6v-7h18L9-27l7 3L5-44l6 2Z"/>`;
+  const skyline=stadium ? `<path fill="#112d3b" d="M80 165L310 96l180 30 100-39v94H80Z"/>
+    <path fill="#4a8f8a" d="M86 169l225-68 179 28 100-37v5L490 135l-179-28Z"/>
+    ${[200,470].map(x=>`<g transform="translate(${x} 39)"><path stroke="#102a39" stroke-width="5" d="M0 20V120"/>
+      <path fill="#fbe6ae" opacity=".16" d="M-21 20h42l84 117H-94Z"/>
+      <path fill="#152c38" d="M-25 0h50v23h-50Z"/>${[3,10,17].map(y=>lights(-21,y,8,6)).join("")}</g>`).join("")}
+    <path stroke="#ffdc98" stroke-width="4" stroke-dasharray="3 7" d="M165 155l148-38 175 28 85-30M135 170l178-34 180 22 80-30"/>
+    <path fill="#509988" d="M70 177h510v65H70Z"/><path stroke="#d3edcf" fill="none" d="M150 185h440m-235-8-28 33m12-21a44 8 0 1 1-1 0Z"/>`
+    : `<path fill="#163947" d="M0 168l215-37 120 18 153-40 100-3v91H0Z"/>
+    <path fill="#14333d" d="M315 173v-54h4l7-47 7 47h4v29l16-10 42 17v18Z"/>
+    <circle cx="326" cy="127" r="4" fill="#ffe4a3"/>${lights(322,139,2,6)}
+    ${[[105,157,48,"#396065"],[164,159,31,"#b86443"],[197,146,36,"#597777"],[234,152,28,"#ca8364"],[263,154,29,"#467678"],[293,161,39,"#985543"],[340,151,35,"#c17b55"],[379,143,38,"#74968c"],[419,151,42,"#a3573d"],[467,138,39,"#68847d"]].map(a=>house(...a)).join("")}
+    <path d="M0 171q160 11 300 2t280-14v81H0" fill="#295766"/>
+    ${repeat(34,i=>`<path d="M${145+i*71%350} ${179+i*13%52}h${5+i*19%51}" stroke="${i%4?"#599596":"#ffbd79"}" opacity=".7"/>`)}
+    <path fill="#0c2935" fill-rule="evenodd" d="M200 205q135-41 327-30v50H200Zm66 11a37 20 0 0 1 74-8Zm89-9a40 21 0 0 1 80-5Zm96-4a31 20 0 0 1 62-4Z"/>
+    <path stroke="#e9c793" stroke-width="2" fill="none" d="M200 205q135-41 327-30"/>`;
+  return `<svg aria-hidden="true" class="cover-art" viewBox="0 0 560 240" preserveAspectRatio="xMidYMid slice">
+    <defs><linearGradient id="dusk" x2="0" y2="1"><stop stop-color="#0d2838"/><stop offset=".44" stop-color="#346272"/><stop offset=".72" stop-color="#f9aa76"/></linearGradient></defs>
+    <path fill="url(#dusk)" d="M0 0h560v240H0z"/>
+    <circle cx="358" cy="65" r="52" fill="#fbd9a3" opacity=".08"/><circle cx="358" cy="65" r="40" fill="#ffe0a6"/>
+    ${repeat(60,i=>`<circle cx="${i*113%551}" cy="${(i*i*61+13)%109}" r="${i%5===0?1.4:.75}" fill="#f2ffe9"/>`)}
+    <path fill="#709391" d="M0 122l101 3 127-59 80 46 92-26 77 19 83-45v120H0Z"/>
+    <path fill="#d8e6d9" d="M165 95l63-29 51 30-45-18 5 10-17-12-19 12 4-6ZM350 101l50-15 44 11-43-5-21 7 7-5Z"/>
+    <path fill="#305b65" d="M0 93l138 15 98 32 91-25 59 12 96-45 78 28v79H0Z"/>
+    ${skyline}
+    <g fill="#0c2731">${pine(141,185,1.35)}${pine(110,185,2.1)}${pine(170,186,.81)}${pine(542,207,2.65)}${pine(492,207,1.7)}${pine(461,203,1)}
+    <path d="M0 153l142 22 65 21 137 44H0ZM335 240l137-42 88-26v68Z"/></g>
+    ${winter?repeat(22,i=>`<circle cx="${542+Math.sin(i*2.35)*(6+i*1.6)}" cy="${58+i*6}" r="2" fill="#ffcd75"/>`):""}
+  </svg>`;
+}
+
 function editorialCard(item, lead = false, compact = false) {
   const year = item.tmdb?.year ?? item.editorial?.year;
   const time = item.category === "Streaming" ? "New release" : localTime(item.start) + (item.end ? "–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end) : "");
@@ -420,7 +495,8 @@ function editorialCard(item, lead = false, compact = false) {
     ? reason : item.category==="Films" && item.editorial?.director ? "Dir. "+item.editorial.director : "");
   const people = [item.hosts && `Host: ${creditText(item.hosts)}`, item.guests && `Guests: ${creditText(item.guests)}`, item.musicalGuests && `Music: ${creditText(item.musicalGuests)}`, item.performers && `Performers: ${creditText(item.performers)}`].filter(Boolean).join(" · ");
   return `<button type="button" class="highlight-card edition-card ${tonal[item.category]}${lead ? " edition-lead" : ""}${compact ? " edition-compact" : ""}${elapsed(item) ? " elapsed-pick" : ""}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}>
-    <span class="edition-kicker">${item.editorial?.premiumWrestling ? "Must-watch · " : seasonalClassic(item)?"Seasonal classic · ":lead ? "Top pick · " : ""}${escape(item.category)} <span>${escape(timing)}<span class="edition-live-status">${timeLabel(item,state.now) ? " · "+escape([timeLabel(item,state.now),remainingTime(item,state.now)].filter(Boolean).join(" · ")) : ""}</span></span></span>
+    ${lead ? coverArt(item)+'<span class="cover-label">'+(selectedDay()===currentDay()?"Today’s essential pick":"Essential pick")+'</span>' : ""}
+    <span class="edition-kicker">${item.editorial?.premiumWrestling ? "Must-watch · " : seasonalClassic(item)?"Seasonal classic · ":""}${escape(item.category)} <span>${escape(timing)}<span class="edition-live-status">${timeLabel(item,state.now) ? " · "+escape([timeLabel(item,state.now),remainingTime(item,state.now)].filter(Boolean).join(" · ")) : ""}</span></span></span>
     <strong>${escape(displayTitle(item))}</strong><span class="edition-context">${escape(context)}</span>
     ${coverage ? `<span class="edition-context">${escape(coverage)}</span>` : ""}
     ${shortNote && compact ? `<span class="edition-context">${escape(shortNote)}</span>` : ""}
@@ -459,20 +535,25 @@ function weekPlanner(items,days=state.range,start=selectedDay()) {
       ${announced.length ? `<div class="planner-announced"><strong>Announced · time TBC</strong>${announced.map(i=>editorialCard(i,false,true)).join("")}</div>` : ""}
     </section>`).join("")}</section>`;
 }
+let promotionCache;
 function dailyOverview(items) {
-  const pool=promotionPool(items,state.now,state.preferences);
+  // A date change within one clock tick uses the same weekly competition.
+  if(promotionCache?.items!==items || promotionCache.now!==state.now)
+    promotionCache={items,now:state.now,pool:promotionPool(items,state.now,state.preferences)};
+  const {pool}=promotionCache;
   const picks=eveningEditorial(pool,selectedDay(),state.now,state.preferences);
-  return {...picks,pool,ids:new Set([...picks.viewing,...picks.listening].map(i=>i.id))};
+  const edition=editorialEdition(selectedWindow(pool).filter(i=>i.category!=="Streaming"),selectedDay(),state.now,state.preferences,true);
+  return {...picks,pool,edition,ids:new Set([...picks.viewing,...picks.listening].map(i=>i.id))};
 }
 function tonightAtAGlance({viewing,listening}) {
   const day = selectedDay();
   if (!viewing.length && !listening.length) return "";
   const next = shift(day,1);
   const label = item => localTime(item.start)+(item.end?"–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end):"")+(item.date===next?" · "+shortDate.format(new Date(item.start)):"");
-  const discoveryId=editorialDiscoveries(viewing,state.now,new Set(),1)[0]?.id;
+  const discoveryId=editorialDiscoveries(viewing.filter(i=>!seasonalClassic(i)),state.now,new Set(),1)[0]?.id;
   const line = item => { const shown=[timeLabel(item,state.now),remainingTime(item,state.now)].filter(Boolean).join(" · "); return `<button type="button" class="tonight-item${elapsed(item)?" elapsed-pick":""}${seasonalClassic(item)?" seasonal-classic":""}"${premiumWrestling(item)?' data-retain-premium="true"':""} data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${escape(shown)}</small></span><span class="tonight-title"><strong>${escape(displayTitle(item))}</strong><small>${escape(viewingOptions(item))}${eventTime(item)?` · <span class="event-time">${escape(eventTime(item))}</span>`:""}</small>${seasonalClassic(item)?`<small class="tonight-reason">Seasonal classic</small>`:item.id===discoveryId?`<small class="tonight-reason">${escape(item.editorial.why)}</small>`:""}</span>${icon("chevron",14)}</button>`; };
-  const panel = (title,rows) => `<div class="tonight-panel"><h3>${escape(title)}</h3>${rows.length?rows.map(line).join(""):'<p class="tonight-empty">No picks yet</p>'}</div>`;
-  return `<section class="tonight-overview" aria-label="Daily and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Today at a glance":"Day at a glance"}</h2><span class="secondary">Daytime to 06:00 next morning · Irish time</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
+  const panel = (title,rows) => `<div class="tonight-panel"><h3>${escape(title)}</h3>${rows.length?rows.map(line).join(""):'<p class="tonight-empty">${title==="What to listen to" && !state.preferences.radio ? "Radio is off in Settings" : "No picks yet"}</p>'}</div>`;
+  return `<section class="tonight-overview" aria-label="Daily and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Today at a glance":"Day at a glance"}</h2><span class="secondary">Until 06:00 · ${shortDate.format(new Date(next+"T12:00Z"))}</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
 }
 function upcomingEvents(items,overview) {
   const rows=upcomingExceptional(items,selectedDay(),state.now,state.preferences).filter(i=>!overview.ids.has(i.id));
@@ -483,21 +564,31 @@ function guideShortcuts(showStreaming,hasNow) {
   return `<nav class="guide-shortcuts" aria-label="Daily guide shortcuts">
     <a href="#timeline">${icon("calendar",15)} Schedule</a>
     ${hasNow?`<a href="#schedule-now" data-jump-now>${icon("clock",15)} Jump to now</a>`:""}
+    ${selectedDay()===currentDay()?'<a href="#now-next">Now &amp; Next</a>':""}
     ${showStreaming?`<a href="#streaming-releases">${icon("streaming",15)} New releases</a>`:""}
     <button type="button" data-next-week>${icon("chevron",15)} Next week</button>
   </nav>`;
 }
 function magazine(overview) {
   const items=selectedWindow(overview.pool);
-  const {lead, sections} = editorialEdition(items.filter(i=>i.category!=="Streaming"), selectedDay(), state.now, state.preferences, true);
+  const {lead,sections}=overview.edition;
+  const announced=items.some(i=>i.status==="announced") ?
+    weeklyEditorial(items,selectedDay(),1,state.now,state.preferences)[0].announced : [];
+  const scheduleNote=planningCoverage(selectedDay());
+  const advance=announced.length ? `<section class="edition-section">
+    <div class="section-caption"><h2>Announced · time TBC</h2></div>
+    <div class="edition-grid">${announced.map(i=>editorialCard(i)).join("")}</div></section>` : "";
+  const coverage=!lead && scheduleNote ? `<p class="secondary">${escape(scheduleNote)}
+    <button class="text-button" type="button" data-view="Source health">Check coverage</button></p>` : "";
+  if(!lead && !sections.length && advance) return coverage+advance;
   if (!lead && !sections.length && personalStreamingReleases(items,selectedDay(),state.now,state.preferences).length) return "";
   if (!lead && !sections.length) return `<section class="edition-quiet"><h2>No personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
   const groups=[];
   for(const section of sections) {
     const rows=section.items.filter(i=>{
       // Only repeat an overview pick when the card adds personal or programme detail.
-      if(overview.ids.has(i.id) && !(featuredPeople(i) || i.editorial?.personalFavourite ||
-          i.editorial?.newFavourite || i.editorial?.lateNightFavourite || state.preferences.saved.includes(i.id))) return false;
+      if(overview.ids.has(i.id) && (seasonalClassic(i) || !(featuredPeople(i) || i.editorial?.personalFavourite ||
+          i.editorial?.newFavourite || i.editorial?.lateNightFavourite || state.preferences.saved.includes(i.id)))) return false;
       if(rugbyEditorialScope(i)==="Champions Cup rugby" && !rugbyHighlightPriority(i) && !i.teams?.some(team=>normalize(team)===normalize(i.following))) return false;
       return true;
     });
@@ -527,8 +618,8 @@ function magazine(overview) {
   if(earlier.length) showing.push({title:"Earlier on the schedule",view:"",items:earlier});
   const cards = (name, view, rows) => `<section class="edition-section"><div class="section-caption"><h2>${escape(name)}</h2>${view ? `<button type="button" data-view="${escape(view)}" class="text-button">All ${escape(view === "TV" ? "TV" : view.toLowerCase())} ${icon("chevron", 14)}</button>` : ""}</div><div class="edition-grid">${rows.sort(byTime).map(item => editorialCard(item,false,true)).join("")}</div></section>`;
   return `<div class="magazine" aria-label="Editorial selection">
+    ${coverage}${advance}
     ${!state.preferences.radio ? '<p class="secondary">Radio recommendations are disabled. <button type="button" class="text-button" data-view="Settings">Enable in Settings</button></p>' : ""}
-    ${lead ? `<section class="edition-feature"><div class="section-caption"><h2>${icon("star",20)} ${selectedDay() === currentDay() ? "Today's essential pick" : "Essential pick"}</h2></div>${editorialCard(lead, true)}</section>` : ""}
     ${discoveries.length?`<section class="edition-discoveries" aria-label="Discover something different"><div class="section-caption"><h2>Discover something different</h2></div><div class="edition-grid">${discoveries.map(i=>editorialCard(i)).join("")}</div></section>`:""}
     <div class="edition-columns">${showing.map(section => cards(section.title, section.view, section.items)).join("")}</div>
   </div>`;
@@ -592,7 +683,7 @@ function nowNext(items) {
       <span class="now-label ${name === "On now" ? "now-live" : ""}"><span></span>${name}</span>
       <strong>${escape(displayTitle(item))}</strong><span>${item.date !== currentDay() ? shortDate.format(new Date(item.start)) + " · " : ""}${localTime(item.start)} · ${escape(viewingOptions(item))}${remainingTime(item,state.now)?" · "+escape(remainingTime(item,state.now)):""}</span>
     </button>` : `<div class="now-item inactive"><span class="now-label">${name}</span><span>${name === "On now" ? "No confirmed programme on now" : "No upcoming confirmed listing"}</span></div>`;
-  return `<section class="sidebar-card" aria-label="Now and next"><h2>${icon("pulse", 19)} Now & Next</h2>${content("On now", now)}${content("Up next", next)}</section>`;
+  return `<section class="sidebar-card" id="now-next" aria-label="Now and next"><h2>${icon("pulse", 19)} Now & Next</h2>${content("On now", now)}${content("Up next", next)}</section>`;
 }
 
 function clashBox(items) {
@@ -645,6 +736,7 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
+    <p class="secondary">Reader 200 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
@@ -736,6 +828,8 @@ function renderTMDBCredits() {
 }
 function render() {
   const focus=document.activeElement;
+  const dateFocus=focus?.closest("#day-controls button");
+  const dateKey=dateFocus && Object.keys(dateFocus.dataset)[0];
   const search=focus?.id==="query"?focus:null;
   const detail=focus?.matches("summary")?focus.closest("[data-item]")?.dataset.item:null;
   renderTMDBCredits();
@@ -748,6 +842,10 @@ function render() {
   }
   const openSettings = [...body.querySelectorAll(".settings-section[open] > summary")].map(summary => summary.textContent.trim());
   renderHeader();
+  if(dateKey) {
+    const match=[...controls.querySelectorAll("button")].find(b=>b.dataset[dateKey]===dateFocus.dataset[dateKey]);
+    (match??controls.querySelector(".selected"))?.focus({preventScroll:true});
+  }
   if (!state.profile) return;
   if (state.view === "Settings") {
     body.innerHTML = settings();
@@ -786,8 +884,9 @@ function render() {
       const showStreaming = state.category === "Streaming" || !!state.query && !state.category;
       const timed = showStreaming ? groupStreamingReleases(items.filter(item => item.category !== "Streaming" ||
         item.status === "confirmed" && item.market === "IE")) : items.filter(item => item.category !== "Streaming");
-      body.innerHTML = `${warning}${guideShortcuts(!state.query&&!state.category&&!state.upcoming&&personalStreamingReleases(windowed,selectedDay(),state.now,state.preferences).length>0,selectedDay()===currentDay()&&timed.some(i=>i.start&&i.date===currentDay()))}${!state.query && !state.category && !state.upcoming ?
-        `<div id="tonight-slot">${tonightAtAGlance(overview)}</div>${magazine(overview)}` : ""}
+      const scope=state.preferences.accessOnly ? '<button data-view="Settings" class="text-button" type="button">Access filter on · Edit channels</button>' : "";
+      body.innerHTML = `${warning}${scope}${guideShortcuts(!state.query&&!state.category&&!state.upcoming&&personalStreamingReleases(windowed,selectedDay(),state.now,state.preferences).length>0,selectedDay()===currentDay()&&timed.some(i=>i.start&&i.date===currentDay()))}${!state.query && !state.category && !state.upcoming ?
+        `<div id="cover-slot">${overview.edition.lead?editorialCard(overview.edition.lead,true):""}</div><div id="tonight-slot">${tonightAtAGlance(overview)}</div>${magazine(overview)}` : ""}
         ${!state.query && !state.category && !state.upcoming ? streaming(windowed)+upcomingEvents(overview.pool,overview) : ""}
         <div class="guide-grid">
           <div class="timeline" id="timeline">
@@ -840,15 +939,19 @@ document.addEventListener("click", event => {
     (body.querySelector(".schedule-now")??body.querySelector("#timeline"))?.scrollIntoView({block:"center"});
     return;
   }
-  const target = event.target.closest("button");
+  const target = event.target.closest("button, a.brand[data-view]");
+  if(target?.matches("a.brand")) event.preventDefault();
   if (!target) return;
   const data = target.dataset;
-  if (target.id === "search-shortcut") {
+  if(target.matches("a.brand")) {
+    navigate({date:null,view:"For You",query:"",category:"",upcoming:false,range:1});
+    window.scrollTo(0,0);
+  } else if (target.id === "search-shortcut") {
     if(state.view!==searchView) navigate({view:searchView,query:state.query,category:"",upcoming:false,range:14});
     $("#query")?.focus();
   } else if (data.view) {
     navigate({view: data.view, category: "", query: "", upcoming: false, range: 1});
-    if (target.closest("footer")) {$("#page-title").focus({preventScroll:true});$("#page-title").scrollIntoView();}
+    if (target.closest("footer, #guide-body")) {$("#page-title").focus({preventScroll:true});$("#page-title").scrollIntoView();}
   } else if (Object.hasOwn(data,"nextWeek")) {
     navigate({view:plannerView,date:shift(monday(currentDay()),7),range:7,query:"",category:"",upcoming:false});
   } else if (data.date) {
@@ -906,8 +1009,9 @@ document.addEventListener("click", event => {
   } else if (data.hide) {
     modifyList("hidden", data.hide, true);
     savePreferences();
-    announce("Recommendation hidden");
     render();
+    announce("Recommendation hidden. Restore hidden picks in Settings.");
+    (document.getElementById("item-"+data.hide)?.querySelector("summary")??$("#query"))?.focus({preventScroll:true});
   } else if (editableTasteLists.includes(data.removeTaste)) {
     if (data.removeTaste === "genres" && !state.preferences.genres) state.preferences.genres = [...state.profile.genres];
     modifyList(data.removeTaste, data.value, false);
@@ -957,6 +1061,12 @@ document.addEventListener("change", async event => {
       modifyList(pref, value, checked);
     }
     savePreferences();
+    if(pref==="priorityRadioStations") {
+      const summary=body.querySelector(".taste-summary");
+      const template=document.createElement("template");
+      template.innerHTML=settings();
+      summary.replaceWith(template.content.querySelector(".taste-summary"));
+    }
   } else if (["import", "import-taste"].includes(target.id)) {
     try {
       const file = target.files[0];
@@ -1075,7 +1185,14 @@ function updateLiveSchedule() {
   // Refresh only the editorial panels, without interrupting an active search.
   const overview=tonight||magazineEl?dailyOverview(all):null;
   if (tonight && !tonight.contains(document.activeElement)) tonight.innerHTML = tonightAtAGlance(overview);
-  if (magazineEl && !magazineEl.contains(document.activeElement) && magazineEl.querySelector(".edition-lead.elapsed-pick")) magazineEl.outerHTML=magazine(overview);
+  const cover=body.querySelector("#cover-slot");
+  if (cover && !cover.contains(document.activeElement) && !magazineEl?.contains(document.activeElement)) {
+    const lead=overview.edition.lead;
+    if(cover.querySelector("button")?.dataset.open!==lead?.id) {
+      cover.innerHTML=lead?editorialCard(lead,true):"";
+      if(magazineEl) magazineEl.outerHTML=magazine(overview);
+    }
+  }
   if (nowNextEl && !nowNextEl.contains(document.activeElement)) nowNextEl.outerHTML=nowNext(all);
   const marker = body.querySelector(".schedule-now");
   if (marker) {
@@ -1116,9 +1233,10 @@ window.addEventListener("pageshow",event=>{if(event.persisted) tick();});
 window.addEventListener("online", () => { tick(); refreshSchedule().then(renderRefresh); });
 window.addEventListener("offline",renderRefresh);
 if (!portableData && "serviceWorker" in navigator) {
-  const hadController=!!navigator.serviceWorker.controller;
+  let hadController=!!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{
-    if (!hadController || document.querySelector("#guide-update")) return;
+    if (!hadController) { hadController=true; return; }
+    if (document.querySelector("#guide-update")) return;
     const notice=document.createElement("button");
     notice.id="guide-update"; notice.type="button"; notice.className="text-button"; notice.textContent="Guide updated · Reload";
     notice.addEventListener("click",()=>location.reload());

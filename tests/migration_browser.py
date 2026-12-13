@@ -21,6 +21,17 @@ with live_preview() as url, sync_playwright() as pw:
                 continue
             sample = next((r for r in rows if r.get("fixtureStart") or r.get("alternatives")), rows[0])
             page.goto(f"{url.rstrip('/')}/?view={category.lower()}&date={sample['date']}")
+            # A source transmission can intentionally be outside the curated
+            # soap tab. Check the preferred showing there and the original
+            # source record in the complete schedule, including its link.
+            if category == "Soaps" and sample["title"] == "Coronation Street" and sample["channel"] != "itv1":
+                preferred = next((r for r in rows if r["date"] == sample["date"] and
+                                  r["title"] == sample["title"] and r["channel"] == "itv1" and not r.get("stale")), None)
+                expect(page.locator("#guide-body")).to_have_attribute("aria-busy", "false")
+                expect(page.locator("#item-" + sample["id"])).to_have_count(0)
+                if preferred:
+                    expect(page.locator("#item-" + preferred["id"])).to_contain_text("ITV1")
+                page.get_by_role("button", name="All Listings", exact=True).click()
             row = page.locator("#item-" + sample["id"]).first
             expect(row.locator("summary")).to_contain_text(sample["title"])
             row.locator("summary").click()

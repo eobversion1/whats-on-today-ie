@@ -55,3 +55,7 @@ python scripts/check_publication.py site/data/schedule.json
 python scripts/build.py
 python scripts/publish_private.py dist "$GUIDE_DEPLOY_ROOT"
 ```
+
+## Version 200 recovery
+
+The immediate baseline is [199.1](https://github.com/eobversion1/whats-on-today-ie/commit/2d701e86944caf551d9d45ba32bc599e5a3b4a66) with [successful publication 49050351038](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49050351038). For a specific regression start a recovery branch at fetched main, revert the Version 200 commit and review any intervening changes. Validate both outputs with a current schedule, test worker replacement and follow the guarded fast-forward procedure above. Keep the storage key. Do not republish a historical snapshot as current.

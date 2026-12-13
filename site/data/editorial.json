@@ -259,7 +259,12 @@
     "year": 1942,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "In a crowded café, a song can say everything Rick and Ilsa leave unsaid.",
+    "director": "Michael Curtiz",
+    "cast": [
+      "Humphrey Bogart",
+      "Ingrid Bergman"
+    ]
   },
   "Citizen Kane": {
     "category": "Films",
@@ -273,7 +278,12 @@
     "year": 1949,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "A zither, a cat and one beautifully timed shaft of light make post-war Vienna unforgettable.",
+    "director": "Carol Reed",
+    "cast": [
+      "Joseph Cotten",
+      "Orson Welles"
+    ]
   },
   "Brief Encounter": {
     "category": "Films",
@@ -287,7 +297,12 @@
     "year": 1946,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Listen to the unease in James Stewart’s voice as George Bailey looks back on a life spent putting his neighbours first.",
+    "director": "Frank Capra",
+    "cast": [
+      "James Stewart",
+      "Donna Reed"
+    ]
   },
   "The Maltese Falcon": {
     "category": "Films",
@@ -357,7 +372,12 @@
     "year": 1960,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Listen for Bernard Herrmann’s strings, already setting your nerves on edge over the opening credits.",
+    "director": "Alfred Hitchcock",
+    "cast": [
+      "Anthony Perkins",
+      "Janet Leigh"
+    ]
   },
   "The Apartment": {
     "category": "Films",
@@ -378,7 +398,12 @@
     "year": 1957,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Alec Guinness makes a chilling study of pride out of a colonel’s insistence on doing a job well.",
+    "director": "David Lean",
+    "cast": [
+      "Alec Guinness",
+      "William Holden"
+    ]
   },
   "The African Queen": {
     "category": "Films",
@@ -434,7 +459,12 @@
     "year": 1939,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Judy Garland’s quiet yearning in Over the Rainbow makes the leap from Kansas into colour feel enormous.",
+    "director": "Victor Fleming",
+    "cast": [
+      "Judy Garland",
+      "Ray Bolger"
+    ]
   },
   "Gone with the Wind": {
     "category": "Films",
@@ -504,7 +534,13 @@
     "year": 1975,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Watch the faces on the beach. Spielberg has you scanning the water long before you see a fin.",
+    "director": "Steven Spielberg",
+    "cast": [
+      "Roy Scheider",
+      "Robert Shaw",
+      "Richard Dreyfuss"
+    ]
   },
   "Taxi Driver": {
     "category": "Films",
@@ -532,7 +568,13 @@
     "year": 1959,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Two musicians on the run join an all-women band. Jack Lemmon’s delight in his disguise is half the fun.",
+    "director": "Billy Wilder",
+    "cast": [
+      "Marilyn Monroe",
+      "Jack Lemmon",
+      "Tony Curtis"
+    ]
   },
   "All About Eve": {
     "category": "Films",
@@ -1449,7 +1491,7 @@
       "Drama",
       "Science fiction"
     ],
-    "why": "A linguist takes centre stage in a science fiction drama about communication and time."
+    "why": "Amy Adams has to find a way to ask a question across an extraordinary language barrier. Listen closely to the sound design."
   },
   "Almost Famous": {
     "category": "Films",
@@ -1848,5 +1890,135 @@
       "Documentary"
     ],
     "why": "An extended Newsnight interview with Joanne Young."
+  },
+  "The Big Heat": {
+    "category": "Films",
+    "year": 1953,
+    "filmTier": "classic",
+    "director": "Fritz Lang",
+    "cast": [
+      "Glenn Ford",
+      "Gloria Grahame"
+    ],
+    "why": "Gloria Grahame steals this taut noir about a detective taking on a city’s web of corruption."
+  },
+  "Mulholland Drive": {
+    "category": "Films",
+    "year": 2001,
+    "filmTier": "acclaimed",
+    "director": "David Lynch",
+    "cast": [
+      "Naomi Watts",
+      "Laura Harring"
+    ],
+    "why": "A Hollywood dream curdles into a mystery. Watch how Naomi Watts changes the temperature of an audition room."
+  },
+  "Dog Day Afternoon": {
+    "category": "Films",
+    "year": 1975,
+    "filmTier": "classic",
+    "director": "Sidney Lumet",
+    "cast": [
+      "Al Pacino",
+      "John Cazale"
+    ],
+    "why": "Al Pacino works a crowd outside a Brooklyn bank while John Cazale barely raises his voice. The tension is in the contrast."
+  },
+  "Full Metal Jacket": {
+    "category": "Films",
+    "year": 1987,
+    "filmTier": "acclaimed",
+    "director": "Stanley Kubrick",
+    "cast": [
+      "Matthew Modine",
+      "Vincent D'Onofrio"
+    ],
+    "why": "Kubrick sets the brutal rhythms of boot camp against the broken streets of Huế."
+  },
+  "Terms of Endearment": {
+    "category": "Films",
+    "year": 1983,
+    "filmTier": "acclaimed",
+    "director": "James L. Brooks",
+    "cast": [
+      "Shirley MacLaine",
+      "Debra Winger"
+    ],
+    "why": "Shirley MacLaine and Debra Winger turn a mother and daughter’s phone calls into little battles of wills."
+  },
+  "The Shining": {
+    "category": "Films",
+    "year": 1980,
+    "filmTier": "acclaimed",
+    "director": "Stanley Kubrick",
+    "cast": [
+      "Shelley Duvall",
+      "Jack Nicholson"
+    ],
+    "why": "The sound of a tricycle rolling from floorboards onto carpet makes the empty hotel corridors feel alive."
+  },
+  "A Clockwork Orange": {
+    "category": "Films",
+    "year": 1971,
+    "filmTier": "classic",
+    "director": "Stanley Kubrick",
+    "cast": [
+      "Malcolm McDowell"
+    ],
+    "why": "Kubrick puts Beethoven to disturbing use in a satire about violence and the power to choose."
+  },
+  "Planes, Trains & Automobiles": {
+    "category": "Films",
+    "year": 1987,
+    "filmTier": "acclaimed",
+    "director": "John Hughes",
+    "cast": [
+      "Steve Martin",
+      "John Candy"
+    ],
+    "why": "A holiday journey goes spectacularly wrong. John Candy gives the comedy a surprisingly tender centre."
+  },
+  "Paddington 2": {
+    "category": "Films",
+    "year": 2017,
+    "filmTier": "acclaimed",
+    "director": "Paul King",
+    "cast": [
+      "Ben Whishaw",
+      "Hugh Grant"
+    ],
+    "why": "Hugh Grant relishes every disguise in this meticulously staged chase after a pop-up book."
+  },
+  "Marvin Gaye - Live At Montreux 1980": {
+    "category": "TV",
+    "strandChannel": "sky-arts",
+    "genres": [
+      "Oldies"
+    ],
+    "why": "A chance to hear Marvin Gaye on stage at Montreux in 1980."
+  },
+  "Andrea Bocelli: Sacred Arias": {
+    "category": "TV",
+    "strandChannel": "sky-arts",
+    "genres": [
+      "Classical music"
+    ],
+    "why": "Bocelli sets aside the opera roles for a programme of sacred music."
+  },
+  "Cleo Laine:The Unseen Home Movies": {
+    "category": "TV",
+    "strandChannel": "sky-arts",
+    "genres": [
+      "Documentary"
+    ],
+    "why": "A portrait of the jazz singer through home movies."
+  },
+  "Leonardo's Rediscovered Masterpiece": {
+    "category": "TV",
+    "strandChannel": "sky-arts",
+    "genres": [
+      "Documentary"
+    ],
+    "why": "A closer look at how a painting is attributed to Leonardo."
   }
 }

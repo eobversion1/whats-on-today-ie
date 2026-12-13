@@ -18,7 +18,7 @@ def verify():
         errors = []
         page.on("pageerror", lambda error: errors.append(str(error)))
         page.goto(url)
-        expect(page.get_by_role("heading", name="Today’s Personal Viewing Guide")).to_be_visible()
+        expect(page.get_by_role("heading", name="Your Daily Edition")).to_be_visible()
         expect(page.get_by_role("heading", name="Daily Schedule")).to_be_visible()
 
 

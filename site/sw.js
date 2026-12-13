@@ -1,7 +1,7 @@
-import {acceptableSnapshot} from "./logic.js?v=1991";
+import {acceptableSnapshot} from "./logic.js?v=2000";
 
-const CACHE = "wot-ie-public-v1991";
-const SHELL = ["./", "./index.html", "./style.css?v=1991", "./app.js?v=1991", "./logic.js?v=1991", "./icon.svg", "./manifest.webmanifest",
+const CACHE = "wot-ie-public-v2000";
+const SHELL = ["./", "./index.html", "./style.css?v=2000", "./app.js?v=2000", "./logic.js?v=2000", "./icon.svg", "./manifest.webmanifest",
   "./data/channels.json", "./data/public-defaults.json", "./data/editorial.json"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(url=>new Request(url,{cache:"reload"})))).then(() => self.skipWaiting()));
@@ -17,24 +17,25 @@ async function snapshotStamp(response) {
 // Older compatible schedules can survive a quota-limited shell upgrade.
 async function newestSchedule(cache) {
   let best=await cache.match(scheduleURL);
-  let stamp=await snapshotStamp(best);
+  const current=await snapshotStamp(best);
+  let stamp=current;
   for(const key of await caches.keys()) {
     if(key===CACHE || !/^wot-ie-public-v\d+$/.test(key)) continue;
     const candidate=await (await caches.open(key)).match(scheduleURL);
     const time=await snapshotStamp(candidate);
     if(time>stamp) {best=candidate;stamp=time;}
   }
-  return stamp?best:undefined;
+  return {response:stamp?best:undefined,stamp,current};
 }
 // Serialize writes across tabs so a delayed refresh cannot roll back the cache.
 let pending=Promise.resolve();
 function storeSchedule(cache,request,response) {
   const operation=pending.then(async()=>{
-    const old=await newestSchedule(cache);
-    const stamp=await snapshotStamp(response), previous=await snapshotStamp(old);
+    const {response:old,stamp:previous,current}=await newestSchedule(cache);
+    const stamp=await snapshotStamp(response);
     if(previous && stamp<=previous) {
       // Retry migration even when the network response is stale or invalid.
-      if(await snapshotStamp(await cache.match(scheduleURL))<previous)
+      if(current<previous)
         await cache.put(scheduleURL,old.clone()).catch(()=>{});
       return old;
     }
@@ -74,7 +75,7 @@ self.addEventListener("fetch", event => {
     // Only the exact versioned code assets are immutable within this release.
     // Always revalidate schedule JSON, navigation and unversioned resources.
     const url=new URL(request.url);
-    const immutable=["./app.js?v=1991","./logic.js?v=1991","./style.css?v=1991"]
+    const immutable=["./app.js?v=2000","./logic.js?v=2000","./style.css?v=2000"]
       .some(path=>new URL(path,self.registration.scope).href===url.href);
     if(immutable){
       const hit=await cache.match(request);
@@ -93,7 +94,7 @@ self.addEventListener("fetch", event => {
           response.ok && !response.redirected) await cache.put(request, response.clone()).catch(()=>{});
       return response;
     } catch (error) {
-      const offline = (url.href===scheduleURL ? await newestSchedule(cache) : await cache.match(request)) || request.mode === "navigate" && await cache.match("./index.html");
+      const offline = (url.href===scheduleURL ? (await newestSchedule(cache)).response : await cache.match(request)) || request.mode === "navigate" && await cache.match("./index.html");
       if (offline) return offline;
       throw error;
     }

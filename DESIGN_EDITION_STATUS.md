@@ -25,3 +25,48 @@ Owner observation: the 02:50 screening of It's a Wonderful Life on Sky Cinema Ch
 
 ## Version 199.1 · compact overview seasonal guard
 A read-only diagnostic using the actual published Version 199 snapshot (attempt 2026-12-13 01:08:48Z) at 01:15:44Z verified the 02:50 classic was eligible and selected with default preferences. Owner still reported it absent. Private device preferences and cached shell were not accessible, so the precise cause on the device is unconfirmed. Guard the imminent overnight seasonal-classic slot against crowding by locally followed sports; preserve top-tier live sports and explicit saves, retaining the usual five slots unless all are protected. Never override access filters, hidden selections, freshness or completion. Asset/cache version 1991. No source or spending changes.
+
+## Version 200
+
+### What changed on screen
+
+The essential pick leads with a time, outlet, editorial reason and original illustration. The two-column rectangle remains intact. The date strip starts today within the coming week. Phone navigation shows every category, and a direct Now & Next link avoids scrolling past the schedule. The discovery shelf pairs cinema and a factual or cultural feature where the evidence supports both. Search, bookmarks, contextual follows, hiding, taste imports and full backups remain local.
+
+| Desktop at 1440 × 1000 | Phone at 390 × 844 |
+| --- | --- |
+| [199.1 desktop](docs/version-200/before-1440.png) | [199.1 phone](docs/version-200/before-390.png) |
+| [200 desktop](docs/version-200/after-1440.png) | [200 phone](docs/version-200/after-390.png) |
+
+### Replaying the missing film
+
+The 01:18:43 UTC public snapshot of 13 December 2026 contained 11,390 listings. SHA-256 `45cee80553b08259a4047b8dcbb3728a0cea84752899949c9dd2f08ce585b015`. Both versions ran locally at 01:35 Irish time. The 02:50–05:10 Sky Cinema Christmas broadcast shared its programme ID with a later ITV1 showing.
+
+- Default 199.1 displayed It's a Wonderful Life in the overview and led with Exeter v Connacht. A synthetic favourite-film profile lost the film from the overview. The early favourite return in editorialMatch dropped the seasonal flag before weekly selection and shortlist ranking. This reproduces a cause without identifying the settings on any private device.
+- In 200 the same screening led and appeared exactly once in the watch column under both profiles. It also survived a priority-sports profile. With access filtering it disappeared until that subscription channel was included. At 03:10 it showed two hours remaining. At 05:10 it left the shortlist. Following, saving, hiding and offline reload were tested separately. The weekly planner still selects one strong screening.
+- Sunday also featured The Big Heat on Sky Cinema Thriller and John Le Carre: A New Life on Sky Arts. On Monday a sequence from the same arts channel crowded other interests, so the first two reviewed features now have first call and additional ones can fill spare places. On Wednesday an overnight classic crossed the civil-date boundary. Saturday the 19th retained Leinster, Connacht, one darts session, AEW Worlds End and Riverdance. Sound of Cinema appeared beside RTÉ lyric Live. On sparse dates, including the 21st and Christmas, missing full schedules remain explicit. Pat Shortt’s RTÉ Gold Christmas Day announcement has no invented time.
+
+### Verification
+
+Use the same permitted snapshot as ignored site/data/schedule.json in both isolated checkouts. Run the new tests/edition_comparison.py with Python, passing each site directory in turn. Its default clock reproduces the comparison above. The original snapshot is deliberately outside Git. New snapshots change the results. Synthetic tests exercise the favourite path independently of that file.
+
+The local suite passed 193 Python, 141 logic and seven worker tests, JS syntax, three publication smoke suites, public validation, the Pages and HTML builds, preferences and editorial browser tests, live-data local smoke and the source-backed migration check. Two obsolete smoke assumptions were corrected. The home title is Your Daily Edition. Virgin Media repeats of Coronation Street belong in All Listings, with the ITV1 showing checked separately in Soaps.
+
+Chromium checks covered both themes, 320, 390, 393, 768, 1280 and 1440 widths, short landscape, 200% zoom, keyboard operation, reduced motion and a 1991 to 2000 worker upgrade. The portable HTML was served alone over loopback and exercised disconnected. Managed Chromium blocks navigation to local file URLs. This is browser evidence only, without formal accessibility certification or a physical-device owner study.
+
+### Performance on the frozen edition
+
+Medians from the final interleaved comparison in local Chromium 156 (199.1, 200, 200, 199.1, 199.1, 200). Fresh contexts at 1440 × 1000, real elapsed milliseconds through guide readiness or synchronous action and layout. The clock fixes editorial decisions. Search uses “wonderful” and save toggles the first result. Heap is a single CDP used-heap sample per context after saving, sensitive to garbage collection.
+
+| Action | 199.1 | 200 |
+| --- | ---: | ---: |
+| Open | 1642 | 1354 |
+| Return | 2078 | 1537 |
+| Tomorrow | 394 | 279 |
+| Films | 110 | 102 |
+| Seven-day planner | 248 | 177 |
+| Search | 76 | 62 |
+| Bookmark | 280 | 34 |
+| Offline reload | 1500 | 1002 |
+| Used JS heap, MB | 35 | 42 |
+
+Timings fluctuate. A separate sequential run showed initial load of 1290 vs 1684 ms, return of 1877 vs 1795 ms, and save of 215 vs 29 ms. The clearest gain was avoiding full editorial recomputation on bookmark changes. Memory rose in these samples. Search keys are weakly held, and the promotion pool expires on clock or projection changes. No provider traffic was used in the comparison.

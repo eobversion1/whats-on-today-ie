@@ -1770,3 +1770,57 @@ test("imminent overnight seasonal classic cannot be crowded out by locally follo
   assert.ok(!eveningEditorial(rows,day,now,makePreferences({accessOnly:true})).viewing.some(i=>i.id===film.id));
   assert.ok(!eveningEditorial(rows,day,new Date("2026-12-13T06:00:00Z"),prefs).viewing.some(i=>i.id===film.id));
 });
+
+test("favouriting a classic preserves its occasion through the daily promotion path",()=>{
+  const day="2026-12-13",now=new Date(day+"T01:35:00Z");
+  const catalogue={"white christmas":{year:1954,category:"Films",filmTier:"classic",why:"A musical."}};
+  const prefs=makePreferences({favouriteFilms:["White Christmas"]});
+  const film=pickRow("first",{title:"White Christmas",date:day,channel:"film4",programmeId:"same",
+    start:day+"T02:50:00Z",end:day+"T05:10:00Z",verifiedAt:day+"T01:10:00Z"});
+  film.editorial=editorialMatch(film,profile,prefs,catalogue);
+  assert.ok(film.editorial.personalFavourite && seasonalClassic(film));
+  const later={...film,id:"later",date:"2026-12-14",start:"2026-12-14T20:00:00Z",end:"2026-12-14T22:20:00Z"};
+  const rows=[film,later];
+  const get=(clock,items=rows)=>eveningEditorial(promotionPool(items,clock,prefs),day,clock,prefs).viewing;
+  assert.deepEqual(get(now).map(i=>i.id),["first"]);
+  assert.deepEqual(get(new Date(day+"T03:00:00Z")).map(i=>i.id),["first"]);
+  assert.deepEqual(get(new Date(film.end)),[]);
+  assert.deepEqual(get(now,[{...film,stale:true}]),[]);
+  assert.ok(!seasonalClassic({...film,editorial:editorialMatch({...film,releaseYear:2020},profile,prefs,catalogue)}));
+});
+
+test("one evidenced cultural pick can break a sports sweep without displacing protected games",()=>{
+  const day="2026-12-13",now=new Date(day+"T01:35:00Z");
+  const at={date:day,start:day+"T14:00:00Z",end:day+"T16:00:00Z",verifiedAt:day+"T01:05:00Z"};
+  const film=pickRow("discovery",{...at,title:"Cinema",editorial:{fit:4.7,filmTier:"acclaimed"}});
+  const sports=Array.from({length:5},(_,n)=>pickRow("sport"+n,{...at,category:"Sport",title:"Match "+n,
+    competition:"NBA",teams:["Side "+n,"Visitor "+n],sportKind:"live-event",following:"Side "+n,
+    editorial:{fit:5,priorityTeam:true},start:day+"T"+(10+n)+":00:00Z"}));
+  const picks=(other,prefs=makePreferences())=>eveningEditorial([...sports,other],day,now,prefs).viewing;
+  assert.equal(picks(film).length,5);
+  assert.ok(picks(film).includes(film));
+  const saved=makePreferences({saved:sports.map(i=>i.id)});
+  assert.equal(picks(film,saved).length,5);
+  assert.ok(!picks(film,saved).includes(film));
+  const imminent={...film,start:day+"T02:00:00Z",editorial:{fit:4.9,seasonal:true,filmClassic:true}};
+  assert.equal(picks(imminent,saved).length,6);
+});
+
+test("a varied discovery shelf retains the strongest film and an evidenced feature",()=>{
+  const rows=["first","second","third"].map(id=>pickRow(id,{title:id,editorial:{filmClassic:true,fit:4.9,why:"A classic."}}));
+  const doc=pickRow("feature",{title:"A portrait",category:"TV",editorial:{discovery:true,fit:4.4,why:"A documentary."}});
+  assert.deepEqual(editorialDiscoveries([...rows,doc],editionNow).map(i=>i.id),["first","feature","second"]);
+  assert.equal(editorialDiscoveries(rows,editionNow,new Set(),1).length,1);
+});
+
+test("a run of reviewed features leaves space for another outlet and still fills quiet lists",()=>{
+  const features=Array.from({length:3},(_,n)=>pickRow("feature"+n,{category:"TV",channel:"sky-arts",
+    start:"2026-12-11T"+(19+n)+":00:00Z",end:"2026-12-11T"+(20+n)+":00:00Z",
+    editorial:{fit:4.6,strandChannel:"sky-arts",exceptionalProgramme:"Editorial selection"}}));
+  const films=Array.from({length:3},(_,n)=>pickRow("movie"+n,{channel:"film4",programmeId:"movie"+n,
+    start:"2026-12-11T"+(19+n)+":00:00Z",end:"2026-12-11T"+(20+n)+":00:00Z",
+    editorial:{fit:4.6,filmTier:"acclaimed"}}));
+  const picks=rows=>eveningEditorial(rows,editionDay,editionNow,preferences).viewing;
+  assert.equal(picks(features).length,3);
+  assert.equal(picks([...features,...films]).filter(i=>i.channel==="film4").length,3);
+});
