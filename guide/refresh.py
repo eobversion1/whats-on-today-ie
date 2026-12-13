@@ -275,6 +275,7 @@ def run_job(job, previous, now, force):
 
 
 def published_snapshot(units, now, start, end):
+    units = public_epg.publication_units(units, now)
     rows = []
     diagnostics = []
     for source, (name, kind, url, note) in SOURCES.items():

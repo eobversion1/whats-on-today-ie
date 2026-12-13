@@ -20,6 +20,8 @@ SKY = 'sky-epg-authorised'
 BBC = 'bbc-rms-authorised'
 FILM = 'film-calendar-discovery'
 VIRGIN = 'virgin-authorised'
+VIRGIN_CHANNELS = {'vm-one', 'vm-two', 'vm-three', 'vm-four'}
+VIRGIN_CACHE_SCOPE = 'unfiltered-day-v1'
 LISTING_SOURCES = {SKY, BBC, VIRGIN}
 FILM_URL = 'https://filmcalendar.app/api/calendar?region=IE&type=all'
 CATALOG = {
@@ -293,6 +295,36 @@ def priority_plan(plan, today, previous=None):
     return sorted(plan, key=rank)
 
 
+def sky_covered_channels(units, day, now):
+    """Only current successful Sky evidence can suppress fallback listings."""
+    from . import quality
+    return {row['channel'] for unit in units.values()
+            if unit.get('source') == SKY and unit.get('day') == day
+            and not unit.get('error')
+            and quality.fresh({'retrievedAt': unit.get('succeededAt'),
+                               'maxAgeHours': unit.get('maxAgeHours', 36)}, now)
+            for row in unit.get('rows', []) if row.get('channel') in VIRGIN_CHANNELS}
+
+
+def publication_units(units, now):
+    """Project fallback rows without narrowing the persistent cache."""
+    selected = {}
+    covered_by_day = {}
+    for name, unit in units.items():
+        if unit.get('source') != VIRGIN:
+            selected[name] = unit
+            continue
+        day = unit.get('day')
+        if day not in covered_by_day:
+            covered_by_day[day] = sky_covered_channels(units, day, now)
+        covered = covered_by_day[day]
+        if VIRGIN_CHANNELS <= covered:
+            continue
+        selected[name] = {**unit, 'rows': [row for row in unit.get('rows', [])
+                                           if row.get('channel') in VIRGIN_CHANNELS - covered]}
+    return selected
+
+
 def units(cache, previous, now, today, horizon, force=False, fetch=None):
     """Fair, bounded daily checks; keep accepted historical units, not raw bodies."""
     from . import refresh, sources
@@ -312,23 +344,38 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None):
 
     # The Sky Irish lineup includes the four Virgin Media services. Only use
     # the separately authorised Virgin adapter as a fallback if coverage is missing.
-    covered = {r['channel'] for unit in results.values()
-               if unit.get('source') == SKY and unit.get('day') == today.isoformat()
-               and unit.get('succeededAt') and not unit.get('error')
-               for r in unit.get('rows', [])}
-    if not {'vm-one','vm-two','vm-three','vm-four'} <= covered:
+    day = today.isoformat()
+    covered = sky_covered_channels(results, day, now)
+    name = 'virgin-authorised:' + day
+    old = previous.get(name, {})
+    if old.get('source') != VIRGIN or old.get('day') != day:
+        old = {}
+    if not VIRGIN_CHANNELS <= covered:
         def virgin():
             robots = RobotFileParser()
             robots.parse(cache.request('https://www.virginmediatelevision.ie/robots.txt', 24).splitlines())
             if not robots.can_fetch(refresh.AGENT, sources.VIRGIN_GUIDE):
                 raise ValueError('Provider access policy excludes the schedule')
             rows = sources.virgin(cache.request(sources.VIRGIN_GUIDE, 0, force=force, retain_body=False))
-            if not any(row['date'] == today.isoformat() for row in rows):
+            if not any(row['date'] == day for row in rows):
                 raise ValueError('Wrong Virgin schedule date')
-            return [schedule_row(row) for row in rows if row['channel'] not in covered]
-        job = refresh.Job('virgin-authorised:'+today.isoformat(), VIRGIN, today.isoformat(), 3, virgin, False)
-        old = previous.get(job.name, {})
-        results[job.name] = refresh.run_job(job, old if old.get('source') == VIRGIN else {}, now, force)
+            # Cache all authorised channels for the requested day, independent
+            # of the transient Sky coverage. Keep genuine overnight overlap.
+            return [schedule_row(row) for row in rows
+                    if row['channel'] in VIRGIN_CHANNELS and row['date'] <= day
+                    and (utc(row['end']) - timedelta(microseconds=1)).astimezone(DUBLIN).date().isoformat() >= day]
+        job = refresh.Job(name, VIRGIN, day, 3, virgin, False)
+        # Legacy units held only a previously missing subset. Recheck once
+        # rather than treating that subset as a complete reusable response.
+        unit = refresh.run_job(job, old, now,
+                               force or old.get('fallbackScope') != VIRGIN_CACHE_SCOPE)
+        if not unit.get('error') and unit.get('succeededAt'):
+            unit = {**unit, 'fallbackScope': VIRGIN_CACHE_SCOPE}
+        results[name] = unit
+    elif old:
+        # Keep the cache available if Sky coverage changes on the next run;
+        # publication_units suppresses it while Sky is current.
+        results[name] = old
     return results
 
 

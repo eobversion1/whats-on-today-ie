@@ -1,9 +1,10 @@
 """Authorised-public schedule facts and boundaries. All fixtures synthetic."""
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
+from unittest.mock import Mock, patch
 
 from guide import public_epg as epg, refresh
 from guide import sky_epg, bbc_rms
@@ -230,3 +231,77 @@ class CoverageBudgetTests(TestCase):
         unit={'source':epg.SKY,'day':DAY,'error':'ScheduleGapError','rows':[]}
         self.assertEqual(epg.channel_checks({'sky:IE:2816:'+DAY:unit})[DAY]['rte-one'],
                          {'status':'failed','rows':0,'failureKind':'incomplete day'})
+
+
+class VirginFallbackCacheTests(TestCase):
+    def virgin_rows(self):
+        from guide.model import listing
+        from guide.sources import VIRGIN_GUIDE
+        return [listing("Synthetic "+channel, "TV", "virgin", VIRGIN_GUIDE,
+                        start=DAY+"T13:00:00Z", end=DAY+"T14:00:00Z", channel=channel)
+                for channel in sorted(epg.VIRGIN_CHANNELS)]
+
+    def test_cache_survives_changing_sky_coverage_without_refetch(self):
+        from guide import sources
+        covered = {"vm-one", "vm-three", "vm-four"}
+        def sky(channel):
+            if channel not in covered:
+                raise ValueError("Synthetic unavailable")
+            return [{"channel": channel}]
+        def plan(*args):
+            return [refresh.Job("sky:synthetic:"+channel+":"+DAY, epg.SKY, DAY, 0,
+                                lambda c=channel: sky(c), False)
+                    for channel in sorted(epg.VIRGIN_CHANNELS)]
+        cache = Mock()
+        cache.request.return_value = "User-agent: *\\nAllow: /"
+        name = "virgin-authorised:"+DAY
+        with patch.object(epg, "planned_jobs", side_effect=plan), patch.object(sources, "virgin", return_value=self.virgin_rows()):
+            first = epg.units(cache, {}, NOW, NOW.date(), 1, fetch=lambda u: None)
+            self.assertEqual({r["channel"] for r in first[name]["rows"]}, epg.VIRGIN_CHANNELS)
+            self.assertEqual(first[name]["fallbackScope"], epg.VIRGIN_CACHE_SCOPE)
+            self.assertEqual({r["channel"] for r in epg.publication_units(first, NOW)[name]["rows"]}, {"vm-two"})
+            covered.clear()
+            covered.update({"vm-two", "vm-three", "vm-four"})
+            later = NOW + timedelta(minutes=10)
+            second = epg.units(cache, first, later, NOW.date(), 1, fetch=lambda u: None)
+            self.assertEqual({r["channel"] for r in epg.publication_units(second, later)[name]["rows"]}, {"vm-one"})
+            self.assertEqual(second[name]["succeededAt"], first[name]["succeededAt"])
+            covered.add("vm-one")
+            third = epg.units(cache, second, later, NOW.date(), 1, fetch=lambda u: None)
+            self.assertNotIn(name, epg.publication_units(third, later))
+            self.assertIn(name, third)
+            covered.remove("vm-four")
+            fourth = epg.units(cache, third, later, NOW.date(), 1, fetch=lambda u: None)
+            self.assertEqual({r["channel"] for r in epg.publication_units(fourth, later)[name]["rows"]}, {"vm-four"})
+            self.assertEqual(cache.request.call_count, 2)
+            self.assertEqual({r["channel"] for r in fourth[name]["rows"]}, epg.VIRGIN_CHANNELS)
+
+    def test_legacy_subset_migrates_or_retains_original_evidence_on_failure(self):
+        from guide import sources
+        name = "virgin-authorised:"+DAY
+        old = {"source":epg.VIRGIN, "day":DAY, "rows":[epg.schedule_row(self.virgin_rows()[0])],
+               "succeededAt":iso(NOW), "attemptedAt":iso(NOW), "maxAgeHours":12}
+        cache = Mock()
+        cache.request.return_value = "User-agent: *\\nAllow: /"
+        later = NOW + timedelta(minutes=10)
+        with patch.object(epg, "planned_jobs", return_value=[]):
+            with patch.object(sources, "virgin", side_effect=ValueError("Synthetic failure")):
+                failed = epg.units(cache, {name:old}, later, NOW.date(), 1, fetch=lambda u: None)[name]
+            self.assertEqual(failed["succeededAt"], iso(NOW))
+            self.assertEqual(failed["rows"], old["rows"])
+            self.assertNotIn("fallbackScope", failed)
+            self.assertEqual(failed["error"], "ValueError")
+            with patch.object(sources, "virgin", return_value=self.virgin_rows()):
+                migrated = epg.units(cache, {name:old}, later, NOW.date(), 1, fetch=lambda u: None)[name]
+            self.assertEqual(migrated["fallbackScope"], epg.VIRGIN_CACHE_SCOPE)
+            self.assertEqual(len(migrated["rows"]), 4)
+            self.assertEqual(migrated["succeededAt"], iso(later))
+            self.assertEqual(epg.channel_checks({name:migrated}), {})
+
+    def test_expired_sky_evidence_does_not_suppress_fallback(self):
+        name = "virgin-authorised:"+DAY
+        rows = [epg.schedule_row(row) for row in self.virgin_rows()]
+        units = {name:{"source":epg.VIRGIN,"day":DAY,"rows":rows},
+                 "sky:synthetic":{"source":epg.SKY,"day":DAY,"rows":[{"channel":"vm-one"}],
+                                  "succeededAt":iso(NOW-timedelta(hours=13)), "maxAgeHours":12}}
+        self.assertEqual(epg.publication_units(units, NOW)[name]["rows"], rows)
