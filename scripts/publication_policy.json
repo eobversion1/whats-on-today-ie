@@ -8,7 +8,8 @@
     "rnz",
     "sky-epg-authorised",
     "bbc-rms-authorised",
-    "virgin-authorised"
+    "virgin-authorised",
+    "liveradio-rte-gold"
   ],
   "discoveryDiagnostics": [
     "tvmaze-web-global",
