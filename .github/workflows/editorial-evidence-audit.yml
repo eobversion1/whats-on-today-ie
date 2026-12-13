@@ -1,12 +1,20 @@
-name: Editorial evidence audit
+name: Compare public editorial editions
 on:
   push:
     branches: [editorial-intelligence-300]
 permissions:
   contents: read
 jobs:
-  audit:
+  compare:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - run: node tests/editorial-evidence-audit.mjs
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 373fe73f593d96ee75a860eb61f418266845e671
+          path: baseline
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: 031f6de5b5e535904adc7d66de137fd297a71c15
+          path: candidate
+      - run: node tests/compare-public-editions.mjs
