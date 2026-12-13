@@ -1954,7 +1954,9 @@ export function eveningEditorial(items, day, now, preferences) {
     if(feature) stations.set(item.channel,count+1);
     (feature && count>=2 ? reserve : first).push(item);
   }
-  const varied=[...first,...reserve];
+  // The compact overview is an editorial shortlist, not a quota of arts features.
+  const overviewFeature=i=>i.category==="TV" && i.editorial?.strandChannel && !i.following && !preferences.saved.includes(i.id) && !i.editorial?.personalFavourite && !i.editorial?.newFavourite && !i.editorial?.majorEvent;
+  const varied=[...first,...reserve].filter(i=>!overviewFeature(i));
   let viewing=select(varied,5,key);
   // Owner explicitly prefers one championship darts session instead of an
   // ordinary Ulster fixture in this compact overview, even if both would fit.
@@ -1965,8 +1967,8 @@ export function eveningEditorial(items, day, now, preferences) {
   // seasonal classic may extend a full set of protected picks.
   const imminent=watch.filter(i=>imminentClassic(i,now)).sort((a,b)=>a.start.localeCompare(b.start))[0];
   const alternative=imminent ?? (viewing.length===5 && viewing.every(i=>i.category==="Sport")
-    ? watch.find(i=>i.editorial?.filmClassic || i.editorial?.modernClassic ||
-        i.editorial?.filmTier==="acclaimed" || i.editorial?.exceptionalProgramme)
+    ? watch.find(i=>!overviewFeature(i) && (i.editorial?.filmClassic || i.editorial?.modernClassic ||
+        i.editorial?.filmTier==="acclaimed" || i.editorial?.exceptionalProgramme))
     : null);
   if(alternative && !viewing.some(i=>key(i)===key(alternative))) {
     const replaceable=viewing.filter(i=>sportingPriority(i)<79&&!preferences.saved.includes(i.id))
