@@ -33,7 +33,7 @@ class Schedule(HTMLParser):
             self.ignored += 1
         if self.ignored:
             return
-        if tag in {"h2", "h3", "li"} and self.tag is None:
+        if self.tag is None and (tag == "h2" or self.active and (tag == "h3" or tag == "li" and self.day)):
             self.tag, self.parts = tag, []
 
     def handle_data(self, data):
@@ -66,53 +66,57 @@ def local_stamp(day, clock):
     naive = datetime.combine(day, datetime.strptime(clock, "%H:%M").time())
     stamps = [naive.replace(tzinfo=DUBLIN, fold=f) for f in (0, 1)]
     if stamps[0].utcoffset() != stamps[1].utcoffset():
-        raise ValueError("Ambiguous or nonexistent local clock time")
+        raise ScheduleError("ambiguous-local-time")
     return iso(stamps[0])
+
+
+class ScheduleError(ValueError):
+    """A fixed reason code safe to log without publishing provider input."""
 
 
 def dated_schedule(html, today):
     parser = Schedule()
     parser.feed(html)
     if "Europe/Dublin" not in " ".join(parser.text):
-        raise ValueError("Missing explicit Irish schedule timezone")
+        raise ScheduleError("timezone-missing")
     if not parser.groups or len(parser.groups) > 8:
-        raise ValueError("Missing or unexpected dated radio schedule")
+        raise ScheduleError("date-groups-missing")
     days = {}
     rows = []
     for heading, items in parser.groups:
         match = DAY.fullmatch(heading)
         if not match:
-            raise ValueError("Unexpected radio date heading")
+            raise ScheduleError("date-heading-invalid")
         relative, weekday, number, month = match.groups()
         candidates = [today + timedelta(days=i) for i in range(8)]
         valid = [day for day in candidates if day.day == int(number)
                  and day.strftime("%A").casefold() == weekday.casefold()
                  and day.strftime("%B").casefold() == month.casefold()]
         if len(valid) != 1:
-            raise ValueError("Radio heading outside current schedule window")
+            raise ScheduleError("date-outside-window")
         day = valid[0]
         if (relative and day != today + timedelta(days=int(relative.casefold() == "tomorrow"))
                 or day in days or not items):
-            raise ValueError("Duplicate, empty or contradictory radio date")
+            raise ScheduleError("date-group-invalid")
         days[day] = True
         for item in items:
             row = ROW.fullmatch(item)
             if not row:
-                raise ValueError("Unrecognised timed radio programme")
+                raise ScheduleError("programme-row-invalid")
             begin, finish, title = row.groups()
             title = re.sub(r"\s+On air$", "", title, flags=re.I).strip()
             if not title or len(title) > 160 or begin == finish:
-                raise ValueError("Invalid radio programme title or duration")
+                raise ScheduleError("programme-title-or-duration-invalid")
             start = local_stamp(day, begin)
             end = local_stamp(day + timedelta(days=finish < begin), finish)
             if not timedelta(0) < utc(end) - utc(start) <= timedelta(hours=12):
-                raise ValueError("Invalid radio programme duration")
+                raise ScheduleError("duration-invalid")
             rows.append(listing(title, "Radio", SOURCE, URL, channel="rte-gold",
                                 start=start, end=end, sourceTimezone=DUBLIN.key,
                                 endConfidence="confirmed", watchUrl=PLAYER))
     if today not in days or today + timedelta(days=1) not in days:
-        raise ValueError("Dated source must cover today and tomorrow")
+        raise ScheduleError("today-tomorrow-missing")
     rows.sort(key=lambda row: row["start"])
     if any(utc(a["end"]) > utc(b["start"]) for a, b in zip(rows, rows[1:])):
-        raise ValueError("Overlapping source schedule rows")
+        raise ScheduleError("overlapping-rows")
     return rows

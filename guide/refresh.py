@@ -219,7 +219,7 @@ def jobs(cache, start, end, today, force):
         robots = RobotFileParser()
         robots.parse(cache.request("https://www.liveradio.ie/robots.txt", 24).splitlines())
         if not robots.can_fetch(AGENT, liveradio.URL):
-            raise ValueError("Radio schedule excluded by robots policy")
+            raise liveradio.ScheduleError("robots-excluded")
         return liveradio.dated_schedule(cache.request(liveradio.URL, 0, force=force, retain_body=False), today)
 
     yield Job(liveradio.SOURCE, liveradio.SOURCE, None, 6, get_gold, allow_empty=False)
@@ -316,6 +316,8 @@ def run_job(job, previous, now, force):
     except (OSError, ParseError, ValueError, KeyError, TypeError, ArithmeticError, AttributeError) as error:
         # Keep network error text short and avoid including credentials or local paths.
         explanation = f"HTTP {error.code}" if isinstance(error, HTTPError) else type(error).__name__
+        if job.source == liveradio.SOURCE and isinstance(error, liveradio.ScheduleError):
+            LOG.warning("%s: validation reason %s", job.name, str(error))
         LOG.warning("%s: %s", job.name, explanation)
         retained = {k: v for k, v in previous.items() if k != "deferredAt"}
         return {**retained, "source": job.source, "day": job.day, "attemptedAt": attempted, "error": explanation, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
