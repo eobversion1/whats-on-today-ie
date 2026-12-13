@@ -923,6 +923,40 @@ export function singleFlight(load) {
     return pending;
   };
 }
+// A dated channel check is stronger evidence than the presence of listings.
+// Missing or invalid verification cannot support a claim of complete coverage.
+export function channelCheckState(check, now) {
+  if (!check || !["complete","failed","deferred"].includes(check.status)) return "unverified";
+  if (check.status !== "complete") return check.status;
+  if (!Number.isFinite(Date.parse(check.checkedAt)) || !Number.isFinite(check.maxAgeHours) || check.maxAgeHours <= 0)
+    return "unverified";
+  return isStale({...check,verifiedAt:check.checkedAt},now) ? "expired" : "complete";
+}
+
+export function dayCoverage(data, day, now) {
+  const dates = data?.channelChecks ?? {};
+  const known = new Set(Object.values(dates).flatMap(checks => Object.keys(checks ?? {})));
+  const checks = Object.values(dates[day] ?? {});
+  const summary = {planned:known.size, recorded:checks.length, current:0, failed:0,
+    deferred:0, expired:0, unverified:0, empty:0, notChecked:known.size-checks.length};
+  for (const check of checks) {
+    const status = channelCheckState(check,now);
+    if (status === "complete") {
+      summary.current++;
+      if (check.rows === 0) summary.empty++;
+    } else summary[status]++;
+  }
+  const state = !summary.recorded ? "unavailable" : summary.current < summary.planned ? "partial" : "checked";
+  const details = [[summary.failed,"failed"],[summary.deferred,"deferred"],[summary.expired,"expired"],
+    [summary.unverified,"unverified"],[summary.notChecked,"without a dated check"]]
+    .filter(([count])=>count).map(([count,label])=>count+" "+label).join(", ");
+  const message = state === "unavailable" ? "Full channel schedule not established for this date. Picks may be missing." :
+    state === "partial" ? "Channel coverage is partial: "+summary.current+" of "+summary.planned+
+      " known service checks current"+(details?" ("+details+")":"")+". Picks may be missing." :
+      summary.current+" dated service checks current; other outlets may be incomplete.";
+  return {...summary,state,message};
+}
+
 // Count fresh confirmed transmissions, including their alternative outlets.
 export function freshChannelCounts(items, day, now) {
   const slots=new Map();
