@@ -163,6 +163,26 @@ class ScheduleTests(TestCase):
         self.assertNotIn("seriesId", reconciled([manual, {**compatible, "stale": True}])[0])
         self.assertNotIn("seriesId", reconciled([manual, {**compatible, "publicationEligible": False}])[0])
 
+    def test_same_title_slot_preserves_current_explicit_linear_number_disagreements(self):
+        sky = listing("Synthetic programme", "TV", "sky-epg-authorised", SOURCE,
+                      channel="channel-4", start="2026-12-14T20:00:00Z",
+                      season=2026, episodeNumber=4, programmeId="sky:one")
+        tv = listing("Synthetic programme", "TV", "tvmaze-gb", SOURCE,
+                     channel="channel-4", start=sky["start"], season=14,
+                     episodeNumber=4, episodeId="tvmaze:two")
+        for rows in ([sky, tv], [tv, sky], [sky, tv, tv]):
+            result = reconciled(rows)
+            self.assertEqual({row["id"] for row in result}, {sky["id"], tv["id"]})
+            self.assertEqual(len(result), 2)
+            official = next(row for row in result if row["id"] == sky["id"])
+            self.assertNotIn("episodeId", official)
+            self.assertFalse(official.get("corroboration"))
+        episode_conflict = {**tv, "season":2026, "episodeNumber":5}
+        self.assertEqual(len(reconciled([sky, episode_conflict])), 2)
+        for supplement in ({**tv, "season":2026}, {**tv, "season":0},
+                           {**tv, "stale":True}, {**tv, "publicationEligible":False}):
+            self.assertEqual(len(reconciled([sky, supplement])), 1)
+
     def test_announcement_freshness_is_separate_from_broadcast(self):
         from guide.quality import fresh
         now=utc("2026-12-18T12:00:00Z")

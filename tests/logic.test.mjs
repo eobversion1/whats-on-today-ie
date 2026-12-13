@@ -352,6 +352,25 @@ test("curated dedup keeps distinct episodes and separate broadcast times", () =>
   assert.deepEqual(curatedBroadcasts(rows,makePreferences(),editionNow).map(r=>r.id).sort(),["different","episode","one","two"]);
 });
 
+test("same-channel disputed episode numbering offers one curated viewing opportunity without merging", () => {
+  const title="Synthetic programme";
+  const sky=pickRow("sky",{title,category:"TV",channel:"channel-4",source:"sky-epg-authorised",
+    season:2026,episodeNumber:4,programmeId:"sky:one"});
+  const tv=pickRow("tv",{title,category:"TV",channel:"channel-4",source:"tvmaze-gb",
+    season:14,episodeNumber:4,episodeId:"tvmaze:two"});
+  const ids=(rows,prefs=makePreferences())=>curatedBroadcasts(rows,prefs,editionNow).map(i=>i.id).sort();
+  for(const rows of [[sky,tv],[tv,sky]]) {
+    assert.deepEqual(ids(rows),["sky"]);
+    assert.equal(rows.length,2);
+    assert.equal(curatedBroadcasts(rows,makePreferences(),editionNow)[0].episodeId,undefined);
+  }
+  assert.deepEqual(ids([sky,tv],makePreferences({hidden:["sky"]})),["tv"]);
+  assert.deepEqual(ids([sky,tv],makePreferences({saved:["tv"]})),["sky","tv"]);
+  assert.deepEqual(ids([sky,{...tv,channel:"bbc-one"}]),["sky","tv"]);
+  assert.deepEqual(ids([sky,{...tv,start:"2026-12-11T22:00:00Z"}]),["sky","tv"]);
+  assert.deepEqual(ids([{...sky,stale:true},tv]),["sky","tv"]);
+});
+
 test("same-title simultaneous films with distinct known programme identities survive", () => {
   const rows = [pickRow("a",{title:"Synthetic Same Title",programmeId:"sky:one"}),
     pickRow("b",{title:"Synthetic Same Title",programmeId:"sky:two"})];

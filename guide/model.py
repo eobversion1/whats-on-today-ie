@@ -86,6 +86,20 @@ def _sport_identity_conflict(a, b):
     return bool(left and right and left.isdisjoint(right))
 
 
+def _linear_number_conflict(a, b):
+    """Preserve explicit numbering disagreements, not inferred identities."""
+    return (a["source"] == "sky-epg-authorised"
+            and b["source"] in {"tvmaze-ie", "tvmaze-gb"}
+            and a["id"] != b["id"]
+            and a["category"] == b["category"] in {"TV", "News", "Soaps"}
+            and a["status"] == b["status"] == "confirmed"
+            and all(row.get("start") and row.get("channel") and not row.get("stale")
+                    and row.get("publicationEligible") is not False for row in (a, b))
+            and any(type(a.get(field)) is int and type(b.get(field)) is int
+                    and a[field] > 0 and b[field] > 0 and a[field] != b[field]
+                    for field in ("season", "episodeNumber")))
+
+
 def reconciled(entries):
     """Ensure official schedules win over supplemental listings on the same outlet."""
     selected = {}
@@ -100,6 +114,10 @@ def reconciled(entries):
         # Same-day episodes of one series are distinct content, not duplicate slots.
         content = (item.get("episodeId") or key(item["title"])) if item["category"] == "Streaming" else key(item["title"])
         slot = (outlet, item["start"] or item["date"], content)
+        if slot in selected and _linear_number_conflict(selected[slot], item):
+            # Keep both providers' records for slot review. Different numbering
+            # schemes are possible; disagreement does not prove a distinct airing.
+            slot = (*slot, item["id"])
         if slot in selected:
             previous = selected[slot]
             previous.setdefault("corroboration", [])

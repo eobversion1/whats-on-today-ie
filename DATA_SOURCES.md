@@ -196,3 +196,15 @@ structured season/episode and matching series/special slug evidence.
 Explicit episode or season disagreements remain unresolved. Existing cached
 rows acquire the new field on their normal authorised recheck; no forced
 provider refresh or additional request budget is introduced.
+
+
+## V322 — explicit same-slot episode numbering disagreements
+
+Fresh confirmed Sky and TVmaze linear records with an identical channel,
+start, title and TV/news/soap category retain separate records when explicit
+positive season or episode numbers disagree. Numbering schemes may legitimately
+differ; this is a review signal rather than proof of two broadcasts. The curated
+views offer the current broadcaster schedule for that exact slot without
+merging or borrowing metadata; explicitly saved supplemental records remain
+available. Raw listings and aggregate review diagnostics retain both records.
+No title-slug inference, additional provider access or request changes.
