@@ -163,3 +163,14 @@ where current successful Sky evidence exists. A legacy subset is rechecked
 when needed, without renewing retained evidence on failure. Successful
 retrieval is not a claim of complete service-day coverage. No new provider,
 permission, request budget or normal fallback TTL is introduced.
+
+
+## V319 — cached service-day identity
+
+Before reuse or priority ordering, authorised EPG listing units must match the
+recorded source, requested date, and registered service identity. Sky and BBC
+schedule URLs must identify that exact requested service and day; genuine
+overnight records retain their own Irish start date. Mismatched units cannot
+renew verification or be carried forward as yesterday's valid schedule.
+Legacy Virgin migration retains authorised dated facts on failure; no new
+source, service mapping, request budget or permission is introduced.

@@ -6,7 +6,7 @@ here may enter the public edition. Never use private Site credentials or caches.
 import json
 import re
 import time
-from datetime import timedelta
+from datetime import date, timedelta
 from urllib.error import HTTPError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
@@ -295,6 +295,55 @@ def priority_plan(plan, today, previous=None):
     return sorted(plan, key=rank)
 
 
+def valid_cached_epg_unit(name, unit):
+    """Match cached listing evidence to its original service and requested day.
+
+    Adjacent-day boundary records are valid; their schedule link identifies
+    the requested day, not necessarily the programme's own start date.
+    """
+    try:
+        if not isinstance(unit, dict):
+            return False
+        source, day = unit.get('source'), unit.get('day')
+        if date.fromisoformat(day).isoformat() != day:
+            return False
+        parts = name.split(':')
+        expected = {'source': source, 'publicationEligible': True}
+        if source == SKY and len(parts) == 4 and parts[0] == 'sky' and parts[3] == day:
+            region, sid = parts[1:3]
+            channel = sky_epg.SEEDS[region][sid][0]
+            expected.update(channel=channel, scheduleRegion=region, skyServiceId=sid,
+                            url=f"{sky_epg.ROOT}/schedule/{day.replace('-', '')}/{sid}")
+        elif source == BBC and len(parts) == 3 and parts[0] == 'bbc' and parts[2] == day:
+            service = parts[1]
+            expected.update(channel=bbc_rms.SERVICES[service], bbcServiceId=service,
+                            url=f'{bbc_rms.ROOT}/{service}/{day}')
+        elif source == VIRGIN and name == 'virgin-authorised:' + day:
+            pass
+        else:
+            return False
+        rows = unit.get('rows', [])
+        if not isinstance(rows, list) or bool(rows) != bool(unit.get('succeededAt')):
+            return False
+        for row in rows:
+            if not isinstance(row, dict) or any(row.get(k) != v for k, v in expected.items()):
+                return False
+            if source == VIRGIN and row.get('channel') not in VIRGIN_CHANNELS:
+                return False
+            start, end = utc(row['start']), utc(row['end'])
+            if end <= start or start.astimezone(DUBLIN).date().isoformat() != row['date']:
+                return False
+            # Legacy Virgin caches may have contained extra dated rows. Their
+            # authorised subset is retained on migration failure; new scope
+            # records and all Sky/BBC records must match their requested day.
+            if source != VIRGIN or unit.get('fallbackScope') == VIRGIN_CACHE_SCOPE:
+                if not row['date'] <= day <= end.astimezone(DUBLIN).date().isoformat():
+                    return False
+        return True
+    except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
+        return False
+
+
 def sky_covered_channels(units, day, now):
     """Only current successful Sky evidence can suppress fallback listings."""
     from . import quality
@@ -330,6 +379,13 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None):
     from . import refresh, sources
     from urllib.robotparser import RobotFileParser
     fetch = fetch if fetch is not None else EPGFetcher(budget=100)
+    # Quarantine mismatched units before either cache reuse or priority
+    # ordering. Do not refresh their timestamps or claim channel coverage.
+    previous = {name: unit for name, unit in previous.items()
+                if isinstance(unit, dict) and
+                (not (unit.get('source') in LISTING_SOURCES or
+                      name.startswith(('sky:', 'bbc:', 'virgin-authorised:')))
+                 or valid_cached_epg_unit(name, unit))}
     plan = priority_plan(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film')), today, previous)
     results = {name: unit for name, unit in previous.items()
                if unit.get('source') in LISTING_SOURCES and unit.get('day') == (today-timedelta(days=1)).isoformat()}
