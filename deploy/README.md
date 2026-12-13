@@ -7,7 +7,9 @@
 Keep discretionary development paused until the owner explicitly resumes it.
 Only address failed refreshes, broken publication, serious usability issues,
 material data corruption or security problems. Keep schedule refreshes enabled.
-The V330 baseline for rollback is V322 at `9df19d65d6c198ba1fe1555dfa840350b704cd4d`.
+The V340 rollback point is V330 at `95c51b2a7de1cfe54e030f1c6729be255f453bb9`.
+Run 49128974371 published 11,425 rows at the 13 December 15:39 Dublin check,
+with 19 unresolved starts and 64 of 66 complete service checks that day.
 For a regression, revert the release commit on a branch from current main,
 run the release checks, then fast-forward main after verifying its expected SHA.
 Use the normal build to obtain current data. Compare the deployed
@@ -23,6 +25,26 @@ same-date quality gate still rejects a material loss. Run
 `python tests/operational_week.py` for the offline rehearsal of six slots per
 day with synthetic services, clock changes, expiry, an outage and recovery.
 This cannot test GitHub scheduler delivery or the providers' future availability.
+
+## V340 evidence and limits
+
+On 13 December 2026 the Irish Sky directory identified service 4018 as
+SkyJumanjiHD on 304. Only this exact HD cinema identity and the original
+Sky Family HD name are recognised. Keep the existing access key. An
+unrecognised rebrand still fails. TNT Sports 3 on 13 December and BBC Four on
+14 December had gaps of 225 and 360 minutes. Retain the full-day gate.
+
+Two explicit URC formats can recover the teams from a split Premier title
+or an Irish TG4 live listing. Check that the pairing, outlets and coverage
+windows agree before presenting them together. Coverage does not establish
+kick-off. Cached generic titles are replaced only on normal source rechecks.
+Premier Sports Ireland confirmed the four provincial broadcasts for
+18–19 December. Dated Gold Nightcap and Gold Breakfast checks come from
+the [station schedule](https://www.liveradio.ie/stations/rte-gold/schedule).
+The 36-hour expiry still applies to manual observations. No recurring RTÉ
+Gold feed is implied. Programme numbering conflicts and sparse later dates
+remain visible in source health and the planner. Keep the development
+freeze in effect until an explicit restart, with no automatic end date.
 
 ## Normal operation
 

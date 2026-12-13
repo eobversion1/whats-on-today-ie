@@ -21,6 +21,58 @@ class PublicEPGTests(TestCase):
         service=sky_epg.services(directory(),region='IE')['2816']
         return sky_epg.parse_schedule(schedule(event(duration=86400, sy='Synthetic description')),service=service,requested_day='20261211')[0]
 
+    def test_irish_cinema_brand_requires_exact_directory_identity(self):
+        raw = directory(sid='4018')
+        raw['services'][0].update(t='SkyJumanjiHD', c='304', sg=6, xsg=6)
+        for change in (dict(t='Unknown'), dict(c='305'), dict(sg=7), dict(xsg=1),
+                       dict(sf='SD'), dict(adult=True), dict(avail=['OTT']), dict(sid='4019')):
+            self.assertFalse(sky_epg.services({'services': [{**raw['services'][0], **change}]}, region='IE'))
+        self.assertFalse(sky_epg.services(raw, region='NI'))
+        for data, label in ((raw, 'Sky Jumanji HD · 304'), (directory(sid='4018'), 'Sky Cinema Family')):
+            service = sky_epg.services(data, region='IE')['4018']
+            row, = sky_epg.parse_schedule(schedule(event(eg=6), sid='4018'),
+                                          service=service, requested_day='20261211')
+            public = epg.schedule_row(row)
+            self.assertEqual(public['outlet'], label)
+            self.assertEqual(public['channel'], 'sky-cinema-family')
+            check_public({'distribution':'public','listings':[public],'sources':[]})
+
+    def test_split_urc_title_recovers_only_a_literal_pairing(self):
+        service = sky_epg.services(directory(sid='1633'), region='IE')['1633']
+        def parse(synopsis):
+            fixture = event(eg=7, title='Live United Rugby...', sy=synopsis)
+            raw, = sky_epg.parse_schedule(schedule(fixture, sid='1633'), service=service, requested_day='20261211')
+            return epg.schedule_row(raw)
+        row = parse('...Championship: Munster v Scarlets. PRIVATE_COPY')
+        self.assertEqual(row['teams'], ['Munster', 'Scarlets'])
+        self.assertEqual(row['sportKind'], 'live-labelled-event')
+        self.assertEqual(row['competition'], 'United Rugby Championship')
+        self.assertNotIn('fixtureStart', row)
+        self.assertNotIn('PRIVATE_COPY', str(row))
+        for text in ('...Championship: Munster v Unknown.', 'Review of Munster v Scarlets.',
+                     '...Championship: Munster v Scarlets Highlights.', '...Championship: Leinster v Leinster.',
+                     '...Championship: Preview. Munster v Scarlets.', '...Championship: Munster v Scarlets v Ulster.'):
+            other = parse(text)
+            self.assertNotIn('teams', other)
+            self.assertNotEqual(other['sportKind'], 'live-labelled-event')
+
+    def test_tg4_requires_a_live_urc_broadcast_description(self):
+        def parse(text, sid='4034'):
+            service = sky_epg.services(directory(sid=sid), region='IE')[sid]
+            raw, = sky_epg.parse_schedule(schedule(event(eg=7, title='Rugbaí Beo', sy=text), sid=sid),
+                                          service=service, requested_day='20261211')
+            return epg.schedule_row(raw)
+        text = 'Craoladh beo PRIVATE_COPY. (Live coverage of Munster v the Scarlets in the United Rugby Championship.)'
+        row = parse(text)
+        self.assertEqual(row['teams'], ['Munster', 'Scarlets'])
+        self.assertEqual(row['sportKind'], 'live-labelled-event')
+        self.assertEqual(row['access'], 'free-to-air')
+        self.assertNotIn('PRIVATE_COPY', str(row))
+        for other in (parse(text, '1633'), parse(text.replace('Live coverage', 'Highlights')),
+                      parse(text.replace('Championship', 'Championship Preview')), parse(text + ' Repeat.')):
+            self.assertNotIn('teams', other)
+            self.assertNotEqual(other['sportKind'], 'live-labelled-event')
+
     def test_minimal_public_record_and_original_still_restricted(self):
         raw=self.sky()
         row=epg.schedule_row(raw)

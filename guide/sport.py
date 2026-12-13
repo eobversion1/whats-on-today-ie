@@ -100,12 +100,32 @@ def _match_teams(title, competition, synopsis):
     return pair if all(pair) and pair[0] != pair[1] else []
 
 
+def _urc_title(item, title):
+    """Recognise two explicit coverage formats before discarding provider prose."""
+    synopsis = item.get("synopsis") or ""
+    if title in {"Live United Rugby...", "Live United Rugby…"}:
+        match = re.match(r"^\s*(?:\.\.\.|…)Championship: ([^.!?]{1,90})\.", synopsis)
+    elif title == "Rugbaí Beo" and item.get("channel") == "tg4" and item.get("scheduleRegion") == "IE":
+        match = re.fullmatch(r"Craoladh beo [^.!?]+\. \(Live coverage of ([^.!?]{1,90}) in the United Rugby Championship\.\)", synopsis)
+    else:
+        return title
+    if not match or not re.fullmatch(r"[\w ’'-]+ v [\w ’'-]+", match[1]):
+        return title
+    clubs = {key(alias): club for club, names in RUGBY.items() for alias in (club, *names)}
+    sides = [clubs.get(key(side).removeprefix("the ")) for side in match[1].split(" v ")]
+    if len(sides) != 2 or not all(sides) or sides[0] == sides[1]:
+        return title
+    return "Live United Rugby Championship: " + " v ".join(sides)
+
+
 def classify(item):
     """Return a copy enriched with descriptive fields; never change rights/status."""
     if item.get('category') != 'Sport':
         return item
     result = dict(item)
     title = item.get('title', '')
+    if item.get("source") == "sky-epg" and not item.get("teams") and not item.get("competition"):
+        title = result["title"] = _urc_title(item, title)
     text = key(title)
     broadcast = key(item.get('broadcast') or '')
     live = text.startswith('live ') or broadcast in {'live', 'live sport'}

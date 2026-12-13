@@ -47,6 +47,13 @@ def services(payload, *, region):
                 or "BROADCAST" not in raw["avail"]):
             continue
         channel, name, fmt = seed
+        # Observed Irish cinema rebrand. Retain the canonical service for
+        # saved access settings, but never accept a rename by SID alone.
+        if (region == "IE" and sid == "4018" and channel == "sky-cinema-family"
+                and raw.get("t") == "SkyJumanjiHD" and raw.get("c") == "304"
+                and raw.get("sg") == raw.get("xsg") == 6 and raw.get("sf") == fmt == "HD"):
+            found[sid] = Service(sid, channel, region, raw["t"], fmt)
+            continue
         if raw.get("t") != name or raw.get("sf") != fmt:
             continue  # Do not silently remap a renamed or reassigned service.
         if channel not in CHANNELS:
@@ -94,7 +101,8 @@ def parse_schedule(payload, *, service, requested_day):
     """
     day = _day(requested_day)
     seed = SEEDS.get(service.region, {}).get(service.sid)
-    if not seed or list(seed) != [service.channel, service.name, service.format]:
+    branded = service == Service("4018", "sky-cinema-family", "IE", "SkyJumanjiHD", "HD")
+    if not seed or (not branded and list(seed) != [service.channel, service.name, service.format]):
         raise ValueError("Service identity has not been validated")
     if not isinstance(payload, dict) or payload.get("date") != requested_day:
         raise ValueError("Wrong schedule date")
@@ -129,6 +137,8 @@ def parse_schedule(payload, *, service, requested_day):
                        market="unverified", access="unverified", providerFormat=service.format,
                        providerLiveLabel=key(title).startswith("live "),
                        providerNewLabel=key(title).startswith("new "))
+        if branded:
+            details["outlet"] = "Sky Jumanji HD · 304"
         if isinstance(event.get("new"), bool):
             details["providerNewFlag"] = event["new"]
         if isinstance(event.get("hd"), bool):

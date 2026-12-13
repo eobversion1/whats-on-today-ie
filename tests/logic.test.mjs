@@ -2254,3 +2254,61 @@ test("editorial notices omit routine service failures while health counts stay a
   assert.equal(editorialCoverageNote(dayCoverage(data,"2026-12-20",now)),"Limited schedule information for this date.");
   assert.equal(editorialCoverageNote(dayCoverage({channelChecks:{"2026-12-13":{"channel-0":check}}},"2026-12-13",now)),"");
 });
+
+test("Irish URC coverage keeps both window times and separates other fixtures",()=>{
+  const base={category:"Sport",competition:"United Rugby Championship",source:"sky-epg-authorised",
+    title:"Live United Rugby Championship: Munster v Scarlets",teams:["Munster","Scarlets"],
+    sportKind:"live-labelled-event",editorial:{fit:5,majorEvent:"Irish rugby interest"}};
+  const premier=pickRow("pay",{...base,channel:"premier-sports-1",seriesId:"sky:urc",access:"additional subscription",
+    start:editionDay+"T19:15:00Z",end:editionDay+"T22:15:00Z"});
+  const tg4=pickRow("free",{...base,channel:"tg4",seriesId:"sky:beo",
+    start:editionDay+"T19:25:00Z",end:editionDay+"T22:00:00Z"});
+  const group=(a,b,prefs=preferences)=>curatedBroadcasts([a,b],prefs,editionNow);
+  const combined=group(premier,tg4);
+  assert.equal(combined.length,1);
+  assert.equal(combined[0].alternatives[0].start,tg4.start);
+  assert.equal(combined[0].alternatives[0].end,tg4.end);
+  assert.equal(group(premier,tg4,makePreferences({accessOnly:true}))[0].id,"free");
+  for(const delta of [{teams:["Munster","Ospreys"]},{start:editionDay+"T21:00:00Z"},
+      {endConfidence:"estimated"},{market:"GB"},{episodeNumber:3},{competition:"Six Nations"}])
+    assert.equal(group(premier,{...tg4,...delta}).length,2);
+  assert.equal(group({...premier,eventId:"one"},{...tg4,eventId:"two"}).length,2);
+});
+
+test("routine NFL remains in the schedule without taking the lead or a headline slot",()=>{
+  const game=pickRow("league",{category:"Sport",competition:"NFL",sportKind:"live-event",source:"verified",
+    title:"Live NFL Falcons @ Browns",channel:"sky-sports-nfl",following:"NFL",editorial:{fit:5}});
+  const watch=(row,prefs=preferences)=>eveningEditorial([row],editionDay,editionNow,prefs).viewing;
+  assert.equal(edition([game]).lead,null);
+  assert.ok(flattened(edition([game])).some(i=>i.id===game.id));
+  assert.equal(watch(game).length,0);
+  assert.equal(watch(game,makePreferences({saved:[game.id]})).length,1);
+  for(const change of [{title:"Live NFL RedZone"},{stage:"Divisional round"},{teams:["Eagles","Cowboys"]},
+      {editorial:{fit:5,priorityTeam:true}},{editorial:{fit:5,decider:true}}]) {
+    assert.equal(watch({...game,...change}).length,1);
+    assert.equal(watch({...game,...change,stale:true}).length,0);
+  }
+});
+
+test("late listening keeps a playing favourite across midnight and one near-term Unwind option",()=>{
+  const next=shift(editionDay,1);
+  const radio=(id,title,channel,start,end)=>{
+    const row=pickRow(id,{category:"Radio",channel,title,start,end,source:"verified"});
+    return {...row,editorial:editorialMatch(row,profile,preferences,{})};
+  };
+  const night=radio("night","Gold Nightcap","rte-gold",editionDay+"T22:00:00Z",next+"T02:00:00Z");
+  const sleep=radio("sleep","Sleep Tracks","bbc-radio-3-unwind",next+"T00:30:00Z",next+"T06:00:00Z");
+  const forecast=radio("forecast","The Sleeping Forecast","bbc-radio-3-unwind",editionDay+"T23:30:00Z",next+"T00:30:00Z");
+  const listen=(stamp,opts={},rows=[night,sleep,forecast])=>eveningEditorial(rows,irelandDate(stamp),
+    new Date(stamp),makePreferences(opts)).listening.map(i=>i.id);
+  assert.deepEqual(listen(editionDay+"T18:00:00Z"),["night"]);
+  assert.deepEqual(listen(editionDay+"T22:00:00Z"),["night","forecast"]);
+  const now=next+"T00:45:00Z";
+  assert.deepEqual(listen(now),["night","sleep"]);
+  assert.deepEqual(listen(next+"T02:00:00Z"),["sleep"]);
+  assert.deepEqual(listen(now,{priorityRadioStations:[]}),["night"]);
+  assert.deepEqual(listen(now,{radio:false}),[]);
+  assert.deepEqual(listen(now,{hidden:["night","sleep"]}),[]);
+  assert.deepEqual(listen(now,{},[{...night,endConfidence:"estimated"},{...sleep,stale:true}]),[]);
+  assert.deepEqual(listen(now,{accessOnly:true},[{...sleep,access:"Irish online access unverified"}]),[]);
+});

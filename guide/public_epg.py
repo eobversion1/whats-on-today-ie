@@ -138,6 +138,9 @@ def schedule_row(row):
               'bbcServiceId', 'bbcBroadcastId', 'programmeId', 'seriesId',
               'season', 'episodeNumber', 'teams', 'competition',
               'sportAliases', 'coverageType') if k in row}
+    if (source == SKY and row.get("skyServiceId") == "4018" and row.get("scheduleRegion") == "IE"
+            and row["channel"] == "sky-cinema-family" and row.get("outlet") == "Sky Jumanji HD · 304"):
+        fields["outlet"] = "Sky Jumanji HD · 304"
     if source == SKY and row.get("category") == "TV" and isinstance(row.get("synopsis"), str):
         for form, pattern in FORMS:
             if re.search(pattern, row["synopsis"][:1500], re.I):

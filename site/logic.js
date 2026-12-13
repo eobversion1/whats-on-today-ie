@@ -1579,12 +1579,23 @@ export function curatedBroadcasts(items, preferences, now) {
   function sameLive(a,b) {
     // RedZone is a separate viewing opportunity, even if a feed reuses a game ID.
     if (redZoneSession(a)!==redZoneSession(b)) return false;
+    // TG4 and Premier use different series IDs and studio segments for
+    // the same URC match. Require the exact ordered pairing and two long,
+    // substantially overlapping Irish coverage windows. Keep both timings.
+    const urcPair = a.competition==="United Rugby Championship" && b.competition===a.competition &&
+      [a,b].some(i=>i.channel==="tg4") && [a,b].some(i=>["premier-sports-1","premier-sports-2"].includes(i.channel)) &&
+      [a,b].every(i=>i.market==="IE" && i.teams?.length===2 && i.endConfidence==="confirmed" &&
+        ["verified","sky-epg-authorised"].includes(i.source) && !i.episodeId && !i.episodeNumber) &&
+      a.teams.every((name,index)=>normalize(name) && normalize(name)===normalize(b.teams[index])) &&
+      Math.abs(Date.parse(a.start)-Date.parse(b.start))<=30*60000 &&
+      Math.min(Date.parse(a.end),Date.parse(b.end))-Math.max(Date.parse(a.start),Date.parse(b.start))>=90*60000;
     const stageA=explicitKnockoutStage(a),stageB=explicitKnockoutStage(b);
     if(stageA && stageB && stageA!==stageB || knownConflict(a,b,"competition") ||
        a.date!==b.date || knownConflict(a,b,"eventId") || knownConflict(a,b,"fixtureStart") ||
-       idConflict(a,b,"episodeId") || idConflict(a,b,"seriesId") ||
+       idConflict(a,b,"episodeId") || (!urcPair && idConflict(a,b,"seriesId")) ||
        (participants(a) && participants(b) && participants(a)!==participants(b)) ||
        (a.episodeNumber && b.episodeNumber && a.episodeNumber!==b.episodeNumber)) return false;
+    if(urcPair) return true;
     const difference=Math.abs(Date.parse(a.start)-Date.parse(b.start));
     if(a.end && Date.parse(a.end)<=Date.parse(b.start) || b.end && Date.parse(b.end)<=Date.parse(a.start)) return false;
     // The named RedZone broadcast can appear on multiple Sky outlets with
@@ -1888,6 +1899,14 @@ function nflOverviewRank(item) {
   const name=normalize([item.title,item.following,...(Array.isArray(item.teams)?item.teams:[])].filter(Boolean).join(" "));
   return /\b(?:philadelphia eagles|eagles)\b/.test(name)?50:/\b(?:pittsburgh steelers|steelers)\b/.test(name)?40:/\b(?:san francisco 49ers|49ers)\b/.test(name)?30:0;
 }
+// Full NFL coverage remains in the schedule. The compact overview and
+// lead require a personal or competition reason beyond league membership.
+function headlineNFL(item,preferences) {
+  return nflOverviewRank(item)>0 || item.editorial?.priorityTeam || item.editorial?.majorEvent ||
+    item.editorial?.decider || item.editorial?.rivalry || preferences.saved.includes(item.id) ||
+    /\b(?:wild card|divisional round|conference championship|super bowl)\b/.test(
+      normalize([item.title,item.stage,item.round].join(" ")));
+}
 function protectedDarts(item) {
   return item.category === "Sport" && liveSportEligible(item) && (priorityDarts(item) || /\bdarts\b/.test(normalize([item.competition,item.title].filter(Boolean).join(" "))));
 }
@@ -1925,6 +1944,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const stillUseful = item => item.category==="Streaming" || !elapsedLabel(item,now) &&
     (Date.parse(item.start)>=clock || stateOf(item,now)==="On now");
   const lead = pick(today.filter(item => stillUseful(item) && recommended(item) &&
+    (!protectedNFL(item) || headlineNFL(item,preferences)) &&
     !(rugbyEditorialScope(item)==="Champions Cup rugby" && !rugbyHighlightPriority(item)) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ??
     pick(today.filter(item => stillUseful(item) && item.category === "Radio" && recommended(item)),1)[0] ?? null;
   const weekend=[0,6].includes(new Date(day+"T12:00:00Z").getUTCDay());
@@ -2063,6 +2083,21 @@ export function eveningEditorial(items, day, now, preferences) {
     const included=new Set(picks.map(i=>i.id));
     picks.push(...retained.filter(i=>!included.has(i.id)));
   }
+  // Keep the original civil date for an in-progress favourite crossing
+  // midnight. One nearby ambient slot is useful at bedtime, not all day.
+  const current=day===irelandDate(now), clock=localTime(now);
+  const overnight=current && clock<"06:00";
+  const prior=shift(day,-1);
+  if(overnight) picks.push(...items.filter(i=>i.category==="Radio" && i.date===prior &&
+    i.editorial?.radioFavourite && stateOf(i,now)==="On now" && editorialEligible(i,prior,now,preferences)));
+  if(current && (overnight || clock>="21:00") && (preferences.priorityRadioStations??["bbc-radio-3-unwind"]).includes("bbc-radio-3-unwind")) {
+    const calm=items.filter(i=>i.category==="Radio" && i.channel==="bbc-radio-3-unwind" &&
+      i.editorial?.radioRoutine && i.editorial.radioTheme==="Ambient music" &&
+      (i.date===day || i.date===(overnight?prior:next)) && (localTime(i.start)>="21:00" || localTime(i.start)<"06:00") &&
+      Date.parse(i.start)<=now.valueOf()+3*3600000 && editorialEligible(i,i.date,now,preferences) &&
+      personalRelevant(i,preferences)).sort((a,b)=>a.start.localeCompare(b.start))[0];
+    if(calm && !picks.some(i=>i.id===calm.id)) picks.push(calm);
+  }
   const priority=item=>editorialPriority(item,preferences);
   const ranked = picks.sort((a,b)=>Number(!!elapsedLabel(a,now))-Number(!!elapsedLabel(b,now))||priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const select = (rows, limit, key) => {
@@ -2071,6 +2106,7 @@ export function eveningEditorial(items, day, now, preferences) {
       .sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   };
   const watch=ranked.filter(i=>i.category!=="Radio"&&i.category!=="Soaps"&&(i.category!=="News"||i.editorial?.exceptionalProgramme) &&
+    (!protectedNFL(i) || headlineNFL(i,preferences)) &&
     // Ordinary non-provincial Champions Cup matches belong in the detailed
     // guide, not as filler in the compact overview. Knockout ties still qualify.
     !(rugbyEditorialScope(i)==="Champions Cup rugby" && !rugbyHighlightPriority(i)));
@@ -2129,9 +2165,16 @@ export function eveningEditorial(items, day, now, preferences) {
     viewing.push(candidate);
   }
   viewing.sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
+  const listening=ranked.filter(i=>i.category==="Radio");
+  // Saved choices and still-playing late favourites outrank tomorrow's
+  // daytime programmes. Preserve the same five-place limit and time order.
+  const listenRank=i=>preferences.saved.includes(i.id) || i.following ? 4 :
+    (i.editorial?.radioFavourite && (localTime(i.start)>="20:00" || stateOf(i,now)==="On now")) ? 3 :
+    i.editorial?.radioRoutine && i.editorial.radioTheme==="Ambient music" ? 2 : 1;
+  listening.sort((a,b)=>listenRank(b)-listenRank(a));
   return {
     viewing,
-    listening:select(ranked.filter(i=>i.category==="Radio"),5,i=>i.editorial?.radioKey??JSON.stringify([i.channel,programmeTitle(i)]))
+    listening:select(listening,5,i=>i.editorial?.radioKey??JSON.stringify([i.channel,programmeTitle(i)]))
   };
 }
 
