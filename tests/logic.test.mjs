@@ -1756,3 +1756,17 @@ test("soap follows use the same explicit programme matching as the editorial eng
   assert.deepEqual(contextualFollows(row),[{key:"extraFollows",name:"Fair City"}]);
   assert.equal(followMatch(row,profile,makePreferences({extraFollows:["Fair City"]})),"Fair City");
 });
+
+test("imminent overnight seasonal classic cannot be crowded out by locally followed sport",()=>{
+  const now=new Date("2026-12-13T01:15:44Z"),day="2026-12-13",prefs=makePreferences();
+  const film=pickRow("overnight-classic",{date:day,title:"It's A Wonderful Life",source:"sky-epg-authorised",channel:"sky-cinema-christmas",market:"IE",access:"additional subscription",start:"2026-12-13T02:50:00Z",end:"2026-12-13T05:10:00Z",verifiedAt:"2026-12-12T21:58:12Z",editorial:{fit:4.9,filmClassic:true,seasonal:true,year:1946}});
+  const sports=Array.from({length:6},(_,n)=>pickRow("local-sport"+n,{date:day,title:"Synthetic league match "+n,category:"Sport",sportKind:"live-event",competition:"NBA",teams:["Team "+n,"Opponent "+n],following:"Team "+n,start:`2026-12-13T${String(10+n).padStart(2,"0")}:00:00Z`,end:`2026-12-13T${String(12+n).padStart(2,"0")}:00:00Z`,verifiedAt:"2026-12-13T01:00:00Z",editorial:{fit:5,priorityTeam:true}}));
+  const darts=pickRow("darts",{date:day,title:"Live World Darts Championship",category:"Sport",competition:"PDC World Championship",sportKind:"live-event",start:"2026-12-13T12:30:00Z",end:"2026-12-13T16:30:00Z",verifiedAt:"2026-12-13T01:00:00Z",editorial:{fit:5,priorityDarts:true}});
+  const rows=[film,...sports,darts];
+  const picks=eveningEditorial(rows,day,now,prefs).viewing;
+  assert.ok(picks.some(i=>i.id===film.id));
+  assert.equal(picks.length,5);
+  assert.ok(!eveningEditorial(rows,day,now,makePreferences({hidden:[film.id]})).viewing.some(i=>i.id===film.id));
+  assert.ok(!eveningEditorial(rows,day,now,makePreferences({accessOnly:true})).viewing.some(i=>i.id===film.id));
+  assert.ok(!eveningEditorial(rows,day,new Date("2026-12-13T06:00:00Z"),prefs).viewing.some(i=>i.id===film.id));
+});

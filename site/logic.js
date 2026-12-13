@@ -1785,6 +1785,19 @@ export function eveningEditorial(items, day, now, preferences) {
   // Never suppress a late Champions Cup tie or a higher-priority fixture.
   if(viewing.some(priorityDarts) && viewing.some(i=>provincePriority(i)===1&&!rugbyHighlightPriority(i)))
     viewing=select(watch.filter(i=>provincePriority(i)!==1||rugbyHighlightPriority(i)>0),5,key);
+  // Protect an imminent overnight seasonal classic against a crowded sports
+  // shortlist, including locally followed teams. Keep high-priority events
+  // and explicit saves; add one extra slot only if all five are protected.
+  const imminent=watch.filter(i=>seasonalClassic(i)&&localTime(i.start)<"06:00"&&
+    !elapsedLabel(i,now)&&(stateOf(i,now)==="On now"||
+      Date.parse(i.start)>=now.valueOf()&&Date.parse(i.start)-now.valueOf()<=6*3600000))
+    .sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id))[0];
+  if(imminent&&!viewing.some(i=>key(i)===key(imminent))) {
+    const replaceable=viewing.filter(i=>sportingPriority(i)<79&&!preferences.saved.includes(i.id))
+      .sort((a,b)=>priority(a)-priority(b)||b.start.localeCompare(a.start))[0];
+    if(viewing.length>=5&&replaceable) viewing=viewing.filter(i=>i.id!==replaceable.id);
+    viewing=[...viewing,imminent].sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
+  }
   return {
     viewing,
     listening:select(ranked.filter(i=>i.category==="Radio"),5,i=>i.editorial?.radioKey??i.id)

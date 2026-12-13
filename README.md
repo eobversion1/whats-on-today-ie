@@ -1,4 +1,4 @@
-# What's On Today Ireland · Version 199 candidate
+# What's On Today Ireland · Version 199.1 candidate
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
