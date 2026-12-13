@@ -151,3 +151,15 @@ For each first-party route above, no approved automated republication arrangemen
 ### Editorial evidence
 
 The authorised schedule supplies times and outlets. Film notes are original editorial observations. The Academy records confirm [Winton Hoch’s colour cinematography](https://www.oscars.org/oscars/ceremonies/1950), [Pietro Scalia’s editing](https://www.oscars.org/oscars/ceremonies/2002) and [Christopher Rouse’s editing](https://www.oscars.org/oscars/ceremonies/2008). The [2023 Air synopsis](https://www.rottentomatoes.com/m/air_2023) identifies the Jordan story. Award or review evidence alone does not determine a recommendation. No review text, audience data, artwork or viewing history was imported.
+
+
+## V318 — Virgin fallback cache scope
+
+The authorised Virgin fallback keeps minimal schedule facts for its existing four
+services for the requested civil day (including genuine overnight overlap).
+The persistent cache is independent of which Sky services succeeded in the
+current refresh; the publication projection suppresses fallback rows only
+where current successful Sky evidence exists. A legacy subset is rechecked
+when needed, without renewing retained evidence on failure. Successful
+retrieval is not a claim of complete service-day coverage. No new provider,
+permission, request budget or normal fallback TTL is introduced.
