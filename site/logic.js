@@ -1962,6 +1962,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     ["Sport", "Live sport", item => live(item) && !wrestling(item) && (recommended(item) || item.following), 4],
     ["Sport", "Provider-labelled live sport", item => followedSchedule(item) && !wrestling(item), 4],
     ["Streaming", "New streaming releases for you", item => item.category === "Streaming" && recommended(item), 5],
+    ["Films", "Owner-reviewed overview films", item => forOverview && item.category === "Films" && item.editorial?.overviewPriority === true && recommended(item), Number.MAX_SAFE_INTEGER],
     ["Films", "Classic & vintage cinema", item => item.category === "Films" && item.editorial?.filmClassic && recommended(item), Number.MAX_SAFE_INTEGER],
     ["Films", "Modern classics", item => item.category === "Films" && item.editorial?.modernClassic && recommended(item), 4],
     ["Films", "Major films on main TV channels", item => item.category === "Films" && !item.editorial?.filmClassic && !item.editorial?.daytimeFilm && filmOutletTier(item) === "mainstream" && recommended(item), weekend?8:5],
@@ -1979,6 +1980,18 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     items: pick(today.filter(predicate), forOverview && view==="Sport" ? Math.max(5,count) : count)})).filter(section => section.items.length);
   // Multi-day recommendations are rendered only by the separate planner.
   return {lead, sections, upcoming:[], upcomingPremium:[]};
+}
+
+// A weekly WWE broadcast after midnight belongs to the previous viewing
+// evening as well as its real civil date. Keep the actual date and time.
+export function overnightWrestling(items,day,now,preferences) {
+  const next=shift(day,1);
+  const rows=items.filter(i=>i.date===next && i.start && localTime(i.start)<"06:00" &&
+    i.competition==="WWE" && i.source==="verified" && i.following &&
+    /^wwe (?:raw|nxt|smackdown)(?: |$)/.test(normalize(i.title)) &&
+    !premiumWrestling(i));
+  const edition=editorialEdition(rows,next,now,preferences);
+  return [edition.lead,...edition.sections.flatMap(s=>s.items)].filter(Boolean);
 }
 
 function advanceSpecial(item) {
