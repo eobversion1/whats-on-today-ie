@@ -46,6 +46,19 @@ Gold feed is implied. Programme numbering conflicts and sparse later dates
 remain visible in source health and the planner. Keep the development
 freeze in effect until an explicit restart, with no automatic end date.
 
+## V341 supplementary radio source
+
+The owner confirmed permission to integrate candidate sources on 13 December 2026.
+LiveRadio.ie is used only for the dated RTÉ Gold schedule, with an explicit Irish
+clock, bounded date window, HTTPS provenance, robots check and six-hour refresh TTL.
+Only titles and explicit timings are published; no descriptions, artwork or raw page
+are retained. Partial current-day coverage is not labelled a complete EPG check.
+A parsing or network failure retains existing verification expiry and last-good
+behaviour. V340 remains the recovery point. The rendered page was reviewed before
+implementation; the source adapter must be validated against a live refresh before
+its coverage can be called operational. Do not treat this as permission for other
+stations or other sites.
+
 ## Normal operation
 
 GitHub Actions requests a refresh at 06:07, 09:07, 12:07, 15:07, 18:07 and 21:07 Europe/Dublin. A main push also builds. Dispatch forces checks, so reserve it for a genuine operational need. GitHub may delay a scheduled run or suspend inactive schedules. The browser checks for a newer snapshot every five minutes while visible and online, and on reconnect. Local clock updates do not contact providers.

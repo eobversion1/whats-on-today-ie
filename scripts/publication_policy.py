@@ -50,6 +50,11 @@ def _provider_link(item):
         channel = bbc_rms.SERVICES.get(service)
         return (channel is not None and item.get("bbcServiceId", service) == service
                 and (item.get("channel") is None or item["channel"] == channel))
+    if source == "liveradio-rte-gold":
+        from guide import liveradio
+        return (url == liveradio.URL and item.get("channel", "rte-gold") == "rte-gold"
+                and item.get("category", "Radio") == "Radio" and item.get("market", "IE") == "IE"
+                and item.get("watchUrl", liveradio.PLAYER) == liveradio.PLAYER)
     if source == "virgin-authorised":
         # The existing fallback adapter emits /access-services-tv-guide and
         # an optional quoted programme anchor. Keep the historical /tv-guide

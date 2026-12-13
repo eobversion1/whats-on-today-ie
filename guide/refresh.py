@@ -17,7 +17,7 @@ from urllib.request import Request, urlopen
 from urllib.robotparser import RobotFileParser
 
 from .reconciliation import amended_films, reconcile_tv, reviewed_slots
-from . import sources, radio, licensed_feed, streaming, tmdb, sport, quality, public_epg
+from . import sources, radio, licensed_feed, streaming, tmdb, sport, quality, public_epg, liveradio
 from xml.etree.ElementTree import ParseError
 from .config import DATA, DUBLIN, ROOT
 from .model import iso, reconciled, source_url, utc
@@ -37,6 +37,7 @@ SOURCES = {
     "sportsdb": ("TheSportsDB", "Sport", "https://www.thesportsdb.com/documentation", "Partial fixtures. An event time and Irish rights are checked independently."),
     "jolpica": ("Jolpica F1", "Sport", "https://github.com/jolpica/jolpica-f1", "Race schedules only"),
     "rnz": ("Radio New Zealand Limited", "Radio", "https://www.rnz.co.nz/about/legal", "Selected RNZ Concert broadcasts from licensed dated XML schedules."),
+    liveradio.SOURCE: ("LiveRadio.ie RTÉ Gold", "Radio", liveradio.URL, "Owner-authorised dated supplementary RTÉ Gold schedule; partial days possible."),
     "xmltv": ("Authorised XMLTV", "Linear TV", "https://wiki.xmltv.org/", "Coverage depends on the channels supplied by your licensed provider."),
     "verified": ("Verified announcements", "Cross-category", "https://premiersportsireland.com/", "Individually checked broadcasts. The date on each record shows when its source was last verified."),
     **public_epg.CATALOG,
@@ -214,6 +215,15 @@ def jobs(cache, start, end, today, force):
             yield Job(f"sportsdb:{day}:Rugby", "sportsdb", day, 12,
                       lambda url=url, day=day: sources.sportsdb(get_json(url), queried_date=day))
 
+    def get_gold():
+        robots = RobotFileParser()
+        robots.parse(cache.request("https://www.liveradio.ie/robots.txt", 24).splitlines())
+        if not robots.can_fetch(AGENT, liveradio.URL):
+            raise ValueError("Radio schedule excluded by robots policy")
+        return liveradio.dated_schedule(cache.request(liveradio.URL, 0, force=force, retain_body=False), today)
+
+    yield Job(liveradio.SOURCE, liveradio.SOURCE, None, 6, get_gold, allow_empty=False)
+
     # New Zealand's calendar leads Ireland. Fetch an extra NZ day for Irish evenings.
     radio_lock = threading.Lock()
     last_request = [0.0]
@@ -377,7 +387,7 @@ def published_snapshot(units, now, start, end):
     }
 
 
-PUBLIC_SOURCES = {"tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "rnz", "jolpica"} | public_epg.LISTING_SOURCES
+PUBLIC_SOURCES = {liveradio.SOURCE, "tvmaze-ie", "tvmaze-gb", "tvmaze-web-ie", "verified", "rnz", "jolpica"} | public_epg.LISTING_SOURCES
 
 
 def refresh(output, cache_dir, now, horizon, force, public=False):
