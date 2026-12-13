@@ -82,6 +82,21 @@ as corroboration. Existing 36-hour expiry remains unchanged: these are observati
 not a recurring verification feed. No end times or repeated future broadcasts inferred.
 No design, source polling, or unrelated ranking changes in this programming release.
 
+## V344 editorial intelligence
+
+V343 (`3f9ef83d9b021c991784756185dbdd66ee656ae1`) is the immediate rollback point.
+Apply contextual ranking only to editorial recommendations, not full channel listings.
+Monday–Thursday and Friday before 18:00 Dublin time favour news, first-run soaps and
+worthwhile films over routine sport. Friday evening and weekends retain established
+sporting priorities. Protected sporting exceptions require actual eligible broadcast
+evidence. Republic of Ireland senior women's and men's qualifiers share one rule.
+Current TV and radio options require a dated, fresh, accessible personal selection;
+an imminent programme may start within the next 90 minutes. No fabricated end times
+or minimum recommendation count. The current options panel retains keyboard focus
+during clock updates. Preserve V343 film and overnight WWE corrections.
+The dated WWE verification expiry and RTÉ Gold validation problem remain outstanding;
+no new polling, rights assumptions, source permissions or dependencies were added.
+
 ## Normal operation
 
 GitHub Actions requests a refresh at 06:07, 09:07, 12:07, 15:07, 18:07 and 21:07 Europe/Dublin. A main push also builds. Dispatch forces checks, so reserve it for a genuine operational need. GitHub may delay a scheduled run or suspend inactive schedules. The browser checks for a newer snapshot every five minutes while visible and online, and on reconnect. Local clock updates do not contact providers.

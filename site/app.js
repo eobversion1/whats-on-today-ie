@@ -1,8 +1,8 @@
 import {
-  nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
+  nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3430";
+} from "./logic.js?v=3440";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -684,6 +684,12 @@ function nowNext(items) {
       <span class="now-label ${name === "On now" ? "now-live" : ""}"><span></span>${name}</span>
       <strong>${escape(displayTitle(item))}</strong><span>${item.date !== currentDay() ? shortDate.format(new Date(item.start)) + " · " : ""}${localTime(item.start)} · ${escape(viewingOptions(item))}${remainingTime(item,state.now)?" · "+escape(remainingTime(item,state.now)):""}</span>
     </button>` : `<div class="now-item inactive"><span class="now-label">${name}</span><span>${name === "On now" ? "No confirmed programme on now" : "No upcoming confirmed listing"}</span></div>`;
+  const front=state.view==="For You"&&!state.query&&!state.category&&!state.upcoming&&selectedDay()===currentDay();
+  if(front) {
+    const {watch,listen}=currentPersonalChoices(items,state.now,state.preferences);
+    const choice=(label,item)=>item?`<div class="current-choice"><h3>${label}</h3>${content(stateOf(item,state.now)==="On now"?"On now":"Up next",item)}</div>`:"";
+    return `<section class="sidebar-card current-choices" id="now-next" aria-label="Now and next"><h2>${icon("pulse", 19)} Worth catching now</h2>${watch||listen?`<div class="current-choices-grid">${choice("Watch",watch)}${choice("Listen",listen)}</div>`:content("On now",now)+content("Up next",next)}</section>`;
+  }
   return `<section class="sidebar-card" id="now-next" aria-label="Now and next"><h2>${icon("pulse", 19)} Now & Next</h2>${content("On now", now)}${content("Up next", next)}</section>`;
 }
 
@@ -737,7 +743,7 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 343 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 344 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
@@ -887,14 +893,14 @@ function render() {
         item.status === "confirmed" && item.market === "IE")) : items.filter(item => item.category !== "Streaming");
       const scope=state.preferences.accessOnly ? '<button data-view="Settings" class="text-button" type="button">Access filter on · Edit channels</button>' : "";
       body.innerHTML = `${warning}${scope}${!state.query&&!state.category&&!state.upcoming?editorialCoverageNotice(selectedDay()):""}${guideShortcuts(!state.query&&!state.category&&!state.upcoming&&personalStreamingReleases(windowed,selectedDay(),state.now,state.preferences).length>0,selectedDay()===currentDay()&&timed.some(i=>i.start&&i.date===currentDay()))}${!state.query && !state.category && !state.upcoming ?
-        `<div id="cover-slot">${overview.edition.lead?editorialCard(overview.edition.lead,true):""}</div><div id="tonight-slot">${tonightAtAGlance(overview)}</div>${magazine(overview)}` : ""}
+        `<div id="cover-slot">${overview.edition.lead?editorialCard(overview.edition.lead,true):""}</div><div id="tonight-slot">${tonightAtAGlance(overview)}</div>${selectedDay()===currentDay()?nowNext(all):""}${magazine(overview)}` : ""}
         ${!state.query && !state.category && !state.upcoming ? streaming(windowed)+upcomingEvents(overview.pool,overview) : ""}
         <div class="guide-grid">
           <div class="timeline" id="timeline">
             <div class="section-caption schedule-caption"><h2>${icon("calendar", 20)} Daily Schedule</h2></div>
             ${toolbar(timed.length)}${scheduleList(timed)}
           </div>
-          <aside class="guide-side">${selectedDay() === currentDay() ? nowNext(all) : ""}${clashBox(timed)}</aside>
+          <aside class="guide-side">${selectedDay() === currentDay() && !overview ? nowNext(all) : ""}${clashBox(timed)}</aside>
         </div>`;
     } else {
       body.innerHTML = warning + (items.some(i=>i.date===currentDay()&&i.start)?`<nav class="guide-shortcuts" aria-label="Schedule shortcuts"><a href="#schedule-now" data-jump-now>${icon("clock",15)} Jump to now</a></nav>`:"") + toolbar(items.length) + scheduleList(items) + (state.view === "Sport" ? `<section class="radio-references"><div class="section-caption"><h2>Official live wrestling schedules</h2></div><p class="secondary">Weekly live broadcasts, special events and Irish viewing options. The archive and delayed broadcasts are not live recommendations.</p><div class="radio-reference-grid"><div><strong>WWE Raw, SmackDown and NXT</strong><span>${link("https://www.wwe.com/article/wwe-upcoming-events","WWE upcoming schedule")} ${link("https://www.netflix.com/ie/title/81788927","Netflix Ireland")}</span></div><div><strong>AEW Dynamite and Collision</strong><span>${link("https://myaew.com/","MyAEW live events")} ${link("https://www.allelitewrestling.com/aew-dynamite","Dynamite schedule")} ${link("https://www.allelitewrestling.com/aew-collision","Collision schedule")}</span></div></div></section>` : "");
