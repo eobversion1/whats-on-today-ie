@@ -1789,8 +1789,10 @@ function protectedNFL(item) {
   return item.category === "Sport" && liveSportEligible(item) && (/\bnfl\b|\bred\s*zone\b/.test(normalize([item.competition,item.title].filter(Boolean).join(" "))));
 }
 function nflOverviewRank(item) {
+  // RedZone is a multi-game session, not a fixture involving a named team.
+  if(redZoneSession(item)) return 20;
   const name=normalize([item.title,item.following,...(Array.isArray(item.teams)?item.teams:[])].filter(Boolean).join(" "));
-  return /\b(?:philadelphia eagles|eagles)\b/.test(name)?50:/\b(?:pittsburgh steelers|steelers)\b/.test(name)?40:/\b(?:san francisco 49ers|49ers)\b/.test(name)?30:/\bred\s*zone\b/.test(name)?20:0;
+  return /\b(?:philadelphia eagles|eagles)\b/.test(name)?50:/\b(?:pittsburgh steelers|steelers)\b/.test(name)?40:/\b(?:san francisco 49ers|49ers)\b/.test(name)?30:0;
 }
 function protectedDarts(item) {
   return item.category === "Sport" && liveSportEligible(item) && (priorityDarts(item) || /\bdarts\b/.test(normalize([item.competition,item.title].filter(Boolean).join(" "))));
@@ -1885,7 +1887,15 @@ export function weeklyEditorial(items, start, days, now, preferences) {
     filmOptions.push(...[edition.lead,...edition.sections.flatMap(s=>s.items)]
       .filter(i=>i?.category==="Films" && (i.editorial?.fit>=4.5 || i.editorial?.filmClassic)));
     const rows=[...(edition.lead?[edition.lead]:[]), ...edition.sections.flatMap(s=>s.items.slice(0,1))];
-    const premiumRows=rows.concat(edition.sections.flatMap(s=>s.items)).filter(i=>premiumWrestling(i) || protectedDarts(i) || protectedNFL(i) && nflOverviewRank(i)>0 || i.editorial?.majorEvent);
+    const allPicks=rows.concat(edition.sections.flatMap(s=>s.items));
+    const premiumRows=allPicks.filter(i=>premiumWrestling(i) || protectedDarts(i) || protectedNFL(i) && nflOverviewRank(i)>0 || i.editorial?.majorEvent);
+    // Retain one eligible NFL game even on a busy day without a preferred
+    // team or RedZone. Never let section caps erase that viewing opportunity.
+    if(!premiumRows.some(protectedNFL)) {
+      const fallback=allPicks.filter(protectedNFL).sort((a,b)=>editorialPriority(b,preferences)-editorialPriority(a,preferences) ||
+        a.start.localeCompare(b.start) || a.id.localeCompare(b.id))[0];
+      if(fallback) premiumRows.push(fallback);
+    }
     const seen=new Set();
     const picks=premiumRows.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id));
     for (const row of rows) {

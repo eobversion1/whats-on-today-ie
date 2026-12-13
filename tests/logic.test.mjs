@@ -2114,3 +2114,20 @@ test("headline cinema favours an acclaimed classic over an ordinary seasonal mod
   assert.ok(flattened(edition(rows)).some(i=>i.id==="elf"));
   assert.ok(eveningEditorial(rows,editionDay,editionNow,makePreferences({saved:["elf"]})).viewing.some(i=>i.id==="elf"));
 });
+
+test("busy weekly planner retains one ordinary live NFL game when preferred teams and RedZone are absent",()=>{
+  const base={category:"Sport",sportKind:"live-labelled-event",source:"sky-epg-authorised",broadcast:"Live",editorial:null};
+  const game=pickRow("ordinary-nfl",{...base,title:"Live NFL Falcons @ Browns",competition:"NFL",channel:"sky-sports-nfl"});
+  const other=pickRow("other-game",{...base,title:"Live NFL Giants @ Seahawks",competition:"NFL",channel:"sky-sports-plus"});
+  const darts=Array.from({length:6},(_,n)=>pickRow("darts"+n,{...base,title:"Live World Darts Championship",
+    competition:"World Darts Championship",channel:"sky-sports-darts",start:"2026-12-11T"+(18+n)+":00:00Z",
+    end:"2026-12-12T02:00:00Z"}));
+  const prefs=makePreferences();
+  const picks=rows=>weeklyEditorial(rows,editionDay,1,editionNow,prefs)[0].picks;
+  assert.equal(picks([...darts,game,other]).filter(i=>i.competition==="NFL").length,1);
+  assert.equal(picks([...darts,{...game,broadcast:"Replay"},{...other,stale:true}]).filter(i=>i.competition==="NFL").length,0);
+  const red=pickRow("red",{...base,title:"Live NFL RedZone",competition:"NFL",channel:"sky-sports-mix",following:"Philadelphia Eagles"});
+  const eagles=pickRow("eagles",{...base,title:"Live NFL Eagles @ Colts",competition:"NFL",channel:"sky-sports-nfl"});
+  assert.ok(editorialPriority(eagles,prefs)>editorialPriority(red,prefs));
+  assert.ok(picks([...darts,game,red,eagles]).some(i=>i.id==="eagles"));
+});
