@@ -303,14 +303,10 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None):
                if unit.get('source') in LISTING_SOURCES and unit.get('day') == (today-timedelta(days=1)).isoformat()}
     for job in plan:
         old = previous.get(job.name, {})
-        if old.get('source') != job.source:
+        if old.get('source') != job.source or old.get('day') != job.day:
             old = {}
         if isinstance(fetch, EPGFetcher) and fetch.requests >= fetch.budget:
-            good = old.get('succeededAt')
-            if good and not old.get('error') and timedelta(0) <= now-utc(good) < timedelta(hours=job.ttl):
-                results[job.name] = old
-            else:
-                results[job.name] = {**old, 'source':job.source, 'day':job.day, 'error':'DeferredError'}
+            results[job.name] = refresh.defer_job(job, old, now)
             continue
         results[job.name] = refresh.run_job(job, old, now, force)
 
