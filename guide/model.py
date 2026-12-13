@@ -1,5 +1,6 @@
 from datetime import UTC, date, datetime
 from hashlib import sha256
+import re
 from urllib.parse import urlsplit
 
 from .config import CHANNELS, DUBLIN, key
@@ -69,6 +70,22 @@ def listing(title, category, source, url, *, start=None, end=None, day=None, cha
     }
 
 
+def _sport_identity_conflict(a, b):
+    """Explicit contradictions outrank a shared provider event identifier."""
+    if a.get("category") != "Sport" or b.get("category") != "Sport":
+        return False
+    redzone = lambda row: bool(re.search(r"\bred\s*zone\b", key(row.get("title", ""))))
+    if redzone(a) != redzone(b):
+        return True
+    def teams(row):
+        values = row.get("teams") or []
+        return frozenset(key(team) for team in values if isinstance(team, str)) if len(values) >= 2 else frozenset()
+    left, right = teams(a), teams(b)
+    # Allow aliases across feeds where some participant evidence agrees;
+    # two fully disjoint explicit pairings cannot identify one fixture.
+    return bool(left and right and left.isdisjoint(right))
+
+
 def reconciled(entries):
     """Ensure official schedules win over supplemental listings on the same outlet."""
     selected = {}
@@ -132,9 +149,10 @@ def reconciled(entries):
     for item in selected.values():
         reference = item.get("eventId") or item.get("episodeId")
         correction = corrections.get((reference, item["channel"], item["platform"]))
-        if correction and correction["id"] != item["id"]:
+        if correction and correction["id"] != item["id"] and not _sport_identity_conflict(correction, item):
             continue
-        if reference in coverage and item["source"] == "sportsdb" and item["market"] == "unverified":
+        if (reference in coverage and item["source"] == "sportsdb" and item["market"] == "unverified"
+                and not _sport_identity_conflict(coverage[reference], item)):
             broadcast = coverage[reference]
             if item["status"] in {"cancelled", "rescheduled"} or (item["start"] and
                 broadcast.get("fixtureStart") and item["start"] != broadcast["fixtureStart"]):
@@ -152,7 +170,9 @@ def reconciled(entries):
         suppressed = item["status"] in {"cancelled", "rescheduled"}
         if episode_id and channel and item["start"] and not suppressed:
             broadcast_key = (item["category"], episode_id, item["date"])
-            first = alternatives.get(broadcast_key)
+            bucket = alternatives.setdefault(broadcast_key, [])
+            compatible = [row for row in bucket if not _sport_identity_conflict(row, item)]
+            first = compatible[-1] if compatible else None
             if first and first.get("channel") != channel:
                 first.setdefault("alternatives", []).append({
                     **{name: item[name] for name in ("channel", "outlet", "start", "end", "url", "access", "market", "source")},
@@ -161,6 +181,6 @@ def reconciled(entries):
                     **({"corroboration": item["corroboration"]} if item.get("corroboration") else {}),
                 })
                 continue
-            alternatives[broadcast_key] = item
+            bucket.append(item)
         result.append(item)
     return result

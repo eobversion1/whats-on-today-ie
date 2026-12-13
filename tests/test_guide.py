@@ -76,6 +76,32 @@ class ScheduleTests(TestCase):
         cancelled = {**fixture, "status": "cancelled"}
         self.assertEqual(reconciled([cancelled, broadcast]), [cancelled])
 
+    def test_reused_sport_event_id_preserves_distinct_games_and_redzone(self):
+        def event(title, channel, teams=None, source="sky-epg-authorised"):
+            return listing(title, "Sport", source, SOURCE, channel=channel,
+                           start="2026-12-13T20:00:00Z", eventId="reused-event",
+                           competition="NFL", **({"teams": teams} if teams else {}))
+        eagles = event("Live NFL Eagles @ Colts", "sky-sports-nfl",
+                       ["Philadelphia Eagles", "Indianapolis Colts"])
+        steelers = event("Live NFL Steelers @ Bengals", "sky-sports-main-event",
+                         ["Pittsburgh Steelers", "Cincinnati Bengals"])
+        redzone = event("Live NFL RedZone", "sky-sports-mix")
+        for rows in ([eagles, steelers, redzone], [redzone, steelers, eagles]):
+            result = reconciled(rows)
+            self.assertEqual({r["id"] for r in result}, {r["id"] for r in rows})
+            self.assertTrue(all(not r.get("alternatives") for r in result))
+        simulcast = event("Live NFL Eagles @ Colts", "sky-sports-main-event", eagles["teams"])
+        result = reconciled([eagles, simulcast, redzone])
+        self.assertEqual(len(result), 2)
+        self.assertEqual(sum(len(r.get("alternatives", [])) for r in result), 1)
+        verified = event("Live NFL Eagles @ Colts", "sky-sports-mix", eagles["teams"], "verified")
+        self.assertEqual(len(reconciled([verified, redzone])), 2)
+        fixture = {**steelers, "source": "sportsdb", "market": "unverified",
+                   "status": "cancelled", "channel": None}
+        broadcast = {**verified, "timeKind": "Coverage starts",
+                     "fixtureStart": verified["start"]}
+        self.assertEqual(len(reconciled([fixture, broadcast])), 2)
+
     def test_duplicate_and_simulcast(self):
         alternative = listing("Fair City", "Soaps", "xmltv", SOURCE, start="2026-12-10T21:15:00Z",
                               episodeId=self.soap["episodeId"], channel="rte-one-plus-1")
