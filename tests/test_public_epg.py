@@ -176,6 +176,31 @@ class PublicEPGTests(TestCase):
 
 
 class CoverageBudgetTests(TestCase):
+    def test_rollover_rechecks_cover_tomorrow_without_displacing_today(self):
+        plan = list(epg.planned_jobs(None, NOW.date(), 7, ('sky', 'bbc', 'film')))
+        tomorrow = '2026-12-12'
+        soap = 'sky:IE:2817:' + tomorrow
+        previous = {j.name: {'succeededAt': iso(NOW), 'rows': [
+            {'category': 'Soaps' if j.name == soap else 'TV'}]}
+            for j in plan if j.day == tomorrow}
+        ordered = epg.priority_plan(plan, NOW.date(), previous)
+        self.assertCountEqual([j.name for j in ordered], [j.name for j in plan])
+        front = sum(j.day in (None, DAY) for j in plan)
+        self.assertTrue(all(j.day in (None, DAY) for j in ordered[:front]))
+        # Reserve three requests for the regional directories.
+        early = ordered[front:97]
+        self.assertTrue(all(j.day == tomorrow for j in early))
+        names = {j.name for j in early}
+        self.assertIn(soap, names)
+        self.assertIn('bbc:bbc_radio_three_unwind:' + tomorrow, names)
+        self.assertIn('sky:IE:3835:' + tomorrow, names)
+        self.assertIn('sky:IE:4022:' + tomorrow, names)
+        self.assertIn('sky:IE:4044:' + tomorrow, names)
+        self.assertIn('sky:IE:2816:' + tomorrow, names)
+        self.assertGreaterEqual(sum(j.source == epg.BBC or
+            sky_epg.SEEDS[j.name.split(':')[1]][j.name.split(':')[2]][2] == 'RA'
+            for j in early), 6)
+
     def test_tomorrow_core_channels_precede_sunday_specialist_channels(self):
         plan = list(epg.planned_jobs(lambda u: None, NOW.date(), 7, ('sky','bbc','film')))
         names = [j.name for j in epg.priority_plan(plan, NOW.date())]

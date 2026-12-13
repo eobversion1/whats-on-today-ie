@@ -1,6 +1,8 @@
-# What's On Today Ireland · Version 300
+# What's On Today Ireland · V330 Stable Edition
 
-[Open the guide](https://eobversion1.github.io/whats-on-today-ie/?v=3010) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
+[Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
+
+The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 316 is the unchanged browser build shipped with this refresh update.
 
 The guide uses Irish local time. Start with the essential pick and Today at a glance. The date strip opens on the coming seven days. Open a card for programme details, viewing options and evidence. Use the date strip or the planner for future dates. Use Search for all loaded dates, All Listings for original linear transmissions and Streaming for dated Irish releases. The live guide refreshes automatically. A download contains the schedule at build time and continues to update elapsed labels offline.
 
@@ -24,6 +26,7 @@ Open [the local reader](http://127.0.0.1:3000). Run the following in a second sh
 
 ```sh
 python -m unittest discover -s tests -q
+python tests/operational_week.py
 node tests/logic.test.mjs
 node --test tests/service_worker.test.mjs
 node --check site/app.js

@@ -292,7 +292,43 @@ def priority_plan(plan, today, previous=None):
         if tier in (5, 6):
             return (tier, last, job.day)
         return (tier, job.day, last)
-    return sorted(plan, key=rank)
+    ordered = sorted(plan, key=rank)
+    # At rollover the shorter TTL can make two entire service days due at
+    # once. Today's checks still lead. Interleave established tomorrow
+    # rechecks by service type so a bounded run doesn't lose a whole
+    # category and cause the same-date quality gate to reject today's work.
+    tomorrow = (date.fromisoformat(today) + timedelta(days=1)).isoformat()
+    groups = {}
+    for job in ordered:
+        if job.day != tomorrow or not previous.get(job.name, {}).get("rows"):
+            continue
+        parts = job.name.split(":")
+        if job.source == BBC:
+            group = "radio"
+        elif job.source == SKY and len(parts) == 4:
+            seed = sky_epg.SEEDS.get(parts[1], {}).get(parts[2])
+            if not seed:
+                continue
+            channel, _, fmt = seed
+            group = ("radio" if fmt == "RA" else
+                     "sport" if channel.startswith(("sky-sports-", "tnt-sports-", "premier-sports-")) else
+                     "film" if channel.startswith("sky-cinema-") or channel in {"film4", "talking-pictures"} else
+                     "tv")
+        else:
+            continue
+        groups.setdefault(group, []).append(job.name)
+    if len(groups) < 2:
+        return ordered
+    # A single outlet can carry all soap episodes on a quiet weekend.
+    # Preserve these sparse schedules within the general TV group.
+    if "tv" in groups:
+        groups["tv"].sort(key=lambda name: not any(
+            row.get("category") == "Soaps" for row in previous[name]["rows"]))
+    # Otherwise keep existing priorities within each group. Uncached jobs
+    # and later dates retain their original order after these rechecks.
+    share = {name: position / len(names) for names in groups.values()
+             for position, name in enumerate(names, 1)}
+    return sorted(ordered, key=lambda job: 0 if job.day in (None, today) else share.get(job.name, 2))
 
 
 def valid_cached_epg_unit(name, unit):

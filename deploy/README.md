@@ -2,6 +2,28 @@
 
 [Production](https://eobversion1.github.io/whats-on-today-ie/) · [Refresh runs](https://github.com/eobversion1/whats-on-today-ie/actions/workflows/refresh.yml) · [Tests](https://github.com/eobversion1/whats-on-today-ie/actions/workflows/test.yml)
 
+## Stable edition policy
+
+Keep discretionary development paused until the owner explicitly resumes it.
+Only address failed refreshes, broken publication, serious usability issues,
+material data corruption or security problems. Keep schedule refreshes enabled.
+The V330 baseline for rollback is V322 at `9df19d65d6c198ba1fe1555dfa840350b704cd4d`.
+For a regression, revert the release commit on a branch from current main,
+run the release checks, then fast-forward main after verifying its expected SHA.
+Use the normal build to obtain current data. Compare the deployed
+[manifest](https://eobversion1.github.io/whats-on-today-ie/build-provenance.json)
+with the source commit, run, policy, schedule and downloaded HTML SHA-256 digests.
+
+At midnight, tomorrow's services can become due together with today's.
+The existing 100-request EPG limit still applies. Current-day checks run first.
+Rechecks of established services for tomorrow share the remaining capacity
+across TV, sport, film and radio before later dates. A service can be deferred
+until a later run. A deferral never refreshes its timestamp. The normal
+same-date quality gate still rejects a material loss. Run
+`python tests/operational_week.py` for the offline rehearsal of six slots per
+day with synthetic services, clock changes, expiry, an outage and recovery.
+This cannot test GitHub scheduler delivery or the providers' future availability.
+
 ## Normal operation
 
 GitHub Actions requests a refresh at 06:07, 09:07, 12:07, 15:07, 18:07 and 21:07 Europe/Dublin. A main push also builds. Dispatch forces checks, so reserve it for a genuine operational need. GitHub may delay a scheduled run or suspend inactive schedules. The browser checks for a newer snapshot every five minutes while visible and online, and on reconnect. Local clock updates do not contact providers.
