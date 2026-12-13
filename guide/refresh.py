@@ -61,6 +61,31 @@ def read_json(path, default):
         return default
 
 
+def valid_cached_history(unit, now):
+    """Reject malformed or impossible cache history before it is reused."""
+    if not isinstance(unit, dict):
+        return False
+    rows = unit.get("rows", [])
+    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        return False
+    if unit.get("error") is not None and not isinstance(unit["error"], str):
+        return False
+    if "maxAgeHours" in unit and (type(unit["maxAgeHours"]) not in (int, float)
+                                   or not 1 <= unit["maxAgeHours"] <= 48):
+        return False
+    try:
+        times = {key: utc(unit[key]) for key in ("succeededAt", "attemptedAt", "deferredAt")
+                 if unit.get(key) is not None}
+        if any(stamp > now for stamp in times.values()):
+            return False
+        if rows and "succeededAt" not in times:
+            return False
+        ordered = [times[key] for key in ("succeededAt", "attemptedAt", "deferredAt") if key in times]
+        return all(a <= b for a, b in zip(ordered, ordered[1:]))
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def write_json(path, data):
     path.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent, mode="w", encoding="utf-8", delete=False) as handle:
@@ -94,13 +119,23 @@ class Cache:
     def request(self, url, ttl, force=False, retain_body=True):
         cache_file = self.path / "http" / (sha256(url.encode()).hexdigest() + ".json")
         cached = read_json(cache_file, {}) if retain_body else {}
-        cached_at = cached.get("checkedAt")
-        if cached_at and not force and self.now - utc(cached_at) < timedelta(hours=ttl):
+        cached_at = None
+        try:
+            if isinstance(cached, dict) and isinstance(cached.get("body"), str):
+                stamp = utc(cached.get("checkedAt"))
+                if stamp <= self.now:
+                    cached_at = stamp
+        except (TypeError, ValueError, OverflowError):
+            pass
+        if cached_at is None:
+            cached = {}
+        if cached_at is not None and not force and self.now - cached_at < timedelta(hours=ttl):
             return cached["body"]
         headers = {"User-Agent": AGENT, "Accept": "application/json, text/html;q=0.8, text/plain;q=0.8"}
         for field in ("ETag", "Last-Modified"):
-            if cached.get(field):
-                headers["If-None-Match" if field == "ETag" else "If-Modified-Since"] = cached[field]
+            value = cached.get(field)
+            if isinstance(value, str) and value and "\r" not in value and "\n" not in value:
+                headers["If-None-Match" if field == "ETag" else "If-Modified-Since"] = value
         for attempt in range(3):
             try:
                 if url.startswith(SPORTDB + "/"):
@@ -235,7 +270,8 @@ def jobs(cache, start, end, today, force):
 
 def defer_job(job, previous, now):
     """A provider pause/budget limit is not a new successful or failed check."""
-    if previous.get("source") != job.source or previous.get("day") != job.day:
+    if (not valid_cached_history(previous, now) or
+            previous.get("source") != job.source or previous.get("day") != job.day):
         previous = {}
     deferred = {**previous, "source": job.source, "day": job.day,
                 "deferredAt": iso(now), "maxAgeHours": max(12, min(48, 2 * job.ttl))}
@@ -251,7 +287,8 @@ def defer_job(job, previous, now):
 
 def run_job(job, previous, now, force):
     # A renamed/reassigned job must not inherit rows from a different feed/date.
-    if previous and (previous.get("source") != job.source or previous.get("day") != job.day):
+    if (not valid_cached_history(previous, now) or
+            previous.get("source") != job.source or previous.get("day") != job.day):
         previous = {}
     good = previous.get("succeededAt")
     if good and not previous.get("error") and not force and timedelta(0) <= now - utc(good) < timedelta(hours=job.ttl):
@@ -355,7 +392,16 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
     today = now.astimezone(DUBLIN).date()
     start, end = today - timedelta(days=1), today + timedelta(days=horizon - 1)
     state_path = cache_dir / "units.json"
-    previous = read_json(state_path, {})
+    cached_units = read_json(state_path, {})
+    previous = {name: unit for name, unit in cached_units.items()
+                if valid_cached_history(unit, now)} if isinstance(cached_units, dict) else {}
+    if not isinstance(cached_units, dict) or len(previous) != len(cached_units):
+        LOG.warning("Ignored malformed cached unit history")
+    if public:
+        # The reference migration must not reintroduce a mismatched EPG unit.
+        previous = {name: unit for name, unit in previous.items()
+                    if unit.get("source") not in public_epg.LISTING_SOURCES
+                    or public_epg.valid_cached_epg_unit(name, unit)}
     cache = Cache(cache_dir, now)
     plan = list(jobs(cache, start, end, today, force))
     if public:

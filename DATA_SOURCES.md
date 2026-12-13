@@ -174,3 +174,13 @@ overnight records retain their own Irish start date. Mismatched units cannot
 renew verification or be carried forward as yesterday's valid schedule.
 Legacy Virgin migration retains authorised dated facts on failure; no new
 source, service mapping, request budget or permission is introduced.
+
+
+## V320 — malformed cache history recovery
+
+Invalid, future-dated or chronologically inconsistent cache timestamps cannot
+supply verification evidence, retained rows or cache-priority ordering.
+Malformed HTTP cache records cannot supply a cached response or conditional
+request headers. Recovery follows the existing bounded request policy and
+normal publication gates. The authorised EPG reference migration also applies
+the service-day identity check. No cadence, budget or source permission changes.

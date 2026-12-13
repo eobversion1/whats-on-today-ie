@@ -382,7 +382,7 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None):
     # Quarantine mismatched units before either cache reuse or priority
     # ordering. Do not refresh their timestamps or claim channel coverage.
     previous = {name: unit for name, unit in previous.items()
-                if isinstance(unit, dict) and
+                if refresh.valid_cached_history(unit, now) and
                 (not (unit.get('source') in LISTING_SOURCES or
                       name.startswith(('sky:', 'bbc:', 'virgin-authorised:')))
                  or valid_cached_epg_unit(name, unit))}

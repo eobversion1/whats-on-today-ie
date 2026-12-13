@@ -3,7 +3,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 from urllib.error import URLError
 import json
 
@@ -357,3 +357,67 @@ class RecoveryTests(TestCase):
         self.assertTrue(item["postponed"])
         self.assertEqual(item["status"], "rescheduled")
         self.assertIsNone(item["start"])
+
+
+class CacheHistoryRecoveryTests(TestCase):
+    def test_invalid_cached_history_cannot_block_recheck_or_survive_failure(self):
+        job = refresh.Job('test', 'tvmaze-ie', DAY, 6, lambda: [row()])
+        accepted = refresh.run_job(job, {}, NOW, False)
+        later = NOW + timedelta(hours=1)
+        for changes in ({"succeededAt":"not-a-timestamp"}, {"succeededAt":iso(later+timedelta(hours=1))},
+                        {"succeededAt":"2026-12-11T12:00:00"}, {"attemptedAt":17},
+                        {"attemptedAt":iso(NOW-timedelta(hours=1))},
+                        {"deferredAt":iso(NOW-timedelta(hours=1))},
+                        {"rows":{}}, {"rows":[None]}, {"maxAgeHours":float('nan')}):
+            with self.subTest(changes=changes):
+                invalid = {**accepted, **changes}
+                self.assertFalse(refresh.valid_cached_history(invalid, later))
+                recovered = refresh.run_job(job, invalid, later, False)
+                self.assertEqual(recovered['succeededAt'], iso(later))
+                deferred = refresh.defer_job(job, invalid, later)
+                self.assertEqual(deferred['error'], 'DeferredError')
+                self.assertNotIn('succeededAt', deferred)
+                self.assertNotIn('rows', deferred)
+                def fail():
+                    raise URLError('synthetic')
+                failed = refresh.run_job(refresh.Job('test','tvmaze-ie',DAY,6,fail), invalid, later, False)
+                self.assertNotIn('succeededAt', failed)
+                self.assertEqual(failed['attemptedAt'], iso(later))
+        self.assertTrue(refresh.valid_cached_history(accepted, later))
+
+    def test_invalid_http_cache_does_not_supply_body_or_conditional_headers(self):
+        with TemporaryDirectory() as folder:
+            cache = refresh.Cache(Path(folder), NOW)
+            path = cache.path / "http" / (refresh.sha256(URL.encode()).hexdigest() + ".json")
+            response = MagicMock()
+            response.geturl.return_value = URL
+            response.read.return_value = b"fresh"
+            response.headers.get_content_charset.return_value = "utf-8"
+            response.headers.get.return_value = None
+            opener = MagicMock()
+            opener.__enter__.return_value = response
+            for invalid in ([], {"body":"old","checkedAt":"invalid","ETag":"old-tag"},
+                            {"body":"future","checkedAt":iso(NOW+timedelta(hours=1)),"ETag":"future-tag"},
+                            {"checkedAt":iso(NOW)}, {"body":42,"checkedAt":iso(NOW)}):
+                with self.subTest(invalid=invalid):
+                    refresh.write_json(path, invalid)
+                    with patch.object(refresh, "urlopen", return_value=opener) as fetch:
+                        self.assertEqual(cache.request(URL, 24), "fresh")
+                        fetch.assert_called_once()
+                        request = fetch.call_args.args[0]
+                        self.assertNotIn("If-none-match", request.headers)
+                        self.assertNotIn("If-modified-since", request.headers)
+            with patch.object(refresh, "urlopen") as fetch:
+                self.assertEqual(cache.request(URL, 24), "fresh")
+                fetch.assert_not_called()
+
+    def test_non_mapping_unit_cache_recovers_without_weakening_publication_gate(self):
+        with TemporaryDirectory() as folder, patch.object(refresh.tmdb,'apply',return_value={'status':'disabled'}):
+            path = Path(folder)
+            out, cache = path/'schedule.json', path/'cache'
+            refresh.write_json(cache/'units.json', [])
+            plan = [refresh.Job('ie:today','tvmaze-ie',DAY,3,lambda:[row(i) for i in range(8)]),
+                    refresh.Job('ie:tomorrow','tvmaze-ie',TOMORROW,3,lambda:[row(0,day=TOMORROW)])]
+            with patch.object(refresh,'jobs',return_value=plan):
+                self.assertEqual(refresh.refresh(out,cache,NOW,2,True,public=True),0)
+            self.assertEqual(json.loads(out.read_text())['quality']['status'],'accepted')
