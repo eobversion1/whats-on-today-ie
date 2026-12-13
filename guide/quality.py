@@ -87,20 +87,66 @@ def groups(rows, now):
     return result
 
 
-def slot_audit(rows, now):
-    """Count potential same-outlet slot collisions without guessing which is right.
+# One mutually exclusive reason per same-outlet slot. These are review signals,
+# never merge instructions. Only counts cross the public diagnostic boundary.
+SLOT_REASONS = {
+    "season-disagreement": "season numbering differs",
+    "episode-disagreement": "episode numbering differs",
+    "event-disagreement": "event identity differs",
+    "edition-disagreement": "edition or release year differs",
+    "end-disagreement": "confirmed end times differ",
+    "shared-identity": "shared identity requires review",
+    "insufficient-identity": "insufficient shared identity evidence",
+}
 
-    Exact simultaneous starts are a narrow signal, not proof of a schedule error.
+
+def slot_reason(rows):
+    def differs(field):
+        return len({r[field] for r in rows if r.get(field) is not None}) > 1
+
+    # Provider season schemes can legitimately differ. Do not equate that
+    # disagreement with a proven different episode.
+    for field, reason in (("season", "season-disagreement"),
+                          ("episodeNumber", "episode-disagreement"),
+                          ("eventId", "event-disagreement"),
+                          ("releaseYear", "edition-disagreement")):
+        if differs(field):
+            return reason
+    if len({utc(r["end"]) for r in rows
+            if r.get("endConfidence") == "confirmed" and r.get("end")}) > 1:
+        return "end-disagreement"
+    # Exact shared event/episode identity is a corroboration signal only.
+    # A reusable programme/series ID or matching title is not sufficient.
+    for field in ("episodeId", "eventId"):
+        values = [r.get(field) for r in rows]
+        if all(values) and len(set(values)) == 1:
+            return "shared-identity"
+    return "insufficient-identity"
+
+
+def slot_conflict_reasons(rows, now):
+    """Count potential same-outlet slot collisions without choosing a winner.
+
     Distinct channels, later repeats, untimed releases and stale/blocked entries
-    are deliberately excluded. Never copy titles or programme details into diagnostics.
+    are excluded. Never copy titles, identifiers or programme details into
+    diagnostics. Reason counts are deterministic and partition the slot total.
     """
-    slots = defaultdict(int)
+    slots = defaultdict(list)
     for row in rows:
         if row.get("status") != "confirmed" or not fresh(row, now) or not remaining(row, now):
             continue
         if row.get("channel") and row.get("start"):
-            slots[(row["channel"], iso(utc(row["start"])))] += 1
-    return sum(count > 1 for count in slots.values())
+            slots[(row["channel"], iso(utc(row["start"])))].append(row)
+    counts = dict.fromkeys(SLOT_REASONS, 0)
+    for group in slots.values():
+        if len(group) > 1:
+            counts[slot_reason(group)] += 1
+    return counts
+
+
+def slot_audit(rows, now):
+    """Compatibility count of distinct same-outlet simultaneous starts."""
+    return sum(slot_conflict_reasons(rows, now).values())
 
 
 def schedule_audit(document, now):
@@ -157,7 +203,8 @@ def schedule_audit(document, now):
                 incomplete += 1
             elif (day, channel) not in covered:
                 missing += 1
-    return {"startConflicts": slot_audit(document["listings"], now), "overlappingStarts": overlaps,
+    reasons = slot_conflict_reasons(document["listings"], now)
+    return {"startConflicts": sum(reasons.values()), "startConflictReasons": reasons, "overlappingStarts": overlaps,
             "incompleteChecks": incomplete, "completeWithoutFreshSlots": missing,
             "fixtureTimeConflicts": fixture_issues, "releaseEvidenceGaps": release_issues}
 
@@ -179,6 +226,8 @@ def assess(document, now, previous=None):
     collisions = audit["startConflicts"]
     if collisions:
         warnings.append(f"{collisions} potential same-channel start-time conflicts or duplicate listings; review required.")
+        warnings.append("Slot review signals: " + "; ".join(
+            f"{count} {SLOT_REASONS[reason]}" for reason, count in audit["startConflictReasons"].items() if count) + ".")
     for field, label in (("overlappingStarts", "possible same-channel overlaps"),
                          ("completeWithoutFreshSlots", "complete channel checks without fresh slots"),
                          ("fixtureTimeConflicts", "fixture times inconsistent with coverage"),
