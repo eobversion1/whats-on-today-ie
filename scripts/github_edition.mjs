@@ -1,5 +1,6 @@
 import {mkdir, readFile, writeFile} from "node:fs/promises";
 import path from "node:path";
+import {buildIdentity, editionManifest} from "./build_identity.mjs";
 import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {acceptableSnapshot, displayTitle, promotionLabel, filmBreaks, personalScreenings, currentCredits, canonicalEditorialItem,
@@ -17,6 +18,11 @@ for (const name of ["schedule", "profile", "channels", "editorial"]) {
   guide[name] = JSON.parse(await read("data/" + filename + ".json"));
 }
 const {listings, sources, attemptedAt} = guide.schedule;
+const identity = buildIdentity({env: process.env, attemptedAt, generatedAt: new Date().toISOString(),
+  policyBytes: await readFile(new URL("./publication_policy.json", import.meta.url)),
+  scheduleBytes: await readFile(path.join(site, "data/schedule.json"))});
+// Both editions identify the same validated snapshot; the portable file cannot contain its own hash.
+guide.buildIdentity = identity;
 // The GitHub edition is generated from feeds permitted for this distribution only.
 execFileSync("python", [fileURLToPath(new URL("./publication_policy.py", import.meta.url)),
   path.join(site, "data/schedule.json")], {stdio: "inherit"});
@@ -44,6 +50,8 @@ const html = (await read("index.html"))
   .replace('<div class="footer-links">', '<div class="footer-links"><a href="' + releaseURL + '">Latest GitHub edition</a>');
 await mkdir(output, {recursive: true});
 await writeFile(path.join(output, asset), html);
+const manifest = editionManifest(identity, asset, html);
+await writeFile(path.join(site, "build-provenance.json"), JSON.stringify(manifest, null, 2) + "\n");
 
 const editorial = Object.fromEntries(Object.entries(guide.editorial).map(([name, value]) => [normalize(name), value]));
 const prefs = makePreferences();
@@ -66,6 +74,10 @@ function row(item) {
 }
 const lines = [
   "Checked " + displayDate(day) + " at " + localTime(attemptedAt) + " Irish time. All times use Europe/Dublin.",
+  ...(identity.sourceCommit ? ["Source commit: `" + identity.sourceCommit + "` · workflow run `" + identity.workflowRunId + "` (attempt " + identity.workflowRunAttempt + ")."] : []),
+  "Generated: " + identity.generatedAt + " · source check: " + identity.sourceCheckedAt + ".",
+  "Publication policy SHA-256: `" + identity.publicationPolicySha256 + "`.",
+  "Download SHA-256 (`" + asset + "`): `" + manifest.downloadableEdition.sha256 + "`.",
   ...(guide.schedule.quality ? ["Release quality: " + esc(guide.schedule.quality.status) + " · " + guide.schedule.quality.freshNetworkRows + " fresh network-backed listings at build time. " + esc((guide.schedule.quality.warnings ?? []).join(" "))] : []),
   "[Download the interactive guide](" + assetURL + ") for search, filters, settings, radio and all " + listings.length +
     " listings. Open the downloaded HTML file in a browser. This release page carries the latest edition.",
