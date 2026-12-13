@@ -955,7 +955,9 @@
     "reputation": 2,
     "filmTier": "major",
     "year": 1990,
-    "reviewRequired": true
+    "reviewedMainstream": true,
+    "forYouOnly": true,
+    "why": "A worthwhile action sequel for the extended personal film list."
   },
   "Lethal Weapon": {
     "category": "Films",
@@ -1097,7 +1099,8 @@
     "genres": [
       "Science fiction",
       "Drama"
-    ]
+    ],
+    "overviewPriority": true
   },
   "The Dark Knight": {
     "category": "Films",
@@ -1449,7 +1452,8 @@
     "reputation": 3,
     "filmTier": "acclaimed",
     "why": "Linda Hamilton gives this chase film its emotional weight as a mother trying to change her son’s future.",
-    "year": 1991
+    "year": 1991,
+    "overviewPriority": true
   },
   "The Terminator": {
     "category": "Films",
@@ -1660,7 +1664,8 @@
       "Drama",
       "Science fiction"
     ],
-    "why": "Amy Adams has to find a way to ask a question across an extraordinary language barrier. Listen closely to the sound design."
+    "why": "Amy Adams has to find a way to ask a question across an extraordinary language barrier. Listen closely to the sound design.",
+    "overviewPriority": true
   },
   "Almost Famous": {
     "category": "Films",

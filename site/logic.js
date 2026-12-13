@@ -1944,6 +1944,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const stillUseful = item => item.category==="Streaming" || !elapsedLabel(item,now) &&
     (Date.parse(item.start)>=clock || stateOf(item,now)==="On now");
   const lead = pick(today.filter(item => stillUseful(item) && recommended(item) &&
+    (!item.editorial?.forYouOnly || preferences.saved.includes(item.id)) &&
     (!protectedNFL(item) || headlineNFL(item,preferences)) &&
     !(rugbyEditorialScope(item)==="Champions Cup rugby" && !rugbyHighlightPriority(item)) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ??
     pick(today.filter(item => stillUseful(item) && item.category === "Radio" && recommended(item)),1)[0] ?? null;
@@ -2098,7 +2099,9 @@ export function eveningEditorial(items, day, now, preferences) {
       personalRelevant(i,preferences)).sort((a,b)=>a.start.localeCompare(b.start))[0];
     if(calm && !picks.some(i=>i.id===calm.id)) picks.push(calm);
   }
-  const priority=item=>editorialPriority(item,preferences);
+  // Owner-reviewed cinema preferences affect only this compact overview.
+  const overviewFilm=item=>item.category==="Films" && item.editorial?.overviewPriority===true;
+  const priority=item=>editorialPriority(item,preferences)+(overviewFilm(item)?12:0);
   const ranked = picks.sort((a,b)=>Number(!!elapsedLabel(a,now))-Number(!!elapsedLabel(b,now))||priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const select = (rows, limit, key) => {
     const seen = new Set();
@@ -2106,6 +2109,7 @@ export function eveningEditorial(items, day, now, preferences) {
       .sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   };
   const watch=ranked.filter(i=>i.category!=="Radio"&&i.category!=="Soaps"&&(i.category!=="News"||i.editorial?.exceptionalProgramme) &&
+    (!i.editorial?.forYouOnly || preferences.saved.includes(i.id)) &&
     (!protectedNFL(i) || headlineNFL(i,preferences)) &&
     // Ordinary non-provincial Champions Cup matches belong in the detailed
     // guide, not as filler in the compact overview. Knockout ties still qualify.
@@ -2150,7 +2154,8 @@ export function eveningEditorial(items, day, now, preferences) {
     const weaker=viewing.filter(i=>protectedNFL(i)&&!preferences.saved.includes(i.id)&&nflOverviewRank(i)<nflOverviewRank(nfl)).sort((a,b)=>nflOverviewRank(a)-nflOverviewRank(b))[0];
     if(weaker) viewing=viewing.map(i=>i.id===weaker.id?nfl:i);
   }
-  const compareFilms=(a,b)=>compareEditorialFilms(a,b,preferences);
+  const compareFilms=(a,b)=>Number(preferences.saved.includes(b.id))-Number(preferences.saved.includes(a.id)) ||
+    Number(overviewFilm(b))-Number(overviewFilm(a)) || compareEditorialFilms(a,b,preferences);
   const film=watch.filter(i=>i.category==="Films").sort(compareFilms)[0];
   const currentFilm=viewing.filter(i=>i.category==="Films"&&!imminentClassic(i,now)&&!preferences.saved.includes(i.id)).sort((a,b)=>compareFilms(b,a))[0];
   if(film && currentFilm && !viewing.some(i=>key(i)===key(film)) && compareFilms(film,currentFilm)<0) viewing=viewing.map(i=>i.id===currentFilm.id?film:i);

@@ -1972,7 +1972,7 @@ test("every reviewed film has a year, an explicit decision and no contradictory 
 
 test("saved and followed exclusions and provisional decisions stay out of automatic editions",()=>{
   const titles=["Shaun the Sheep the Movie","The Shaun the Sheep Movie","Shaun the Sheep Movie","The Phoenician Scheme",
-    "A Boy Called Christmas","The Steel Key","Nativity!","Die Hard 2","The Long Kiss Goodnight","The Holiday",
+    "A Boy Called Christmas","The Steel Key","Nativity!","The Long Kiss Goodnight","The Holiday",
     "Cloudy with a Chance of Meatballs","Love Actually"];
   const prefs=makePreferences({favouriteFilms:titles,extraFollows:titles,saved:titles,actors:["Bruce Willis","Geena Davis"]});
   for(const title of titles) {
@@ -2311,4 +2311,31 @@ test("late listening keeps a playing favourite across midnight and one near-term
   assert.deepEqual(listen(now,{hidden:["night","sleep"]}),[]);
   assert.deepEqual(listen(now,{},[{...night,endConfidence:"estimated"},{...sleep,stale:true}]),[]);
   assert.deepEqual(listen(now,{accessOnly:true},[{...sleep,access:"Irish online access unverified"}]),[]);
+});
+
+
+test("reviewed personal cinema enters the compact overview; Die Hard 2 stays in extended picks",()=>{
+  const prefs=makePreferences();
+  const film=(id,title,channel="bbc-two")=>{
+    const row=pickRow(id,{title,channel});
+    return {...row,editorial:editorialMatch(row,profile,prefs,catalogue300)};
+  };
+  const arrival=film("arrival","Arrival (2016)");
+  const blade=film("blade","Blade Runner 2049 (2017)");
+  const terminator=film("terminator","Terminator 2: Judgment Day (1991)");
+  for(const row of [arrival,blade,terminator]) {
+    assert.equal(row.editorial?.overviewPriority,true,row.title);
+    assert.ok(eveningEditorial([row],editionDay,editionNow,prefs).viewing.some(i=>i.id===row.id));
+    assert.equal(eveningEditorial([{...row,stale:true}],editionDay,editionNow,prefs).viewing.length,0);
+    assert.equal(eveningEditorial([row],editionDay,editionNow,makePreferences({hidden:[row.id]})).viewing.length,0);
+  }
+  const die=film("die-hard-2","Die Hard 2 (1990)","vm-one");
+  assert.ok(die.editorial?.fit>=3.5);
+  assert.equal(die.editorial?.forYouOnly,true);
+  assert.ok(flattened(editorialEdition([die],editionDay,editionNow,prefs)).some(i=>i.id===die.id));
+  assert.equal(editorialEdition([die],editionDay,editionNow,prefs).lead,null);
+  assert.equal(eveningEditorial([die],editionDay,editionNow,prefs).viewing.length,0);
+  assert.ok(eveningEditorial([die],editionDay,editionNow,makePreferences({saved:[die.id]})).viewing.some(i=>i.id===die.id));
+  const wrong={...die,title:"Die Hard 2 (2000)",releaseYear:2000};
+  assert.equal(editorialMatch(wrong,profile,prefs,catalogue300),null);
 });

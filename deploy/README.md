@@ -59,6 +59,17 @@ implementation; the source adapter must be validated against a live refresh befo
 its coverage can be called operational. Do not treat this as permission for other
 stations or other sites.
 
+## V342 incremental release
+
+V341 (`c43e31077bd06303fd350593ffa437c41afa6d1e`) is the immediate rollback point.
+The first LiveRadio fetch failed validation; record a fixed reason code in refresh logs
+without weakening date, timezone, robots or overlap checks. The compact overview gives
+owner-reviewed Arrival, Blade Runner 2049 and Terminator 2 greater film priority, while
+Die Hard 2 qualifies for the extended film list, not the automatic headline shortlist.
+The hero and mobile overview use less vertical space without changing navigation,
+44px touch targets or the existing two-column structure. Source success requires a live
+refresh result, not just passing synthetic parser tests.
+
 ## Normal operation
 
 GitHub Actions requests a refresh at 06:07, 09:07, 12:07, 15:07, 18:07 and 21:07 Europe/Dublin. A main push also builds. Dispatch forces checks, so reserve it for a genuine operational need. GitHub may delay a scheduled run or suspend inactive schedules. The browser checks for a newer snapshot every five minutes while visible and online, and on reconnect. Local clock updates do not contact providers.

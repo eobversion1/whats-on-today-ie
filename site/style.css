@@ -813,3 +813,14 @@ html {scroll-padding-top:82px;}
   .tonight-item {padding-block:11px;}
   .tonight-title small {font-size:.8rem;}
 }
+
+/* V342: a lighter opening spread, preserving readable two-column picks. */
+@media (min-width:731px) {
+  .edition-lead {min-height:190px;padding-block:21px;}
+}
+@media (max-width:730px) {
+  .edition-lead {min-height:175px;gap:5px;}
+  .tonight-item {padding-block:8px;gap:3px;}
+  .tonight-title strong {text-wrap:pretty;overflow-wrap:break-word;}
+  .tonight-item .edition-live-status {text-wrap:pretty;}
+}

@@ -45,3 +45,9 @@ class LiveRadioTests(unittest.TestCase):
             liveradio.local_stamp(date(2026, 10, 25), "01:30")
         self.assertEqual(liveradio.local_stamp(date(2026, 7, 1), "22:00"),
                          "2026-07-01T21:00:00Z")
+
+    def test_static_validation_reason_and_unrelated_nested_navigation(self):
+        with self.assertRaisesRegex(liveradio.ScheduleError, "^timezone-missing$"):
+            liveradio.dated_schedule(PAGE.replace("Europe/Dublin", "UTC"), TODAY)
+        page = '<nav><ul><li><ul><li>Station list</li></ul></li></ul></nav>' + PAGE
+        self.assertEqual(len(liveradio.dated_schedule(page, TODAY)), 6)
