@@ -10,3 +10,7 @@ Production is public. GitHub Pages and the rolling download contain only public 
 
 
 Version 100.1 maintenance: pin direct Actions dependencies to the commits resolved from their existing official upstream major-version tags. This is not a full transitive dependency or advisory audit. Public snapshots reject unexpected envelope fields and explicitly private payload keys recursively, in addition to the existing provenance checks. These guards do not prove that permitted free-text fields never contain sensitive information. Browser snapshot checks cover nested evidence, dates, source diagnostic lists and metadata types. Repository rulesets returned no entries; branch protection, secret-scanning, deployment environment and account settings could not be inspected with the available integration. Owners should review those settings directly. No account or repository permission changes were made.
+
+## V315 diagnostic rendering boundary
+
+The shared reader/worker snapshot validator now rejects non-integer, negative, oversized or nonnumeric source-health counts and malformed channel/streaming coverage containers. Optional diagnostic fields remain compatible with older editions. The Source Health view additionally renders count values only as nonnegative safe integers or an unavailable indicator. The release builder uses the same snapshot validator. This closes a potential HTML injection path from malformed diagnostic values; it does not imply a known compromise of the live guide or a complete security audit.
