@@ -1760,6 +1760,10 @@ function editorialEligible(item,day,now,preferences,retainElapsed=false) {
 function protectedNFL(item) {
   return item.category === "Sport" && liveSportEligible(item) && (/\bnfl\b|\bred\s*zone\b/.test(normalize([item.competition,item.title].filter(Boolean).join(" "))));
 }
+function nflOverviewRank(item) {
+  const name=normalize([item.title,item.following,...(item.teams??[])].filter(Boolean).join(" "));
+  return /\b(?:philadelphia eagles|eagles)\b/.test(name)?50:/\b(?:pittsburgh steelers|steelers)\b/.test(name)?40:/\b(?:san francisco 49ers|49ers)\b/.test(name)?30:/\bred\s*zone\b/.test(name)?20:0;
+}
 function protectedDarts(item) {
   return item.category === "Sport" && liveSportEligible(item) && (priorityDarts(item) || /\bdarts\b/.test(normalize([item.competition,item.title].filter(Boolean).join(" "))));
 }
@@ -1971,10 +1975,19 @@ export function eveningEditorial(items, day, now, preferences) {
       viewing=[...viewing,alternative].sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
     }
   }
+  const nfl=watch.filter(protectedNFL).sort((a,b)=>nflOverviewRank(b)-nflOverviewRank(a)||priority(b)-priority(a))[0];
+  if(nfl && !viewing.some(i=>i.id===nfl.id)) {
+    const weaker=viewing.filter(protectedNFL).sort((a,b)=>nflOverviewRank(a)-nflOverviewRank(b))[0];
+    if(weaker) viewing=viewing.map(i=>i.id===weaker.id?nfl:i);
+  }
+  const filmRank=i=>priority(i)+(i.editorial?.personalFavourite?20:0)+(i.editorial?.filmClassic?12:i.editorial?.filmTier==="acclaimed"?8:i.editorial?.modernClassic?6:0);
+  const film=watch.filter(i=>i.category==="Films").sort((a,b)=>filmRank(b)-filmRank(a))[0];
+  const currentFilm=viewing.filter(i=>i.category==="Films"&&!imminentClassic(i,now)).sort((a,b)=>filmRank(a)-filmRank(b))[0];
+  if(film && currentFilm && !viewing.some(i=>key(i)===key(film)) && filmRank(film)>filmRank(currentFilm)) viewing=viewing.map(i=>i.id===currentFilm.id?film:i);
   // Reserve one place per available priority sport after other editorial substitutions.
   for (const predicate of [protectedNFL, protectedDarts]) {
     if (viewing.some(predicate)) continue;
-    const candidate = watch.find(predicate);
+    const candidate = predicate===protectedNFL ? nfl : watch.find(predicate);
     if (!candidate) continue;
     const replaceable = viewing.filter(i=>!protectedNFL(i)&&!protectedDarts(i)&&!premiumWrestling(i)&&!preferences.saved.includes(i.id))
       .sort((a,b)=>priority(a)-priority(b)||b.start.localeCompare(a.start))[0];
