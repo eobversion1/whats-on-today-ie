@@ -5,7 +5,7 @@ import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {acceptableSnapshot, displayTitle, promotionLabel, filmBreaks, personalScreenings, currentCredits, canonicalEditorialItem,
   displayDate, editorialMatch, followMatch, irelandDate, isStale, localTime, editorialEdition, promotionPool,
-  makePreferences, normalize, dayCoverage, shift} from "../site/logic.js";
+  makePreferences, normalize, dayCoverage, editorialCoverageNote, shift} from "../site/logic.js";
 
 const [site, output, asset, repo] = process.argv.slice(2);
 if (!site || !output || !/^ireland-guide-\d+-\d+\.html$/.test(asset) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
@@ -78,7 +78,6 @@ const lines = [
   "Generated: " + identity.generatedAt + " · source check: " + identity.sourceCheckedAt + ".",
   "Publication policy SHA-256: `" + identity.publicationPolicySha256 + "`.",
   "Download SHA-256 (`" + asset + "`): `" + manifest.downloadableEdition.sha256 + "`.",
-  ...(guide.schedule.quality ? ["Release quality: " + esc(guide.schedule.quality.status) + " · " + guide.schedule.quality.freshNetworkRows + " fresh network-backed listings at build time. " + esc((guide.schedule.quality.warnings ?? []).join(" "))] : []),
   "[Download the interactive guide](" + assetURL + ") for search, filters, settings, radio and all " + listings.length +
     " listings. Open the downloaded HTML file in a browser. This release page carries the latest edition.",
 ];
@@ -108,7 +107,8 @@ for (const date of dates) {
   const coverage = dayCoverage(guide.schedule,date,clock);
   if (!body.length) body.push(coverage.state==="checked" ?
     "No personal picks for this date." : "No confirmed personal picks from available listings.");
-  body.unshift(esc(coverage.message),"");
+  const coverageNote = editorialCoverageNote(coverage);
+  if (coverageNote) body.unshift(esc(coverageNote),"");
   const heading = displayDate(date);
   const section = date === day ? "## " + heading + "\n\n" + body.join("\n") :
     "<details><summary>" + heading + "</summary>\n\n" + body.join("\n") + "\n\n</details>";
@@ -117,7 +117,10 @@ for (const date of dates) {
   }
   lines.push(section);
 }
-lines.push("**Coverage**", sources.map(s => "- " + esc(s.name) + " · " + esc(s.status) + " · " + (s.candidateCount != null ? s.candidateCount + " discovery records (not proof of Irish access)" : s.count + " rows")).join("\n"),
+lines.push("**Coverage**",
+  ...(guide.schedule.quality ? ["Release quality: " + esc(guide.schedule.quality.status) + " · " + guide.schedule.quality.freshNetworkRows + " fresh network-backed listings at build time. " + esc((guide.schedule.quality.warnings ?? []).join(" "))] : []),
+  ...dates.map(date => "- " + displayDate(date) + " · " + esc(dayCoverage(guide.schedule,date,clock).message)),
+  sources.map(s => "- " + esc(s.name) + " · " + esc(s.status) + " · " + (s.candidateCount != null ? s.candidateCount + " discovery records (not proof of Irish access)" : s.count + " rows")).join("\n"),
   "Irish streaming coverage is partial. [TVmaze](https://www.tvmaze.com/) episode data uses [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). " +
   "Concert schedules from [Radio New Zealand Limited](https://www.rnz.co.nz/) use [CC BY-ND 3.0 NZ](https://creativecommons.org/licenses/by-nd/3.0/nz/) and its [adaptation terms](https://www.rnz.co.nz/about/legal).");
 if (hasTMDB) lines.push("Metadata from [TMDB](https://www.themoviedb.org). This product uses the TMDB API but is not endorsed or certified by TMDB. See Credits in the interactive guide.");
