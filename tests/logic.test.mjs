@@ -2048,3 +2048,15 @@ test("broadcast evidence supports a TG4 discovery and keeps other adaptations di
   assert.equal(pick("The Bourne Ultimatum","film4").year,2007);
   assert.equal(pick("She Wore a Yellow Ribbon","bbc-two-ni").filmClassic,true);
 });
+
+test("reused provider event IDs cannot collapse separate NFL games or RedZone",()=>{
+  const base={category:"Sport",competition:"NFL",source:"sky-epg-authorised",sportKind:"live-labelled-event",
+    broadcast:"Live",eventId:"reused-id",channel:"sky-sports-nfl",editorial:{fit:4.5}};
+  const a=pickRow("eagles",{...base,title:"Live NFL Eagles @ Colts",teams:["Philadelphia Eagles","Indianapolis Colts"]});
+  const b=pickRow("steelers",{...base,title:"Live NFL Steelers @ Bengals",teams:["Pittsburgh Steelers","Cincinnati Bengals"]});
+  const red=pickRow("redzone",{...base,title:"Live NFL RedZone",channel:"sky-sports-mix"});
+  const rows=[a,b,red];
+  assert.equal(curatedBroadcasts(rows,makePreferences(),editionNow).length,3);
+  assert.deepEqual(new Set(flattened(edition(rows)).map(i=>i.id)),new Set(["eagles","steelers","redzone"]));
+  assert.ok(eveningEditorial(rows,editionDay,editionNow,makePreferences()).viewing.some(i=>i.id==="eagles"));
+});

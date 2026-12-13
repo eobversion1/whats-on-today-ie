@@ -140,9 +140,15 @@ class VerifiedDartsSessionTests(TestCase):
             self.assertNotEqual(classify({**row, **change})['sportKind'], 'live-event')
 
 
-def test_live_redzone_is_a_named_session():
-    from guide.sport import classify
-    row = {'category': 'Sport', 'title': 'Live NFL RedZone', 'channel': 'sky-sports-mix', 'source': 'sky-epg-authorised', 'status': 'confirmed'}
-    assert classify(row)['sportKind'] == 'live-labelled-event'
-    assert classify(row)['competition'] == 'NFL'
-    assert classify({**row, 'title': 'NFL RedZone Highlights'})['sportKind'] == 'highlights'
+class RedZoneSessionTests(TestCase):
+    def test_live_redzone_is_a_named_session(self):
+        for channel in ('sky-sports-mix', 'sky-sports-nfl', 'sky-sports-main-event'):
+            for title in ('Live NFL RedZone', 'Live NFL Red Zone'):
+                with self.subTest(channel=channel, title=title):
+                    row = {'category': 'Sport', 'title': title, 'channel': channel,
+                           'source': 'sky-epg-authorised', 'status': 'confirmed'}
+                    self.assertEqual(classify(row)['sportKind'], 'live-labelled-event')
+                    self.assertEqual(classify(row)['competition'], 'NFL')
+                    self.assertEqual(classify({**row, 'title': 'NFL RedZone Highlights'})['sportKind'], 'highlights')
+                    self.assertNotEqual(classify({**row, 'broadcast': 'Replay'})['sportKind'], 'live-labelled-event')
+                    self.assertNotEqual(classify({**row, 'channel': 'unrelated-channel'})['sportKind'], 'live-labelled-event')

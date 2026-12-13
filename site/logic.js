@@ -1493,6 +1493,8 @@ export function curatedBroadcasts(items, preferences, now) {
   const liveGroups = [], rest = [];
   const participants = x => x.teams?.length>=2 ? x.teams.map(normalize).sort().join("|") : "";
   function sameLive(a,b) {
+    // RedZone is a separate viewing opportunity, even if a feed reuses a game ID.
+    if (redZoneSession(a)!==redZoneSession(b)) return false;
     const stageA=explicitKnockoutStage(a),stageB=explicitKnockoutStage(b);
     if(stageA && stageB && stageA!==stageB || knownConflict(a,b,"competition") ||
        a.date!==b.date || knownConflict(a,b,"eventId") || knownConflict(a,b,"fixtureStart") ||
@@ -1758,6 +1760,14 @@ function editorialEligible(item,day,now,preferences,retainElapsed=false) {
       (retainElapsed || !elapsedLabel(item,now) && (Date.parse(item.start)>=clock || stateOf(item,now)==="On now")));
 }
 
+function redZoneSession(item) {
+  return item.category==="Sport" && /\bred\s*zone\b/.test(normalize(item.title));
+}
+function sportSessionKey(item) {
+  const identity=redZoneSession(item) ? "redzone" :
+    item.teams?.length>=2 ? item.teams.map(normalize).sort() : normalize(item.title);
+  return JSON.stringify(["live-sport-session",item.date,item.start,item.eventId??null,identity]);
+}
 function protectedNFL(item) {
   return item.category === "Sport" && liveSportEligible(item) && (/\bnfl\b|\bred\s*zone\b/.test(normalize([item.competition,item.title].filter(Boolean).join(" "))));
 }
@@ -1784,7 +1794,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = bestShowings(candidates,now,preferences).filter(item=>item.date===day);
   const used = new Set();
-  const contentKey = item => protectedNFL(item) || protectedDarts(item) ? JSON.stringify(["live-sport-session",item.date,item.start,item.eventId || normalize(item.title)]) : item.editorial?.lateNightFavourite ? JSON.stringify(["late-night-favourite",item.editorial.lateNightFavourite,item.date]) : JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date, item.season] : "",
+  const contentKey = item => protectedNFL(item) || protectedDarts(item) ? sportSessionKey(item) : item.editorial?.lateNightFavourite ? JSON.stringify(["late-night-favourite",item.editorial.lateNightFavourite,item.date]) : JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date, item.season] : "",
     item.category === "Streaming" ? item.seriesId || item.tmdb?.id || normalize(item.title) :
       item.eventId || item.episodeId || (item.programmeId ? [item.programmeId,item.season,item.episodeNumber,item.episodeTitle] : item.id)]);
   function pick(rows, count) {
@@ -1943,7 +1953,7 @@ export function eveningEditorial(items, day, now, preferences) {
     // Ordinary non-provincial Champions Cup matches belong in the detailed
     // guide, not as filler in the compact overview. Knockout ties still qualify.
     !(rugbyEditorialScope(i)==="Champions Cup rugby" && !rugbyHighlightPriority(i)));
-  const key=i=>priorityDarts(i)?"overview:pdc-world-championship":worldSnooker(i)?"overview:world-snooker-championship":i.category==="Films"?selectionKey(i,true)??i.id:i.eventId??i.id;
+  const key=i=>priorityDarts(i)?"overview:pdc-world-championship":worldSnooker(i)?"overview:world-snooker-championship":protectedNFL(i)?sportSessionKey(i):i.category==="Films"?selectionKey(i,true)??i.id:i.eventId??i.id;
   // A run of catalogue features from one station can crowd out every
   // other choice. Keep the two strongest first and fill spare places later.
   const stations=new Map(), first=[], reserve=[];
