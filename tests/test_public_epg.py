@@ -158,3 +158,11 @@ class CoverageBudgetTests(TestCase):
         self.assertTrue(epg.schedule_row(raw)['providerNewLabel'])
         self.assertFalse(epg.schedule_row({**raw,'providerNewFlag':False})['providerNewFlag'])
         self.assertNotIn('providerNewFlag',epg.schedule_row({**raw,'providerNewFlag':'true'}))
+
+    def test_current_day_rotation_prefers_unchecked_service(self):
+        plan = list(epg.planned_jobs(lambda u: None, NOW.date(), 7, ('sky','bbc','film')))
+        checked='sky:IE:2816:'+DAY
+        missing='sky:IE:4063:'+DAY
+        names=[j.name for j in epg.priority_plan(plan,NOW.date(),{checked:{'succeededAt':iso(NOW)}})]
+        self.assertLess(names.index(missing),names.index(checked))
+        self.assertLess(names.index(checked),names.index('sky:IE:4022:2026-12-13'))

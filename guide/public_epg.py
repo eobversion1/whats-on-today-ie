@@ -214,7 +214,7 @@ PRIORITY_MEDIA_JOBS = {
     (region, sid) for region, seeds in sky_epg.SEEDS.items()
     for sid, (channel, _, _) in seeds.items()
     if channel.startswith('sky-cinema-') or channel in
-       {'film4','talking-pictures','rte-radio-1','rte-lyric','gold'}
+       {'film4','talking-pictures','sky-arts','sky-atlantic','rte-radio-1','rte-lyric','gold'}
 }
 
 
@@ -243,7 +243,9 @@ def priority_plan(plan, today, previous=None):
         if job.day is None:
             return (0, '', '')
         if job.day == today:
-            return (1, '', '')
+            # Rotate within the highest-priority day; a missed service should
+            # not remain behind repeatedly checked peers when a budget is tight.
+            return (1, '', previous.get(job.name, {}).get('succeededAt') or '')
         parts = job.name.split(':')
         sports = len(parts) == 4 and parts[0] == 'sky' and tuple(parts[1:3]) in PRIORITY_SKY_JOBS
         from datetime import date

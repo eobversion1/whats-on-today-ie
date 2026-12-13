@@ -271,7 +271,7 @@ export function discoverProgramme(item,wanted) {
   if(!["TV","News"].includes(item.category) || item.status!=="confirmed" || !item.start ||
      item.stale || item.publicationEligible===false || editorialReplay(item) ||
      !["sky-epg-authorised","tvmaze-ie","tvmaze-gb","verified"].includes(item.source) ||
-     !(mainstreamFilmChannels.has(item.channel) || ["sky-arts","bbc-news","sky-documentaries","talking-pictures"].includes(item.channel))) return null;
+     !(mainstreamFilmChannels.has(item.channel) || ["sky-arts","bbc-news","sky-documentaries","sky-atlantic","talking-pictures"].includes(item.channel))) return null;
   const title=programmeTitle(item), form=item.programmeForm;
   const minutes=(Date.parse(item.end)-Date.parse(item.start))/60000;
   if(!(minutes>=40 && minutes<=240) || /(?:\.{3}|…)$/.test(item.title) ||
@@ -894,6 +894,51 @@ export function stateOf(item, now) {
   if (start <= clock && end && item.endConfidence === "estimated") return "May be on";
   if (start <= clock) return "Start passed";
   return start - clock <= 30 * 60 * 1000 ? "Starting soon" : item.broadcast ?? "";
+}
+
+// Remaining time is supplementary, never a new live-state or end-time estimate.
+export function remainingTime(item, now) {
+  const status=stateOf(item,now);
+  if (!["On now","May be on"].includes(status) || !item.end ||
+      !["confirmed","estimated"].includes(item.endConfidence)) return "";
+  const minutes=Math.ceil((Date.parse(item.end)-now.valueOf())/60000);
+  if (!Number.isFinite(minutes) || minutes<=0) return "";
+  const h=Math.floor(minutes/60), m=minutes%60;
+  return (item.endConfidence==="estimated"?"≈ ":"")+
+    (h?h+"h"+(m?" "+m+"m":""):m+" min")+" left";
+}
+
+// Only explicit user actions create local follows. Fixture titles are never follows.
+export function contextualFollows(item) {
+  const options=[];
+  const add=(key,name)=> {
+    if(typeof name==="string" && name.trim() && name.length<=160 &&
+       !options.some(o=>o.key===key && normalize(o.name)===normalize(name)))
+      options.push({key,name:name.trim()});
+  };
+  if(item.category==="Sport") {
+    for(const team of item.teams??[]) add("extraFollows",team);
+    add("extraFollows",item.competition);
+  } else if(item.category==="Films" || item.mediaType==="movie") {
+    const title=displayTitle(item).replace(item.channel==="tg4"?/^Scannán:\s*/i:/(?!)/,"").replace(/\s+\((?:18|19|20)\d{2}\)\s*$/,"");
+    const year=item.tmdb?.year??item.releaseYear??item.editorial?.year??/\(((?:18|19|20)\d{2})\)\s*$/.exec(item.title)?.[1];
+    // Use an explicit year only if it can match the underlying listing on repeat.
+    const dated=!!(item.tmdb?.year||item.releaseYear||/\(((?:18|19|20)\d{2})\)\s*$/.test(item.title));
+    add("favouriteFilms",title+(dated&&/^(?:18|19|20)\d{2}$/.test(String(year))?" ("+year+")":""));
+  } else if(item.category==="Soaps" || (["TV","Streaming"].includes(item.category) &&
+             (item.programmeId||item.seriesId||item.season||item.episodeNumber))) {
+    add("favouriteTV",displayTitle(item).replace(/^(?:New|Live):\s*/i,""));
+  } else if(item.category==="Radio" && isRadioChannel(item.channel)) {
+    add("priorityRadioStations",item.channel);
+  }
+  return options;
+}
+
+export function matchesListingSearch(item, query) {
+  return normalize([item.title,item.sourceTitle,item.outlet,item.platform,item.competition,
+    ...(item.alternatives??[]).map(c=>c.outlet),...(item.corroboration??[]).map(c=>c.title),
+    item.hosts,item.guests,item.musicalGuests,item.performers,item.editorial?.director,item.tmdb?.director,
+    ...(item.editorial?.cast??[]),...(item.tmdb?.cast??[]),...(item.teams??[]),...(item.sportAliases??[])].join(" ")).includes(normalize(query));
 }
 
 export function period(item) {

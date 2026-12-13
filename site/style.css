@@ -466,3 +466,22 @@ button.now-item:hover strong { color: var(--accent); }
   .tonight-title small {font-size:.76rem;}
 }
 @media(max-width:480px){.edition-columns .edition-section {padding:8px;}.edition-card.edition-compact {padding:8px 10px;}}
+
+/* Editorial readiness: restrained magazine typography, not a new layout system. */
+.page-heading h1,.edition-lead > strong {font-family:Georgia,"Times New Roman",serif;font-weight:700;letter-spacing:-.035em;}
+.edition-lead {background:linear-gradient(120deg,color-mix(in srgb,var(--tone) 12%,var(--surface)),var(--surface) 72%);border-radius:8px;}
+.edition-lead .edition-reason {line-height:1.55;}
+.magazine .section-caption h2,.tonight-overview .section-caption h2 {letter-spacing:-.025em;}
+.remaining-time {font-size:.75rem;color:var(--muted);white-space:nowrap;font-variant-numeric:tabular-nums;}
+.context-follows {border-top:1px solid var(--line);margin-top:12px;padding-top:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;}
+.context-follows > strong,.context-follows > p {flex-basis:100%;}
+.context-follows > p {font-size:.85rem;color:var(--muted);}
+.context-follow {min-height:44px;text-align:left;overflow-wrap:anywhere;white-space:normal;}
+.context-follow[aria-pressed=true] {border-color:var(--accent-line);color:var(--accent);background:var(--accent-deep);}
+.taste-summary {padding:16px;background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);}
+.taste-summary dl {margin:10px 0;}
+.taste-summary dl:empty {display:none;}
+.taste-summary dl > div {display:grid;grid-template-columns:minmax(85px,1fr) 3fr;gap:12px;padding:8px 0;border-bottom:1px solid var(--subtle-line);}
+.taste-summary dt {color:var(--muted);}
+.taste-summary dd {margin:0;overflow-wrap:anywhere;}
+@media(max-width:480px){.brand small{font-size:.65rem;letter-spacing:0}.context-follows .context-follow{max-width:100%;}.edition-kicker{flex-wrap:wrap;}.edition-kicker span{text-align:left;}}
