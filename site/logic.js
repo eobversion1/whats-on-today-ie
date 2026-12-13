@@ -1985,7 +1985,7 @@ export function eveningEditorial(items, day, now, preferences) {
   }
   const filmRank=i=>priority(i)+(i.editorial?.personalFavourite?20:0)+(i.editorial?.filmClassic?12:i.editorial?.filmTier==="acclaimed"?8:i.editorial?.modernClassic?6:0);
   const film=watch.filter(i=>i.category==="Films").sort((a,b)=>filmRank(b)-filmRank(a))[0];
-  const currentFilm=viewing.filter(i=>i.category==="Films"&&!imminentClassic(i,now)).sort((a,b)=>filmRank(a)-filmRank(b))[0];
+  const currentFilm=viewing.filter(i=>i.category==="Films"&&!imminentClassic(i,now)&&!preferences.saved.includes(i.id)).sort((a,b)=>filmRank(a)-filmRank(b))[0];
   if(film && currentFilm && !viewing.some(i=>key(i)===key(film)) && filmRank(film)>filmRank(currentFilm)) viewing=viewing.map(i=>i.id===currentFilm.id?film:i);
   // Reserve one place per available priority sport after other editorial substitutions.
   for (const predicate of [protectedNFL, protectedDarts]) {
