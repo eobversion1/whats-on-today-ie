@@ -305,3 +305,69 @@ class VirginFallbackCacheTests(TestCase):
                  "sky:synthetic":{"source":epg.SKY,"day":DAY,"rows":[{"channel":"vm-one"}],
                                   "succeededAt":iso(NOW-timedelta(hours=13)), "maxAgeHours":12}}
         self.assertEqual(epg.publication_units(units, NOW)[name]["rows"], rows)
+
+
+class CachedEPGIdentityTests(TestCase):
+    def sky_row(self, sid='2816', start=DAY+'T00:00:00Z', duration=86400):
+        service = sky_epg.services(directory('IE', sid), region='IE')[sid]
+        raw = sky_epg.parse_schedule(schedule(event(start, duration), sid=sid),
+                                    service=service, requested_day='20261211')[0]
+        return epg.schedule_row(raw)
+
+    def unit(self, source, row, day=DAY):
+        return {'source':source, 'day':day, 'rows':[row],
+                'succeededAt':iso(NOW), 'attemptedAt':iso(NOW), 'maxAgeHours':12}
+
+    def test_sky_cache_identity_and_overnight_boundary(self):
+        name = 'sky:IE:2816:'+DAY
+        row = self.sky_row(start='2026-12-10T23:30:00Z', duration=7200)
+        self.assertTrue(epg.valid_cached_epg_unit(name, self.unit(epg.SKY, row)))
+        for changes in ({'channel':'rte2'}, {'skyServiceId':'1270'}, {'scheduleRegion':'NI'},
+                        {'url':row['url'].replace('20261211','20261210')},
+                        {'date':DAY}, {'source':epg.BBC}, {'publicationEligible':False}):
+            with self.subTest(changes=changes):
+                self.assertFalse(epg.valid_cached_epg_unit(name, self.unit(epg.SKY, {**row, **changes})))
+        self.assertFalse(epg.valid_cached_epg_unit(name, self.unit(epg.SKY, row, '2026-12-10')))
+
+    def test_bbc_cache_identity_and_requested_day(self):
+        service = 'bbc_radio_three_unwind'
+        name = 'bbc:'+service+':'+DAY
+        raw = bbc_rms.parse_schedule({'data':[radio_event(start='2026-12-10T23:30:00Z',
+                    end='2026-12-11T01:30:00Z', service=service)]}, service_id=service, requested_day=DAY)[0]
+        row = epg.schedule_row(raw)
+        self.assertTrue(epg.valid_cached_epg_unit(name, self.unit(epg.BBC, row)))
+        self.assertFalse(epg.valid_cached_epg_unit('bbc:bbc_radio_three:'+DAY, self.unit(epg.BBC, row)))
+        self.assertFalse(epg.valid_cached_epg_unit(name, self.unit(epg.BBC, {**row, 'url':row['url'].replace(DAY,'2026-12-12')})))
+
+    def test_wrong_service_is_rechecked_instead_of_reused(self):
+        name = 'sky:IE:2816:'+DAY
+        good = self.sky_row()
+        wrong = self.sky_row(sid='1270')
+        check = Mock(return_value=[good])
+        job = refresh.Job(name, epg.SKY, DAY, 6, check, False)
+        cache = Mock()
+        cache.request.return_value = "User-agent: *\\nDisallow: /"
+        later = NOW + timedelta(minutes=10)
+        with patch.object(epg, 'planned_jobs', return_value=[job]):
+            fresh = epg.units(cache, {name:self.unit(epg.SKY, wrong)}, later, NOW.date(), 1, fetch=lambda u: None)
+            self.assertEqual(fresh[name]['rows'], [good])
+            self.assertEqual(fresh[name]['succeededAt'], iso(later))
+            check.assert_called_once_with()
+            reused = epg.units(cache, fresh, later, NOW.date(), 1, fetch=lambda u: None)
+            self.assertEqual(reused[name]['succeededAt'], iso(later))
+            check.assert_called_once_with()
+
+    def test_wrong_historical_service_and_empty_success_are_not_retained(self):
+        name = 'sky:IE:2816:'+DAY
+        row = self.sky_row()
+        good = self.unit(epg.SKY, row)
+        wrong = self.unit(epg.SKY, {**row,'skyServiceId':'1270'})
+        later = NOW + timedelta(days=1)
+        cache = Mock()
+        cache.request.return_value = "User-agent: *\\nDisallow: /"
+        with patch.object(epg, 'planned_jobs', return_value=[]):
+            results = epg.units(cache, {name:good, 'sky:IE:1270:'+DAY:wrong}, later, later.date(), 1, fetch=lambda u: None)
+        self.assertIn(name, results)
+        self.assertNotIn('sky:IE:1270:'+DAY, results)
+        self.assertFalse(epg.valid_cached_epg_unit(name, {**good,'rows':[]}))
+        self.assertTrue(epg.valid_cached_epg_unit(name, {'source':epg.SKY,'day':DAY,'error':'DeferredError'}))
