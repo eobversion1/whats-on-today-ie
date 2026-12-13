@@ -1,8 +1,8 @@
 import {
   nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
-  elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=3110";
+  elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage,
+} from "./logic.js?v=3120";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -504,15 +504,13 @@ function editorialCard(item, lead = false, compact = false) {
     ${reason && !compact ? `<span class="edition-reason">${escape(reason)}</span>` : ""}
     <span class="edition-action">${compact ? `<span class="visually-hidden">Programme details</span>` : "Programme details"} ${icon("chevron", 14)}</span></button>`;
 }
-function checkStatus(check) {
-  return check.status==="complete" && check.checkedAt && isStale({...check,verifiedAt:check.checkedAt},state.now)
-    ? "expired" : check.status;
-}
-function planningCoverage(day) {
-  const checks=Object.values(state.data?.channelChecks?.[day] ?? {});
-  const complete=checks.filter(c=>checkStatus(c)==="complete").length;
-  return checks.length ? (complete===checks.length ? "" : "Some schedules are incomplete.") :
-    "Full channel schedule not established for this date.";
+const checkStatus=check=>channelCheckState(check,state.now);
+const planningCoverage=day=>dayCoverage(state.data,day,state.now);
+function dailyCoverageNotice() {
+  const coverage=planningCoverage(selectedDay());
+  return coverage.state==="checked" ? "" :
+    `<p class="secondary date-coverage" data-coverage-state="${coverage.state}">${escape(coverage.message)}
+      <button class="text-button" type="button" data-view="Source health">Check coverage</button></p>`;
 }
 const byTime=(a,b)=>(a.start??"~").localeCompare(b.start??"~");
 function weekPlanner(items,days=state.range,start=selectedDay()) {
@@ -529,9 +527,9 @@ function weekPlanner(items,days=state.range,start=selectedDay()) {
     <p class="secondary">${edition.some(d=>festiveDate(d.date) && ["12","01"].includes(d.date.slice(5,7)))?"Christmas &amp; New Year · ":""}Broadcasts and new Irish releases. Announcements without a time are listed separately.</p>
     ${edition.map(({date,picks,announced})=>`<section class="planner-day">
       <div class="section-caption"><h3>${festiveDate(date)?festiveDate(date)+" · ":""}${escape(displayDate(date))}</h3><button type="button" data-date="${date}" class="text-button">Open day ${icon("chevron",14)}</button></div>
-      ${!picks.length && !announced.length && planningCoverage(date)?`<p class="secondary">${escape(planningCoverage(date))}</p>`:""}
+      ${`<p class="secondary date-coverage" data-coverage-state="${planningCoverage(date).state}">${escape(planningCoverage(date).message)}</p>`}
       ${picks.length ? `<div class="edition-grid">${picks.sort(byTime).map(i=>editorialCard(i,false,true)).join("")}</div>` :
-        announced.length || planningCoverage(date) ? "" : '<p class="secondary">No timed picks yet.</p>'}
+        announced.length ? "" : '<p class="secondary">No timed picks from available listings.</p>'}
       ${announced.length ? `<div class="planner-announced"><strong>Announced · time TBC</strong>${announced.map(i=>editorialCard(i,false,true)).join("")}</div>` : ""}
     </section>`).join("")}</section>`;
 }
@@ -578,11 +576,9 @@ function magazine(overview) {
   const advance=announced.length ? `<section class="edition-section">
     <div class="section-caption"><h2>Announced · time TBC</h2></div>
     <div class="edition-grid">${announced.map(i=>editorialCard(i)).join("")}</div></section>` : "";
-  const coverage=!lead && scheduleNote ? `<p class="secondary">${escape(scheduleNote)}
-    <button class="text-button" type="button" data-view="Source health">Check coverage</button></p>` : "";
-  if(!lead && !sections.length && advance) return coverage+advance;
+  if(!lead && !sections.length && advance) return advance;
   if (!lead && !sections.length && personalStreamingReleases(items,selectedDay(),state.now,state.preferences).length) return "";
-  if (!lead && !sections.length) return `<section class="edition-quiet"><h2>No personal picks for this date</h2><p>Browse the available listings below. Coverage may be incomplete.</p></section>`;
+  if (!lead && !sections.length) return `<section class="edition-quiet"><h2>${scheduleNote.state==="checked"?"No personal picks for this date":"No confirmed personal picks from available listings"}</h2><p>Browse the available listings below.</p></section>`;
   const groups=[];
   for(const section of sections) {
     const rows=section.items.filter(i=>{
@@ -618,7 +614,7 @@ function magazine(overview) {
   if(earlier.length) showing.push({title:"Earlier on the schedule",view:"",items:earlier});
   const cards = (name, view, rows) => `<section class="edition-section"><div class="section-caption"><h2>${escape(name)}</h2>${view ? `<button type="button" data-view="${escape(view)}" class="text-button">All ${escape(view === "TV" ? "TV" : view.toLowerCase())} ${icon("chevron", 14)}</button>` : ""}</div><div class="edition-grid">${rows.sort(byTime).map(item => editorialCard(item,false,true)).join("")}</div></section>`;
   return `<div class="magazine" aria-label="Editorial selection">
-    ${coverage}${advance}
+    ${advance}
     ${!state.preferences.radio ? '<p class="secondary">Radio recommendations are disabled. <button type="button" class="text-button" data-view="Settings">Enable in Settings</button></p>' : ""}
     ${discoveries.length?`<section class="edition-discoveries" aria-label="Discover something different"><div class="section-caption"><h2>Discover something different</h2></div><div class="edition-grid">${discoveries.map(i=>editorialCard(i)).join("")}</div></section>`:""}
     <div class="edition-columns">${showing.map(section => cards(section.title, section.view, section.items)).join("")}</div>
@@ -700,15 +696,13 @@ function channelCoverage() {
   const rows = [...counts].sort((a, b) => b[1] - a[1]).map(([id, count]) =>
     `<div><dt>${escape(state.channels[id]?.[0] ?? id)}</dt><dd>${count}</dd></div>`).join("");
   const checks = state.data?.channelChecks?.[selectedDay()] ?? {};
-  const statuses=Object.values(checks).map(checkStatus);
-  const complete=statuses.filter(s=>s==="complete").length;
-  const incomplete=statuses.length-complete;
+  const coverage=planningCoverage(selectedDay());
   const missing = channels.filter(([id]) => !counts.has(id)).map(([, info]) => info[0]);
   const checkRows = Object.entries(checks).sort(([a],[b]) => (state.channels[a]?.[0] ?? a).localeCompare(state.channels[b]?.[0] ?? b))
     .map(([id,c]) => `<div><dt>${escape(state.channels[id]?.[0] ?? id)}</dt><dd>${escape(checkStatus(c))}${c.failureKind?" · "+escape(c.failureKind):""} · ${c.rows} programme records</dd></div>`).join("");
   return `<details class="health-row"><summary><span><strong>Channels on this date</strong>
     <small>${escape(displayDate(selectedDay()))} · ${counts.size} channels with fresh listings</small></span>${icon("down", 16)}</summary>
-    <div class="row-detail"><p>${complete}/${Object.keys(checks).length} planned EPG channel checks complete for this date${incomplete?` · ${incomplete} incomplete or older`:""}. A listing count is not proof of full-day coverage.</p><dl>${checkRows}</dl><h3>Fresh confirmed broadcasts by channel</h3><dl>${rows}</dl>${missing.length ? `<p>Registered channels without verified rows on this date: ${escape(missing.join(", "))}.</p>` : ""}</div></details>`;
+    <div class="row-detail"><p>${escape(coverage.message)} ${coverage.empty?escape(coverage.empty+" current checks returned no rows. "):""}A listing count is not proof of full-day coverage.</p><dl>${checkRows}</dl><h3>Fresh confirmed broadcasts by channel</h3><dl>${rows}</dl>${missing.length ? `<p>Registered channels without verified rows on this date: ${escape(missing.join(", "))}.</p>` : ""}</div></details>`;
 }
 
 function streamingCoverageReport() {
@@ -736,7 +730,7 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 300 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 312 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
@@ -885,7 +879,7 @@ function render() {
       const timed = showStreaming ? groupStreamingReleases(items.filter(item => item.category !== "Streaming" ||
         item.status === "confirmed" && item.market === "IE")) : items.filter(item => item.category !== "Streaming");
       const scope=state.preferences.accessOnly ? '<button data-view="Settings" class="text-button" type="button">Access filter on · Edit channels</button>' : "";
-      body.innerHTML = `${warning}${scope}${guideShortcuts(!state.query&&!state.category&&!state.upcoming&&personalStreamingReleases(windowed,selectedDay(),state.now,state.preferences).length>0,selectedDay()===currentDay()&&timed.some(i=>i.start&&i.date===currentDay()))}${!state.query && !state.category && !state.upcoming ?
+      body.innerHTML = `${warning}${scope}${dailyCoverageNotice()}${guideShortcuts(!state.query&&!state.category&&!state.upcoming&&personalStreamingReleases(windowed,selectedDay(),state.now,state.preferences).length>0,selectedDay()===currentDay()&&timed.some(i=>i.start&&i.date===currentDay()))}${!state.query && !state.category && !state.upcoming ?
         `<div id="cover-slot">${overview.edition.lead?editorialCard(overview.edition.lead,true):""}</div><div id="tonight-slot">${tonightAtAGlance(overview)}</div>${magazine(overview)}` : ""}
         ${!state.query && !state.category && !state.upcoming ? streaming(windowed)+upcomingEvents(overview.pool,overview) : ""}
         <div class="guide-grid">
