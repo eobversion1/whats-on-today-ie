@@ -1956,7 +1956,7 @@ export function eveningEditorial(items, day, now, preferences) {
   }
   // The compact overview is an editorial shortlist, not a quota of arts features.
   const overviewFeature=i=>i.category==="TV" && i.editorial?.strandChannel && !i.following && !preferences.saved.includes(i.id) && !i.editorial?.personalFavourite && !i.editorial?.newFavourite && !i.editorial?.majorEvent;
-  const varied=[...first,...reserve].filter(i=>!overviewFeature(i));
+  const varied=[...first.filter(i=>!overviewFeature(i)),...reserve.filter(i=>!overviewFeature(i)),...first.filter(overviewFeature),...reserve.filter(overviewFeature)];
   let viewing=select(varied,5,key);
   // Owner explicitly prefers one championship darts session instead of an
   // ordinary Ulster fixture in this compact overview, even if both would fit.
