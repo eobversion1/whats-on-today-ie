@@ -2,7 +2,7 @@ import {
   nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage,
-} from "./logic.js?v=3120";
+} from "./logic.js?v=3150";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -690,6 +690,8 @@ function clashBox(items) {
     ${pairs.map(({first, second, estimated}) => {const advice=clashAdvice(first,second,state.now,state.preferences);return `<p><strong>${estimated ? "Possible overlap" : localTime(second.start)}</strong><br>${escape(displayTitle(first))} and ${escape(displayTitle(second))}${advice?`<br><small>${escape(advice.reason)} ${escape(displayTitle(advice.preferred))}${advice.laterBroadcast?` · Alternative broadcast: ${escape(localTime(advice.laterBroadcast.start))} on ${escape(advice.laterBroadcast.outlet)}`:""}${advice.catchup?` · ${link(advice.catchup.url,"Irish catch-up")} (until ${escape(shortDate.format(new Date(advice.catchup.until)))} ${escape(localTime(advice.catchup.until))})`:""}</small>`:""}</p>`;}).join("")}</section>`;
 }
 
+// Render externally supplied counts only as bounded integers or an absent value.
+const countText=value=>Number.isSafeInteger(value)&&value>=0?String(value):"—";
 function channelCoverage() {
   const counts = freshChannelCounts(state.data?.listings ?? [],selectedDay(),state.now);
   const channels = Object.entries(state.channels);
@@ -699,7 +701,7 @@ function channelCoverage() {
   const coverage=planningCoverage(selectedDay());
   const missing = channels.filter(([id]) => !counts.has(id)).map(([, info]) => info[0]);
   const checkRows = Object.entries(checks).sort(([a],[b]) => (state.channels[a]?.[0] ?? a).localeCompare(state.channels[b]?.[0] ?? b))
-    .map(([id,c]) => `<div><dt>${escape(state.channels[id]?.[0] ?? id)}</dt><dd>${escape(checkStatus(c))}${c.failureKind?" · "+escape(c.failureKind):""} · ${c.rows} programme records</dd></div>`).join("");
+    .map(([id,c]) => `<div><dt>${escape(state.channels[id]?.[0] ?? id)}</dt><dd>${escape(checkStatus(c))}${c.failureKind?" · "+escape(c.failureKind):""} · ${countText(c.rows)} programme records</dd></div>`).join("");
   return `<details class="health-row"><summary><span><strong>Channels on this date</strong>
     <small>${escape(displayDate(selectedDay()))} · ${counts.size} channels with fresh listings</small></span>${icon("down", 16)}</summary>
     <div class="row-detail"><p>${escape(coverage.message)} ${coverage.empty?escape(coverage.empty+" current checks returned no rows. "):""}A listing count is not proof of full-day coverage.</p><dl>${checkRows}</dl><h3>Fresh confirmed broadcasts by channel</h3><dl>${rows}</dl>${missing.length ? `<p>Registered channels without verified rows on this date: ${escape(missing.join(", "))}.</p>` : ""}</div></details>`;
@@ -711,10 +713,10 @@ function streamingCoverageReport() {
   const day = selectedDay();
   const counts = coverage.byDate?.[day] ?? {};
   const films = coverage.filmCandidatesByDate?.[day];
-  const pending = Object.values(counts).reduce((sum,c)=>sum+(c.unverifiedEpisodes??0),0);
-  return `<details class="health-row"><summary><span><strong>Irish streaming release coverage</strong><small>${escape(displayDate(day))} · ${pending} discovered episodes awaiting Irish confirmation</small></span>${icon("down",16)}</summary>
-    <div class="row-detail"><p>Counts are evidence found, not complete platform schedules. Zero does not establish that a service has no releases. Unverified discoveries are never personal recommendations.</p>${films?`<p>${films.awaitingConfirmation} digital film candidates awaiting Irish subscription confirmation; ${films.unknownPlatform} without a named platform${films.olderEvidence?` · ${films.olderEvidence} with older evidence`:""}. Digital release dates may refer to rental or purchase.</p>`:""}
-    <dl>${coverage.services.map(service=>`<div><dt>${escape(service)}</dt><dd>${counts[service]?.confirmed??0} confirmed release records · ${counts[service]?.unverifiedEpisodes??0} unverified episodes</dd></div>`).join("")}</dl></div></details>`;
+  const pending = Object.values(counts).reduce((sum,c)=>sum+(Number.isSafeInteger(c.unverifiedEpisodes)&&c.unverifiedEpisodes>=0?c.unverifiedEpisodes:0),0);
+  return `<details class="health-row"><summary><span><strong>Irish streaming release coverage</strong><small>${escape(displayDate(day))} · ${countText(pending)} discovered episodes awaiting Irish confirmation</small></span>${icon("down",16)}</summary>
+    <div class="row-detail"><p>Counts are evidence found, not complete platform schedules. Zero does not establish that a service has no releases. Unverified discoveries are never personal recommendations.</p>${films?`<p>${countText(films.awaitingConfirmation)} digital film candidates awaiting Irish subscription confirmation; ${countText(films.unknownPlatform)} without a named platform${films.olderEvidence?` · ${countText(films.olderEvidence)} with older evidence`:""}. Digital release dates may refer to rental or purchase.</p>`:""}
+    <dl>${coverage.services.map(service=>`<div><dt>${escape(service)}</dt><dd>${countText(counts[service]?.confirmed??0)} confirmed release records · ${countText(counts[service]?.unverifiedEpisodes??0)} unverified episodes</dd></div>`).join("")}</dl></div></details>`;
 }
 function favouriteReport() {
   const gaps=favouriteGaps(state.data,selectedDay(),state.now,state.profile,state.preferences);
@@ -730,27 +732,27 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 312 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 315 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
       <div><span>Data age</span><strong>${age === null ? "—" : age < 60 ? age + " min" : Math.floor(age / 60) + (age < 120 ? " hr" : " hrs")}</strong></div>
       <div><span>Fresh confirmed records</span><strong>${(state.data?.listings??[]).filter(i=>i.status==="confirmed"&&i.publicationEligible!==false&&!isStale(i,state.now)).length}</strong></div>
     </div>
-    ${state.data?.quality ? `<p class="secondary">Release quality: ${escape(state.data.quality.status)} · ${state.data.quality.freshNetworkRows ?? 0} fresh network-backed listings at build time. ${escape((state.data.quality.warnings ?? []).join(" "))}</p>` : ""}
-    ${state.data?.metadata?.tmdb ? `<p class="secondary">TMDB metadata: ${escape(state.data.metadata.tmdb.status)} · ${state.data.metadata.tmdb.enrichedListings ?? 0} enriched listings${state.data.metadata.tmdb.reason ? ` · ${escape(state.data.metadata.tmdb.reason)}` : ""}. Schedule coverage is independent of metadata.</p>` : ""}
+    ${state.data?.quality ? `<p class="secondary">Release quality: ${escape(state.data.quality.status)} · ${countText(state.data.quality.freshNetworkRows ?? 0)} fresh network-backed listings at build time. ${escape((state.data.quality.warnings ?? []).join(" "))}</p>` : ""}
+    ${state.data?.metadata?.tmdb ? `<p class="secondary">TMDB metadata: ${escape(state.data.metadata.tmdb.status)} · ${countText(state.data.metadata.tmdb.enrichedListings ?? 0)} enriched listings${state.data.metadata.tmdb.reason ? ` · ${escape(state.data.metadata.tmdb.reason)}` : ""}. Schedule coverage is independent of metadata.</p>` : ""}
     ${favouriteReport()}
     ${channelCoverage()}
     ${streamingCoverageReport()}
     ${(state.data?.sources ?? []).map(source => `<details class="health-row">
-      <summary><span><strong>${escape(source.name)}</strong><small>${escape(source.kind)} · ${source.candidateCount != null ? `${source.candidateCount} discovery records · Irish access requires verification` : `${source.count} listings`}</small></span><span class="status-chip ${source.status === "ok" ? "live" : "warning"}">${status[source.status]}</span>${icon("down", 16)}</summary>
+      <summary><span><strong>${escape(source.name)}</strong><small>${escape(source.kind)} · ${source.candidateCount != null ? `${countText(source.candidateCount)} discovery records · Irish access requires verification` : `${countText(source.count)} listings`}</small></span><span class="status-chip ${source.status === "ok" ? "live" : "warning"}">${escape(status[source.status]??"Unknown")}</span>${icon("down", 16)}</summary>
       <div class="row-detail"><p>${escape(source.note)}</p><dl>
         <div><dt>Latest attempt</dt><dd>${timeLabel(source.lastAttempt)}</dd></div>
         <div><dt>Last successful check</dt><dd>${timeLabel(source.lastSuccess)}</dd></div>
         <div><dt>Dates checked</dt><dd>${escape(source.range?.join(" to ") ?? "—")}</dd></div>
-        ${source.errors.length ? `<div><dt>Failures</dt><dd>${escape(source.errors.join(", "))}. Previous valid data may be retained.</dd></div>` : ""}
-        <div><dt>Channels</dt><dd>${escape(source.channels.join(", ") || "—")}</dd></div>
-        <div><dt>Competitions</dt><dd>${escape(source.competitions.join(", ") || "—")}</dd></div>
+        ${source.errors?.length ? `<div><dt>Failures</dt><dd>${escape(source.errors.join(", "))}. Previous valid data may be retained.</dd></div>` : ""}
+        <div><dt>Channels</dt><dd>${escape((source.channels??[]).join(", ") || "—")}</dd></div>
+        <div><dt>Competitions</dt><dd>${escape((source.competitions??[]).join(", ") || "—")}</dd></div>
       </dl>${link(source.url, "Source information")}</div></details>`).join("")}
     <details class="health-row"><summary><span><strong>Known coverage gaps</strong><small>See the relevant broadcasters for a complete schedule.</small></span>${icon("down", 16)}</summary>
       <div class="row-detail"><p>RTÉ flagship news, TG4, UK channels, Irish match rights, streaming release dates and radio coverage are incomplete. UK linear schedules are provider-dependent. Irish rights and subscriptions must be checked separately.</p>
