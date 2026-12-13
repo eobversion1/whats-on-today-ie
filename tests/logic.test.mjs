@@ -2146,3 +2146,20 @@ test("weekly fallback uses the same film quality policy as the daily overview",(
   assert.ok(weeklyEditorial(rows,editionDay,1,editionNow,makePreferences({saved:["ordinary-film"]}))[0].picks.some(i=>i.id==="ordinary-film"));
   assert.ok(!weeklyEditorial(rows,editionDay,1,editionNow,makePreferences({hidden:["acclaimed-film"]}))[0].picks.some(i=>i.id==="acclaimed-film"));
 });
+
+test("public edition identity uses allowlisted CI identifiers and hashes the actual bytes", async () => {
+  const {buildIdentity, editionManifest, sha256} = await import("../scripts/build_identity.mjs");
+  const attemptedAt = "2026-12-13T13:56:00Z", generatedAt = "2026-12-13T14:00:00Z";
+  const env = {GITHUB_ACTIONS:"true", GITHUB_SHA:"a".repeat(40), GITHUB_RUN_ID:"123", GITHUB_RUN_ATTEMPT:"2", SECRET:"never publish"};
+  const inputs = {env, attemptedAt, generatedAt, policyBytes:"abc", scheduleBytes:"{}"};
+  const identity = buildIdentity(inputs);
+  assert.deepEqual(identity,{schema:1,sourceCommit:"a".repeat(40),workflowRunId:"123",workflowRunAttempt:"2",
+    generatedAt,sourceCheckedAt:attemptedAt,publicationPolicySha256:"ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
+    scheduleSha256:sha256("{}")});
+  assert.equal(editionManifest(identity,"ireland-guide-123-2.html","abc").downloadableEdition.sha256,sha256("abc"));
+  assert.notEqual(editionManifest(identity,"ireland-guide-123-2.html","abd").downloadableEdition.sha256,sha256("abc"));
+  assert.throws(()=>editionManifest(identity,"../guide.html","abc"));
+  assert.throws(()=>buildIdentity({...inputs,env:{...env,GITHUB_SHA:"invalid"}}));
+  assert.throws(()=>buildIdentity({...inputs,attemptedAt:"unknown"}));
+  assert.equal(buildIdentity({...inputs,env:{}}).sourceCommit,null);
+});
