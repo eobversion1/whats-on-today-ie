@@ -1857,7 +1857,7 @@ export function weeklyEditorial(items, start, days, now, preferences) {
     filmOptions.push(...[edition.lead,...edition.sections.flatMap(s=>s.items)]
       .filter(i=>i?.category==="Films" && (i.editorial?.fit>=4.5 || i.editorial?.filmClassic)));
     const rows=[...(edition.lead?[edition.lead]:[]), ...edition.sections.flatMap(s=>s.items.slice(0,1))];
-    const premiumRows=rows.concat(edition.sections.flatMap(s=>s.items)).filter(i=>premiumWrestling(i) || priorityDarts(i) || i.editorial?.majorEvent);
+    const premiumRows=rows.concat(edition.sections.flatMap(s=>s.items)).filter(i=>premiumWrestling(i) || protectedDarts(i) || protectedNFL(i) && nflOverviewRank(i)>0 || i.editorial?.majorEvent);
     const seen=new Set();
     const picks=premiumRows.filter(i=>i.date===date&&!seen.has(i.id)&&seen.add(i.id));
     for (const row of rows) {
