@@ -2,7 +2,7 @@ import {
   nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3440";
+} from "./logic.js?v=3450";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -682,7 +682,7 @@ function nowNext(items) {
   const {now,next}=nowAndNext(items,state.now,state.preferences);
   const content = (name, item) => item ? `<button class="now-item" type="button" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}">
       <span class="now-label ${name === "On now" ? "now-live" : ""}"><span></span>${name}</span>
-      <strong>${escape(displayTitle(item))}</strong><span>${item.date !== currentDay() ? shortDate.format(new Date(item.start)) + " · " : ""}${localTime(item.start)} · ${escape(viewingOptions(item))}${remainingTime(item,state.now)?" · "+escape(remainingTime(item,state.now)):""}</span>
+      <strong>${escape(displayTitle(item))}</strong><span class="now-meta"><span>${item.date !== currentDay() ? escape(shortDate.format(new Date(item.start))) + " · " : ""}${localTime(item.start)} · ${escape(viewingOptions(item))}</span>${remainingTime(item,state.now)?`<span class="now-remaining">${escape(remainingTime(item,state.now))}</span>`:""}</span>
     </button>` : `<div class="now-item inactive"><span class="now-label">${name}</span><span>${name === "On now" ? "No confirmed programme on now" : "No upcoming confirmed listing"}</span></div>`;
   const front=state.view==="For You"&&!state.query&&!state.category&&!state.upcoming&&selectedDay()===currentDay();
   if(front) {
