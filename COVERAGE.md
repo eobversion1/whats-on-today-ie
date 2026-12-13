@@ -10,6 +10,12 @@ The V311 artifact checked at 13:56:10 UTC contained 11,415 listings, 9,175 fresh
 
 The hosted edition now publishes build-provenance.json. The offline HTML embeds buildIdentity (source commit, workflow run/attempt, generation and source-check timestamps, policy and schedule SHA-256). The external manifest and rolling release notes carry the HTML SHA-256. The rolling release tag may still point to its original creation commit; use the manifest and release notes for actual build identity. Verify the downloadable bytes against the checksum rather than treating the tag as provenance.
 
+## V313 reconciliation review diagnostics
+
+The V312 production artifact checked at 14:24:48 UTC had nine potential same-channel simultaneous starts. Six showed different structured season numbers; three lacked a shared structured episode/event identifier or another decisive conflict signal. The aggregate diagnostic now distinguishes season, episode, event, release-year and confirmed-end disagreements, shared identity requiring review, and insufficient identity evidence. Each remaining slot has exactly one reason, in that precedence order. A season-number mismatch may represent different numbering conventions rather than a different programme. Reusable series/programme IDs alone never establish an episode match. The counts neither confirm errors nor authorise deletions. The existing reconciliation and editorial logic remain unchanged.
+
+The public validator accepts only the closed reason-code set and nonnegative integer counts that sum to the existing start-conflict total. No source titles, identifiers or raw payloads are added to diagnostics. Older snapshots may omit the extension.
+
 # Pilot coverage
 
 The source health view reports the actual checks, dates, source counts and known gaps for the deployed snapshot. The registry includes more channels and competitions than any active feed supplies.
