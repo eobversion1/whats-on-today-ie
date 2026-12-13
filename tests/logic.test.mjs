@@ -2163,3 +2163,25 @@ test("public edition identity uses allowlisted CI identifiers and hashes the act
   assert.throws(()=>buildIdentity({...inputs,attemptedAt:"unknown"}));
   assert.equal(buildIdentity({...inputs,env:{}}).sourceCommit,null);
 });
+
+test("dated service coverage distinguishes empty, expired, failed, deferred and missing checks",async()=>{
+  const {dayCoverage,channelCheckState}=await import("../site/logic.js");
+  const now=new Date("2026-12-13T14:00:00Z");
+  const complete={status:"complete",checkedAt:"2026-12-13T13:00:00Z",maxAgeHours:12,rows:24};
+  const data={channelChecks:{"2026-12-13":{a:complete,b:{...complete,rows:0},c:{...complete,checkedAt:"2026-12-11T13:00:00Z"},
+    d:{status:"failed",rows:18},e:{status:"deferred",rows:0},f:{status:"complete",rows:10}},
+    "2026-12-14":{g:complete},"2026-12-15":{a:complete,b:complete,c:complete,d:complete,e:complete,f:complete,g:complete}}};
+  const day=dayCoverage(data,"2026-12-13",now);
+  assert.deepEqual(Object.fromEntries(Object.entries(day).filter(([k])=>k!=="message")),
+    {planned:7,recorded:6,current:2,failed:1,deferred:1,expired:1,unverified:1,empty:1,notChecked:1,state:"partial"});
+  assert.match(day.message,/Picks may be missing/);
+  assert.equal(dayCoverage(data,"2026-12-14",now).state,"partial");
+  assert.equal(dayCoverage(data,"2026-12-15",now).state,"checked");
+  assert.match(dayCoverage(data,"2026-12-15",now).message,/other outlets may be incomplete/);
+  assert.equal(dayCoverage(data,"2026-12-20",now).state,"unavailable");
+  assert.match(dayCoverage(data,"2026-12-20",now).message,/Full channel schedule not established/);
+  assert.equal(channelCheckState({...complete,checkedAt:"invalid"},now),"unverified");
+  assert.equal(channelCheckState({...complete,maxAgeHours:0},now),"unverified");
+  assert.equal(channelCheckState(complete,new Date("2026-12-14T03:00:00Z")),"expired");
+  assert.equal(dayCoverage({}, "2026-12-20",now).current,0);
+});
