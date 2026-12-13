@@ -534,6 +534,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
     const strongPersonal = votes >= 250 && rating >= 7.5 && matches.length > 0;
     const enduringModern = Number(actualYear) >= 1980 && Number(actualYear) <= Number((item.date ?? "").slice(0,4))-15 && votes >= 1000 && rating >= 8.0;
     if (enduringModern || curated?.modernClassic) return {...known,fit:4.8,filmOutlet:outlet,modernClassic:true,why:curated?.why??"A well-established modern classic with strong audience reception."};
+    if(tier==="vintage" && matches.length && curated?.why) return {...known,fit:4.35,discovery:true,filmOutlet:outlet,why:curated.why};
     if (outlet === "mainstream" && major) return {...known,fit:strong?4.7:4.3,filmOutlet:outlet,
       why:curated?.why ?? "A major film on a main television channel."};
     if (outlet === "specialist" && (strong || strongPersonal)) return {...known,fit:strong?4.6:4.1,filmOutlet:outlet,

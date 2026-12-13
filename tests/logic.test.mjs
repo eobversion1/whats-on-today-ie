@@ -1856,3 +1856,11 @@ test("radio permits a different evidenced special when the diverse quota has a s
   const rows=[radio("concert","Classical music",true),radio("soundtrack","Film music",true),radio("routine","Ambient music",false)];
   assert.deepEqual(curatedRadioPicks(rows,makePreferences(),editionNow).map(i=>i.id),["concert","soundtrack"]);
 });
+
+test("a reviewed vintage title is a genre-led discovery, not automatically a major classic",()=>{
+  const row=pickRow("vintage",{title:"Synthetic vintage",channel:"talking-pictures"});
+  const catalogue={"synthetic vintage":{category:"Films",year:1953,filmTier:"vintage",reputation:2,genres:["History"],why:"A reviewed historical film."}};
+  const e=editorialMatch(row,profile,makePreferences({genres:["History"]}),catalogue);
+  assert.equal(e.fit,4.35);assert.equal(e.discovery,true);assert.ok(!e.filmClassic);
+  assert.equal(editorialMatch(row,profile,makePreferences({genres:["Science Fiction"]}),catalogue),null);
+});

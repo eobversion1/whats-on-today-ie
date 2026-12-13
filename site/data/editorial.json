@@ -1597,7 +1597,7 @@
   },
   "Arthur Christmas": {
     "category": "Films",
-    "filmTier": "major",
+    "filmTier": "acclaimed",
     "year": 2011,
     "director": "Sarah Smith",
     "cast": [
@@ -1608,7 +1608,9 @@
       "Comedy",
       "Animation"
     ],
-    "why": "A Christmas delivery goes astray in this animated family comedy."
+    "why": "Aardman’s inventive animated Christmas adventure.",
+    "modernClassic": true,
+    "reputation": 3
   },
   "Close Encounters of the Third Kind": {
     "category": "Films",
@@ -2428,8 +2430,8 @@
     "genres": [
       "Comedy"
     ],
-    "filmTier": "classic",
-    "reputation": 3,
+    "filmTier": "vintage",
+    "reputation": 2,
     "why": "A British comedy with Leslie Phillips and Stanley Baxter."
   },
   "Tales of Manhattan": {
@@ -2509,8 +2511,8 @@
       "History",
       "Drama"
     ],
-    "filmTier": "classic",
-    "reputation": 3,
+    "filmTier": "vintage",
+    "reputation": 2,
     "why": "A Carol Reed historical drama with Robert Donat."
   },
   "Appointment in London": {
@@ -2525,8 +2527,8 @@
       "War",
       "Drama"
     ],
-    "filmTier": "classic",
-    "reputation": 3,
+    "filmTier": "vintage",
+    "reputation": 2,
     "why": "A British wartime drama led by Dirk Bogarde."
   },
   "British Intelligence": {
@@ -2541,8 +2543,8 @@
       "Thriller",
       "War"
     ],
-    "filmTier": "classic",
-    "reputation": 3,
+    "filmTier": "vintage",
+    "reputation": 2,
     "why": "A vintage espionage film featuring Boris Karloff."
   },
   "Tawny Pipit": {
@@ -2557,8 +2559,8 @@
       "Comedy",
       "Drama"
     ],
-    "filmTier": "classic",
-    "reputation": 3,
+    "filmTier": "vintage",
+    "reputation": 2,
     "why": "A British wartime village comedy."
   },
   "The Steel Key": {
@@ -2573,8 +2575,8 @@
       "Thriller",
       "Crime"
     ],
-    "filmTier": "classic",
-    "reputation": 3,
+    "filmTier": "vintage",
+    "reputation": 2,
     "why": "A British mystery feature from the early fifties."
   },
   "Christmas Hits: The Videos That Sleighed": {
@@ -2595,7 +2597,7 @@
     ],
     "why": "A documentary about Blur, on the arts schedule."
   },
-  "New: Policing Dublin City": {
+  "Policing Dublin City": {
     "category": "TV",
     "strandChannel": "vm-one",
     "genres": [
