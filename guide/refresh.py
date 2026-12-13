@@ -233,6 +233,22 @@ def jobs(cache, start, end, today, force):
         yield Job("verified:extra", "verified", None, 0, lambda path=path: sources.verified_entries(path))
 
 
+def defer_job(job, previous, now):
+    """A provider pause/budget limit is not a new successful or failed check."""
+    if previous.get("source") != job.source or previous.get("day") != job.day:
+        previous = {}
+    deferred = {**previous, "source": job.source, "day": job.day,
+                "deferredAt": iso(now), "maxAgeHours": max(12, min(48, 2 * job.ttl))}
+    error = previous.get("error")
+    # Retain the last genuine failure and its timestamp until a real recheck.
+    if error and error != "DeferredError":
+        return deferred
+    good = previous.get("succeededAt")
+    if not error and good and timedelta(0) <= now - utc(good) < timedelta(hours=job.ttl):
+        return deferred
+    return {**deferred, "error": "DeferredError"}
+
+
 def run_job(job, previous, now, force):
     # A renamed/reassigned job must not inherit rows from a different feed/date.
     if previous and (previous.get("source") != job.source or previous.get("day") != job.day):
@@ -247,11 +263,15 @@ def run_job(job, previous, now, force):
             raise ValueError("No programme rows found")
         LOG.info("%s: %s usable rows", job.name, len(rows))
         return {"source": job.source, "day": job.day, "rows": rows, "attemptedAt": attempted, "succeededAt": attempted, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
+    except public_epg.DeferredError:
+        LOG.info("%s: check deferred", job.name)
+        return defer_job(job, previous, now)
     except (OSError, ParseError, ValueError, KeyError, TypeError, ArithmeticError, AttributeError) as error:
         # Keep network error text short and avoid including credentials or local paths.
         explanation = f"HTTP {error.code}" if isinstance(error, HTTPError) else type(error).__name__
         LOG.warning("%s: %s", job.name, explanation)
-        return {**previous, "source": job.source, "day": job.day, "attemptedAt": attempted, "error": explanation, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
+        retained = {k: v for k, v in previous.items() if k != "deferredAt"}
+        return {**retained, "source": job.source, "day": job.day, "attemptedAt": attempted, "error": explanation, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
 
 
 def published_snapshot(units, now, start, end):
