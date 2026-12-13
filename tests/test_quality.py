@@ -195,6 +195,46 @@ class QualityTests(TestCase):
             self.assertNotIn('rows',failed)
             self.assertNotIn('succeededAt',failed)
 
+    def test_deferral_preserves_real_failure_without_advancing_verification(self):
+        from guide.public_epg import DeferredError, ScheduleIdentityError
+        job = refresh.Job('test', 'tvmaze-ie', DAY, 6, lambda: [row()])
+        accepted = refresh.run_job(job, {}, NOW, False)
+        later = NOW + timedelta(hours=1)
+        def fail():
+            raise ScheduleIdentityError("synthetic")
+        failed = refresh.run_job(refresh.Job('test','tvmaze-ie',DAY,6,fail),
+                                 accepted, later, True)
+        def defer():
+            raise DeferredError("synthetic")
+        deferred = refresh.run_job(refresh.Job('test','tvmaze-ie',DAY,6,defer),
+                                   failed, later + timedelta(hours=1), True)
+        self.assertEqual(deferred['error'], 'ScheduleIdentityError')
+        self.assertEqual(deferred['attemptedAt'], failed['attemptedAt'])
+        self.assertEqual(deferred['succeededAt'], accepted['succeededAt'])
+        self.assertEqual(deferred['rows'], accepted['rows'])
+        self.assertEqual(deferred['deferredAt'], iso(later + timedelta(hours=1)))
+        data = refresh.published_snapshot({'test': deferred}, later, NOW.date(), NOW.date())
+        self.assertTrue(data['listings'][0]['stale'])
+        recovered = refresh.run_job(job, deferred, later + timedelta(hours=2), True)
+        self.assertNotIn('deferredAt', recovered)
+        self.assertNotIn('error', recovered)
+
+    def test_budget_deferral_does_not_inherit_mismatched_unit_or_extend_freshness(self):
+        job = refresh.Job('test','tvmaze-ie',DAY,6,lambda: [row()])
+        accepted = refresh.run_job(job, {}, NOW, False)
+        recent = refresh.defer_job(job, accepted, NOW + timedelta(hours=1))
+        self.assertNotIn('error', recent)
+        self.assertEqual(recent['succeededAt'], accepted['succeededAt'])
+        older = refresh.defer_job(job, accepted, NOW + timedelta(hours=7))
+        self.assertEqual(older['error'], 'DeferredError')
+        self.assertEqual(older['attemptedAt'], accepted['attemptedAt'])
+        for changes in ({'day':TOMORROW}, {'source':'tvmaze-gb'}):
+            unit = refresh.defer_job(job, {**accepted, **changes}, NOW)
+            self.assertEqual(unit['error'], 'DeferredError')
+            self.assertNotIn('rows', unit)
+            self.assertNotIn('attemptedAt', unit)
+            self.assertNotIn('succeededAt', unit)
+
     def test_cached_error_retains_stale_data_but_not_freshness(self):
         unit = {'source':'tvmaze-ie','day':DAY,'rows':[row()], 'succeededAt':iso(NOW),'error':'HTTP 503'}
         snapshot = refresh.published_snapshot({'x':unit}, NOW, NOW.date(), NOW.date())
