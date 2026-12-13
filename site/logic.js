@@ -1783,7 +1783,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = bestShowings(candidates,now,preferences).filter(item=>item.date===day);
   const used = new Set();
-  const contentKey = item => priorityDarts(item) ? JSON.stringify(["priority-darts",item.date,item.start,item.id]) : item.editorial?.lateNightFavourite ? JSON.stringify(["late-night-favourite",item.editorial.lateNightFavourite,item.date]) : JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date, item.season] : "",
+  const contentKey = item => protectedNFL(item) || protectedDarts(item) ? JSON.stringify(["live-sport-session",item.date,item.start,item.eventId || normalize(item.title)]) : item.editorial?.lateNightFavourite ? JSON.stringify(["late-night-favourite",item.editorial.lateNightFavourite,item.date]) : JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date, item.season] : "",
     item.category === "Streaming" ? item.seriesId || item.tmdb?.id || normalize(item.title) :
       item.eventId || item.episodeId || (item.programmeId ? [item.programmeId,item.season,item.episodeNumber,item.episodeTitle] : item.id)]);
   function pick(rows, count) {
