@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  remainingTime, contextualFollows, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  remainingTime, contextualFollows, editorialDiscoveries, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -1710,4 +1710,14 @@ test("contextual follows never use the fixture title; search includes streaming 
   assert.deepEqual(contextualFollows({category:"TV",title:"One-off"}),[]);
   assert.equal(matchesListingSearch({title:"Film",platform:"Apple TV",tmdb:{cast:["Test Actor"]}},"test actor"),true);
   assert.equal(matchesListingSearch({title:"Film",platform:"Apple TV"},"apple tv"),true);
+});
+
+test("discovery shelf prioritises evidenced non-routine discoveries without repeating a pick",()=>{
+  const now=new Date("2026-12-11T18:00:00Z");
+  const row={title:"Scent of a Woman",category:"Films",status:"confirmed",source:"verified",start:"2026-12-11T21:00:00Z",end:"2026-12-11T23:30:00Z",endConfidence:"confirmed",verifiedAt:"2026-12-11T17:00:00Z",maxAgeHours:36,editorial:{fit:4.7,filmTier:"acclaimed",why:"Acclaimed cinema."},id:"film"};
+  const doc={...row,id:"doc",title:"A special documentary",category:"TV",editorial:{fit:4.6,exceptionalProgramme:"Documentary",why:"An extended feature."}};
+  const routine={...row,id:"routine",title:"Routine",editorial:{fit:5,why:"Routine."}};
+  assert.deepEqual(editorialDiscoveries([row,doc,routine,{...row,id:"copy"}],now).map(i=>i.id),["copy","doc"]);
+  assert.deepEqual(editorialDiscoveries([row,doc,routine],now,new Set(["film"])).map(i=>i.id),["doc"]);
+  assert.deepEqual(editorialDiscoveries([{...row,stale:true},{...doc,following:"Series"}],now),[]);
 });

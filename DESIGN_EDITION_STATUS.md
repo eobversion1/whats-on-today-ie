@@ -9,3 +9,9 @@ Baseline: 2c991f2ed000e3e67aebb0964a3df4bba47aa948 (100.1). Stable v100 tag unch
 - Show an explicit local taste summary; introduce restrained serif editorial headlines and refine lead-card styling while retaining the approved two-column overview.
 
 Not complete: comprehensive Irish streaming coverage, additional radio and wrestling feeds, TMDB activation (requires approved assets and credential), exhaustive channel/service-day audit, source permissions review, independent real-owner browser study, complete visual design and Version 200 acceptance. No new sources, credentials, spend, permissions, refresh schedules or request limits. No private taste included. Existing public defaults and storage key unchanged. Candidate must pass existing CI and publication gates before a guarded deployment.
+
+## Version 180 · integrated editorial and interaction candidate
+- Shared discovery selection elevates evidenced non-routine films and factual features without repeating lead or glance picks; one concise discovery reason may appear within the existing glance. No sporting priority changes.
+- Header Search opens a dedicated local all-date cross-category search, including confirmed Irish streaming releases, with category filtering, result limit and meaningful empty states. Slash retains local search focus. No provider traffic or remote profile.
+- Cohesive light paper / dark forest palette, typographic masthead, editorial section hierarchy, feature treatment, responsive discovery shelf, visible desktop search label and preserved two-column glance. No licensed imagery, font downloads or external dependencies.
+- Candidate has synthetic logic and browser coverage; full independent live visual and real-owner feedback are outstanding. Version 200 is not claimed.

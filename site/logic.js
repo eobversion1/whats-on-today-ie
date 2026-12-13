@@ -934,6 +934,25 @@ export function contextualFollows(item) {
   return options;
 }
 
+export function editorialDiscoveries(items, now, excluded=new Set(), limit=3) {
+  const candidates=items.filter(item=>{
+    const e=item.editorial??{};
+    return !excluded.has(item.id)&&item.publicationEligible!==false&&item.status==="confirmed"&&
+      !item.stale&&!elapsedLabel(item,now)&&!editorialReplay(item)&&!item.following&&
+      !e.personalFavourite&&Number(e.fit)>=4.35&&typeof e.why==="string"&&!!e.why.trim()&&
+      (["TV","News"].includes(item.category)&&(e.discovery||e.exceptionalProgramme)||
+       item.category==="Films"&&(e.discovery||e.filmClassic||e.modernClassic||e.filmTier==="acclaimed"));
+  }).sort((a,b)=>Number(b.editorial.fit)-Number(a.editorial.fit)||(a.start??"").localeCompare(b.start??"")||a.id.localeCompare(b.id));
+  const result=[],titles=new Set();
+  for(const item of candidates) {
+    const key=normalize(displayTitle(item));
+    if(titles.has(key)) continue;
+    titles.add(key);result.push(item);
+    if(result.length>=limit) break;
+  }
+  return result;
+}
+
 export function matchesListingSearch(item, query) {
   return normalize([item.title,item.sourceTitle,item.outlet,item.platform,item.competition,
     ...(item.alternatives??[]).map(c=>c.outlet),...(item.corroboration??[]).map(c=>c.title),

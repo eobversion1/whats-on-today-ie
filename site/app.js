@@ -1,8 +1,8 @@
 import {
   nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
-  elapsedLabel, timeLabel, remainingTime, contextualFollows, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=140";
+  elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
+} from "./logic.js?v=180";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -42,8 +42,9 @@ const viewTitles = {"For You": "Your Daily Edition", Sport: "Sport on TV", Films
   Radio: "Radio & Audio", "All Listings": "All Listings", Settings: "Settings", Watchlist: "Your Watchlist",
   "Source health": "Source Health"};
 const utilityViews = ["Settings", "Watchlist", "Source health"];
-const plannerView = "Week Planner";
+const plannerView = "Week Planner", searchView = "Search";
 viewTitles[plannerView] = "Your Viewing Week";
+viewTitles[searchView] = "Search the guide";
 const sourceNames = {"sky-epg-authorised":"Sky programme schedule","bbc-rms-authorised":"BBC radio schedule","virgin-authorised":"Virgin Media schedule","tvmaze-ie": "TVmaze Ireland", "tvmaze-gb": "TVmaze UK", "tvmaze-web-ie": "TVmaze Irish web",
   rnz: "Radio New Zealand Limited", virgin: "Virgin Media Television", sportsdb: "TheSportsDB", jolpica: "Jolpica F1", xmltv: "Licensed EPG", verified: "Verified announcement"};
 const $ = selector => document.querySelector(selector);
@@ -86,7 +87,7 @@ function readPrefs() {
 
 function readNavigation() {
   const params = new URLSearchParams(location.search);
-  const view = [...Object.keys(views), ...utilityViews, plannerView].find(item => item.toLowerCase().replaceAll(" ", "-") === params.get("view"));
+  const view = [...Object.keys(views), ...utilityViews, plannerView, searchView].find(item => item.toLowerCase().replaceAll(" ", "-") === params.get("view"));
   return {view: view ?? "For You", date: validDate(params.get("date")) ? params.get("date") : null,
     range: view === plannerView ? (params.get("range") === "14" ? 14 : 7) : 1};
 }
@@ -139,16 +140,16 @@ function renderHeader() {
   $("#primary").innerHTML = Object.entries(views).map(([name, glyph]) =>
     `<button data-view="${name}" type="button"${active(name)}>${icon(glyph, 16)}<span>${name}</span></button>`
   ).join("");
-  for (const [id, glyph, name] of [["search-shortcut", "search", ""], ["watchlist-shortcut", "bookmark", "Watchlist"], ["settings-shortcut", "settings", "Settings"]]) {
+  for (const [id, glyph, name] of [["search-shortcut", "search", searchView], ["watchlist-shortcut", "bookmark", "Watchlist"], ["settings-shortcut", "settings", "Settings"]]) {
     const button = $("#" + id);
-    button.innerHTML = icon(glyph, 20);
+    button.innerHTML = icon(glyph, 20)+(id==="search-shortcut"?'<span class="search-label">Search</span>':"");
     button.classList.toggle("active", state.view === name);
   }
   $("#date-label").innerHTML = `${icon("calendar", 16)} <span>${displayDate(selectedDay())}</span>`;
   $("#page-title").textContent = viewTitles[state.view];
   $("#clock").innerHTML = `<div class="clock-face">${icon("clock", 19)}<time>${localTime(state.now)}</time></div><span>Irish time</span>`;
-  controls.hidden = !isSchedule();
-  if (!isSchedule()) return;
+  controls.hidden = !isSchedule()||state.view===searchView;
+  if (controls.hidden) return;
   const mondayDate = monday(selectedDay());
   const week = Array.from({length: 7}, (_, index) => {
     const day = shift(mondayDate, index);
@@ -245,6 +246,7 @@ function filterItems(items) {
     if (state.upcoming && (["cancelled", "rescheduled"].includes(item.status) ||
         elapsed(item) || item.start && Date.parse(item.start)<state.now.valueOf() && !item.end && stateOf(item,state.now)!=="On now")) return false;
     if (query && !matchesListingSearch(item, query)) return false;
+    if (state.view === searchView) return item.category!=="Streaming" || newIrishRelease(item)&&!item.stale;
     if (state.view === "All Listings") return item.category !== "Streaming";
     if (state.view === "For You") return (item.category !== "Sport" || (state.upcoming ? liveSportRemaining(item,state.now) : liveSportEligible(item))) &&
       (item.category !== "Radio" || state.preferences.radio) && relevant(item);
@@ -463,7 +465,8 @@ function tonightAtAGlance({viewing,listening}) {
   if (!viewing.length && !listening.length) return "";
   const next = shift(day,1);
   const label = item => localTime(item.start)+(item.end?"–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end):"")+(item.date===next?" · "+shortDate.format(new Date(item.start)):"");
-  const line = item => { const shown=[timeLabel(item,state.now),remainingTime(item,state.now)].filter(Boolean).join(" · "); return `<button type="button" class="tonight-item${elapsed(item)?" elapsed-pick":""}"${premiumWrestling(item)?' data-retain-premium="true"':""} data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${escape(shown)}</small></span><span class="tonight-title"><strong>${escape(displayTitle(item))}</strong><small>${escape(viewingOptions(item))}${eventTime(item)?` · <span class="event-time">${escape(eventTime(item))}</span>`:""}</small></span>${icon("chevron",14)}</button>`; };
+  const discoveryId=editorialDiscoveries(viewing,state.now,new Set(),1)[0]?.id;
+  const line = item => { const shown=[timeLabel(item,state.now),remainingTime(item,state.now)].filter(Boolean).join(" · "); return `<button type="button" class="tonight-item${elapsed(item)?" elapsed-pick":""}"${premiumWrestling(item)?' data-retain-premium="true"':""} data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${escape(shown)}</small></span><span class="tonight-title"><strong>${escape(displayTitle(item))}</strong><small>${escape(viewingOptions(item))}${eventTime(item)?` · <span class="event-time">${escape(eventTime(item))}</span>`:""}</small>${item.id===discoveryId?`<small class="tonight-reason">${escape(item.editorial.why)}</small>`:""}</span>${icon("chevron",14)}</button>`; };
   const panel = (title,rows) => `<div class="tonight-panel"><h3>${escape(title)}</h3>${rows.length?rows.map(line).join(""):'<p class="tonight-empty">No picks yet</p>'}</div>`;
   return `<section class="tonight-overview" aria-label="Daily and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Today at a glance":"Day at a glance"}</h2><span class="secondary">Daytime to 06:00 next morning · Irish time</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
 }
@@ -505,9 +508,13 @@ function magazine(overview) {
       else groups.push({...section,title:"Live sport",items:rows});
     } else groups.push({...section,items:rows});
   }
+  const excluded=new Set([...overview.ids,...(lead?[lead.id]:[])]);
+  const discoveries=editorialDiscoveries(groups.flatMap(g=>g.items),state.now,excluded,3);
+  const discoveryIds=new Set(discoveries.map(i=>i.id));
+  const remaining=groups.map(g=>({...g,items:g.items.filter(i=>!discoveryIds.has(i.id))})).filter(g=>g.items.length);
   // Keep the entire earlier edition, below sections that still have something to see.
-  const earlier=groups.filter(g=>g.items.every(elapsed)).flatMap(g=>g.items);
-  const showing=groups.filter(g=>!g.items.every(elapsed));
+  const earlier=remaining.filter(g=>g.items.every(elapsed)).flatMap(g=>g.items);
+  const showing=remaining.filter(g=>!g.items.every(elapsed));
   // Pair neighbouring short sections before a long film grid.
   for(let n=1;n<showing.length-1;n++) {
     if(showing[n].items.length>=5 && showing[n-1].items.length<5 && showing[n+1].items.length<5)
@@ -518,6 +525,7 @@ function magazine(overview) {
   return `<div class="magazine" aria-label="Editorial selection">
     ${!state.preferences.radio ? '<p class="secondary">Radio recommendations are disabled. <button type="button" class="text-button" data-view="Settings">Enable in Settings</button></p>' : ""}
     ${lead ? `<section class="edition-feature"><div class="section-caption"><h2>${icon("star",20)} ${selectedDay() === currentDay() ? "Today's essential pick" : "Essential pick"}</h2></div>${editorialCard(lead, true)}</section>` : ""}
+    ${discoveries.length?`<section class="edition-discoveries" aria-label="Discover something different"><div class="section-caption"><h2>Discover something different</h2></div><div class="edition-grid">${discoveries.map(i=>editorialCard(i)).join("")}</div></section>`:""}
     <div class="edition-columns">${showing.map(section => cards(section.title, section.view, section.items)).join("")}</div>
   </div>`;
 }
@@ -526,8 +534,8 @@ function magazine(overview) {
 function toolbar(count) {
   const options = [["", "All categories"], ...categories.filter(name => state.view !== "All Listings" || name !== "Streaming").map(name => [name, name])];
   return `<div class="tools">
-    <label class="search">${icon("search")}<input type="search" aria-label="Search listings" id="query" placeholder="Search titles, people or channels" value="${escape(state.query)}">${!state.query ? "<kbd>/</kbd>" : ""}</label>
-    ${["For You", "All Listings"].includes(state.view) ? `<label class="filter"><span class="visually-hidden">Category</span><select id="category">${options.map(([value, name]) => `<option value="${value}"${state.category === value ? " selected" : ""}>${name}</option>`).join("")}</select>${icon("down", 14)}</label>` : ""}
+    <label class="search">${icon("search")}<input type="search" aria-label="Search listings" id="query" placeholder="${state.view===searchView?"Title, person, team or platform":"Search titles, people or channels"}" value="${escape(state.query)}">${!state.query ? "<kbd>/</kbd>" : ""}</label>
+    ${["For You", "All Listings",searchView].includes(state.view) ? `<label class="filter"><span class="visually-hidden">Category</span><select id="category">${options.map(([value, name]) => `<option value="${value}"${state.category === value ? " selected" : ""}>${name}</option>`).join("")}</select>${icon("down", 14)}</label>` : ""}
     ${state.view !== "Streaming" ? `<button type="button" class="filter filter-button" data-upcoming aria-pressed="${state.upcoming}">${icon("clock", 16)} Now & later</button>` : ""}
     ${state.query || state.category || state.upcoming ? '<button type="button" class="filter filter-button" data-clear-filters>Clear filters</button>' : ""}
     <span class="counter">${count} ${count === 1 ? "listing" : "listings"}</span>
@@ -540,7 +548,7 @@ function empty(iconName, heading, message, action = "") {
 
 function scheduleList(items) {
   if (!items.length) {
-    if (state.query) return empty("search", "No matches", "Try another title, person or channel, or search a wider schedule.", state.view==="All Listings"&&state.range===14?"":`<button type="button" class="text-button" data-widen-search>Search available TV and radio listings</button>`);
+    if (state.query) return empty("search", "No matches", "Try another title, person or channel, or search a wider schedule.", state.view===searchView?"":`<button type="button" class="text-button" data-widen-search>Search all available dates</button>`);
     if (state.upcoming) return empty("clock", "Nothing later in this view", "Turn off Now & later to see the rest of the day.");
     const availability = state.view === "Radio" ? "Some radio schedules are incomplete." : "Check source health for channels and dates covered.";
     return empty(views[state.view] ?? "calendar", "No listings in this view", availability,
@@ -744,7 +752,8 @@ function render() {
   } else {
     const all = decorated();
     // The planner groups the complete range itself, without rendering a timeline.
-    const windowed = state.view===plannerView ? [] : selectedWindow(all);
+    const searchReady=normalize(state.query).length>=2||!!state.category;
+    const windowed = state.view===plannerView ? [] : state.view===searchView ? (searchReady?all:[]) : selectedWindow(all);
     const curatedView = ["For You","Soaps","News"].includes(state.view);
     // Apply preferred-broadcaster rules before search/category/upcoming
     // filters; searching for a duplicate outlet cannot resurrect it.
@@ -760,6 +769,9 @@ function render() {
       body.innerHTML = warning + weekPlanner(all);
     } else if (state.view === "Watchlist") {
       body.innerHTML = items.length ? scheduleList(items) : empty("bookmark", "Your watchlist is empty", "Save programmes from the schedule to find them here.");
+    } else if(state.view===searchView) {
+      const results=groupStreamingReleases(items),shown=results.slice(0,150);
+      body.innerHTML=warning+`<section class="search-edition"><p class="search-intro">Search the available television, sport, radio and confirmed Irish streaming releases across all loaded dates. Results respect your access settings.</p>${toolbar(results.length)}${!searchReady?empty("search","Find something worth watching","Enter at least two characters, or choose a category."):`${results.length>shown.length?`<p class="secondary search-limit">Showing ${shown.length} of ${results.length} matches. Refine the search to narrow your results.</p>`:""}${scheduleList(shown)}`}</section>`;
     } else if (state.view === "Streaming") {
       body.innerHTML = warning + toolbar(groupStreamingReleases(items).length) + streaming(items, true);
     } else if (state.view === "For You") {
@@ -825,7 +837,7 @@ document.addEventListener("click", event => {
   if (!target) return;
   const data = target.dataset;
   if (target.id === "search-shortcut") {
-    if (!isSchedule() || state.view===plannerView) navigate({view: "For You", query: "", category: ""});
+    if(state.view!==searchView) navigate({view:searchView,query:state.query,category:"",upcoming:false,range:14});
     $("#query")?.focus();
   } else if (data.view) {
     navigate({view: data.view, category: "", query: "", upcoming: false, range: 1});
@@ -842,7 +854,7 @@ document.addEventListener("click", event => {
     if (state.view==="For You" || state.view===plannerView) navigate({view:plannerView,range:Number(data.range),query:"",category:"",upcoming:false});
     else {state.range = state.range === Number(data.range) ? 1 : Number(data.range); render();}
   } else if (Object.hasOwn(data,"widenSearch")) {
-    navigate({view:"All Listings",range:14,category:"",upcoming:false});
+    navigate({view:searchView,range:14,category:"",upcoming:false});
     $("#query")?.focus({preventScroll:true});
   } else if (Object.hasOwn(data, "clearFilters")) {
     state.query = ""; state.category = ""; state.upcoming = false;
@@ -969,7 +981,7 @@ window.addEventListener("popstate", () => navigate({...readNavigation(), query: 
 document.addEventListener("keydown", event => {
   if (event.key === "/" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.target.matches("input,textarea,select,[contenteditable]")) {
     event.preventDefault();
-    $("#search-shortcut").click();
+    if($("#query")) $("#query").focus(); else $("#search-shortcut").click();
   }
 });
 
