@@ -75,6 +75,17 @@ def main():
             ]:
                 sources = [{**s, **fields} if s['id'] == ident else s for s in data['sources']]
                 documents.append((label, {**data, 'sources':sources}))
+            from guide.quality import SLOT_REASONS
+            valid_counts = dict.fromkeys(SLOT_REASONS, 0)
+            for label, counts, total in [
+                ("unexpected conflict reason", {**valid_counts, "rawTitle": 1}, 1),
+                ("raw conflict payload", {**valid_counts, "insufficient-identity": ["private title"]}, 1),
+                ("negative conflict count", {**valid_counts, "insufficient-identity": -1}, -1),
+                ("boolean conflict count", {**valid_counts, "insufficient-identity": True}, 1),
+                ("inconsistent conflict total", valid_counts, 1),
+            ]:
+                documents.append((label, {**data, "quality": {"status": "accepted",
+                    "audit": {"startConflicts": total, "startConflictReasons": counts}}}))
             for label, document in documents:
                 schedule.write_text(json.dumps(document))
                 assert subprocess.run(validate, capture_output=True).returncode != 0, label

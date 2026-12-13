@@ -61,6 +61,17 @@ def check_public(data):
         raise ValueError('Private provider input present. Discovery candidates must never enter public listings')
     if not all(_eligible(item) for item in data['listings']):
         raise ValueError('Private provider input present or missing listing provenance')
+    # New slot-review diagnostics must be closed aggregate counts, not raw
+    # provider identity fields. Older snapshots may omit this extension.
+    audit = data.get("quality", {}).get("audit", {})
+    if "startConflictReasons" in audit:
+        from guide.quality import SLOT_REASONS
+        reasons = audit["startConflictReasons"]
+        if (not isinstance(reasons, dict) or set(reasons) != set(SLOT_REASONS)
+                or any(type(n) is not int or n < 0 for n in reasons.values())
+                or type(audit.get("startConflicts")) is not int
+                or sum(reasons.values()) != audit["startConflicts"]):
+            raise ValueError("Invalid aggregate slot conflict diagnostics")
     # Streaming discovery may cross the publication boundary only as counts.
     from guide.refresh import RELEASE_SERVICES
     coverage = data.get("streamingCoverage", {})

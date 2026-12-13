@@ -138,6 +138,45 @@ class QualityTests(TestCase):
                   row(category='Streaming')]
         self.assertEqual(quality.slot_audit([first, *others], NOW), 0)
 
+    def test_conflict_reason_partition_is_deterministic_and_does_not_merge(self):
+        def pair(index, first, second):
+            a = row(index, **first)
+            b = row(index, source="tvmaze-gb", **second)
+            return [a, b]
+        rows = (pair(0, {"season": 2026}, {"season": 1})
+                + pair(1, {"episodeNumber": 7}, {"episodeNumber": 8})
+                + pair(2, {"eventId": "fixture:a"}, {"eventId": "fixture:b"})
+                + pair(3, {"releaseYear": 1980}, {"releaseYear": 2020})
+                + pair(4, {"endConfidence": "confirmed"},
+                       {"endConfidence": "confirmed", "end": DAY + "T13:55:00Z"})
+                + pair(5, {"episodeId": "tvmaze:1"}, {"episodeId": "tvmaze:1"})
+                + pair(6, {"programmeId": "same"}, {"programmeId": "same"}))
+        before = json.dumps(rows, sort_keys=True)
+        reasons = quality.slot_conflict_reasons(rows, NOW)
+        self.assertEqual(reasons, dict.fromkeys(quality.SLOT_REASONS, 1))
+        self.assertEqual(reasons, quality.slot_conflict_reasons(list(reversed(rows)), NOW))
+        audit = quality.schedule_audit(document(rows), NOW)
+        self.assertEqual(audit["startConflicts"], 7)
+        self.assertEqual(audit["startConflictReasons"], reasons)
+        self.assertEqual(before, json.dumps(rows, sort_keys=True))
+        self.assertNotIn("Synthetic", json.dumps(audit))
+        self.assertNotIn("fixture:a", json.dumps(audit))
+        self.assertNotIn("tvmaze:1", json.dumps(audit))
+
+    def test_conflict_signals_respect_freshness_and_do_not_infer_identity(self):
+        a = row(season=13, episodeNumber=35, programmeId="sky:series")
+        b = row(source="tvmaze-gb", season=13, episodeId="tvmaze:3849298")
+        c = row(source="verified", season=14, stale=True)
+        counts = quality.slot_conflict_reasons([a, b, c], NOW)
+        self.assertEqual(counts["insufficient-identity"], 1)
+        self.assertEqual(sum(counts.values()), 1)
+        self.assertEqual(quality.slot_conflict_reasons([a, {**b, "channel": "rte2"}], NOW),
+                         dict.fromkeys(quality.SLOT_REASONS, 0))
+        self.assertEqual(quality.slot_reason([a, {**b, "season": 2026, "episodeNumber": 99}]),
+                         "season-disagreement")
+        self.assertEqual(quality.slot_reason([a, {**b, "episodeNumber": 17}]),
+                         "episode-disagreement")
+
     def test_reference_never_copies_title_or_metadata(self):
         ref = self.baseline([row()])
         self.assertNotIn('Synthetic', json.dumps(ref))
