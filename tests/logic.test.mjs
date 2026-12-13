@@ -1870,7 +1870,7 @@ test("a reviewed vintage title needs independent quality evidence",()=>{
 
 test("catalogue exclusions precede favourite, seasonal, genre, outlet and metadata scoring",async()=>{
   const catalogue=Object.fromEntries(Object.entries(JSON.parse(await readFile(new URL("../site/data/editorial.json",import.meta.url),"utf8"))).map(([name,value])=>[normalize(name),value]));
-  const names=["Shaun the Sheep the Movie","Shaun the Sheep Movie","The Phoenician Scheme","A Boy Called Christmas","The Steel Key"];
+  const names=["Shaun the Sheep the Movie","Shaun the Sheep Movie","The Phoenician Scheme","A Boy Called Christmas","The Steel Key","Nativity!"];
   const prefs=makePreferences({genres:["Comedy","Crime","Fantasy","Drama","Family","Animation"],favouriteFilms:names,actors:["Maggie Smith","Justin Fletcher"],directors:["Wes Anderson"]});
   const rows=names.map((title,n)=>{
     const row=pickRow("excluded"+n,{title,channel:n%2?"film4":"rte-one"});
@@ -1890,4 +1890,12 @@ test("catalogue exclusions precede favourite, seasonal, genre, outlet and metada
   const discovery=pickRow("discovery-control",{title:"Scannán: Scent of a Woman",channel:"tg4"});
   assert.ok(editorialMatch(discovery,profile,prefs,catalogue)?.fit>=4.35);
   assert.equal(seasonalPick(pickRow("seasonal-weak",{title:"Nativity!"}),{category:"Films",filmTier:"major"}),false);
+});
+
+test("Nativity sequel titles do not inherit the original film's curated metadata",()=>{
+  const catalogue={nativity:{category:"Films",year:2009,filmTier:"major",recommendationEligible:false}};
+  for(const title of ["Nativity 2: Danger in the Manger!","Nativity 3: Dude Where's My Donkey"]){
+    const row=pickRow("sequel",{title,channel:"sky-cinema-christmas"});
+    assert.equal(editorialMatch(row,profile,makePreferences(),catalogue),null);
+  }
 });

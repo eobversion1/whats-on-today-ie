@@ -246,7 +246,7 @@ export function seasonalPick(item, curated = null) {
     return match.test(programmeTitle(item)) && /\b(?:concert|special|festival|parade|gala|performance)\b/.test(programmeTitle(item));
   }
   const title = item.category==="Films" ? programmeTitle({...item,title:item.title.replace(/\s+\((?:18|19|20)\d{2}\)\s*$/,"")}).replace(item.channel==="tg4"?/^scannan /:/(?!)/,"") : programmeTitle(item);
-  const knownFilm = /^(?:white christmas|scrooge|the bishop s wife|the shop around the corner|meet me in st louis|it s a wonderful life|the muppet christmas carol|the nightmare before christmas|national lampoon s christmas vacation|home alone(?: 2 lost in new york)?|miracle on 34th street|a christmas carol|the polar express|elf|love actually|the snowman|arthur christmas|a boy called christmas|nativity)$/.test(title);
+  const knownFilm = /^(?:white christmas|scrooge|the bishop s wife|the shop around the corner|meet me in st louis|it s a wonderful life|the muppet christmas carol|the nightmare before christmas|national lampoon s christmas vacation|home alone(?: 2 lost in new york)?|miracle on 34th street|a christmas carol|the polar express|elf|love actually|the snowman|arthur christmas|a boy called christmas)$/.test(title);
   if (item.category === "Films") return knownFilm && !!curated && curated.recommendationEligible!==false &&
     (["classic","acclaimed"].includes(curated.filmTier) || curated.modernClassic===true);
   if (!["TV","Radio"].includes(item.category)) return false;

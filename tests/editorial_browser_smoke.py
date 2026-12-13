@@ -146,6 +146,7 @@ def main():
             timed("The Phoenician Scheme", "Films", "sky-cinema-comedy", 20),
             timed("A Boy Called Christmas", "Films", "sky-cinema-christmas", 21),
             timed("The Steel Key", "Films", "talking-pictures", 22),
+            timed("Nativity!", "Films", "rte-one", 20),
             timed("Synthetic Television", "TV", "rte-one", 19, hosts=["Presenter One", "Presenter Two"],
                   guests=["Invited Artist"], musicalGuests=["Test Ensemble"]),
             timed("Shetland", "TV", "bbc-one-ni", 21, programmeId="sky:synthetic"),
@@ -215,7 +216,7 @@ def main():
                 expect(page.locator("#guide-body")).to_contain_text("Episode data from TVmaze under")
                 page.locator('[data-view="For You"]').first.click()
                 expect(page.locator(".edition-lead")).to_contain_text("Synthetic Live Match",timeout=5000)
-                excluded_titles=["Shaun the Sheep Movie","The Phoenician Scheme","A Boy Called Christmas","The Steel Key"]
+                excluded_titles=["Shaun the Sheep Movie","The Phoenician Scheme","A Boy Called Christmas","The Steel Key","Nativity!"]
                 for title in excluded_titles:
                     expect(page.locator("#guide-body")).not_to_contain_text(title)
                 page.get_by_role("button",name="All Listings",exact=True).click()

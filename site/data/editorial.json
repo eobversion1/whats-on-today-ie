@@ -2255,7 +2255,8 @@
     ],
     "filmTier": "major",
     "reputation": 2,
-    "why": "A British school Christmas comedy."
+    "why": "A British school Christmas comedy.",
+    "recommendationEligible": false
   },
   "Sleepless in Seattle": {
     "category": "Films",
