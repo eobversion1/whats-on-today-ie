@@ -2131,3 +2131,18 @@ test("busy weekly planner retains one ordinary live NFL game when preferred team
   assert.ok(editorialPriority(eagles,prefs)>editorialPriority(red,prefs));
   assert.ok(picks([...darts,game,red,eagles]).some(i=>i.id==="eagles"));
 });
+
+test("weekly fallback uses the same film quality policy as the daily overview",()=>{
+  const base={category:"Sport",sportKind:"live-labelled-event",source:"sky-epg-authorised",broadcast:"Live",editorial:{fit:5}};
+  const darts=Array.from({length:6},(_,n)=>pickRow("darts"+n,{...base,title:"Live World Darts Championship",
+    competition:"World Darts Championship",channel:"sky-sports-darts",start:"2026-12-11T"+(18+n)+":00:00Z",
+    end:"2026-12-12T02:00:00Z"}));
+  const ordinary=pickRow("ordinary-film",{title:"Ordinary film",channel:"film4",editorial:{fit:4.9,filmTier:"major"}});
+  const acclaimed=pickRow("acclaimed-film",{title:"Acclaimed film",channel:"bbc-two-ni",editorial:{fit:4.6,filmTier:"acclaimed"}});
+  const rows=[...darts,ordinary,acclaimed],prefs=makePreferences();
+  assert.ok(editorialPriority(acclaimed,prefs)>editorialPriority(ordinary,prefs));
+  const films=weeklyEditorial(rows,editionDay,1,editionNow,prefs)[0].picks.filter(i=>i.category==="Films");
+  assert.deepEqual(films.map(i=>i.id),["acclaimed-film"]);
+  assert.ok(weeklyEditorial(rows,editionDay,1,editionNow,makePreferences({saved:["ordinary-film"]}))[0].picks.some(i=>i.id==="ordinary-film"));
+  assert.ok(!weeklyEditorial(rows,editionDay,1,editionNow,makePreferences({hidden:["acclaimed-film"]}))[0].picks.some(i=>i.id==="acclaimed-film"));
+});

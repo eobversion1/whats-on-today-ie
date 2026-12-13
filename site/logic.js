@@ -1764,6 +1764,17 @@ export function editorialPriority(item,preferences) {
     (explicit ? (live ? 8 : 5) : 0) + (item.broadcast==="Premiere" ? .25 : 0);
 }
 
+// The same editorial quality score is used for film comparisons and the
+// general shortlist. Saved screenings and convenience resolve film choices.
+function compareEditorialFilms(a,b,preferences) {
+  const prime=i=>Number(localTime(i.start)>="19:00" && localTime(i.start)<"23:30");
+  return Number(preferences.saved.includes(b.id))-Number(preferences.saved.includes(a.id)) ||
+    editorialPriority(b,preferences)-editorialPriority(a,preferences) ||
+    Number(!!b.editorial?.personalFavourite)-Number(!!a.editorial?.personalFavourite) ||
+    Number(b.editorial?.fit||0)-Number(a.editorial?.fit||0) || prime(b)-prime(a) ||
+    (a.start??"~").localeCompare(b.start??"~") || a.id.localeCompare(b.id);
+}
+
 function editorialEligible(item,day,now,preferences,retainElapsed=false) {
   const clock=now.valueOf();
   return item.date === day && qualifiedSelection(item) && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
@@ -1940,7 +1951,7 @@ export function weeklyEditorial(items, start, days, now, preferences) {
     const options=filmOptions.filter(i=>i.date===day.date && retained.has(i) && !day.picks.includes(i));
     day.picks.push(...options.filter(i=>films.has(selectionKey(i,true))));
     if(!day.picks.some(i=>i.category==="Films") && options.length)
-      day.picks.push(options.sort((a,b)=>b.editorial.fit-a.editorial.fit)[0]);
+      day.picks.push(options.sort((a,b)=>compareEditorialFilms(a,b,preferences))[0]);
   }
   return plan;
 }
@@ -2020,10 +2031,7 @@ export function eveningEditorial(items, day, now, preferences) {
     const weaker=viewing.filter(i=>protectedNFL(i)&&!preferences.saved.includes(i.id)&&nflOverviewRank(i)<nflOverviewRank(nfl)).sort((a,b)=>nflOverviewRank(a)-nflOverviewRank(b))[0];
     if(weaker) viewing=viewing.map(i=>i.id===weaker.id?nfl:i);
   }
-  const filmRank=i=>priority(i)+(i.editorial?.personalFavourite?20:0)+(i.editorial?.filmClassic?12:i.editorial?.filmTier==="acclaimed"?8:i.editorial?.modernClassic?6:0);
-  // Timing breaks a genuine quality tie, not a superiority in taste or acclaim.
-  const primeFilm=i=>Number(localTime(i.start)>="19:00" && localTime(i.start)<"23:30");
-  const compareFilms=(a,b)=>filmRank(b)-filmRank(a) || Number(!!b.editorial?.personalFavourite)-Number(!!a.editorial?.personalFavourite) || Number(b.editorial?.fit||0)-Number(a.editorial?.fit||0) || primeFilm(b)-primeFilm(a) || a.start.localeCompare(b.start) || a.id.localeCompare(b.id);
+  const compareFilms=(a,b)=>compareEditorialFilms(a,b,preferences);
   const film=watch.filter(i=>i.category==="Films").sort(compareFilms)[0];
   const currentFilm=viewing.filter(i=>i.category==="Films"&&!imminentClassic(i,now)&&!preferences.saved.includes(i.id)).sort((a,b)=>compareFilms(b,a))[0];
   if(film && currentFilm && !viewing.some(i=>key(i)===key(film)) && compareFilms(film,currentFilm)<0) viewing=viewing.map(i=>i.id===currentFilm.id?film:i);
