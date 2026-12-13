@@ -1473,6 +1473,28 @@ export function curatedBroadcasts(items, preferences, now) {
     else if (!["coronation street","eastenders"].includes(name) && eligible(item)) expanded.push(item);
     // Do not substitute a different broadcaster for the explicit ITV1 rule.
   }
+  // A conflicting numbering scheme is not an identity match. The raw rows
+  // remain searchable; curated views offer one current viewing opportunity
+  // for an exact same-channel, same-title slot, without copying metadata.
+  const officialSlots = new Map();
+  const slotKey = item => JSON.stringify([item.channel,item.start,item.category,soapName(item)]);
+  const numberConflict = (a,b) => ["season","episodeNumber"].some(field=>
+    Number.isInteger(a[field]) && Number.isInteger(b[field]) &&
+    a[field]>0 && b[field]>0 && a[field]!==b[field]);
+  const currentLinear = item => ["TV","News","Soaps"].includes(item.category) &&
+    item.channel && item.start && item.status==="confirmed" &&
+    item.publicationEligible!==false && !isStale(item,now);
+  for (const item of expanded) {
+    if(item.source!=="sky-epg-authorised" || !currentLinear(item)) continue;
+    const k=slotKey(item);
+    const bucket=officialSlots.get(k)??[];
+    bucket.push(item);
+    officialSlots.set(k,bucket);
+  }
+  const disputedSupplements = new Set(expanded.filter(item=>
+    ["tvmaze-ie","tvmaze-gb"].includes(item.source) && currentLinear(item) &&
+    !preferences.saved.includes(item.id) &&
+    (officialSlots.get(slotKey(item))??[]).some(row=>numberConflict(row,item))).map(item=>item.id));
   const preferredByDay = new Map();
   for (const item of expanded) {
     const outlets = item.category === "Soaps" && soapOutlets.get(soapName(item));
@@ -1525,6 +1547,7 @@ export function curatedBroadcasts(items, preferences, now) {
   }
   const news = new Map(), remaining = [], flagships = new Map();
   for (const item of expanded) {
+    if (disputedSupplements.has(item.id)) continue;
     const flagship = flagshipTV(item);
     if (flagship) {
       if (item.channel !== "rte-one" || !item.start || localTime(item.start) < "19:00" ||
