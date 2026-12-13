@@ -126,13 +126,14 @@
     "genres": [
       "Classic Hollywood",
       "Adventure"
-    ]
+    ],
+    "requireYear": true
   },
   "The Poseidon Adventure": {
     "category": "Films",
     "year": 1972,
     "reputation": 3,
-    "filmTier": "classic",
+    "filmTier": "acclaimed",
     "why": "An influential disaster film with practical sets, a memorable ensemble and large-scale staging.",
     "director": "Ronald Neame",
     "cast": [
@@ -144,7 +145,8 @@
     "genres": [
       "Thriller",
       "Adventure"
-    ]
+    ],
+    "requireYear": true
   },
   "The Great Escape": {
     "category": "Films",
@@ -178,7 +180,8 @@
       "Drama"
     ],
     "reputation": 2,
-    "why": "Curtis Hanson directs a character study of two estranged sisters, with strong performances from Toni Collette and Shirley MacLaine."
+    "why": "Curtis Hanson directs a character study of two estranged sisters, with strong performances from Toni Collette and Shirley MacLaine.",
+    "reviewRequired": true
   },
   "Vigil": {
     "category": "TV",
@@ -271,14 +274,14 @@
     "year": 1941,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Watch the breakfast table grow longer as Orson Welles compresses the collapse of a marriage into a few minutes."
   },
   "The Third Man": {
     "category": "Films",
     "year": 1949,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "A zither, a cat and one beautifully timed shaft of light make post-war Vienna unforgettable.",
+    "why": "Watch how Carol Reed turns the streets of post-war Vienna into a maze of questionable loyalties.",
     "director": "Carol Reed",
     "cast": [
       "Joseph Cotten",
@@ -290,7 +293,8 @@
     "year": 1945,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Celia Johnson’s quiet voice and Rachmaninov’s piano concerto tell two sides of the same railway romance.",
+    "requireYear": true
   },
   "It's a Wonderful Life": {
     "category": "Films",
@@ -309,96 +313,100 @@
     "year": 1941,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Bogart’s Sam Spade listens to an extraordinary collection of liars in John Huston’s first film as director.",
+    "requireYear": true
   },
   "The Big Sleep": {
     "category": "Films",
     "year": 1946,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "The real pleasure in this labyrinthine detective story is the verbal sparring between Bogart and Bacall.",
+    "requireYear": true
   },
   "Double Indemnity": {
     "category": "Films",
     "year": 1944,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "An insurance salesman talks himself into murder. Listen for the affection in his confession to his old friend."
   },
   "Sunset Boulevard": {
     "category": "Films",
     "year": 1950,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Gloria Swanson makes a decaying Hollywood mansion feel like the last working studio in town."
   },
   "Singin' in the Rain": {
     "category": "Films",
     "year": 1952,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Hollywood discovers sound, and Donald O’Connor discovers what can be done with a wall."
   },
   "Roman Holiday": {
     "category": "Films",
     "year": 1953,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Gregory Peck and Audrey Hepburn find a day of freedom on the streets of Rome."
   },
   "Rear Window": {
     "category": "Films",
     "year": 1954,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Every lit window across the courtyard offers James Stewart another story to piece together.",
+    "requireYear": true
   },
   "Vertigo": {
     "category": "Films",
     "year": 1958,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Bernard Herrmann’s circling score draws us into a detective’s increasingly troubling obsession."
   },
   "North by Northwest": {
     "category": "Films",
     "year": 1959,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Cary Grant finds himself a marked man in a wide-open field with nowhere to hide."
   },
   "Psycho": {
     "category": "Films",
     "year": 1960,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Listen for Bernard Herrmann’s strings, already setting your nerves on edge over the opening credits.",
+    "why": "Hitchcock puts us in the uncomfortable position of rooting for a thief. Watch how often he changes our point of view.",
     "director": "Alfred Hitchcock",
     "cast": [
       "Anthony Perkins",
       "Janet Leigh"
-    ]
+    ],
+    "requireYear": true
   },
   "The Apartment": {
     "category": "Films",
     "year": 1960,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Jack Lemmon lends his flat to his bosses in Billy Wilder’s painfully funny study of getting ahead."
   },
   "Lawrence of Arabia": {
     "category": "Films",
     "year": 1962,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "David Lean’s enormous desert vistas frame a remarkably intimate study of vanity and divided loyalty."
   },
   "The Bridge on the River Kwai": {
     "category": "Films",
     "year": 1957,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Alec Guinness makes a chilling study of pride out of a colonel’s insistence on doing a job well.",
+    "why": "David Lean stages a battle of wills between two commanders, with Alec Guinness slowly revealing the cost of pride.",
     "director": "David Lean",
     "cast": [
       "Alec Guinness",
@@ -410,49 +418,51 @@
     "year": 1951,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Bogart and Katharine Hepburn turn a hazardous trip downriver into a wonderfully prickly courtship."
   },
   "The Searchers": {
     "category": "Films",
     "year": 1956,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "John Ford frames the West through a doorway and asks who can ever really come home."
   },
   "High Noon": {
     "category": "Films",
     "year": 1952,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "The clocks keep ticking as Gary Cooper discovers how few friends he has left in town.",
+    "requireYear": true
   },
   "The Man Who Shot Liberty Valance": {
     "category": "Films",
     "year": 1962,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "John Ford puts a frontier legend on trial through the memories of an ageing senator."
   },
   "The Magnificent Seven": {
     "category": "Films",
     "year": 1960,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Listen for Elmer Bernstein’s galloping theme as seven hired men take on a village’s fight.",
+    "requireYear": true
   },
   "The Good, the Bad and the Ugly": {
     "category": "Films",
     "year": 1966,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Sergio Leone stages the final reckoning in a cemetery to the rhythm of Ennio Morricone’s score."
   },
   "Once Upon a Time in the West": {
     "category": "Films",
     "year": 1968,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "A creaking windmill, a dripping pipe and a buzzing fly make a railway platform almost unbearably tense."
   },
   "The Wizard of Oz": {
     "category": "Films",
@@ -464,77 +474,79 @@
     "cast": [
       "Judy Garland",
       "Ray Bolger"
-    ]
+    ],
+    "requireYear": true
   },
   "Gone with the Wind": {
     "category": "Films",
     "year": 1939,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Vivien Leigh drives a Technicolor epic whose romantic vision of the slaveholding South deserves a critical eye."
   },
   "Ben-Hur": {
     "category": "Films",
     "year": 1959,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "The chariot race is a masterclass in keeping the geography of a huge action scene perfectly clear.",
+    "requireYear": true
   },
   "The Sound of Music": {
     "category": "Films",
     "year": 1965,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Julie Andrews turns a succession of music lessons into a family’s way of finding its voice."
   },
   "Mary Poppins": {
     "category": "Films",
     "year": 1964,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "The Banks family’s biggest lesson may be the one their distracted father has to learn."
   },
   "Doctor Zhivago": {
     "category": "Films",
     "year": 1965,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "David Lean sets a poet’s divided affections against the upheaval of the Russian Revolution."
   },
   "2001: A Space Odyssey": {
     "category": "Films",
     "year": 1968,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Watch the spacecraft move to Strauss. Kubrick makes orbital mechanics look like a Viennese waltz."
   },
   "The Godfather": {
     "category": "Films",
     "year": 1972,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "At a family wedding, Coppola shows exactly how power travels between the garden and the darkened study."
   },
   "The Godfather Part II": {
     "category": "Films",
     "year": 1974,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Coppola cuts between father and son as one builds a family and the other struggles to keep it together."
   },
   "Chinatown": {
     "category": "Films",
     "year": 1974,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "A private detective follows a trail from a broken marriage to the men controlling Los Angeles’s water."
   },
   "Jaws": {
     "category": "Films",
     "year": 1975,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Watch the faces on the beach. Spielberg has you scanning the water long before you see a fin.",
+    "why": "Listen for the long silences between those two famous notes. Spielberg gets as much tension from an empty stretch of water as from the shark.",
     "director": "Steven Spielberg",
     "cast": [
       "Roy Scheider",
@@ -547,28 +559,29 @@
     "year": 1976,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Bernard Herrmann’s last film score gives the New York night a seductive, menacing pulse."
   },
   "12 Angry Men": {
     "category": "Films",
     "year": 1957,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "A single dissenting juror forces eleven men to look again at what they think they saw.",
+    "requireYear": true
   },
   "To Kill a Mockingbird": {
     "category": "Films",
     "year": 1962,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "The children’s view of a small Alabama town gives the courtroom scenes their particular sting."
   },
   "Some Like It Hot": {
     "category": "Films",
     "year": 1959,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Two musicians on the run join an all-women band. Jack Lemmon’s delight in his disguise is half the fun.",
+    "why": "Billy Wilder keeps the farce moving at breakneck speed and gives Jack Lemmon the time to fall in love.",
     "director": "Billy Wilder",
     "cast": [
       "Marilyn Monroe",
@@ -581,368 +594,405 @@
     "year": 1950,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Bette Davis and Anne Baxter make every backstage compliment sound like a threat."
   },
   "The Ladykillers": {
     "category": "Films",
     "year": 1955,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Alec Guinness and his fellow crooks badly underestimate their elderly landlady in this Ealing comedy.",
+    "requireYear": true
   },
   "The Lavender Hill Mob": {
     "category": "Films",
     "year": 1951,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "A bank clerk dreams up a brilliantly impractical way to get stolen gold out of England."
   },
   "The Life and Death of Colonel Blimp": {
     "category": "Films",
     "year": 1943,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Powell and Pressburger trace an unlikely friendship through three wars and a changing Britain."
   },
   "A Matter of Life and Death": {
     "category": "Films",
     "year": 1946,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "A pilot appeals against his own death in a celestial courtroom, with a little help from Technicolor."
   },
   "The Red Shoes": {
     "category": "Films",
     "year": 1948,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "The central ballet dissolves the boundary between the theatre stage and a dancer’s imagination.",
+    "requireYear": true
   },
   "The Quiet Man": {
     "category": "Films",
     "year": 1952,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Maureen O’Hara gives as good as she gets in John Ford’s richly coloured vision of rural Ireland."
   },
   "White Christmas": {
     "category": "Films",
     "year": 1954,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Bing Crosby and Danny Kaye bring a show to a snowless Vermont inn for their former commander."
   },
   "Miracle on 34th Street": {
     "category": "Films",
     "year": 1947,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Edmund Gwenn’s department-store Santa puts the question of his identity before a New York court.",
+    "requireYear": true
   },
   "Scrooge": {
     "category": "Films",
     "year": 1951,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Watch Alastair Sim discover just how strange it feels to laugh again.",
+    "requireYear": true
   },
   "The Bishop's Wife": {
     "category": "Films",
     "year": 1947,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Cary Grant’s angel proves a little too charming for a bishop struggling to finish a cathedral."
   },
   "The Shop Around the Corner": {
     "category": "Films",
     "year": 1940,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Two shop assistants trade insults at work and tender letters after hours in Lubitsch’s Budapest."
   },
   "Meet Me in St. Louis": {
     "category": "Films",
     "year": 1944,
     "reputation": 3,
     "filmTier": "classic",
-    "why": "Established classic cinema — a standing recommendation when scheduled."
+    "why": "Judy Garland sings Have Yourself a Merry Little Christmas to a child afraid of leaving home."
   },
   "Spectre": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2015,
+    "reviewRequired": true
   },
   "Quantum of Solace": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2008,
+    "reviewRequired": true
   },
   "Tomorrow Never Dies": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 1997,
+    "reviewRequired": true
   },
   "The World Is Not Enough": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 1999,
+    "reviewRequired": true
   },
   "Die Another Day": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2002,
+    "reviewRequired": true
   },
   "GoldenEye": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "Pierce Brosnan’s first outing as Bond gives Judi Dench’s M a chance to question the whole enterprise.",
+    "reviewedMainstream": true,
+    "year": 1995
   },
   "No Time to Die": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 2021,
+    "reviewRequired": true
   },
   "Jurassic World": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2015,
+    "reviewRequired": true
   },
   "The Lost World: Jurassic Park": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 1997,
+    "reviewRequired": true
   },
   "Pirates of the Caribbean: Dead Man's Chest": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2006,
+    "reviewRequired": true
   },
   "Pirates of the Caribbean: At World's End": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2007,
+    "reviewRequired": true
   },
   "Harry Potter and the Chamber of Secrets": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 2002,
+    "reviewRequired": true
   },
   "Harry Potter and the Goblet of Fire": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "The Triwizard Tournament brings an ominous edge to a school year already complicated by the Yule Ball.",
+    "reviewedMainstream": true,
+    "year": 2005
   },
   "Harry Potter and the Order of the Phoenix": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 2007,
+    "reviewRequired": true
   },
   "Harry Potter and the Half-Blood Prince": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 2009,
+    "reviewRequired": true
   },
   "Harry Potter and the Deathly Hallows: Part 1": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 2010,
+    "reviewRequired": true
   },
   "Star Wars: The Force Awakens": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 2015,
+    "reviewRequired": true
   },
   "Star Wars: The Last Jedi": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 2017,
+    "reviewRequired": true
   },
   "The Hobbit: An Unexpected Journey": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 2012,
+    "reviewRequired": true
   },
   "The Hobbit: The Desolation of Smaug": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2013,
+    "reviewRequired": true
   },
   "The Hobbit: The Battle of the Five Armies": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2014,
+    "reviewRequired": true
   },
   "Mission: Impossible": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "Brian De Palma turns a silent descent into a computer vault into a deliciously precise suspense sequence.",
+    "reviewedMainstream": true,
+    "year": 1996
   },
   "Mission: Impossible II": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2000,
+    "reviewRequired": true
   },
   "Mission: Impossible III": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 2006,
+    "reviewRequired": true
   },
   "The Matrix Reloaded": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 2003,
+    "reviewRequired": true
   },
   "The Matrix Revolutions": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2003,
+    "reviewRequired": true
   },
   "The Avengers": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "The fun starts when a roomful of headstrong heroes have to work out who is in charge.",
+    "reviewedMainstream": true,
+    "year": 2012,
+    "requireYear": true
   },
   "Avengers: Age of Ultron": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2015,
+    "reviewRequired": true
   },
   "Iron Man": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "Robert Downey Jr makes the trial and error of building a suit as much fun as flying it.",
+    "reviewedMainstream": true,
+    "year": 2008
   },
   "Spider-Man": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "Sam Raimi finds a teenager’s awkwardness in the first attempts to swing across New York.",
+    "reviewedMainstream": true,
+    "year": 2002
   },
   "Batman": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "Danny Elfman’s score and Anton Furst’s towering sets give Gotham a character all its own.",
+    "reviewedMainstream": true,
+    "year": 1989,
+    "requireYear": true
   },
   "Batman Returns": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "Michelle Pfeiffer’s Catwoman gives Tim Burton’s snowbound Gotham its sharpest edge.",
+    "reviewedMainstream": true,
+    "year": 1992
   },
   "Men in Black": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "Tommy Lee Jones plays the absurdities of alien immigration completely straight, a perfect foil for Will Smith.",
+    "reviewedMainstream": true,
+    "year": 1997
   },
   "Independence Day": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 1996,
+    "reviewRequired": true
   },
   "The Mummy": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "Brendan Fraser and Rachel Weisz bring screwball timing to a desert adventure.",
+    "reviewedMainstream": true,
+    "year": 1999,
+    "requireYear": true
   },
   "Top Gun": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "Tony Scott cuts between the cockpit and the flight deck to make the flying sequences sing.",
+    "reviewedMainstream": true,
+    "year": 1986
   },
   "Die Hard 2": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 1990,
+    "reviewRequired": true
   },
   "Lethal Weapon": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "Danny Glover’s exasperation is the perfect counterweight to his reckless new partner.",
+    "reviewedMainstream": true,
+    "year": 1987
   },
   "Speed": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "A bus that cannot slow down gives Sandra Bullock and Keanu Reeves room to build a surprisingly tender partnership.",
+    "reviewedMainstream": true,
+    "year": 1994
   },
   "Home Alone 2: Lost in New York": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 1992,
+    "reviewRequired": true
   },
   "Love Actually": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 2003,
+    "reviewRequired": true
   },
   "The Holiday": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2006,
+    "reviewRequired": true
   },
   "Elf": {
     "category": "Films",
@@ -965,69 +1015,73 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 2004,
+    "reviewRequired": true
   },
   "The Santa Clause": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "year": 1994,
+    "reviewRequired": true
   },
   "National Lampoon's Christmas Vacation": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "why": "Chevy Chase’s determination to deliver the perfect family Christmas turns the suburbs into a disaster zone.",
+    "reviewedMainstream": true,
+    "year": 1989
   },
   "The Chronicles of Narnia: The Lion, the Witch and the Wardrobe": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
-    "reviewedMainstream": true
+    "year": 2005,
+    "reviewRequired": true
   },
   "Skyfall": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Judi Dench’s M faces the consequences of old decisions in a Bond film lit beautifully by Roger Deakins.",
+    "year": 2012
   },
   "Casino Royale": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The train conversation with Eva Green reveals as much about Daniel Craig’s new Bond as the chase scenes.",
+    "year": 2006,
+    "requireYear": true
   },
   "Goldfinger": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The tension in a very peculiar round of golf is reason enough to return to Connery’s Bond.",
+    "year": 1964
   },
   "From Russia with Love": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A long train journey and a watchful Robert Shaw give this Cold War thriller a slow-burning menace.",
+    "year": 1963
   },
   "Dune: Part Two": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
-  },
-  "Dune Part Two": {
-    "category": "Films",
-    "reputation": 3,
-    "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Denis Villeneuve lets us see a messianic rise through the eyes of someone who knows the man.",
+    "year": 2024
   },
   "Blade Runner": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Vangelis gives Ridley Scott’s rain-soaked Los Angeles a melancholy all its own.",
+    "year": 1982
   },
   "Blade Runner 2049": {
     "category": "Films",
@@ -1049,421 +1103,501 @@
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Heath Ledger’s Joker turns Gotham’s daily routines into a succession of moral traps.",
+    "year": 2008
   },
   "The Dark Knight Rises": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "An exhausted Bruce Wayne faces a city under siege in the closing chapter of Nolan’s trilogy.",
+    "year": 2012
   },
   "Batman Begins": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Christian Bale builds a public persona for Bruce Wayne as carefully as he assembles the Batsuit.",
+    "year": 2005
   },
   "Inception": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Watch the parallel clocks as Nolan cuts between a falling van and a rotating hotel corridor.",
+    "year": 2010
   },
   "Interstellar": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A father catches up on years of messages in a few minutes, giving a cosmic story a human scale.",
+    "year": 2014
   },
   "Oppenheimer": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Cillian Murphy holds the centre as a wartime scientific race becomes a post-war political reckoning.",
+    "year": 2023
   },
   "The Prestige": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Two rival magicians turn the pursuit of a perfect illusion into an increasingly costly obsession.",
+    "year": 2006
   },
   "Memento": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The backwards structure gives us the same dangerous gaps in knowledge as the man investigating a murder.",
+    "year": 2000
   },
   "The Departed": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Scorsese cuts between two undercover lives in Boston, tightening the trap with every phone call.",
+    "year": 2006
   },
   "Goodfellas": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Scorsese’s camera glides into the Copacabana with Henry Hill, making it dangerously easy to share his excitement.",
+    "year": 1990
   },
   "Casino": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Scorsese shows where every dollar goes on a Las Vegas gaming floor before the system starts to crack.",
+    "year": 1995
   },
   "Heat": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Pacino and De Niro sit down for coffee in the middle of Michael Mann’s sprawling Los Angeles crime story.",
+    "year": 1995,
+    "requireYear": true
   },
   "Se7en": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Morgan Freeman’s weary detective gives David Fincher’s rain-drenched thriller its moral centre.",
+    "year": 1995
   },
   "Seven": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Morgan Freeman’s weary detective gives David Fincher’s rain-drenched thriller its moral centre.",
+    "year": 1995,
+    "requireYear": true,
+    "sameFilmAs": "Se7en"
   },
   "Zodiac": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Fincher makes the slow accumulation of paperwork and missed connections as tense as a chase.",
+    "year": 2007
   },
   "There Will Be Blood": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Daniel Day-Lewis and Paul Dano square off over oil, faith and the price of a small town’s future.",
+    "year": 2007
   },
   "No Country for Old Men": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Listen to the sounds of a motel corridor as the Coens build suspense with barely a note of music.",
+    "year": 2007
   },
   "The Thin Red Line": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Terrence Malick lets the sounds of the natural world intrude on the battle for Guadalcanal.",
+    "year": 1998,
+    "requireYear": true
   },
   "Saving Private Ryan": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "After the assault on Omaha Beach, Spielberg asks a small group of soldiers to weigh the cost of one life.",
+    "year": 1998
   },
   "Schindler's List": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Liam Neeson plays a profiteer whose relationship with his factory workers changes under Nazi occupation.",
+    "year": 1993
   },
   "The Shawshank Redemption": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Morgan Freeman’s narration gives the friendship at the heart of this prison drama the weight of passing years.",
+    "year": 1994
   },
   "The Green Mile": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Michael Clarke Duncan brings a quiet dignity to Frank Darabont’s death-row drama.",
+    "year": 1999
   },
   "Forrest Gump": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Tom Hanks walks through a collage of American history with his attention fixed on one elusive friend.",
+    "year": 1994
   },
   "Pulp Fiction": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A conversation in a diner looks quite different when Tarantino finally brings us back to it.",
+    "year": 1994
   },
   "Reservoir Dogs": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A robbery we barely see is pieced together by men who no longer trust one another.",
+    "year": 1992
   },
   "The Silence of the Lambs": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Jonathan Demme brings us face to face with Clarice Starling’s interview subjects. Jodie Foster holds the centre of every encounter.",
+    "year": 1991
   },
   "The Fugitive": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Tommy Lee Jones brings dry wit and formidable persistence to the hunt for Harrison Ford.",
+    "year": 1993,
+    "requireYear": true
   },
   "The Usual Suspects": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "An interrogation room becomes the stage for a remarkably slippery account of a criminal conspiracy.",
+    "year": 1995
   },
   "L.A. Confidential": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Three very different detectives follow a murder case through the carefully managed glamour of 1950s Los Angeles.",
+    "year": 1997
   },
   "Gladiator": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Watch how a seasoned general turns a gladiatorial contest into a lesson in battlefield command.",
+    "year": 2000,
+    "requireYear": true
   },
   "Braveheart": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The scale and rhythm of the battle scenes make this a stirring piece of historical fiction.",
+    "year": 1995
   },
   "The Lord of the Rings: The Fellowship of the Ring": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Howard Shore’s score quietly gives each community of Middle-earth a musical identity.",
+    "year": 2001
   },
   "The Lord of the Rings: The Two Towers": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The defence of Helm’s Deep unfolds in the rain, with the odds changing almost minute by minute.",
+    "year": 2002
   },
   "The Lord of the Rings: The Return of the King": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Sam’s loyalty gives the last stages of the journey to Mount Doom their emotional force.",
+    "year": 2003
   },
   "Star Wars": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A farm boy looks out at two setting suns and John Williams supplies the longing.",
+    "year": 1977
   },
   "Star Wars: A New Hope": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A farm boy looks out at two setting suns and John Williams supplies the longing.",
+    "year": 1977,
+    "sameFilmAs": "Star Wars"
   },
   "The Empire Strikes Back": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The quieter exchanges between Luke and Yoda give the spectacular space battles a counterpoint.",
+    "year": 1980
   },
   "Star Wars: The Empire Strikes Back": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The quieter exchanges between Luke and Yoda give the spectacular space battles a counterpoint.",
+    "year": 1980,
+    "sameFilmAs": "The Empire Strikes Back"
   },
   "Return of the Jedi": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The most consequential confrontation in this space adventure takes place between a father and son.",
+    "year": 1983
   },
   "Star Wars: Return of the Jedi": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The most consequential confrontation in this space adventure takes place between a father and son.",
+    "year": 1983,
+    "sameFilmAs": "Return of the Jedi"
   },
   "Raiders of the Lost Ark": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Spielberg builds a whole miniature adventure into the opening raid on a booby-trapped temple.",
+    "year": 1981
   },
   "Indiana Jones and the Last Crusade": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Harrison Ford and Sean Connery turn a treasure hunt into an argument between father and son.",
+    "year": 1989
   },
   "Jurassic Park": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A glass of water on a dashboard announces one of cinema’s most memorable entrances.",
+    "year": 1993
   },
   "Back to the Future": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Michael J. Fox has to engineer his parents’ first kiss in a time-travel comedy of remarkable precision.",
+    "year": 1985
   },
   "E.T. the Extra-Terrestrial": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Spielberg keeps the camera near a child’s eye level as an unexpected visitor finds shelter in suburbia.",
+    "year": 1982
   },
   "The Matrix": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The Wachowskis turn an office worker’s suspicion about everyday reality into dazzlingly inventive action.",
+    "year": 1999
   },
   "Alien": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The crew of a battered commercial spacecraft have ordinary workplace grievances and one extraordinary problem.",
+    "year": 1979
   },
   "Aliens": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "James Cameron gives Ripley a new reason to face her fears in a siege film built around protecting a child.",
+    "year": 1986
   },
   "Terminator 2: Judgment Day": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Linda Hamilton gives this chase film its emotional weight as a mother trying to change her son’s future.",
+    "year": 1991
   },
   "The Terminator": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "James Cameron keeps the pursuit moving through the neon-lit streets of Los Angeles.",
+    "year": 1984
   },
   "Die Hard": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "John McTiernan makes every lift shaft and stairwell count in a Christmas Eve thriller built around a single building.",
+    "year": 1988
   },
   "Top Gun: Maverick": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Cockpit photography puts the strain of high-speed flight on the actors’ faces.",
+    "year": 2022
   },
   "Mission: Impossible - Fallout": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A rooftop pursuit through London is one highlight of Christopher McQuarrie’s precisely staged chase film.",
+    "year": 2018
   },
   "Mission: Impossible - Ghost Protocol": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Brad Bird brings an animator’s sense of timing to the vertiginous climb up Dubai’s Burj Khalifa.",
+    "year": 2011
   },
   "Mad Max: Fury Road": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Watch how George Miller keeps the action legible at speed, even in the middle of a sandstorm.",
+    "year": 2015
   },
   "The Truman Show": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Jim Carrey lets a cheerful morning routine unravel as the world around him starts to look staged.",
+    "year": 1998
   },
   "The Social Network": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Aaron Sorkin’s rapid-fire dialogue turns a dispute over the founding of Facebook into a story of lost friendship.",
+    "year": 2010
   },
   "The Grand Budapest Hotel": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Ralph Fiennes brings exquisite comic timing to a hotel concierge’s battle to preserve a vanished way of life.",
+    "year": 2014
   },
   "The Pianist": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A musician’s struggle to survive in occupied Warsaw gives long passages of silence extraordinary weight.",
+    "year": 2002
   },
   "The King's Speech": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Colin Firth and Geoffrey Rush find an unlikely friendship in the pauses between words.",
+    "year": 2010
   },
   "The Lion King": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The opening procession across the savannah sets the scale of Disney’s hand-drawn family drama.",
+    "year": 1994,
+    "requireYear": true
   },
   "Toy Story": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "An anxious cowboy faces the arrival of a space ranger who has no idea he is a toy.",
+    "year": 1995
   },
   "Toy Story 2": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Jessie’s memories of her former owner give this rescue adventure an unexpected ache.",
+    "year": 1999
   },
   "Toy Story 3": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Packing for college becomes a surprisingly moving reckoning with the end of childhood.",
+    "year": 2010
   },
   "WALL-E": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The nearly wordless opening finds romance in a landscape of abandoned consumer goods.",
+    "year": 2008
   },
   "Up": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A life together unfolds in a few minutes before the house ever leaves the ground.",
+    "year": 2009
   },
   "Coco": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Music and family memory come together in a Mexican boy’s journey through the Land of the Dead.",
+    "year": 2017
   },
   "Finding Nemo": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "A cautious father and a forgetful travelling companion cross an ocean in search of a missing child.",
+    "year": 2003
   },
   "The Incredibles": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Brad Bird gives a family of superheroes a wonderfully ordinary set of domestic problems.",
+    "year": 2004
   },
   "Spirited Away": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The quiet train journey across a flooded landscape offers a pause in Miyazaki’s bustling spirit world.",
+    "year": 2001
   },
   "Home Alone": {
     "category": "Films",
@@ -1496,19 +1630,22 @@
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The first journey through Diagon Alley captures the pleasure of discovering an entire hidden world.",
+    "year": 2001
   },
   "Harry Potter and the Prisoner of Azkaban": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "Alfonso Cuarón gives Hogwarts a new geography and a darker sense of the passing seasons.",
+    "year": 2004
   },
   "Harry Potter and the Deathly Hallows: Part 2": {
     "category": "Films",
     "reputation": 3,
     "filmTier": "acclaimed",
-    "why": "An established strong film selection, worth considering even on a specialist cinema channel."
+    "why": "The return to Hogwarts brings a decade of friendships and rivalries to a head.",
+    "year": 2011
   },
   "Arrival": {
     "category": "Films",
@@ -1555,7 +1692,8 @@
       "Drama",
       "Romance"
     ],
-    "why": "An E. M. Forster adaptation with a sharp eye for English manners at home and abroad."
+    "why": "An E. M. Forster adaptation with a sharp eye for English manners at home and abroad.",
+    "requireYear": true
   },
   "Apollo 13": {
     "category": "Films",
@@ -1630,7 +1768,7 @@
       "Comedy",
       "Animation"
     ],
-    "why": "A well-regarded Aardman Christmas adventure; best as an occasional festive choice.",
+    "why": "Aardman turns a single undelivered present into a family argument about what makes a good Santa.",
     "reputation": 3
   },
   "Close Encounters of the Third Kind": {
@@ -1661,7 +1799,7 @@
       "Drama"
     ],
     "filmTier": "acclaimed",
-    "why": "Pacino and Chris O’Donnell make an unlikely travelling pair."
+    "why": "Watch Chris O’Donnell quietly hold his ground against Al Pacino as a schoolboy and a retired colonel take a detour to New York."
   },
   "Once Upon a Time in Hollywood": {
     "category": "Films",
@@ -1799,7 +1937,8 @@
       "Drama"
     ],
     "filmTier": "acclaimed",
-    "why": "De Palma’s Prohibition thriller with a score by Ennio Morricone."
+    "why": "De Palma’s Prohibition thriller with a score by Ennio Morricone.",
+    "requireYear": true
   },
   "The Incredible Shrinking Man": {
     "category": "Films",
@@ -1988,7 +2127,8 @@
       "Shelley Duvall",
       "Jack Nicholson"
     ],
-    "why": "The sound of a tricycle rolling from floorboards onto carpet makes the empty hotel corridors feel alive."
+    "why": "The sound of a tricycle rolling from floorboards onto carpet makes the empty hotel corridors feel alive.",
+    "requireYear": true
   },
   "A Clockwork Orange": {
     "category": "Films",
@@ -2066,7 +2206,7 @@
       "Musical",
       "Drama"
     ],
-    "filmTier": "classic",
+    "filmTier": "acclaimed",
     "reputation": 3,
     "why": "A chance to enjoy Bob Fosse’s film choreography."
   },
@@ -2081,7 +2221,7 @@
     "genres": [
       "Western"
     ],
-    "filmTier": "classic",
+    "filmTier": "acclaimed",
     "reputation": 3,
     "why": "Anthony Mann and James Stewart’s Western collaboration."
   },
@@ -2098,7 +2238,8 @@
     ],
     "filmTier": "classic",
     "reputation": 3,
-    "why": "An influential example of 1950s science-fiction cinema."
+    "why": "An influential example of 1950s science-fiction cinema.",
+    "reviewRequired": true
   },
   "The Railway Children (1970)": {
     "category": "Films",
@@ -2194,7 +2335,8 @@
     ],
     "filmTier": "acclaimed",
     "reputation": 3,
-    "why": "A performance-led family drama."
+    "why": "A performance-led family drama.",
+    "reviewRequired": true
   },
   "The Bourne Supremacy": {
     "category": "Films",
@@ -2210,7 +2352,7 @@
     ],
     "filmTier": "acclaimed",
     "reputation": 3,
-    "why": "Paul Greengrass’s tense espionage sequel.",
+    "why": "Paul Greengrass brings the restless camera of a documentary to a spy thriller about the price of forgetting.",
     "modernClassic": true
   },
   "The Bourne Identity (2002)": {
@@ -2294,7 +2436,8 @@
     "filmTier": "acclaimed",
     "reputation": 3,
     "why": "Nora Ephron’s romantic comedy with Hanks and Ryan.",
-    "modernClassic": true
+    "modernClassic": true,
+    "reviewRequired": true
   },
   "You've Got Mail": {
     "category": "Films",
@@ -2475,7 +2618,8 @@
     ],
     "filmTier": "classic",
     "reputation": 3,
-    "why": "An anthology film linking stories through a shared object."
+    "why": "An anthology film linking stories through a shared object.",
+    "reviewRequired": true
   },
   "Cactus Flower": {
     "category": "Films",
@@ -2492,7 +2636,8 @@
     ],
     "filmTier": "classic",
     "reputation": 3,
-    "why": "An ensemble comedy featuring Goldie Hawn’s Oscar-winning performance."
+    "why": "An ensemble comedy featuring Goldie Hawn’s Oscar-winning performance.",
+    "reviewRequired": true
   },
   "Bob & Carol & Ted & Alice": {
     "category": "Films",
@@ -2507,7 +2652,7 @@
       "Comedy",
       "Drama"
     ],
-    "filmTier": "classic",
+    "filmTier": "acclaimed",
     "reputation": 3,
     "why": "A period-defining Paul Mazursky relationship comedy."
   },
@@ -2522,7 +2667,7 @@
     "genres": [
       "Drama"
     ],
-    "filmTier": "classic",
+    "filmTier": "acclaimed",
     "reputation": 3,
     "why": "A noteworthy example of British social-realist cinema."
   },
@@ -2654,8 +2799,68 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "why": "The sound design gives the machinery, voices and shifting sands of Arrakis an almost physical presence.",
     "year": 2021,
     "reviewedMainstream": true
+  },
+  "Air (2023)": {
+    "category": "Films",
+    "filmTier": "acclaimed",
+    "year": 2023,
+    "director": "Ben Affleck",
+    "cast": [
+      "Matt Damon",
+      "Viola Davis"
+    ],
+    "genres": [
+      "Drama",
+      "Sport"
+    ],
+    "why": "Before Michael Jordan’s first season with the Bulls, his mother Deloris sees the value of a deal that gives her son a share of every sale. Watch Viola Davis take charge of the negotiations."
+  },
+  "Black Hawk Down": {
+    "category": "Films",
+    "filmTier": "acclaimed",
+    "year": 2001,
+    "director": "Ridley Scott",
+    "cast": [
+      "Josh Hartnett",
+      "Ewan McGregor"
+    ],
+    "genres": [
+      "History",
+      "Drama"
+    ],
+    "why": "Pietro Scalia’s editing keeps track of lives scattered across Mogadishu in Ridley Scott’s harrowing account of the 1993 battle. The perspective is largely American."
+  },
+  "She Wore a Yellow Ribbon": {
+    "category": "Films",
+    "filmTier": "classic",
+    "year": 1949,
+    "director": "John Ford",
+    "cast": [
+      "John Wayne",
+      "Joanne Dru"
+    ],
+    "genres": [
+      "Western",
+      "Classic Hollywood"
+    ],
+    "why": "Watch the sky over Monument Valley. Winton Hoch’s colour photography gives the last patrol of an ageing cavalry officer a gathering sense of danger."
+  },
+  "The Bourne Ultimatum": {
+    "category": "Films",
+    "filmTier": "acclaimed",
+    "year": 2007,
+    "director": "Paul Greengrass",
+    "cast": [
+      "Matt Damon",
+      "Joan Allen"
+    ],
+    "genres": [
+      "Thriller",
+      "Action"
+    ],
+    "why": "Watch the editing in the Waterloo Station sequence. A phone call and a crowded concourse become a breathless game of pursuit."
   }
 }

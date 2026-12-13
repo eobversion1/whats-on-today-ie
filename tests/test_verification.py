@@ -27,12 +27,14 @@ class VerificationTests(TestCase):
         self.assertEqual(classify({**epg, "title": "Live World Darts Championship Hlts"})["sportKind"], "highlights")
 
     def test_irish_release_evidence_required_for_confirmation(self):
-        row = dict(category="Streaming", status="confirmed", market="IE", platform="Netflix",
+        row = dict(category="Streaming", date="2026-12-13", status="confirmed", market="IE", platform="Netflix",
                    source="verified", rightsUrl="https://example.test/ie", broadcast="Premiere")
         self.assertTrue(confirmed_release(row))
         for change in (dict(broadcast="Catalogue"), dict(access="pay-per-view"), dict(verifiedAt=None, stale=True),
                        dict(releaseFormat="New rental"), dict(releaseFormat="Trailer"), dict(rightsUrl=None),
-                       dict(source="tvmaze-web-global"), dict(market="GB")):
+                       dict(source="tvmaze-web-global"), dict(market="GB"), dict(platform=" "),
+                       dict(date=None), dict(date="2026-02-31"), dict(releaseFormat="UK only"),
+                       dict(broadcast="New announcement"), dict(access="PPV"), dict(access="To own")):
             self.assertFalse(confirmed_release({**row, **change}))
 
     def test_credits_match_episode_url_and_expire_independently(self):

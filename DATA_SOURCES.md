@@ -123,3 +123,31 @@ Individual programme credits were checked on 12 December 2026 using [Christmas F
 No new feed, access grant, request or polling budget. The official RTÉ Gold page returned 403 from the review environment. Third-party radio directories were also unavailable. [Christmas FM Classics](https://play.christmasfm.com/classics/) identified the stream without a dated grid. Selected verified RTÉ Gold and Christmas FM evidence expires normally.
 
 Reviewed [Netflix Ireland](https://www.netflix.com/ie/), [Prime Video](https://www.primevideo.com/region/eu/), [Disney+](https://www.disneyplus.com/en-ie), [Apple TV](https://tv.apple.com/ie), [NOW Ireland](https://www.nowtv.com/ie), [Paramount+](https://www.paramountplus.com/ie/) and [Virgin Media Play](https://play.virginmediatelevision.ie/). Apple TV+ maps to Apple TV. The Prime regional landing page alone cannot establish Irish availability. Requests for RTÉ Player and HBO Max Ireland were blocked here. Service discovery and aliases confer no rights. Only an Irish dated web release or an explicitly verified Irish listing with rights evidence qualifies. Promotional and transactional material is excluded. Group episodes by service, civil date, series and season.
+
+## Version 300
+
+### Irish streaming review, 13 December 2026
+
+This desk review uses the existing permitted queues, the service checks above and public documentation. The [TVmaze web schedule](https://www.tvmaze.com/api) accepts a country and date. The existing public API needs no account or fee and retains its CC BY-SA attribution. The IE check returned no releases. The global and GB queues contained 59 unconfirmed episodes in total. The Irish Film Calendar added four film leads, three without a known service. These aggregates are safe to publish. Neither queue proves that a specific subscription or player gains the title on that date.
+
+| Service | Unconfirmed episodes | Irish date and release type | Ongoing verification |
+|---|---:|---|---|
+| Netflix | 35 | One separate verified Irish season premiere on 24 December, Emily in Paris. [Irish reporting](https://evoke.ie/2026/12/01/entertainment/tv/film-tv-december-2026) and [Irish title page](https://www.netflix.com/ie/title/81037371) | Check both territory and season manually. A press calendar can change region. |
+| Disney+ | 0 | Irish storefront, no verified dated addition | Check local releases individually. |
+| Prime Video | 10 | Regional availability does not distinguish an Irish subscription premiere from a transaction | Confirm market and included offer for each title. |
+| Apple TV+ | 6 | Irish Apple TV store also sells titles | Verify Apple subscription and date separately. |
+| HBO Max | 2 | Irish service access was blocked in the prior review | No automated fallback to another country. |
+| NOW | 0 | No evidenced Irish membership start date for a new title | Check the package and date, independently of Sky linear slots. |
+| Paramount+ | 6 | Irish landing page, no corroborated new Irish episode | Global episodes require local confirmation. |
+| MUBI | 0 | The Irish catalogue lacks evidence of first availability in this sample | A catalogue snapshot cannot establish a release. |
+| RTÉ Player | 0 | Access restriction on prior check, no verified on-demand premiere | Never infer a player release from a transmission. |
+| Virgin Media Play | 0 | No confirmed player debut from the linear guide | Separate permission and dated player evidence needed. |
+| [TG4 Player](https://www.tg4.ie/en/player/) | 0 | Public programmes and schedule, no verified player debut in the sample | Separate live, replay and first availability. |
+
+For each first-party route above, no approved automated republication arrangement for this public and downloadable edition was established. Reading public pages needs no new account here. Feed authentication and licence costs remain unknown. Maintaining eleven separate storefront scrapers would be high effort and is outside the current permissions. Zero leads means only that this check produced none.
+
+[JustWatch](https://partners.justwatch.com/) requires partner registration. Price, reuse and historical Irish start-date coverage need a partner agreement. [Watchmode](https://api.watchmode.com/) lists Ireland and separates subscription offers. Its free non-commercial developer tier requires a key and attribution, advertises 2,500 monthly credits and up to three countries, and has cache/deletion conditions. A change to a source record is insufficient evidence of an Irish premiere. Confirm rights for durable offline copies and first-availability semantics before any integration. No accounts, credits, polling or attribution changed. The [TMDB prerequisites](#optional-tmdb-enrichment-phase-2-local-implementation) remain unchanged. Identifiers, credits and original years would help with remakes only where the upstream row provides an ID or year.
+
+### Editorial evidence
+
+The authorised schedule supplies times and outlets. Film notes are original editorial observations. The Academy records confirm [Winton Hoch’s colour cinematography](https://www.oscars.org/oscars/ceremonies/1950), [Pietro Scalia’s editing](https://www.oscars.org/oscars/ceremonies/2002) and [Christopher Rouse’s editing](https://www.oscars.org/oscars/ceremonies/2008). The [2023 Air synopsis](https://www.rottentomatoes.com/m/air_2023) identifies the Jordan story. Award or review evidence alone does not determine a recommendation. No review text, audience data, artwork or viewing history was imported.

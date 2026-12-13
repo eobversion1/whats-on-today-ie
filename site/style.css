@@ -801,3 +801,13 @@ html {scroll-padding-top:82px;}
   .date-actions:has([data-next-week]) button {padding-inline:3px;font-size:.73rem;}
   .action-divider {display:none;}
 }
+
+/* Keep time ranges and the remaining duration together on narrow columns. */
+.tonight-time {font-variant-numeric:tabular-nums;text-wrap:balance;}
+.tonight-item .edition-live-status {text-wrap:balance;}
+.tonight-title strong,.edition-lead>strong {text-wrap:balance;}
+@media (max-width:730px) {
+  .tabs button,.date-actions button,.guide-shortcuts a,.guide-shortcuts button {min-height:44px;}
+  .tonight-item {padding-block:11px;}
+  .tonight-title small {font-size:.8rem;}
+}

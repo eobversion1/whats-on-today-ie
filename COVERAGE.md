@@ -64,3 +64,27 @@ Only 13 dated rows were available for Christmas Day. A date-only RTÉ Gold annou
 
 ## Version 290 evidence audit
 The actual Version 200 public snapshot at 01:51:08Z on 13 December had 66 planned checks and 65 complete per date 13–19 December. Only one supported Irish streaming release remained (24 December); global candidates were not published. No new permissions or sources were assumed. The EPG failure taxonomy distinguishes a gap, overlap and service identity mismatch while keeping the full-day completeness gate. Failed units retain their original verified timestamps and rotate fairly within their existing priority tier. Further streaming, metadata and unsupported station coverage requires authorised, territory-specific sources or owner decisions. No claim of comprehensive coverage.
+
+## Version 300
+
+The comparison snapshot was built on 13 December 2026 at 02:45:44 UTC. It had 11,390 listings, including 9,837 fresh network-backed rows at build time and 77 older rows. Counts change as evidence ages. A complete channel check covers a particular civil date. A partial source, a failed channel check, an expired row and a deferred check have different meanings.
+
+| Irish dates | Complete | Failed | Partial or deferred channel checks | Scope |
+|---|---:|---:|---:|---|
+| 13–19 December, each day | 65 | 1 | 0 | 455 of 462 planned checks completed across seven dates |
+| 20–26 December | — | — | — | No full channel matrix in this snapshot. Individual dates, fixtures and announcements still appear. |
+
+The Sky source was partial. For all seven dates the authorised directory failed the identity check for Irish service 4018, expected Sky Family HD. The diagnostic covers a missing or changed identity. It does not establish a replacement. Do not substitute Sky Cinema Christmas, change the ID by inference or renew the timestamps on retained rows. Recheck against the next authorised directory in the normal refresh. TNT Sports 1 had recovered by the 13th. Virgin's separate fallback, private XMLTV and the unsupported sports adapter are outside these checks. Unauthorised sources are outside the public pipeline. An empty successful query is distinct from a failed check.
+
+All seven start conflicts remain visible. Traffic Cops and 24 Hours in Police Custody lack compatible episode evidence across sources. Darbar Festival and The Dyers’ Caravan Park also disagree on series or edition. On the 19th, Premier Sports 1 at 17:15 and 19:30 has matching intervals but truncated URC names without two verified teams. RTÉ One at 20:05 has two Sport Awards labels and only one reported finish. No inferred merges, invented ends, overlapping-start errors, fixture-time conflicts or release-evidence gaps were introduced.
+
+| Radio service | Timed rows from 13 December | Additional date-only rows | Evidence |
+|---|---:|---:|---|
+| BBC Radio 3 | 83 | 0 | Seven complete checks |
+| BBC Radio 3 Unwind | 70 | 0 | Separate service and seven complete checks |
+| Gold Radio UK | 54 | 0 | Seven complete checks |
+| RTÉ Lyric FM | 56 | 2 | Seven complete checks plus selected announcements |
+| RTÉ Gold | 9 | 2 | Selected evidence only, no complete grid |
+| Christmas FM | 4 | 0 | Selected evidence on the 13th only |
+
+The previous official RTÉ Gold access restriction still bounds this review. A Christmas FM Classics stream supplies no dated schedule. No assumed weekday slots, stream-derived shows or new provider requests. See [Irish streaming checks](DATA_SOURCES.md#version-300).

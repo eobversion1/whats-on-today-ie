@@ -85,3 +85,62 @@ Owner feedback: Nativity! (2009) does not meet the intended personal recommendat
 
 ## Version 299 · editorial precision and final pre-Codex candidate
 Baseline Version 290.2 e060e2c2550ca08ca87c57c6d07669a434fe4714. Isolated actual-data audit run 49057645405 (snapshot 2026-12-13T02:31:03Z, 11,390 listings) identified 66 eligible film titles over seven dates. Arthur Christmas appeared in six successive daily previews. Explicit exclusions from 290.1/290.2 remain. Major-film prominence and broad genres no longer independently justify an automatic pick; established selected mainstream films have a reviewedMainstream flag, while borderline catalogue entries can require independently strong, identity-matched audience evidence. The daytime floor is tightened. Contradictory film years stop scoring before favourites; category exclusions cannot be bypassed by following. Current-day seasonal classics and imminent overnight opportunities are protected, but repeated future showings compete within the week. These are conservative editorial judgements and TMDB proxies, not verified Letterboxd ratings or a comprehensive ratings audit. Manual favourites and saves remain deliberate user actions, subject to explicit title exclusions for automatic recommendations. Limited public review sources: https://www.rottentomatoes.com/m/arthur_christmas and https://www.rottentomatoes.com/m/cloudy_with_a_chance_of_meatballs; third-party aggregate https://ducktracktv.com/title/tmdb/movie/22794/cloudy-with-a-chance-of-meatballs suggests review is warranted, not authoritative Letterboxd verification. No ratings are imported. No new permissions, request budgets or spending. Independent visual review, comprehensive quality calibration and authorised streaming/radio sources remain outstanding.
+
+## Version 300
+
+[Desktop, 1440 px](docs/version-300/edition-1440.png) · [Phone, 390 px](docs/version-300/edition-390.png) · [Discovery and sport, 1280 px](docs/version-300/discovery.png)
+
+### Editorial comparison
+
+The input for both readers was the public Version 299 snapshot from 13 December 2026 at 02:45:44 UTC. SHA-256 `b8a66b7fb9824e8d943cd649e5d36cdd1835caca315b05821a88ffd34d6b781c`. The comparison used public defaults and a 03:15 Irish clock on 13 December. No personal account data was used.
+
+| 13–19 December | 299 | 300 |
+|---|---:|---:|
+| Eligible film titles, normalised for punctuation and case, before caps | 62 | 55 |
+| Still actionable film appearances across daily editions | 62 | 51 |
+| Distinct titles in those appearances | 59 | 50 |
+| Arthur Christmas previews | 1 | 1 |
+| It’s a Wonderful Life in the daily film selections | 2 | 2 |
+| Eligible TV discoveries and exceptional programmes | 26 | 28 |
+| Radio titles classified as specials | 4 | 5 |
+
+The 02:50 Sky Cinema Christmas broadcast stayed in the overview at 02:46 and 03:10 and left it at 05:10. One later opportunity remained. The owner’s actual TG4 discovery, Scent of a Woman, was tested as a fixture. It was absent from this seven-day sample. You’ve Got Mail and Almost Famous each went from two daily appearances to one. The daily edition includes more than the five viewing slots at a glance.
+
+All 254 starting film keys were reviewed. One duplicate Dune Part Two spelling normalised to the same entry. Four new selections brought the catalogue to 257 film keys including aliases. Every entry has a year. Twenty-nine potentially ambiguous bare titles now require independent release-year evidence, in addition to the editions already keyed by year. There are 67 classic, 123 acclaimed, 16 selectively reviewed mainstream, five conditional vintage, 40 held for review and six excluded keys covering five owner exclusions. The catalogue distinguishes an editorial judgement from an observed rating. The 3.5/5 benchmark guides selection, with priority for likely personal standouts. The personal fit displayed in details is a ranking signal. No predicted Letterboxd ratings are supplied.
+
+- **Insufficient identity** removed undated Psycho, The Shining, The Mark of Zorro, The Untouchables and A Room with a View from these picks. This can miss a genuine classic. Jackie (2017) also remains unassigned given the original film year ambiguity.
+- **Discretionary** selections Love Actually, Sleepless in Seattle, The Pursuit of Happyness, Cactus Flower, Tales of Manhattan and It Came from Outer Space lacked enough independent evidence here. Seasonal familiarity, cast or vintage alone did not justify their slots. The four Version 299 provisional decisions remain on review hold.
+- **New discoveries** include Black Hawk Down on TG4, 16 December at 23:00, and She Wore a Yellow Ribbon on BBC Two NI, 19 December at 14:05. The Bourne Ultimatum rewards attention to editing and sound. Air (2023) gives a basketball audience an unusually good negotiation drama. See [evidence and coverage limits](DATA_SOURCES.md#version-300).
+- **Culture and radio** gained Vivaldi’s Four Seasons and AC/DC at Donington. New Order at Alexandra Palace also met the rule but had finished by 03:15. A routine behind-the-scenes repeat lost its discovery slot. On the 19th, Opera on 3 entered the listening overview alongside Movies and Musicals and RTÉ lyric Live. Sound of Cinema remained in the guide.
+- **Sports** retained the established ranking, including session and late-stage protection, live-only checks and spoiler controls. Munster led Friday and Leinster led Saturday. No content was inferred to fill the quiet 21st. Christmas Day retained Pat Shortt’s announcement with time unconfirmed.
+
+To reproduce with a retained public snapshot, use the same path for both calls. The snapshot itself is outside version control.
+
+```sh
+node tests/film_comparison.mjs /path/to/299/site site/data/schedule.json 2026-12-13T03:15:00Z
+node tests/film_comparison.mjs site site/data/schedule.json 2026-12-13T03:15:00Z
+```
+
+### Acceptance evidence
+
+195 Python, 159 reader and seven service-worker tests passed locally. The public validator, both builds, three publication smoke suites and browser journeys passed. Existing anonymous score fixtures now need a matched ID, method, year and relevant evidence. Negative controls cover unlinked scores, no interest, conflicting identity and weak ratings. A saved unqualified film now stays solely in manual browsing and Watchlist. The planner still retains a saved ordinary television programme below the discretionary threshold. No owner exclusion can be promoted by a save.
+
+Chromium checks covered both themes at 320, 390, 393, 768, 1280 and 1440 px plus 844 × 390 landscape, reduced motion, touch, keyboard focus, 200% browser zoom, category details, imports, radio, search, source health, weekly dates, offline reload and recovery. The two-column overview remains rectangular. Small-screen navigation gained larger vertical targets and the cover no longer repeats its seasonal note in the overview. Cache migration from 2990 to 3000 retained the schedule and preferences. Publication tests rejected nested private data, restricted provider rows, partial metadata attribution and unsafe rollback. No runtime dependency, workflow, provider permission or cadence change.
+
+Five interleaved runs per reader on the same Chromium host and schedule used the same measured journey in `tests/edition_comparison.py`. Medians in milliseconds follow. These are development measurements, taken during calibration before the last four catalogue additions. Heap is a point sample subject to garbage collection.
+
+| Action | 299 | 300 |
+|---|---:|---:|
+| Cold open | 1,672 | 1,546 |
+| Returning | 2,015 | 2,051 |
+| Tomorrow | 325 | 309 |
+| Films | 116 | 109 |
+| Seven days | 194 | 204 |
+| Search | 76 | 54 |
+| Save | 42 | 33 |
+| Follow film | 281 | 292 |
+| Reopen For You | 371 | 356 |
+| Offline reload | 1,544 | 1,539 |
+| JS heap, MB | 44 | 29 |
+
+Returning visits, the planner and following were slightly slower in these runs. This sample cannot establish a general speed improvement. See [coverage](COVERAGE.md#version-300) and [rollback](deploy/README.md#version-300-rollback).

@@ -2,7 +2,7 @@ import {
   nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone,
-} from "./logic.js?v=2990";
+} from "./logic.js?v=3000";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -408,7 +408,7 @@ function details(item) {
      <div class="details-actions">${link(item.url, sourceNames[item.source] ?? "Listing source")}
      ${playerLinks(item,state.now).map(p=>link(p.url,p.label)).join(" ")} ${link(item.tmdb?.url, "TMDB metadata")} ${link(item.rightsUrl, "Irish availability")} ${link(item.fixtureUrl,"Official fixture") } ${link(item.ongoingUrl,"Live check")}
      ${(item.corroboration ?? []).map(source => link(source.url, sourceNames[source.source] ?? "Additional source")).join(" ")}
-     ${item.editorial && !item.following ? `<button class="text-button quiet" data-hide="${escape(item.id)}" type="button">Hide recommendation</button>` : ""}
+     ${item.editorial && !state.preferences.hidden.includes(item.id) ? `<button class="text-button quiet" data-hide="${escape(item.id)}" type="button">Hide recommendation</button>` : ""}
      </div></div>`;
 }
 
@@ -485,7 +485,7 @@ function editorialCard(item, lead = false, compact = false) {
   const year = item.tmdb?.year ?? item.editorial?.year;
   const time = item.category === "Streaming" ? "New release" : localTime(item.start) + (item.end ? "–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end) : "");
   const timing = state.view!==plannerView && item.date !== selectedDay() ? `${shortDate.format(new Date(item.start??item.date+"T12:00:00Z"))} · ${time}` : time;
-  const context = [viewingOptions(item), promotionLabel(item), item.category === "Films" && year ? year : null,
+  const context = [viewingOptions(item), promotionLabel(item), item.category === "Films" && year && !item.title.endsWith("("+year+")") ? year : null,
     item.category === "Sport" ? item.competition : null, item.releaseFormat ?? (item.category === "Streaming" ? (item.mediaType === "movie" ? "Film" : episodeLabel(item)) : null),
     item.category!=="Streaming" && episodeLabel(item),
     item.combinedFilm && `${item.filmBreak.title} ${localTime(item.filmBreak.start)}–${localTime(item.filmBreak.resume)}`].filter(Boolean).join(" · ");
@@ -545,13 +545,13 @@ function dailyOverview(items) {
   const edition=editorialEdition(selectedWindow(pool).filter(i=>i.category!=="Streaming"),selectedDay(),state.now,state.preferences,true);
   return {...picks,pool,edition,ids:new Set([...picks.viewing,...picks.listening].map(i=>i.id))};
 }
-function tonightAtAGlance({viewing,listening}) {
+function tonightAtAGlance({viewing,listening,edition}) {
   const day = selectedDay();
   if (!viewing.length && !listening.length) return "";
   const next = shift(day,1);
   const label = item => localTime(item.start)+(item.end?"–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end):"")+(item.date===next?" · "+shortDate.format(new Date(item.start)):"");
-  const discoveryId=editorialDiscoveries(viewing.filter(i=>!seasonalClassic(i)),state.now,new Set(),1)[0]?.id;
-  const line = item => { const shown=[timeLabel(item,state.now),remainingTime(item,state.now)].filter(Boolean).join(" · "); return `<button type="button" class="tonight-item${elapsed(item)?" elapsed-pick":""}${seasonalClassic(item)?" seasonal-classic":""}"${premiumWrestling(item)?' data-retain-premium="true"':""} data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${escape(shown)}</small></span><span class="tonight-title"><strong>${escape(displayTitle(item))}</strong><small>${escape(viewingOptions(item))}${eventTime(item)?` · <span class="event-time">${escape(eventTime(item))}</span>`:""}</small>${seasonalClassic(item)?`<small class="tonight-reason">Seasonal classic</small>`:item.id===discoveryId?`<small class="tonight-reason">${escape(item.editorial.why)}</small>`:""}</span>${icon("chevron",14)}</button>`; };
+  const discoveryId=editorialDiscoveries(viewing.filter(i=>!seasonalClassic(i)),state.now,new Set([edition.lead?.id]),1)[0]?.id;
+  const line = item => { const shown=[timeLabel(item,state.now),remainingTime(item,state.now)].filter(Boolean).join(" · "); return `<button type="button" class="tonight-item${elapsed(item)?" elapsed-pick":""}${seasonalClassic(item)?" seasonal-classic":""}"${premiumWrestling(item)?' data-retain-premium="true"':""} data-open="${escape(item.id)}" data-open-date="${escape(item.date)}"${liveTiming(item)}><span class="tonight-time">${escape(label(item))}<small class="edition-live-status">${escape(shown)}</small></span><span class="tonight-title"><strong>${escape(displayTitle(item))}</strong><small>${escape(viewingOptions(item))}${eventTime(item)?` · <span class="event-time">${escape(eventTime(item))}</span>`:""}</small>${seasonalClassic(item) && item.id!==edition.lead?.id?`<small class="tonight-reason">Seasonal classic</small>`:item.id===discoveryId?`<small class="tonight-reason">${escape(item.editorial.why)}</small>`:""}</span>${icon("chevron",14)}</button>`; };
   const panel = (title,rows) => `<div class="tonight-panel"><h3>${escape(title)}</h3>${rows.length?rows.map(line).join(""):'<p class="tonight-empty">${title==="What to listen to" && !state.preferences.radio ? "Radio is off in Settings" : "No picks yet"}</p>'}</div>`;
   return `<section class="tonight-overview" aria-label="Daily and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Today at a glance":"Day at a glance"}</h2><span class="secondary">Until 06:00 · ${shortDate.format(new Date(next+"T12:00Z"))}</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
 }
@@ -736,11 +736,11 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 299 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 300 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
-      <div><span>Data age</span><strong>${age === null ? "—" : age < 60 ? age + " min" : Math.floor(age / 60) + " hrs"}</strong></div>
+      <div><span>Data age</span><strong>${age === null ? "—" : age < 60 ? age + " min" : Math.floor(age / 60) + (age < 120 ? " hr" : " hrs")}</strong></div>
       <div><span>Fresh confirmed records</span><strong>${(state.data?.listings??[]).filter(i=>i.status==="confirmed"&&i.publicationEligible!==false&&!isStale(i,state.now)).length}</strong></div>
     </div>
     ${state.data?.quality ? `<p class="secondary">Release quality: ${escape(state.data.quality.status)} · ${state.data.quality.freshNetworkRows ?? 0} fresh network-backed listings at build time. ${escape((state.data.quality.warnings ?? []).join(" "))}</p>` : ""}

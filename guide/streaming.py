@@ -92,16 +92,22 @@ def discover(payload, *, day, market=None):
 
 def confirmed_release(row):
     """Use the same positive release evidence for counts and both queues."""
+    try:
+        if date.fromisoformat(row["date"]).isoformat() != row["date"]:
+            return False
+    except (KeyError, ValueError, TypeError):
+        return False
     label = key(row.get("broadcast") or "")
     description = key(" ".join(row.get(k) or "" for k in ("broadcast", "releaseFormat", "access")))
     return (row.get("category") == "Streaming" and row.get("market") == "IE"
             and row.get("status") == "confirmed" and not row.get("stale")
-            and row.get("publicationEligible") is not False and bool(row.get("platform"))
+            and row.get("publicationEligible") is not False and isinstance(row.get("platform"), str) and bool(row["platform"].strip())
             and (row.get("source") == "tvmaze-web-ie" or
                  (row.get("source") == "verified" and source_url(row.get("rightsUrl"))))
             and bool(re.search(r"\b(new|premiere|first run|first airing|first broadcast)\b", label))
             and not re.search(r"\b(repeat|replay|rerun|catalogue|catalog|teaser|sneak peek|rental|rent|purchase|buy|trailer|"
-                              r"preview|leaving|coming soon|pre order|tvod|pay per view)\b", description))
+                              r"preview|leaving|coming soon|pre order|tvod|pay per view|ppv|promo|promotional|announcement|"
+                              r"announced|uk only|gb only|global only|to own|for sale)\b", description))
 
 
 def candidate_report(units, start, end, confirmed=()):

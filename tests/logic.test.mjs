@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  normalize, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  shift, normalize, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -110,7 +110,7 @@ test("streaming grouping does not merge different shows, dates, outlets, or unco
 });
 
 test("TMDB enrichment improves film recommendations without relabelling its rating as TVmaze", () => {
-  const item = {title: "Synthetic film", category: "Films", status: "confirmed", tmdb: {year: 1998,
+  const item = {title: "Synthetic film", category: "Films", status: "confirmed", tmdb: {id:123,matchMethod:"exact-title-year",year: 1998,
     rating: 8.4, voteCount: 1500, genres: ["Drama", "Crime"], director: "Synthetic Director"}};
   const result = editorialMatch(item, profile, preferences, {});
   assert.ok(result.fit >= 3.5);
@@ -203,11 +203,12 @@ test("film favourites do not match an unrelated television series of the same na
 });
 
 test("verified cast and director evidence can rank personal favourites without unrelated genre or rating claims", () => {
-  const item = {category: "Films", title: "Synthetic Feature", status: "confirmed", tmdb: {mediaType: "movie", year: 2001,
+  const item = {category: "Films", title: "Synthetic Feature", status: "confirmed", tmdb: {id:123,matchMethod:"exact-title-year",rating:7.8,voteCount:400,mediaType: "movie", year: 2001,
     cast: ["Synthetic Actor"], director: "Synthetic Director", genres: ["Drama"]}};
   const prefs = makePreferences({actors: ["synthetic actor"], genres: []});
   const result = editorialMatch(item, profile, prefs, {});
   assert.equal(result.fit, 3.8);
+  assert.equal(editorialMatch({...item,tmdb:{...item.tmdb,rating:null}},profile,prefs,{}),null);
   assert.match(result.why, /Synthetic Actor/);
   assert.doesNotMatch(result.why, /rating/);
   assert.equal(editorialMatch({...item, tmdb: undefined}, profile, prefs, {}), null);
@@ -599,8 +600,8 @@ test("film rules favour major mainstream films and protect classics on every out
   }
   assert.equal(editorialMatch(mk("Casablanca","film4",{releaseYear:2020}),profile,prefs,catalogue),null);
   assert.equal(editorialMatch(mk("Spectre","film4"),profile,makePreferences({favouriteFilms:["Spectre"]}),catalogue).fit,5);
-  assert.ok(editorialMatch(mk("Synthetic","film4",{tmdb:{rating:8.1,voteCount:400}}),profile,prefs,catalogue));
-  assert.equal(editorialMatch(mk("Synthetic","film4",{tmdb:{rating:8.1,voteCount:5}}),profile,prefs,catalogue),null);
+  assert.ok(editorialMatch(mk("Synthetic","film4",{tmdb:{id:123,matchMethod:"tmdb-id",genres:["Drama"],year:1994,rating:8.1,voteCount:400}}),profile,preferences,catalogue));
+  assert.equal(editorialMatch(mk("Synthetic","film4",{tmdb:{id:123,matchMethod:"tmdb-id",genres:["Drama"],year:1994,rating:8.1,voteCount:5}}),profile,preferences,catalogue),null);
   const classics=Array.from({length:6},(_,i)=>pickRow("classic"+i,{editorial:{fit:4.9,filmClassic:true},channel:"film4"}));
   assert.equal(flattened(edition(classics)).length,6);
   assert.equal(weeklyEditorial(classics,editionDay,1,editionNow,prefs)[0].picks.length,6);
@@ -935,7 +936,7 @@ test("subscription labels distinguish premium packages without granting access",
 });
 
 test("modern classics require established age and strong audience evidence",()=>{
-  const base=pickRow("modern",{category:"Films",channel:"film4",tmdb:{year:2000,rating:8.2,voteCount:2000}});
+  const base=pickRow("modern",{category:"Films",channel:"film4",tmdb:{id:123,matchMethod:"tmdb-id",genres:["Drama"],year:2000,rating:8.2,voteCount:2000}});
   const prefs=makePreferences();
   assert.equal(editorialMatch(base,profile,prefs,{}).modernClassic,true);
   assert.notEqual(editorialMatch({...base,tmdb:{...base.tmdb,year:2025}},profile,prefs,{}).modernClassic,true);
@@ -975,10 +976,10 @@ test("soap repeats, omnibus and unmarked daytime airings stay out of personal ed
 
 test("daytime films retain a conservative quality floor at weekends",()=>{
   const prefs=makePreferences();
-  const base=pickRow("matinee",{date:"2026-12-12",start:"2026-12-12T14:00:00Z",end:"2026-12-12T16:00:00Z",channel:"rte-one",tmdb:{year:2005,rating:7.3,voteCount:120}});
+  const base=pickRow("matinee",{date:"2026-12-12",start:"2026-12-12T14:00:00Z",end:"2026-12-12T16:00:00Z",channel:"rte-one",tmdb:{id:123,matchMethod:"tmdb-id",genres:["Drama"],year:2005,rating:7.3,voteCount:120}});
   assert.equal(daytimeFilmWindow(base),"weekend");
   assert.equal(editorialMatch(base,profile,prefs,{}).daytimeFilm,true);
-  assert.equal(editorialMatch({...base,tmdb:{year:2005,rating:6.5,voteCount:1000}},profile,prefs,{}),null);
+  assert.equal(editorialMatch({...base,tmdb:{...base.tmdb,rating:6.5,voteCount:1000}},profile,prefs,{}),null);
   assert.equal(editorialMatch({...base,start:"2026-12-12T20:00:00Z"},profile,prefs,{}),null);
   assert.equal(editorialMatch({...base,date:editionDay,start:"2026-12-11T14:00:00Z"},profile,prefs,{}),null);
   assert.equal(editorialMatch({...base,tmdb:{rating:6.5,voteCount:2}},profile,prefs,{}),null);
@@ -1660,8 +1661,9 @@ test("one-to-one save migration retains hidden items, rejects competing showings
 test("planner keeps a saved transmission below editorial thresholds with all gates intact",()=>{
   const item=pickRow("saved",{editorial:null});
   const picks=change=>weeklyEditorial([{...item,...change}],editionDay,7,editionNow,makePreferences({saved:["saved"]}))[0].picks;
-  assert.equal(picks({}).length,1);
-  for(const change of [{status:"cancelled"},{stale:true},{category:"Sport",sportKind:"replay"},{category:"Streaming",broadcast:"Rental"}])
+  assert.equal(picks({category:"TV"}).length,1);
+  assert.equal(picks({}).length,0); // Unqualified films stay in the manual Watchlist.
+  for(const change of [{category:"TV",status:"cancelled"},{category:"TV",stale:true},{category:"Sport",sportKind:"replay"},{category:"Streaming",broadcast:"Rental"}])
     assert.equal(picks(change).length,0);
 });
 
@@ -1907,7 +1909,7 @@ test("film quality precedes mainstream, daytime, genre and actor boosts",()=>{
   const prefs=makePreferences({genres:["Comedy"],actors:["Example Actor"]});
   assert.equal(editorialMatch(base,profile,prefs,catalogue),null);
   assert.equal(editorialMatch({...base,start:"2026-12-11T14:00:00Z"},profile,prefs,catalogue),null);
-  assert.ok(editorialMatch({...base,tmdb:{year:2001,rating:7.8,voteCount:500}},profile,prefs,catalogue)?.fit>=4.35);
+  assert.ok(editorialMatch({...base,tmdb:{id:123,matchMethod:"tmdb-id",year:2001,rating:7.8,voteCount:500}},profile,prefs,catalogue)?.fit>=4.35);
   assert.equal(editorialMatch({...base,releaseYear:2002,tmdb:{year:2001,rating:9,voteCount:500}},profile,makePreferences({favouriteFilms:[base.title]}),catalogue),null);
   assert.equal(editorialMatch(base,profile,makePreferences({favouriteFilms:[base.title]}),catalogue).fit,5);
   const review={"synthetic major":{...catalogue["synthetic major"],filmTier:"acclaimed",reviewRequired:true}};
@@ -1929,4 +1931,120 @@ test("excluded categories cannot be revived by following a programme in the maga
   const prefs=makePreferences({categories:["Films","Sport"],extraFollows:["Synthetic Series"]});
   assert.equal(personalRelevant(row,prefs),false);
   assert.equal(flattened(editorialEdition([row],editionDay,editionNow,prefs)).length,0);
+});
+
+const rawCatalogue=JSON.parse(await readFile(new URL("../site/data/editorial.json",import.meta.url),"utf8"));
+const catalogue300=Object.fromEntries(Object.entries(rawCatalogue).map(([k,v])=>[normalize(k),v]));
+
+test("every reviewed film has a year, an explicit decision and no contradictory edition",()=>{
+  const keys=Object.entries(catalogue300).filter(([,v])=>v.category==="Films");
+  for(const [name,v] of keys) {
+    assert.ok(Number.isInteger(v.year),name);
+    assert.ok(v.recommendationEligible===false || v.reviewRequired || v.reviewedMainstream ||
+      ["acclaimed","classic","vintage"].includes(v.filmTier),name);
+    const bare=name.replace(new RegExp(" "+v.year+"$"),"");
+    const wrong=pickRow(name,{title:bare+" ("+v.year+")",releaseYear:v.year+1});
+    assert.equal(editorialMatch(wrong,profile,makePreferences({favouriteFilms:[bare]}),catalogue300),null,name);
+    if(v.requireYear) assert.equal(editorialMatch(pickRow(name,{title:name}),profile,
+      makePreferences({favouriteFilms:[name]}),catalogue300),null,name);
+  }
+  assert.equal(keys.length,Object.values(rawCatalogue).filter(v=>v.category==="Films").length);
+});
+
+test("saved and followed exclusions and provisional decisions stay out of automatic editions",()=>{
+  const titles=["Shaun the Sheep the Movie","The Shaun the Sheep Movie","Shaun the Sheep Movie","The Phoenician Scheme",
+    "A Boy Called Christmas","The Steel Key","Nativity!","Die Hard 2","The Long Kiss Goodnight","The Holiday",
+    "Cloudy with a Chance of Meatballs","Love Actually"];
+  const prefs=makePreferences({favouriteFilms:titles,extraFollows:titles,saved:titles,actors:["Bruce Willis","Geena Davis"]});
+  for(const title of titles) {
+    const base=pickRow(title,{title,following:title});
+    for(const row of [base,{...base,status:"announced",source:"verified",start:null,significance:5},
+        {...base,category:"Streaming",platform:"Netflix",source:"verified",broadcast:"New",market:"IE",
+          mediaType:"movie",rightsUrl:"https://example.test/ie",significance:5,genres:["Drama"]}]) {
+      const decorated={...row,editorial:editorialMatch(row,profile,prefs,catalogue300)};
+      assert.equal(decorated.editorial,null,title);
+      assert.equal(personalRelevant(decorated,prefs),false,title);
+      assert.deepEqual(flattened(editorialEdition([decorated],editionDay,editionNow,prefs)),[],title);
+      assert.deepEqual(weeklyEditorial([decorated],editionDay,1,editionNow,prefs)[0],{date:editionDay,picks:[],announced:[]});
+      assert.equal(nowAndNext([decorated],editionNow,prefs).next,undefined);
+      assert.equal(personalStreamingReleases([decorated],editionDay,editionNow,prefs).length,0);
+      assert.equal(eveningEditorial([decorated],editionDay,editionNow,prefs).viewing.length,0);
+      assert.equal(matchesListingSearch(decorated,normalize(title)),true);
+    }
+  }
+});
+
+test("film identity precedes affinity, including uncertain credits and provider IDs",()=>{
+  const base=pickRow("scent",{title:"Scannán: Scent of a Woman (1992)",channel:"tg4"});
+  const prefs=makePreferences({actors:["Al Pacino"],favouriteFilms:["Scent of a Woman","True Grit","Heat","Psycho","Dune"]});
+  const match=change=>editorialMatch({...base,...change},profile,prefs,catalogue300);
+  assert.equal(match({}).personalFavourite,true);
+  for(const change of [{title:"True Grit"},{title:"Dune"},{title:"Heat"},{title:"Psycho (1998)"},{title:"Heat..."},
+      {releaseYear:1974},{mediaType:"tv"},{tmdb:{mediaType:"tv"}},{tmdbId:45,tmdb:{id:123}},
+      {tmdb:{director:"Someone Else"}},{tmdb:{cast:["Someone","Another","Other"]}},
+      {stale:true},{publicationEligible:false}]) assert.equal(match(change),null);
+  assert.equal(match({title:"Psycho (1960)"}).filmClassic,true);
+  assert.equal(match({title:"Heat (1995)"}).filmTier,"acclaimed");
+  const high={year:2010,id:23,rating:9,voteCount:3000,genres:["Drama"],matchMethod:"tmdb-id"};
+  for(const change of [{id:null},{year:null},{matchMethod:"title"},{genres:[]},{rating:12}])
+    assert.equal(match({title:"Synthetic unknown",tmdb:{...high,...change}}),null);
+});
+
+test("different provider programme IDs do not duplicate a reviewed film or collapse a remake",()=>{
+  const row=(id,title,offset)=>{
+    const date=shift(editionDay,offset);
+    const r=pickRow(id,{programmeId:id,title,date,start:date+"T20:00:00Z",end:date+"T21:30:00Z"});
+    return {...r,editorial:editorialMatch(r,profile,preferences,catalogue300)};
+  };
+  const rows=[row("a","True Grit (1969)",1),row("b","True Grit (1969)",2),row("c","True Grit (2010)",3)];
+  assert.deepEqual(promotionPool(rows,editionNow,preferences).map(i=>i.id),["a","c"]);
+  assert.ok(promotionPool(rows,editionNow,makePreferences({hidden:["a"]})).some(i=>i.id==="b"));
+  assert.equal(weeklyEditorial(rows,editionDay,5,editionNow,preferences).flatMap(d=>d.picks).length,2);
+});
+
+test("a followed series retains confirmed guest significance before a generic discovery",()=>{
+  const item=pickRow("arts",{category:"TV",channel:"sky-arts",source:"verified",title:"In Conversation With a Composer",
+    guests:["Synthetic Actor"],broadcast:"New",programmeForm:"interview"});
+  const prefs=makePreferences({actors:["Synthetic Actor"],favouriteTV:[item.title]});
+  const e=editorialMatch(item,profile,prefs,{});
+  assert.equal(e.newFavourite,true);
+  assert.equal(e.exceptionalProgramme,"Selected guest");
+  assert.match(e.why,/Synthetic Actor/);
+  const old=currentCredits({...item,creditsVerifiedAt:"2026-12-07T01:00Z"},editionNow);
+  assert.notEqual(editorialMatch(old,profile,prefs,{}).exceptionalProgramme,"Selected guest");
+});
+
+test("arts and opera need dated long-form evidence, with no claim of a live transmission",()=>{
+  const item=pickRow("concert",{title:"A Quartet: Live at The Hall",category:"TV",source:"sky-epg-authorised",channel:"sky-arts"});
+  const match=change=>editorialMatch({...item,...change},profile,preferences,{});
+  assert.ok(match({}).discovery);
+  assert.doesNotMatch(match({}).why,/live/i);
+  for(const change of [{title:"Live at The Hall"},{title:"Band: Live at..."},{end:null},{broadcast:"Repeat"},
+      {end:editionDay+"T20:47:00Z"},{title:"Reality Show",programmeForm:"behind the scenes",providerNewFlag:false}])
+    assert.equal(match(change),null);
+  const opera={category:"Radio",channel:"bbc-radio-3",title:"Opera on 3",source:"bbc-rms-authorised"};
+  assert.ok(match(opera).radioSpecial);
+  assert.equal(match({...opera,channel:"bbc-radio-3-unwind",title:"A regular show"}),null);
+  assert.ok(!match({...opera,end:null})?.radioSpecial);
+});
+
+test("release eligibility rejects promotional, undated and transactional entries",()=>{
+  const row=pickRow("new",{category:"Streaming",platform:"NOW",source:"verified",broadcast:"Premiere",rightsUrl:"https://example.test/ie"});
+  assert.ok(newIrishRelease(row));
+  for(const change of [{rightsUrl:"https://"},{rightsUrl:"https://u@example.test/"},{stale:true},{date:null},{date:"2026-02-31"},
+      {platform:" "},{access:"PPV"},{releaseFormat:"UK only"},{broadcast:"New announcement"},{access:"To own"}])
+    assert.equal(newIrishRelease({...row,...change}),false);
+});
+
+test("broadcast evidence supports a TG4 discovery and keeps other adaptations distinct",()=>{
+  const pick=(title,channel="tg4")=>editorialMatch(pickRow("cinema",{title,channel}),profile,preferences,catalogue300);
+  assert.equal(pick("Scannán: Black Hawk Down").director,"Ridley Scott");
+  assert.equal(pick("Scannán: Black Hawk Down (2024)"),null);
+  assert.equal(pick("An Western: The Magnificent Seven"),null);
+  assert.equal(pick("An Western: The Magnificent Seven (1960)").filmClassic,true);
+  assert.equal(pick("An Western: The Magnificent Seven (2016)"),null);
+  assert.equal(pick("Air","film4"),null);
+  assert.match(pick("Air (2023)","sky-cinema-drama").why,/Bulls/);
+  assert.equal(pick("The Bourne Ultimatum","film4").year,2007);
+  assert.equal(pick("She Wore a Yellow Ribbon","bbc-two-ni").filmClassic,true);
 });

@@ -53,6 +53,12 @@ def measure(browser, url, clock, profile):
             return document.body.offsetHeight}"""))
         if page.locator(".listing [data-save]").count():
             time_action("save", lambda: click(".listing [data-save]"))
+        if page.locator(".listing summary").count():
+            click(".listing summary")
+            follow = ".listing [data-context-follow=favouriteFilms]"
+            if page.locator(follow).count():
+                time_action("follow", lambda: click(follow))
+                time_action("reopen", lambda: click('#primary [data-view="For You"]'))
         heap = ctx.new_cdp_session(page).send("Runtime.getHeapUsage")
         times["heapMB"] = round(heap["usedSize"] / 1e6)
         ctx.set_offline(True)

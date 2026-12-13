@@ -59,3 +59,7 @@ python scripts/publish_private.py dist "$GUIDE_DEPLOY_ROOT"
 ## Version 200 recovery
 
 The immediate baseline is [199.1](https://github.com/eobversion1/whats-on-today-ie/commit/2d701e86944caf551d9d45ba32bc599e5a3b4a66) with [successful publication 49050351038](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49050351038). For a specific regression start a recovery branch at fetched main, revert the Version 200 commit and review any intervening changes. Validate both outputs with a current schedule, test worker replacement and follow the guarded fast-forward procedure above. Keep the storage key. Do not republish a historical snapshot as current.
+
+## Version 300 rollback
+
+The verified parent is [Version 299](https://github.com/eobversion1/whats-on-today-ie/commit/f0c37cd0e50dd2baa158eaa61f4e2f13b1e9290e) from [refresh 49057952880](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49057952880). Recover on a fresh isolated branch from current origin/main. Identify the single Version 300 child of that SHA, review later changes and revert that child with a new commit. Check the public build, the transition from cache 3000 to the restored shell, and preference persistence. Follow Safe deployment above. Do not rewind main, restore old schedules over fresh ones, or change permissions. Public HTML is a rolling release asset and its download URL changes with each successful refresh.
