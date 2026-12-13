@@ -5,7 +5,7 @@ import {execFileSync} from "node:child_process";
 import {fileURLToPath} from "node:url";
 import {acceptableSnapshot, displayTitle, promotionLabel, filmBreaks, personalScreenings, currentCredits, canonicalEditorialItem,
   displayDate, editorialMatch, followMatch, irelandDate, isStale, localTime, editorialEdition, promotionPool,
-  makePreferences, normalize} from "../site/logic.js";
+  makePreferences, normalize, dayCoverage, shift} from "../site/logic.js";
 
 const [site, output, asset, repo] = process.argv.slice(2);
 if (!site || !output || !/^ireland-guide-\d+-\d+\.html$/.test(asset) || !/^[\w.-]+\/[\w.-]+$/.test(repo)) {
@@ -82,7 +82,11 @@ const lines = [
   "[Download the interactive guide](" + assetURL + ") for search, filters, settings, radio and all " + listings.length +
     " listings. Open the downloaded HTML file in a browser. This release page carries the latest edition.",
 ];
-const dates = [...new Set([day, ...listings.filter(i => i.date >= day).map(i => i.date)])].sort();
+const dateSet = new Set([day, ...listings.filter(i => i.date >= day).map(i => i.date)]);
+// A date without any rows still belongs in the guide's stated planning window.
+for (let date = day > guide.schedule.range[0] ? day : guide.schedule.range[0], n=0;
+     date <= guide.schedule.range[1] && n < 31; date=shift(date,1), n++) dateSet.add(date);
+const dates = [...dateSet].sort();
 const clock=new Date(attemptedAt);
 const broadcasts=listings.map(raw=>{
   const i=canonicalEditorialItem(currentCredits({...raw,stale:isStale(raw,clock)},clock));
@@ -101,7 +105,10 @@ for (const date of dates) {
     const rows = personal.filter(check).sort((a,b) => (a.start ?? "~").localeCompare(b.start ?? "~"));
     if (rows.length) body.push(...(heading ? ["**" + heading + "**", ""] : []), ...rows.map(row), "");
   }
-  if (!body.length) body.push("No personal picks for this date.");
+  const coverage = dayCoverage(guide.schedule,date,clock);
+  if (!body.length) body.push(coverage.state==="checked" ?
+    "No personal picks for this date." : "No confirmed personal picks from available listings.");
+  body.unshift(esc(coverage.message),"");
   const heading = displayDate(date);
   const section = date === day ? "## " + heading + "\n\n" + body.join("\n") :
     "<details><summary>" + heading + "</summary>\n\n" + body.join("\n") + "\n\n</details>";
