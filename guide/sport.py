@@ -42,7 +42,7 @@ NFL_TEAMS['Los Angeles Rams'] = ('LA Rams', 'Rams')
 NFL_TEAMS['San Francisco 49ers'] = ('49ers', 'SF 49ers', 'Niners')
 
 COMPETITIONS = {
-    'NFL': ('NFL',), 'NBA': ('NBA',),
+    'NFL': ('NFL', 'RedZone', 'Red Zone'), 'NBA': ('NBA',),
     'European Champions Cup': ('Investec Champions Cup', 'European Champions Cup', 'Champions Cup', 'EPCR Champions Cup'),
     'European Challenge Cup': ('EPCR Challenge Cup', 'European Challenge Cup', 'Challenge Cup'),
     'United Rugby Championship': ('United Rugby Championship', 'URC'),
@@ -151,9 +151,12 @@ def classify(item):
             and item.get('timeKind') == 'Event start' and item.get('market') == 'IE'
             and item.get('channel') and item.get('start') and item.get('fixtureStart') == item.get('start')
             and item.get('fixtureUrl') and item.get('fixtureVerifiedAt') and item.get('rightsUrl'))
+        redzone_session = (competition == 'NFL' and live
+                           and item.get('channel') in {'sky-sports-mix', 'sky-sports-nfl', 'sky-sports-main-event'}
+                           and bool(re.search(r'\bred\s*zone\b', text)))
         if confirmed or verified_darts_session:
             kind = 'live-event'
-        elif live and (pair_marker or named_session):
+        elif live and (pair_marker or named_session or redzone_session):
             kind = 'live-labelled-event'
         elif pair_marker or competition or re.search(r'\bworld cup\b', text):
             kind = 'event-unverified'
