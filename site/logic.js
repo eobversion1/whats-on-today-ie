@@ -199,6 +199,7 @@ export function sportingPriority(item) {
   if (province>1) return 70+province;
   if (priorityDarts(item)) return 71;
   if (province===1) return 70;
+  if (protectedNFL(item) && nflOverviewRank(item)>0) return 60+nflOverviewRank(item)/10;
   if (item.editorial?.priorityTeam) return 60;
   if (item.editorial?.decider) return 55;
   return 0;
