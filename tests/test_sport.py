@@ -138,3 +138,11 @@ class VerifiedDartsSessionTests(TestCase):
         self.assertEqual(classify(row)['sportKind'], 'live-event')
         for change in ({'market':'GB'}, {'fixtureUrl':None}, {'rightsUrl':None}, {'fixtureStart':'2026-12-12T20:00:00Z'}, {'broadcast':'Replay'}):
             self.assertNotEqual(classify({**row, **change})['sportKind'], 'live-event')
+
+
+def test_live_redzone_is_a_named_session():
+    from guide.sport import classify
+    row = {'category': 'Sport', 'title': 'Live NFL RedZone', 'channel': 'sky-sports-mix', 'source': 'sky-epg-authorised', 'status': 'confirmed'}
+    assert classify(row)['sportKind'] == 'live-labelled-event'
+    assert classify(row)['competition'] == 'NFL'
+    assert classify({**row, 'title': 'NFL RedZone Highlights'})['sportKind'] == 'highlights'
