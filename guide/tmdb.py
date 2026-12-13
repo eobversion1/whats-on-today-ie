@@ -188,17 +188,67 @@ def resolve(client, ident, now):
             'matchMethod': method, 'checkedAt': iso(now)}
 
 
+# Cached metadata is untrusted input too. Reuse only the exact resolver schema.
+METADATA_FIELDS = frozenset({"id", "mediaType", "url", "year", "runtime", "director",
+    "cast", "genres", "rating", "voteCount", "posterPath", "matchMethod", "checkedAt"})
+
+
+def valid_metadata(data, now):
+    if not isinstance(data, dict) or set(data) != METADATA_FIELDS:
+        return False
+    kind, mid = data["mediaType"], data["id"]
+    if kind not in ("movie", "tv") or not integer(mid):
+        return False
+    if data["url"] != f"https://www.themoviedb.org/{kind}/{mid}":
+        return False
+    if data["year"] is not None and (type(data["year"]) is not int or not year_of(data["year"])):
+        return False
+    if data["runtime"] is not None and (kind != "movie" or not integer(data["runtime"])):
+        return False
+    if data["director"] is not None and (kind != "movie" or not isinstance(data["director"], str)
+            or not data["director"].strip() or len(data["director"]) > 484):
+        return False
+    for field, limit in (("cast", 5), ("genres", 12)):
+        values = data[field]
+        if (not isinstance(values, list) or len(values) > limit
+                or any(not isinstance(v, str) or not v.strip() or len(v) > 160 for v in values)):
+            return False
+    votes, rating = data["voteCount"], data["rating"]
+    if type(votes) is not int or votes < 0:
+        return False
+    if rating is not None and (type(rating) not in (int, float) or not 0 <= rating <= 10 or not votes):
+        return False
+    poster = data["posterPath"]
+    if poster is not None and (not isinstance(poster, str) or not re.fullmatch(r"/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png)", poster)):
+        return False
+    if data["matchMethod"] not in ("tmdb-id", "imdb-id", "exact-title-year"):
+        return False
+    try:
+        return timedelta(0) <= now - utc(data["checkedAt"]) <= timedelta(days=30)
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
+def cache_entry_valid(entry, now):
+    if not isinstance(entry, dict) or set(entry) != {"checkedAt", "metadata"}:
+        return False
+    try:
+        if not timedelta(0) <= now - utc(entry["checkedAt"]) <= timedelta(days=30):
+            return False
+        data = entry["metadata"]
+        return data is None or (valid_metadata(data, now) and data["checkedAt"] == entry["checkedAt"])
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def enrich(rows, cache, now, client, *, today):
     """Mutates eligible rows with whitelisted metadata only, returns cache and diagnostics."""
     cache = cache if isinstance(cache, dict) else {}
     new_cache = {}
     # Retain recent entries across runs, bound disk growth; never store raw responses.
     for k, entry in cache.items():
-        try:
-            if now - utc(entry['checkedAt']) <= timedelta(days=30):
-                new_cache[k] = entry
-        except (TypeError, ValueError, KeyError, AttributeError):
-            continue
+        if isinstance(k, str) and cache_entry_valid(entry, now):
+            new_cache[k] = entry
     groups = {}
     for row in rows:
         if row.get('date', '') < today:
@@ -214,11 +264,18 @@ def enrich(rows, cache, now, client, *, today):
     for k, (ident, related) in ordered:
         old = new_cache.get(k, {})
         data = old.get('metadata')
+        if data and (data["mediaType"] != ident[0] or (ident[2] and data["year"] != ident[2])
+                     or (ident[4] and data["id"] != ident[4])):
+            old, data = {}, None
+            new_cache.pop(k, None)
         age = now - utc(old['checkedAt']) if old else timedelta(days=999)
         fresh = old and age <= timedelta(days=7 if data else 1)
         if not fresh and stop is None:
             try:
                 data = resolve(client, ident, now)
+                if data is not None and not valid_metadata(data, now):
+                    data = None
+                    raise ValueError("Invalid metadata record")
                 new_cache[k] = {'checkedAt': iso(now), 'metadata': data}
             except StopRequests as exc:
                 stop = str(exc)
