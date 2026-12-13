@@ -2096,3 +2096,21 @@ test("RedZone aliases reconcile only corroborated simulcasts without shared IDs"
     assert.equal(curatedBroadcasts([mix,{...nfl,...changed}],prefs,editionNow).length,2);
   assert.equal(curatedBroadcasts([{...mix,eventId:"one"},{...nfl,eventId:"two"}],prefs,editionNow).length,2);
 });
+
+test("headline cinema favours an acclaimed classic over an ordinary seasonal modern classic",()=>{
+  const base={category:"Sport",sportKind:"live-event",source:"verified",broadcast:"Live",editorial:{fit:5}};
+  const red=pickRow("red",{...base,title:"Live NFL RedZone",competition:"NFL",channel:"sky-sports-mix"});
+  const nfl=pickRow("nfl",{...base,title:"Live NFL Rams @ 49ers",competition:"NFL",channel:"sky-sports-nfl",teams:["Los Angeles Rams","San Francisco 49ers"]});
+  const darts=pickRow("darts",{...base,title:"Live World Darts Championship",competition:"World Darts Championship"});
+  const rugby=pickRow("rugby",{...base,title:"Connacht vs Exeter Chiefs",competition:"European Champions Cup",teams:["Connacht","Exeter Chiefs"]});
+  const elf=pickRow("elf",{title:"Elf",channel:"itv1",editorial:{fit:4.9,filmTier:"major",modernClassic:true,seasonal:true,reputation:2}});
+  const jaws=pickRow("jaws",{title:"Jaws",channel:"bbc-two-ni",start:"2026-12-11T21:00:00Z",end:"2026-12-11T23:00:00Z",editorial:{fit:4.9,filmTier:"classic",filmClassic:true,reputation:3}});
+  const earlier=pickRow("earlier",{title:"Some Like It Hot",channel:"sky-arts",start:"2026-12-11T18:15:00Z",end:"2026-12-11T20:15:00Z",editorial:{...jaws.editorial}});
+  const rows=[red,nfl,darts,rugby,elf,jaws,earlier],prefs=makePreferences();
+  assert.ok(seasonalClassic(elf));
+  assert.ok(editorialPriority(jaws,prefs)>editorialPriority(elf,prefs));
+  const picks=eveningEditorial(rows,editionDay,editionNow,prefs).viewing;
+  assert.deepEqual(new Set(picks.map(i=>i.id)),new Set(["red","nfl","darts","rugby","jaws"]));
+  assert.ok(flattened(edition(rows)).some(i=>i.id==="elf"));
+  assert.ok(eveningEditorial(rows,editionDay,editionNow,makePreferences({saved:["elf"]})).viewing.some(i=>i.id==="elf"));
+});
