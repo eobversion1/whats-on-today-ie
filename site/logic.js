@@ -1984,7 +1984,7 @@ export function eveningEditorial(items, day, now, preferences) {
     if(weaker) viewing=viewing.map(i=>i.id===weaker.id?nfl:i);
   }
   const filmRank=i=>priority(i)+(i.editorial?.personalFavourite?20:0)+(i.editorial?.filmClassic?12:i.editorial?.filmTier==="acclaimed"?8:i.editorial?.modernClassic?6:0);
-  const film=watch.filter(i=>i.category==="Films").sort((a,b)=>filmRank(b)-filmRank(a))[0];
+  const film=watch.filter(i=>i.category==="Films").sort((a,b)=>filmRank(b)-filmRank(a) || Number(!!b.editorial?.personalFavourite)-Number(!!a.editorial?.personalFavourite) || Number(b.editorial?.fit||0)-Number(a.editorial?.fit||0) || a.start.localeCompare(b.start))[0];
   const currentFilm=viewing.filter(i=>i.category==="Films"&&!imminentClassic(i,now)&&!preferences.saved.includes(i.id)).sort((a,b)=>filmRank(a)-filmRank(b))[0];
   if(film && currentFilm && !viewing.some(i=>key(i)===key(film)) && filmRank(film)>filmRank(currentFilm)) viewing=viewing.map(i=>i.id===currentFilm.id?film:i);
   // Reserve one place per available priority sport after other editorial substitutions.
