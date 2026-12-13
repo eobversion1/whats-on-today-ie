@@ -1,8 +1,8 @@
 import {
   nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
-  elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage,
-} from "./logic.js?v=3150";
+  elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
+} from "./logic.js?v=3160";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -506,11 +506,10 @@ function editorialCard(item, lead = false, compact = false) {
 }
 const checkStatus=check=>channelCheckState(check,state.now);
 const planningCoverage=day=>dayCoverage(state.data,day,state.now);
-function dailyCoverageNotice() {
-  const coverage=planningCoverage(selectedDay());
-  return coverage.state==="checked" ? "" :
-    `<p class="secondary date-coverage" data-coverage-state="${coverage.state}">${escape(coverage.message)}
-      <button class="text-button" type="button" data-view="Source health">Check coverage</button></p>`;
+function editorialCoverageNotice(day) {
+  const coverage=planningCoverage(day);
+  const note=editorialCoverageNote(coverage);
+  return note ? `<p class="secondary date-coverage" data-coverage-state="${coverage.state}">${escape(note)}</p>` : "";
 }
 const byTime=(a,b)=>(a.start??"~").localeCompare(b.start??"~");
 function weekPlanner(items,days=state.range,start=selectedDay()) {
@@ -527,7 +526,7 @@ function weekPlanner(items,days=state.range,start=selectedDay()) {
     <p class="secondary">${edition.some(d=>festiveDate(d.date) && ["12","01"].includes(d.date.slice(5,7)))?"Christmas &amp; New Year · ":""}Broadcasts and new Irish releases. Announcements without a time are listed separately.</p>
     ${edition.map(({date,picks,announced})=>`<section class="planner-day">
       <div class="section-caption"><h3>${festiveDate(date)?festiveDate(date)+" · ":""}${escape(displayDate(date))}</h3><button type="button" data-date="${date}" class="text-button">Open day ${icon("chevron",14)}</button></div>
-      ${`<p class="secondary date-coverage" data-coverage-state="${planningCoverage(date).state}">${escape(planningCoverage(date).message)}</p>`}
+      ${editorialCoverageNotice(date)}
       ${picks.length ? `<div class="edition-grid">${picks.sort(byTime).map(i=>editorialCard(i,false,true)).join("")}</div>` :
         announced.length ? "" : '<p class="secondary">No timed picks from available listings.</p>'}
       ${announced.length ? `<div class="planner-announced"><strong>Announced · time TBC</strong>${announced.map(i=>editorialCard(i,false,true)).join("")}</div>` : ""}
@@ -732,7 +731,7 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 315 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 316 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
@@ -881,7 +880,7 @@ function render() {
       const timed = showStreaming ? groupStreamingReleases(items.filter(item => item.category !== "Streaming" ||
         item.status === "confirmed" && item.market === "IE")) : items.filter(item => item.category !== "Streaming");
       const scope=state.preferences.accessOnly ? '<button data-view="Settings" class="text-button" type="button">Access filter on · Edit channels</button>' : "";
-      body.innerHTML = `${warning}${scope}${dailyCoverageNotice()}${guideShortcuts(!state.query&&!state.category&&!state.upcoming&&personalStreamingReleases(windowed,selectedDay(),state.now,state.preferences).length>0,selectedDay()===currentDay()&&timed.some(i=>i.start&&i.date===currentDay()))}${!state.query && !state.category && !state.upcoming ?
+      body.innerHTML = `${warning}${scope}${!state.query&&!state.category&&!state.upcoming?editorialCoverageNotice(selectedDay()):""}${guideShortcuts(!state.query&&!state.category&&!state.upcoming&&personalStreamingReleases(windowed,selectedDay(),state.now,state.preferences).length>0,selectedDay()===currentDay()&&timed.some(i=>i.start&&i.date===currentDay()))}${!state.query && !state.category && !state.upcoming ?
         `<div id="cover-slot">${overview.edition.lead?editorialCard(overview.edition.lead,true):""}</div><div id="tonight-slot">${tonightAtAGlance(overview)}</div>${magazine(overview)}` : ""}
         ${!state.query && !state.category && !state.upcoming ? streaming(windowed)+upcomingEvents(overview.pool,overview) : ""}
         <div class="guide-grid">

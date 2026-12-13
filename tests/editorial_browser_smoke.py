@@ -173,6 +173,11 @@ def main():
     data = published_snapshot({"test":{"source":"verified","day":None,"rows":rows,
                                       "attemptedAt":stamp,"succeededAt":stamp}},now,day,day+timedelta(days=1))
     data["distribution"]="public"
+    data["channelChecks"] = {day.isoformat(): {
+        "rte-one": {"status":"complete","rows":24,"checkedAt":stamp,"maxAgeHours":12},
+        "film4": {"status":"complete","rows":24,"checkedAt":stamp,"maxAgeHours":12},
+        "bbc-four": {"status":"failed","rows":0,"failureKind":"incomplete day"},
+    }}
     prefs = {"favouriteFilms":["Synthetic Favourite Film","Synthetic Old Film"],
              "favouriteTV":["Synthetic Television","Synthetic Series","Open duration"],
              "priorityFollows":["Synthetic Team"],"radio":True,
@@ -194,6 +199,11 @@ def main():
         assert 'href="https://www.tvmaze.com/"' not in text
         assert "Episode data: TVmaze" not in text
         assert "Episode data from TVmaze under" in text
+        notes = (edition/"notes.md").read_text()
+        editorial, diagnostics = notes.split("**Coverage**",1)
+        assert "Channel coverage is partial" not in editorial
+        assert "2 of 3 known service checks current (1 failed)" in diagnostics
+        assert "Limited schedule information for this date." in editorial
         print("PASS: synthetic editorial edition built as public Pages and portable HTML.",flush=True)
         if "--publication-only" in sys.argv:
             return
@@ -214,7 +224,13 @@ def main():
                 expect(page.locator(".footer")).not_to_contain_text("CC BY-SA 4.0")
                 page.locator(".footer [data-view=\"Source health\"]").click()
                 expect(page.locator("#guide-body")).to_contain_text("Episode data from TVmaze under")
+                health = page.locator(".health-row").filter(has_text="Channels on this date")
+                health.locator("summary").click()
+                expect(health).to_contain_text("2 of 3 known service checks current (1 failed)")
                 page.locator('[data-view="For You"]').first.click()
+                expect(page.locator(".date-coverage")).to_have_count(0)
+                expect(page.get_by_role("button",name="Check coverage",exact=True)).to_have_count(0)
+                expect(page.locator("#guide-body")).not_to_contain_text("Channel coverage is partial")
                 expect(page.locator(".edition-lead")).to_contain_text("Synthetic Live Match",timeout=5000)
                 excluded_titles=["Shaun the Sheep Movie","The Phoenician Scheme","A Boy Called Christmas","The Steel Key","Nativity!"]
                 for title in excluded_titles:
@@ -369,14 +385,15 @@ def main():
                 page.get_by_role("button",name="Clear filters").click()
                 page.get_by_role("button",name="Tomorrow",exact=True).click()
                 expect(page.locator(".listing").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
-                expect(page.locator(".date-coverage")).to_contain_text("Full channel schedule not established for this date.")
+                expect(page.locator(".date-coverage")).to_contain_text("Limited schedule information for this date.")
                 expect(page.locator("#streaming-releases")).to_have_count(0)
                 expect(page.locator(".guide-shortcuts a[href='#streaming-releases']")).to_have_count(0)
                 page.get_by_role("button",name="Today",exact=True).last.click()
                 page.get_by_role("button",name="7 days",exact=True).click()
                 expect(page.get_by_role("heading",name="Plan your viewing week")).to_be_visible()
+                expect(page.locator(".planner-day").first.locator(".date-coverage")).to_have_count(0)
                 expect(page.locator(".planner-day").filter(has_text="Synthetic Overnight Sport")).to_be_visible()
-                expect(page.locator(".planner-day").filter(has_text="Synthetic Overnight Sport").locator(".date-coverage")).to_contain_text("Full channel schedule not established for this date.")
+                expect(page.locator(".planner-day").filter(has_text="Synthetic Overnight Sport").locator(".date-coverage")).to_contain_text("Limited schedule information for this date.")
                 page.get_by_role("button",name="14 days",exact=True).click()
                 expect(page.get_by_role("button",name="14 days",exact=True)).to_have_attribute("aria-pressed","true")
                 page.get_by_role("button",name="For You",exact=True).click()
@@ -388,7 +405,7 @@ def main():
                 expect(page.get_by_role("heading",name="Plan your viewing week")).to_be_visible()
                 expect(page.locator(".planner-day")).to_have_count(7)
                 expect(page.locator(".planner-day").first).to_contain_text("Monday 14 December 2026")
-                expect(page.locator(".planner-day").first).to_contain_text("Full channel schedule not established for this date.")
+                expect(page.locator(".planner-day").first).to_contain_text("Limited schedule information for this date.")
                 page.locator(".planner-day").first.get_by_role("button",name="Open day").click()
                 expect(page.locator(".week-planner")).to_have_count(0)
                 assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")

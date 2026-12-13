@@ -108,3 +108,7 @@ All seven start conflicts remain visible. Traffic Cops and 24 Hours in Police Cu
 | Christmas FM | 4 | 0 | Selected evidence on the 13th only |
 
 The previous official RTÉ Gold access restriction still bounds this review. A Christmas FM Classics stream supplies no dated schedule. No assumed weekday slots, stream-derived shows or new provider requests. See [Irish streaming checks](DATA_SOURCES.md#version-300).
+
+## V316 editorial presentation
+
+Operational coverage counts and routine failure caveats belong in Source Health and the release coverage section, not in daily recommendations or populated planner days. Preserve the full coverage calculation and all source-health evidence. Only dates with zero current dated channel checks receive the quiet editorial note “Limited schedule information for this date.” Empty editorial selections retain their evidence-aware wording. Search and filtered views do not show the editorial coverage note. Offline and actual refresh-error alerts are unchanged.

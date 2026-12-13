@@ -977,6 +977,12 @@ export function dayCoverage(data, day, now) {
   return {...summary,state,message};
 }
 
+// Operational counts belong in Source health, not the editorial reading flow.
+// A quiet note is reserved for dates without any current dated channel checks.
+export function editorialCoverageNote(coverage) {
+  return coverage.current === 0 ? "Limited schedule information for this date." : "";
+}
+
 // Count fresh confirmed transmissions, including their alternative outlets.
 export function freshChannelCounts(items, day, now) {
   const slots=new Map();
