@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  shift, normalize, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  shift, normalize, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -2338,4 +2338,32 @@ test("reviewed personal cinema enters the compact overview; Die Hard 2 stays in 
   assert.ok(eveningEditorial([die],editionDay,editionNow,makePreferences({saved:[die.id]})).viewing.some(i=>i.id===die.id));
   const wrong={...die,title:"Die Hard 2 (2000)",releaseYear:2000};
   assert.equal(editorialMatch(wrong,profile,prefs,catalogue300),null);
+});
+
+
+test("owner reviewed films survive overview specialist section caps",()=>{
+  const prefs=makePreferences();
+  const reviewed=pickRow("reviewed",{title:"Blade Runner 2049",channel:"sky-cinema-sci-fi-horror",
+    start:editionDay+"T20:00:00Z",end:editionDay+"T22:50:00Z",
+    editorial:{fit:4.6,filmTier:"acclaimed",year:2017,overviewPriority:true}});
+  const competition=Array.from({length:5},(_,n)=>pickRow("film-"+n,{
+    title:"Other film "+n,channel:"sky-cinema-sci-fi-horror",start:editionDay+"T"+(12+n)+":00:00Z",
+    end:editionDay+"T"+(14+n)+":00:00Z",editorial:{fit:4.9,filmTier:"acclaimed",year:1980+n}}));
+  const rows=[...competition,reviewed];
+  assert.ok(eveningEditorial(rows,editionDay,editionNow,prefs).viewing.some(i=>i.id===reviewed.id));
+  assert.ok(!eveningEditorial(rows,editionDay,editionNow,makePreferences({hidden:[reviewed.id]})).viewing.some(i=>i.id===reviewed.id));
+});
+
+test("verified weekly WWE shows appear in the preceding evening without moving their date",()=>{
+  const next=shift(editionDay,1);
+  const row=pickRow("wwe-overnight",{category:"Sport",title:"WWE NXT",source:"verified",
+    channel:null,platform:"Netflix",market:"IE",access:"subscription",competition:"WWE",
+    broadcast:"Live",sportKind:"live-event",following:"WWE",date:next,
+    start:next+"T01:00:00Z",end:null,editorial:{fit:4.2}});
+  const picks=(rows,prefs=makePreferences())=>overnightWrestling(rows,editionDay,editionNow,prefs);
+  assert.deepEqual(picks([row]).map(i=>[i.id,i.date]),[[row.id,next]]);
+  assert.equal(picks([{...row,stale:true}]).length,0);
+  assert.equal(picks([{...row,source:"sky-epg-authorised"}]).length,0);
+  assert.equal(picks([row],makePreferences({hidden:[row.id]})).length,0);
+  assert.equal(picks([{...row,start:next+"T06:00:00Z"}]).length,0);
 });

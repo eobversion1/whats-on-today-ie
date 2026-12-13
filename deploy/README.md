@@ -70,6 +70,18 @@ The hero and mobile overview use less vertical space without changing navigation
 44px touch targets or the existing two-column structure. Source success requires a live
 refresh result, not just passing synthetic parser tests.
 
+## V343 programming corrections
+
+V342 (`b8b4fbbda3b5ac3ea6eea4cb99a11adbc094da43`) is the immediate rollback point.
+Owner-reviewed films remain eligible for the compact shortlist even when the ordinary
+specialist-film section reaches its cap. WWE weekly evening previews include fresh
+verified next-morning broadcasts without changing the source date or time. Dated
+Raw (John Cena Classic), NXT and SmackDown observations were checked on 13 December
+against Netflix's live-event schedule and Irish title pages, with dated event listings
+as corroboration. Existing 36-hour expiry remains unchanged: these are observations,
+not a recurring verification feed. No end times or repeated future broadcasts inferred.
+No design, source polling, or unrelated ranking changes in this programming release.
+
 ## Normal operation
 
 GitHub Actions requests a refresh at 06:07, 09:07, 12:07, 15:07, 18:07 and 21:07 Europe/Dublin. A main push also builds. Dispatch forces checks, so reserve it for a genuine operational need. GitHub may delay a scheduled run or suspend inactive schedules. The browser checks for a newer snapshot every five minutes while visible and online, and on reconnect. Local clock updates do not contact providers.
