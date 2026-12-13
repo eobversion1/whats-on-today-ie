@@ -1757,6 +1757,13 @@ function editorialEligible(item,day,now,preferences,retainElapsed=false) {
       (retainElapsed || !elapsedLabel(item,now) && (Date.parse(item.start)>=clock || stateOf(item,now)==="On now")));
 }
 
+function protectedNFL(item) {
+  return item.category === "Sport" && liveSportEligible(item) && (/\bnfl\b|\bred\s*zone\b/.test(normalize([item.competition,item.title].filter(Boolean).join(" "))));
+}
+function protectedDarts(item) {
+  return item.category === "Sport" && liveSportEligible(item) && (priorityDarts(item) || /\bdarts\b/.test(normalize([item.competition,item.title].filter(Boolean).join(" "))));
+}
+
 export function editorialEdition(items, day, now, preferences, retainElapsed = false, forOverview = false) {
   const clock=now.valueOf();
   const eligible = item => editorialEligible(item,day,now,preferences,retainElapsed);
@@ -1795,7 +1802,8 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const weekend=[0,6].includes(new Date(day+"T12:00:00Z").getUTCDay());
   const definitions = [
     ["Sport", "Must-watch · WWE PLEs & AEW PPVs", item => premium(item), Number.MAX_SAFE_INTEGER],
-    ["Sport", "PDC World Darts Championship", item => priorityDarts(item), Number.MAX_SAFE_INTEGER],
+    ["Sport", "Live darts", item => protectedDarts(item), Number.MAX_SAFE_INTEGER],
+    ["Sport", "Live NFL & RedZone", item => protectedNFL(item), Number.MAX_SAFE_INTEGER],
     ["", "Major events", item => !!item.editorial?.majorEvent, 5],
     ["", "Seasonal highlights", item => !!item.editorial?.seasonal, 4],
     ["TV", "Late-night comedy & satire", item => !!item.editorial?.lateNightFavourite, Number.MAX_SAFE_INTEGER],
@@ -1962,6 +1970,17 @@ export function eveningEditorial(items, day, now, preferences) {
       viewing=[...viewing,alternative].sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
     }
   }
+  // Reserve one place per available priority sport after other editorial substitutions.
+  for (const predicate of [protectedNFL, protectedDarts]) {
+    if (viewing.some(predicate)) continue;
+    const candidate = watch.find(predicate);
+    if (!candidate) continue;
+    const replaceable = viewing.filter(i=>!protectedNFL(i)&&!protectedDarts(i)&&!premiumWrestling(i)&&!preferences.saved.includes(i.id))
+      .sort((a,b)=>priority(a)-priority(b)||b.start.localeCompare(a.start))[0];
+    if (viewing.length>=5 && replaceable) viewing=viewing.filter(i=>i.id!==replaceable.id);
+    viewing.push(candidate);
+  }
+  viewing.sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   return {
     viewing,
     listening:select(ranked.filter(i=>i.category==="Radio"),5,i=>i.editorial?.radioKey??JSON.stringify([i.channel,programmeTitle(i)]))
