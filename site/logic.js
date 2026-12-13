@@ -370,6 +370,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
   // Retain original schedule records for browsing, search and manual saves.
   if (mediaType==="movie" && [editorial[title],catalogueEntry].some(entry=>
       entry?.category==="Films" && entry.recommendationEligible===false)) return null;
+  if(mediaType==="movie" && conflictingYears) return null;
   const known = metadata ? {...metadata, ...curated} : curated;
   const favourites = mediaType === "movie" ? [...profile.favouriteFilms, ...preferences.favouriteFilms]
     : mediaType === "tv" ? [...profile.favouriteTV, ...preferences.favouriteTV] : [];
@@ -384,7 +385,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
     /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(normalize(item.broadcast??"")));
   // A local favourite adds affinity without erasing independently established
   // occasion and film evidence used by the daily and weekly selectors.
-  const seasonal = seasonalPick(item,curated);
+  const seasonal = seasonalPick(item,curated) && !curated?.reviewRequired;
   if (favourite) return {...known, seasonal, fit:5, personalFavourite:true, newFavourite:mediaType==="tv" && firstRun, filmClassic: mediaType === "movie" && curated?.filmTier === "classic",
     why: seasonal && curated?.why ? curated.why : mediaType==="tv" && firstRun ? "New from a series you follow." : "One of your favourites."};
   // Explicit late-night favourites do not depend on critic ratings or genre metadata.
@@ -524,16 +525,21 @@ export function editorialMatch(item, profile, preferences, editorial) {
     const outlet = filmOutletTier(item), rating = Number(metadata?.rating), votes = Number(metadata?.voteCount);
     const tier = curated?.filmTier;
     if(years.some(y=>y!==actualYear)) return null;
+    // Audience evidence is a conservative proxy, not a Letterboxd conversion.
+    // A major release, age or a broad genre is not evidence of quality alone.
+    const audienceQuality = votes>=250 && rating>=7.4;
+    const specificQuality = audienceQuality && !!metadata?.id && !!actualYear &&
+      ["exact-title-year","tmdb-id","imdb-id"].includes(metadata.matchMethod);
+    if(curated?.reviewRequired && !specificQuality) return null;
     const classic = tier === "classic" || (Number(actualYear) >= 1900 && Number(actualYear) <= 1979 && votes >= 250 && rating >= 7.8);
-    if (classic || seasonal) return {...known,fit:4.9,filmClassic:classic,seasonal,filmOutlet:outlet,
+    if (classic || seasonal && (curated?.modernClassic || tier==="classic")) return {...known,fit:4.9,filmClassic:classic,seasonal,filmOutlet:outlet,
       personalCinema:!!(director||actor),
       why:director ? `Directed by ${known.director}${actor?" with "+actor:""}.` :
         actor ? `Features ${actor}, one of your favourite actors.` : seasonal && classic ? curated?.why ?? "A celebrated seasonal classic, worth catching even at an unusual hour." : curated?.why ?? "An established classic with strong audience reception."};
-    if (director || actor) return {...known,fit:director && actor ? 4.9 : director ? 4.7 : 4.5,filmOutlet:outlet,personalCinema:true,
+    if ((director || actor) && (["classic","acclaimed"].includes(tier) || curated?.reviewedMainstream || audienceQuality)) return {...known,fit:director && actor ? 4.9 : director ? 4.7 : 4.5,filmOutlet:outlet,personalCinema:true,seasonal,
       why:director ? `Directed by ${known.director}${actor ? " with "+actor : ""}.` : `Features ${actor}, one of your favourite actors.`};
     const strong = tier === "acclaimed" || votes >= 250 && rating >= 7.8;
-    const major = tier === "major" || strong || votes >= 1000 && rating >= 6.8 ||
-      Number(curated?.reputation) >= 3;
+    const major = strong || tier==="major" && curated?.reviewedMainstream===true || audienceQuality;
     // Specialist channels need affirmative quality evidence, not just
     // duration, a genre match or the existence of an EPG row.
     const strongPersonal = votes >= 250 && rating >= 7.5 && matches.length > 0;
@@ -543,9 +549,9 @@ export function editorialMatch(item, profile, preferences, editorial) {
     if(tier==="vintage") return matches.length && curated?.why && votes>=250 && rating>=7.8 &&
       metadata?.id && ["exact-title-year","tmdb-id","imdb-id"].includes(metadata.matchMethod) && actualYear
       ? {...known,fit:4.35,discovery:true,filmOutlet:outlet,why:curated.why} : null;
-    if (outlet === "mainstream" && major) return {...known,fit:strong?4.7:4.3,filmOutlet:outlet,
+    if (outlet === "mainstream" && major) return {...known,fit:strong?4.7:4.3,filmOutlet:outlet,seasonal,
       why:curated?.why ?? "A major film on a main television channel."};
-    if (outlet === "specialist" && (strong || strongPersonal)) return {...known,fit:strong?4.6:4.1,filmOutlet:outlet,
+    if (outlet === "specialist" && (strong || strongPersonal)) return {...known,fit:strong?4.6:4.1,filmOutlet:outlet,seasonal,
       why:curated?.why ?? "A strong film recommendation based on available audience metadata."};
     // Give well-received, precisely identified smaller films a route in.
     // The outlet is never used to guess country of origin or language.
@@ -554,10 +560,9 @@ export function editorialMatch(item, profile, preferences, editorial) {
       return {...known,fit:4.25,discovery:true,filmOutlet:outlet,why:"A well-rated film matching your "+matches[0]+" interests."};
     const daytime=daytimeFilmWindow(item);
     const weekend=daytime==="weekend";
-    const sufficient = Number(curated?.reputation)>=2 || tier==="major" ||
-      (votes >= (weekend?75:150) && rating >= (weekend?6.2:6.7));
-    const specialistSufficient = (matches.length>0 || tier==="major") &&
-      (Number(curated?.reputation)>=2 || votes >= (weekend?100:200) && rating >= (weekend?6.6:7.0));
+    const sufficient = curated?.reviewedMainstream===true ||
+      (votes >= (weekend?100:200) && rating >= (weekend?7.2:7.5));
+    const specialistSufficient = (matches.length>0 || curated?.reviewedMainstream===true) && sufficient;
     if (daytime && (outlet==="mainstream"?sufficient:specialistSufficient)) return {...known,
       fit:weekend?3.9:3.6,filmOutlet:outlet,daytimeFilm:true,
       why:weekend?"A worthwhile weekend daytime film.":"A worthwhile daytime film."};
@@ -1617,9 +1622,9 @@ export function promotionPool(items,now,preferences) {
   return items.filter(i=>{
     if(i.date<today || i.date>=end || !i.start || !i.editorial || preferences.saved.includes(i.id) ||
         completedProgramme(i,now)) return true;
-    // Preserve each civil day’s seasonal classic in the daily edition, while
-    // the separate weekly planner still selects one best screening.
-    if(seasonalClassic(i)) return true;
+    // Today and the next overnight window remain actionable. Later daily
+    // previews share the weekly best showing instead of repeating a film.
+    if(seasonalClassic(i) && (i.date===today || i.date===shift(today,1) && localTime(i.start)<"06:00" || imminentClassic(i,now))) return true;
     const winner=choices[Number(i.date>=second)].get(selectionKey(i,true));
     return !winner || winner.date===i.date && winner.start===i.start;
   });
@@ -1646,7 +1651,7 @@ function editorialEligible(item,day,now,preferences,retainElapsed=false) {
   return item.date === day && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
     (item.category !== "Sport" || (rugbyEditorialScope(item)!==false && (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now)))) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
-    (preferences.categories.includes(item.category) || item.following) &&
+    preferences.categories.includes(item.category) &&
     (item.category !== "Radio" || preferences.radio) &&
     (["IE", "GB"].includes(item.market) || (item.category === "Radio" && item.access === "online radio")) &&
     item.access !== "UK-only" &&

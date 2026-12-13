@@ -586,7 +586,7 @@ test("premium wrestling headlines For You and survives weekly planning without a
 });
 
 test("film rules favour major mainstream films and protect classics on every outlet", () => {
-  const catalogue={"spectre":{filmTier:"major",category:"Films",reputation:2},"dune":{filmTier:"major",category:"Films"},"casablanca":{filmTier:"classic",year:1942,category:"Films"},"blade runner":{filmTier:"acclaimed",category:"Films"}};
+  const catalogue={"spectre":{filmTier:"major",category:"Films",reputation:2,reviewedMainstream:true},"dune":{filmTier:"major",category:"Films",reviewedMainstream:true},"casablanca":{filmTier:"classic",year:1942,category:"Films"},"blade runner":{filmTier:"acclaimed",category:"Films"}};
   const prefs=makePreferences({genres:[]});
   const mk=(title,channel="rte-one",details={})=>({category:"Films",title,channel,...details});
   assert.equal(editorialMatch(mk("Spectre"),profile,prefs,catalogue).fit,4.3);
@@ -973,11 +973,12 @@ test("soap repeats, omnibus and unmarked daytime airings stay out of personal ed
   assert.equal(personalRelevant(base,prefs),true);
 });
 
-test("daytime films use broader evidence thresholds at weekends but not in prime time",()=>{
+test("daytime films retain a conservative quality floor at weekends",()=>{
   const prefs=makePreferences();
-  const base=pickRow("matinee",{date:"2026-12-12",start:"2026-12-12T14:00:00Z",end:"2026-12-12T16:00:00Z",channel:"rte-one",tmdb:{year:2005,rating:6.5,voteCount:120}});
+  const base=pickRow("matinee",{date:"2026-12-12",start:"2026-12-12T14:00:00Z",end:"2026-12-12T16:00:00Z",channel:"rte-one",tmdb:{year:2005,rating:7.3,voteCount:120}});
   assert.equal(daytimeFilmWindow(base),"weekend");
   assert.equal(editorialMatch(base,profile,prefs,{}).daytimeFilm,true);
+  assert.equal(editorialMatch({...base,tmdb:{year:2005,rating:6.5,voteCount:1000}},profile,prefs,{}),null);
   assert.equal(editorialMatch({...base,start:"2026-12-12T20:00:00Z"},profile,prefs,{}),null);
   assert.equal(editorialMatch({...base,date:editionDay,start:"2026-12-11T14:00:00Z"},profile,prefs,{}),null);
   assert.equal(editorialMatch({...base,tmdb:{rating:6.5,voteCount:2}},profile,prefs,{}),null);
@@ -1898,4 +1899,34 @@ test("Nativity sequel titles do not inherit the original film's curated metadata
     const row=pickRow("sequel",{title,channel:"sky-cinema-christmas"});
     assert.equal(editorialMatch(row,profile,makePreferences(),catalogue),null);
   }
+});
+
+test("film quality precedes mainstream, daytime, genre and actor boosts",()=>{
+  const base=pickRow("quality",{title:"Synthetic Major",channel:"rte-one"});
+  const catalogue={"synthetic major":{category:"Films",filmTier:"major",reputation:2,genres:["Comedy"],cast:["Example Actor"]}};
+  const prefs=makePreferences({genres:["Comedy"],actors:["Example Actor"]});
+  assert.equal(editorialMatch(base,profile,prefs,catalogue),null);
+  assert.equal(editorialMatch({...base,start:"2026-12-11T14:00:00Z"},profile,prefs,catalogue),null);
+  assert.ok(editorialMatch({...base,tmdb:{year:2001,rating:7.8,voteCount:500}},profile,prefs,catalogue)?.fit>=4.35);
+  assert.equal(editorialMatch({...base,releaseYear:2002,tmdb:{year:2001,rating:9,voteCount:500}},profile,makePreferences({favouriteFilms:[base.title]}),catalogue),null);
+  assert.equal(editorialMatch(base,profile,makePreferences({favouriteFilms:[base.title]}),catalogue).fit,5);
+  const review={"synthetic major":{...catalogue["synthetic major"],filmTier:"acclaimed",reviewRequired:true}};
+  assert.equal(editorialMatch(base,profile,prefs,review),null);
+  assert.equal(editorialMatch({...base,tmdb:{year:2001,rating:9,voteCount:500}},profile,prefs,review),null);
+  assert.ok(editorialMatch({...base,tmdb:{id:1234,year:2001,rating:8,voteCount:500,matchMethod:"exact-title-year"}},profile,prefs,review));
+});
+test("future seasonal previews choose a single useful showing while protecting today",()=>{
+  const now=new Date("2026-12-11T18:00:00Z"),p=makePreferences();
+  const base=pickRow("today",{title:"White Christmas",programmeId:"film:seasonal",channel:"sky-cinema-christmas",editorial:{fit:4.9,filmClassic:true,seasonal:true,year:1954}});
+  const later=Array.from({length:3},(_,n)=>({...base,id:"later"+n,date:"2026-12-"+(12+n),start:"2026-12-"+(12+n)+"T20:00:00Z",end:"2026-12-"+(12+n)+"T22:00:00Z",verifiedAt:"2026-12-11T17:00:00Z"}));
+  const rows=[base,...later],pool=promotionPool(rows,now,p);
+  assert.ok(pool.some(i=>i.id===base.id));
+  assert.ok(pool.filter(i=>i.id.startsWith("later")).length<=1);
+  assert.equal(weeklyEditorial(rows,editionDay,4,now,p).flatMap(d=>d.picks).filter(i=>i.programmeId===base.programmeId).length,1);
+});
+test("excluded categories cannot be revived by following a programme in the magazine",()=>{
+  const row=pickRow("follow",{title:"Synthetic Series",category:"TV",following:"Synthetic Series",editorial:{fit:5}});
+  const prefs=makePreferences({categories:["Films","Sport"],extraFollows:["Synthetic Series"]});
+  assert.equal(personalRelevant(row,prefs),false);
+  assert.equal(flattened(editorialEdition([row],editionDay,editionNow,prefs)).length,0);
 });

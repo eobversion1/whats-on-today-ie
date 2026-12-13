@@ -701,19 +701,15 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "No Time to Die": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
-  },
-  "Dune": {
-    "category": "Films",
-    "reputation": 2,
-    "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Jurassic World": {
     "category": "Films",
@@ -743,49 +739,57 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Harry Potter and the Goblet of Fire": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Harry Potter and the Order of the Phoenix": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Harry Potter and the Half-Blood Prince": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Harry Potter and the Deathly Hallows: Part 1": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Star Wars: The Force Awakens": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Star Wars: The Last Jedi": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "The Hobbit: An Unexpected Journey": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "The Hobbit: The Desolation of Smaug": {
     "category": "Films",
@@ -803,7 +807,8 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Mission: Impossible II": {
     "category": "Films",
@@ -815,13 +820,15 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "The Matrix Reloaded": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "The Matrix Revolutions": {
     "category": "Films",
@@ -833,7 +840,8 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Avengers: Age of Ultron": {
     "category": "Films",
@@ -845,49 +853,57 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Spider-Man": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Batman": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Batman Returns": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Men in Black": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Independence Day": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "The Mummy": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Top Gun": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Die Hard 2": {
     "category": "Films",
@@ -899,13 +915,15 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Speed": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Home Alone 2: Lost in New York": {
     "category": "Films",
@@ -917,7 +935,8 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "The Holiday": {
     "category": "Films",
@@ -939,7 +958,8 @@
     "genres": [
       "Comedy"
     ],
-    "modernClassic": true
+    "modernClassic": true,
+    "reviewedMainstream": true
   },
   "The Polar Express": {
     "category": "Films",
@@ -957,13 +977,15 @@
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "The Chronicles of Narnia: The Lion, the Witch and the Wardrobe": {
     "category": "Films",
     "reputation": 2,
     "filmTier": "major",
-    "why": "A major mainstream film, worth highlighting on a main television channel."
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "reviewedMainstream": true
   },
   "Skyfall": {
     "category": "Films",
@@ -1608,8 +1630,7 @@
       "Comedy",
       "Animation"
     ],
-    "why": "Aardman’s inventive animated Christmas adventure.",
-    "modernClassic": true,
+    "why": "A well-regarded Aardman Christmas adventure; best as an occasional festive choice.",
     "reputation": 3
   },
   "Close Encounters of the Third Kind": {
@@ -2372,7 +2393,8 @@
     ],
     "filmTier": "acclaimed",
     "reputation": 3,
-    "why": "Inventive animated comedy from Lord and Miller."
+    "why": "Inventive animated comedy from Lord and Miller.",
+    "reviewRequired": true
   },
   "Snatch": {
     "category": "Films",
@@ -2404,7 +2426,8 @@
     ],
     "filmTier": "acclaimed",
     "reputation": 3,
-    "why": "A Shane Black-scripted action thriller with Davis and Jackson."
+    "why": "A Shane Black-scripted action thriller with Davis and Jackson.",
+    "reviewRequired": true
   },
   "The Phoenician Scheme": {
     "category": "Films",
@@ -2626,5 +2649,13 @@
     "reputation": 3,
     "why": "Aardman’s almost wordless feature-length comedy.",
     "recommendationEligible": false
+  },
+  "Dune (2021)": {
+    "category": "Films",
+    "reputation": 2,
+    "filmTier": "major",
+    "why": "A major mainstream film, worth highlighting on a main television channel.",
+    "year": 2021,
+    "reviewedMainstream": true
   }
 }
