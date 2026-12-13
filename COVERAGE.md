@@ -1,6 +1,14 @@
-# Public coverage · Version 100
+# Public coverage · current operating policy
 
 See the [final coverage review](#coverage-review-for-the-final-programme) and live Source health for current evidence. Earlier pilot notes below are historical. The authorised public Sky EPG and BBC radio schedules supersede several launch limitations. Dedicated Virgin and private fixture integrations remain separate.
+
+## Dated coverage and edition identity · 13 December 2026
+
+The public reader, weekly planner and release digest distinguish current complete service-day checks, failed and deferred checks, expired or unverified evidence, and known services without a dated check. The denominator is the union of services recorded in the snapshot's channelChecks map, not all Irish channels or providers. A successful empty check applies only to its checked service and day. Sparse or absent listings beyond the checked horizon do not establish that nothing is available. These coverage labels do not change editorial eligibility, source permissions or the data refresh budget.
+
+The V311 artifact checked at 13:56:10 UTC contained 11,415 listings, 9,175 fresh network-backed rows, 112 stale rows and nine potential conflicts. There were 66 recorded channel checks per day through 19 December and none from 20–26 December; 19 December contained 1,297 rows, 20 December just 10. These are historical observations from the inspected artifact, not current live guarantees.
+
+The hosted edition now publishes build-provenance.json. The offline HTML embeds buildIdentity (source commit, workflow run/attempt, generation and source-check timestamps, policy and schedule SHA-256). The external manifest and rolling release notes carry the HTML SHA-256. The rolling release tag may still point to its original creation commit; use the manifest and release notes for actual build identity. Verify the downloadable bytes against the checksum rather than treating the tag as provenance.
 
 # Pilot coverage
 
