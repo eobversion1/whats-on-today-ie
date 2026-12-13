@@ -16,6 +16,12 @@ The V312 production artifact checked at 14:24:48 UTC had nine potential same-cha
 
 The public validator accepts only the closed reason-code set and nonnegative integer counts that sum to the existing start-conflict total. No source titles, identifiers or raw payloads are added to diagnostics. Older snapshots may omit the extension.
 
+## V314 source resilience
+
+A provider pause or exhausted bounded request budget is a deferral, not a new source check. The cache keeps the last genuine failure and its original attempt/success timestamps when another check cannot be made. A still-current successful cache unit remains usable within its existing TTL; a cache unit beyond that TTL is marked deferred, without extending verification. Reassigned source/date keys cannot inherit another unit's rows. Recovery clears the deferral marker. No request budgets, cadence, source permissions or identity checks are expanded.
+
+Sky Cinema Family's seven failed service-day checks in the 13–19 December V312 artifact were identity failures, not ordinary empty schedules. Do not repair them by accepting an unverified replacement service. Obtain positive directory/service identity evidence within the existing authorisation first.
+
 # Pilot coverage
 
 The source health view reports the actual checks, dates, source counts and known gaps for the deployed snapshot. The registry includes more channels and competitions than any active feed supplies.
