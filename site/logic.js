@@ -696,6 +696,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
   const actor = (Array.isArray(known?.cast) ? known.cast : []).find(actor => (preferences.actors ?? []).some(name => normalize(name) === normalize(actor)));
   if (mediaType==="movie") {
     const outlet = filmOutletTier(item), tier = curated?.filmTier;
+    if(curated?.secondaryRecommendation) return {...known,fit:3.8,filmOutlet:outlet,why:curated.why};
     const relevance = matches.length>0 || director || actor;
     // New films may have a dated Irish editorial verification before votes accumulate.
     const verifiedRelease = newIrishRelease(item) && item.source==="verified" && Number(item.significance)>=4 && matches.length;
@@ -770,7 +771,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
 
 // Following a league is not a request for every repeat or studio programme.
 export function personalRelevant(item, preferences) {
-  if (!personalNewsAllowed(item) || regularOptOut(item,preferences) || preferences.hidden.includes(item.id) || !preferences.categories.includes(item.category) ||
+  if (!personalArchiveAllowed(item,preferences) || !personalNewsAllowed(item) || regularOptOut(item,preferences) || preferences.hidden.includes(item.id) || !preferences.categories.includes(item.category) ||
       item.category === "Radio" && !preferences.radio ||
       item.publicationEligible === false || item.status !== "confirmed" || item.stale || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return false;
   if (!qualifiedSelection(item) || !accessAllowed(item,preferences) || item.access==="UK-only" ||
@@ -1204,7 +1205,7 @@ export function editorialDiscoveries(items, now, excluded=new Set(), limit=3) {
     const e=item.editorial??{};
     return !excluded.has(item.id)&&item.publicationEligible!==false&&item.status==="confirmed"&&
       !isStale(item,now)&&!elapsedLabel(item,now)&&!editorialReplay(item)&&!item.following&&
-      !e.personalFavourite&&Number(e.fit)>=4.35&&typeof e.why==="string"&&!!e.why.trim()&&
+      !e.personalFavourite&&!e.secondaryRecommendation&&Number(e.fit)>=4.35&&typeof e.why==="string"&&!!e.why.trim()&&
       (["TV","News"].includes(item.category)&&(e.discovery||e.exceptionalProgramme)||
        item.category==="Films"&&(e.discovery||e.filmClassic||e.modernClassic||e.filmTier==="acclaimed"));
   }).sort((a,b)=>Number(seasonalClassic(b))-Number(seasonalClassic(a))||Number(b.editorial.fit)-Number(a.editorial.fit)||(a.start??"").localeCompare(b.start??"")||a.id.localeCompare(b.id));
@@ -1532,13 +1533,18 @@ export function canonicalEditorialItem(item) {
   return item;
 }
 
-// A daily personal highlight for this archive series, not one for every
-// repeat/episode/outlet. Full television listings are intentionally unchanged.
+// This archive series is not a default personal recommendation. A deliberate
+// follow, favourite or saved transmission remains an explicit override.
+function personalArchiveAllowed(item,preferences) {
+  return item.category!=="TV" || !["the adventures of sherlock holmes","adventures of sherlock holmes"].includes(programmeTitle(item)) ||
+    !!item.following || !!item.editorial?.personalFavourite || preferences.saved.includes(item.id);
+}
+// Preserve all original transmissions outside personal editorial selection.
 export function personalArchivePicks(items,preferences,now) {
   const other=[],groups=new Map();
   for(const item of items) {
     if(item.category!=="TV" || !["the adventures of sherlock holmes","adventures of sherlock holmes"].includes(programmeTitle(item))) {other.push(item);continue;}
-    if(item.status!=="confirmed" || !item.start || isStale(item,now) || !accessAllowed(item,preferences) || preferences.hidden.includes(item.id) || editorialReplay(item)) continue;
+    if(!personalArchiveAllowed(item,preferences) || item.status!=="confirmed" || !item.start || isStale(item,now) || !accessAllowed(item,preferences) || preferences.hidden.includes(item.id) || editorialReplay(item)) continue;
     const rank=x=>[Date.parse(x.start)>=now.valueOf() || x.endConfidence==="confirmed"&&Date.parse(x.end)>now.valueOf()?0:1,
       preferences.saved.includes(x.id)?0:1,x.editorial?.newFavourite?0:1,x.channel==="vm-four"?0:x.market==="IE"?1:2,Date.parse(x.start)];
     const old=groups.get(item.date),r=rank(item),o=old?rank(old):null;
@@ -1870,7 +1876,7 @@ export function currentPersonalChoices(items,now,preferences) {
   const rank=(a,b)=>dailyEditorialPriority(b,preferences,day,localTime(now))-dailyEditorialPriority(a,preferences,day,localTime(now)) ||
     a.start.localeCompare(b.start) || a.id.localeCompare(b.id);
   const choose=radio=>{
-    const candidates=rows.filter(i=>(i.category==="Radio")===radio);
+    const candidates=rows.filter(i=>(i.category==="Radio")===radio && (!i.editorial?.secondaryRecommendation || preferences.saved.includes(i.id)));
     return candidates.filter(i=>stateOf(i,now)==="On now").sort(rank)[0] ??
       candidates.filter(i=>Date.parse(i.start)>clock).sort((a,b)=>Date.parse(a.start)-Date.parse(b.start)||rank(a,b))[0];
   };
@@ -1954,7 +1960,7 @@ export function promotionPool(items,now,preferences) {
   const today=irelandDate(now), second=shift(today,7), end=shift(today,14);
   const byDay=new Map(), weeks=[[],[]];
   for(const item of items) {
-    if(item.date<today || item.date>=end || !item.start || !item.editorial && !item.following) continue;
+    if(!personalArchiveAllowed(item,preferences) || item.date<today || item.date>=end || !item.start || !item.editorial && !item.following) continue;
     if(!byDay.has(item.date)) byDay.set(item.date,[]);
     byDay.get(item.date).push(item);
   }
@@ -1980,6 +1986,7 @@ export function promotionPool(items,now,preferences) {
     }
   });
   return items.filter(i=>{
+    if(!personalArchiveAllowed(i,preferences)) return false;
     if(i.date<today || i.date>=end || !i.start || !i.editorial || preferences.saved.includes(i.id) ||
         completedProgramme(i,now)) return true;
     // Today and the next overnight window remain actionable. Later daily
@@ -2020,7 +2027,7 @@ function compareEditorialFilms(a,b,preferences) {
 
 function editorialEligible(item,day,now,preferences,retainElapsed=false) {
   const clock=now.valueOf();
-  return item.date === day && personalNewsAllowed(item) && !regularOptOut(item,preferences) && qualifiedSelection(item) && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
+  return item.date === day && personalArchiveAllowed(item,preferences) && personalNewsAllowed(item) && !regularOptOut(item,preferences) && qualifiedSelection(item) && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
     (item.category !== "Sport" || (rugbyEditorialScope(item)!==false && (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now)))) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
     preferences.categories.includes(item.category) &&
@@ -2120,6 +2127,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     ["Streaming", "New streaming releases for you", item => item.category === "Streaming" && recommended(item), 5],
     ["Films", "Owner-reviewed overview films", item => forOverview && item.category === "Films" && item.editorial?.overviewPriority === true && recommended(item), Number.MAX_SAFE_INTEGER],
     ["Films", "Classic & vintage cinema", item => item.category === "Films" && item.editorial?.filmClassic && recommended(item), Number.MAX_SAFE_INTEGER],
+    ["Films", "Secondary films", item => item.category === "Films" && item.editorial?.secondaryRecommendation && recommended(item), Number.MAX_SAFE_INTEGER],
     ["Films", "Modern classics", item => item.category === "Films" && item.editorial?.modernClassic && recommended(item), 4],
     ["Films", "Major films on main TV channels", item => item.category === "Films" && !item.editorial?.filmClassic && !item.editorial?.daytimeFilm && filmOutletTier(item) === "mainstream" && recommended(item), weekend?8:5],
     ["Films", "Selected Film4, Sky Cinema & specialist films", item => item.category === "Films" && !item.editorial?.filmClassic && !item.editorial?.daytimeFilm && filmOutletTier(item) === "specialist" && recommended(item), weekend?5:3],

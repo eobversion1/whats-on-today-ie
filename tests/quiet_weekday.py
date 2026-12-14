@@ -130,7 +130,7 @@ def check_weekday(browser, url, dist):
     published = {i["id"]: i for i in data["listings"]}
     groups = {
         ("News", "Regular news bulletins"): "one six nine five",
-        ("Soaps", "Soaps you follow"): "east emmerdale corrie fair",
+        ("Soaps", "Television highlights"): "east emmerdale corrie fair",
         ("Sport", "PDC World Darts Championship"): "afternoon evening",
         ("Sport", "WWE & AEW"): "raw aew tomorrow",
         ("Films", "Films worth watching"): "film",

@@ -148,6 +148,8 @@ def main():
             timed("A Boy Called Christmas", "Films", "sky-cinema-christmas", 21),
             timed("The Steel Key", "Films", "talking-pictures", 22),
             timed("Nativity!", "Films", "rte-one", 20),
+            timed("Chicken Run", "Films", "sky-cinema-animation", 19),
+            timed("The Adventures of Sherlock Holmes", "TV", "vm-four", 19),
             timed("Synthetic Television", "TV", "rte-one", 19, hosts=["Presenter One", "Presenter Two"],
                   guests=["Invited Artist"], musicalGuests=["Test Ensemble"]),
             timed("Shetland", "TV", "bbc-one-ni", 21, programmeId="sky:synthetic"),
@@ -233,13 +235,18 @@ def main():
                 expect(page.get_by_role("button",name="Check coverage",exact=True)).to_have_count(0)
                 expect(page.locator("#guide-body")).not_to_contain_text("Channel coverage is partial")
                 expect(page.locator(".edition-lead")).to_contain_text("Synthetic Live Match",timeout=5000)
-                excluded_titles=["Shaun the Sheep Movie","The Phoenician Scheme","A Boy Called Christmas","The Steel Key","Nativity!"]
+                excluded_titles=["Shaun the Sheep Movie","The Phoenician Scheme","A Boy Called Christmas","The Steel Key","Nativity!","The Adventures of Sherlock Holmes"]
                 for title in excluded_titles:
                     expect(page.locator("#guide-body")).not_to_contain_text(title)
                 page.get_by_role("button",name="All Listings",exact=True).click()
                 for title in excluded_titles:
                     expect(page.locator(".listing").filter(has_text=title)).to_be_visible()
                 page.locator('[data-view="For You"]').first.click()
+                expect(page.get_by_role("heading",name="Soaps you follow",exact=True)).to_have_count(0)
+                expect(page.locator(".magazine")).to_contain_text("Chicken Run")
+                expect(page.locator("#timeline")).to_contain_text("Chicken Run")
+                expect(page.locator(".tonight-overview")).not_to_contain_text("Chicken Run")
+                assert not page.locator(".edition-discoveries").filter(has_text="Chicken Run").count()
                 expect(page.locator(".edition-grid").filter(has_text="Synthetic Favourite Film")).to_be_visible()
                 compact = page.locator(".edition-compact").filter(has_text="Synthetic Favourite Film")
                 expect(compact).to_have_count(1)
