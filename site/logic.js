@@ -90,6 +90,21 @@ function worldDartsTitle(item) {
     /\b(?:world darts championship|world championship darts|darts world championship)\b/.test(normalize(value))) &&
     !/\b(?:replay|repeat|rerun|highlights?|preview|archive|darts gold|qualifying|qualifiers?|build up)\b/.test(normalize(item.title));
 }
+// Owner-requested exception for recent full championship session replays.
+// A long slot alone is not evidence; require explicit replay classification
+// and a dated original session no more than one day before the transmission.
+export function fullDartsReplay(item) {
+  const title=normalize(item.title);
+  const minutes=(Date.parse(item.end)-Date.parse(item.start))/60000;
+  return item.category==="Sport" && item.status==="confirmed" && !item.stale &&
+    item.publicationEligible!==false && ["verified","sky-epg-authorised"].includes(item.source) &&
+    ["sky-sports-darts","sky-sports-f1","sky-sports-main-event","sky-sports-plus"].includes(item.channel) &&
+    item.sportKind==="replay" && item.endConfidence==="confirmed" && minutes>=180 && minutes<=360 &&
+    /\b(?:world darts championship|world championship darts|darts world championship)\b/.test(title) &&
+    !/\b(?:highlights?|hlts|preview|archive|darts gold|classics?|qualifying|qualifiers?|build up)\b/.test(title) &&
+    validDate(item.date) && validDate(item.originalDate) &&
+    item.originalDate===shift(item.date,-1);
+}
 export function priorityDarts(item) {
   return liveSportEligible(item) && !editorialReplay(item) && worldDartsTitle(item);
 }
@@ -755,10 +770,11 @@ export function editorialMatch(item, profile, preferences, editorial) {
 export function personalRelevant(item, preferences) {
   if (preferences.hidden.includes(item.id) || !preferences.categories.includes(item.category) ||
       item.category === "Radio" && !preferences.radio ||
-      item.publicationEligible === false || item.status !== "confirmed" || item.stale || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return false;
+      item.publicationEligible === false || item.status !== "confirmed" || item.stale || (editorialReplay(item) && !fullDartsReplay(item)) || !lateNightFirstRunAllowed(item)) return false;
   if (!qualifiedSelection(item) || !accessAllowed(item,preferences) || item.access==="UK-only" ||
       item.category === "Streaming" && !newIrishRelease(item)) return false;
   if (regularNews(item) || regularSoap(item)) return true;
+  if (fullDartsReplay(item)) return ["IE","GB"].includes(item.market);
   if (item.category === "Sport") return ["IE","GB"].includes(item.market) && liveSportEligible(item) &&
     rugbyEditorialScope(item)!==false && (irishFootballQualifier(item) || footballFinalsTournament(item) || protectedNFL(item) || protectedDarts(item) || regularWrestling(item) || Number(item.editorial?.fit) >= 3.5);
   if (item.category === "Radio" || item.category === "Films") return Number(item.editorial?.fit) >= 3.5;
@@ -1976,10 +1992,10 @@ function compareEditorialFilms(a,b,preferences) {
     (a.start??"~").localeCompare(b.start??"~") || a.id.localeCompare(b.id);
 }
 
-function editorialEligible(item,day,now,preferences,retainElapsed=false) {
+function editorialEligible(item,day,now,preferences,retainElapsed=false,includeDartsReplay=false) {
   const clock=now.valueOf();
-  return item.date === day && qualifiedSelection(item) && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
-    (item.category !== "Sport" || (rugbyEditorialScope(item)!==false && (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now)))) &&
+  return item.date === day && qualifiedSelection(item) && item.publicationEligible !== false && item.status === "confirmed" && (!editorialReplay(item) || includeDartsReplay && fullDartsReplay(item)) && lateNightFirstRunAllowed(item) &&
+    (item.category !== "Sport" || includeDartsReplay && fullDartsReplay(item) || (rugbyEditorialScope(item)!==false && (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now)))) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
     preferences.categories.includes(item.category) &&
     (item.category !== "Radio" || preferences.radio) &&
@@ -2020,7 +2036,7 @@ function protectedDarts(item) {
 
 export function editorialEdition(items, day, now, preferences, retainElapsed = false, forOverview = false) {
   const clock=now.valueOf();
-  const eligible = item => editorialEligible(item,day,now,preferences,retainElapsed);
+  const eligible = item => editorialEligible(item,day,now,preferences,retainElapsed,retainElapsed && !forOverview);
   const fit = item => Number(item.editorial?.fit) || 0;
   const live = item => item.category === "Sport" && item.sportKind === "live-event" && item.market === "IE" && !!(item.channel || item.platform);
   const followedSchedule = item => liveSportEligible(item) && item.sportKind === "live-labelled-event" && !!item.following;
@@ -2034,7 +2050,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = bestShowings(candidates,now,preferences).filter(item=>item.date===day);
   const used = new Set();
-  const contentKey = item => protectedNFL(item) || protectedDarts(item) ? sportSessionKey(item) : item.editorial?.lateNightFavourite ? JSON.stringify(["late-night-favourite",item.editorial.lateNightFavourite,item.date]) : JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date, item.season] : "",
+  const contentKey = item => fullDartsReplay(item) ? JSON.stringify(["darts-replay",item.date,item.start]) : protectedNFL(item) || protectedDarts(item) ? sportSessionKey(item) : item.editorial?.lateNightFavourite ? JSON.stringify(["late-night-favourite",item.editorial.lateNightFavourite,item.date]) : JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date, item.season] : "",
     item.category === "Streaming" ? item.seriesId || item.tmdb?.id || normalize(item.title) :
       item.eventId || item.episodeId || (item.programmeId ? [item.programmeId,item.season,item.episodeNumber,item.episodeTitle] : item.id)]);
   function pick(rows, count) {
@@ -2061,7 +2077,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const definitions = [
     ["Sport", "Republic of Ireland football", item => irishFootballQualifier(item), Number.MAX_SAFE_INTEGER],
     ["Sport", "Must-watch · WWE PLEs & AEW PPVs", item => premium(item), Number.MAX_SAFE_INTEGER],
-    ["Sport", "PDC World Darts Championship", item => priorityDarts(item), Number.MAX_SAFE_INTEGER],
+    ["Sport", "PDC World Darts Championship", item => priorityDarts(item) || fullDartsReplay(item), Number.MAX_SAFE_INTEGER],
     ["Sport", "Other live darts", item => protectedDarts(item) && !priorityDarts(item), Number.MAX_SAFE_INTEGER],
     ["Sport", "Live NFL & RedZone", item => protectedNFL(item), Number.MAX_SAFE_INTEGER],
     ["", "Major events", item => !!item.editorial?.majorEvent, 5],
