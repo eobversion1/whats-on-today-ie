@@ -1,5 +1,8 @@
 """Curated identity seeds from 2026-12-11 manual samples.
 Not a live lineup, entitlement claim or authorisation.
+BBC One London candidate added 2026-12-14 using published Sky service-key
+reference; live directory must match ID, exact label and HD format before use.
+https://iptvshub.net/epg/listing-sources/sky-com/
 """
 
 SEEDS = {'IE': {'2816': ['rte-one', 'RTÉ One HD', 'HD'],
@@ -50,7 +53,8 @@ SEEDS = {'IE': {'2816': ['rte-one', 'RTÉ One HD', 'HD'],
         '1264': ['rte-lyric', 'RTÉ Lyric fm', 'RA'],
         '1263': ['rte-radio-rnag', 'RTÉ R na G', 'RA']},
  'NI': {'6510': ['utv', 'UTV HD', 'HD'], '1246': ['channel-4-ni', 'Channel 4 HD', 'HD']},
- 'GB-LONDON': {'6504': ['itv1', 'ITV1 HD', 'HD'],
+ 'GB-LONDON': {'3000': ['bbc-one', 'BBC One Lon HD', 'HD'],
+               '6504': ['itv1', 'ITV1 HD', 'HD'],
                '6532': ['itv2', 'ITV2 HD', 'HD'],
                '6533': ['itv3', 'ITV3 HD', 'HD'],
                '6534': ['itv4', 'ITV4 HD', 'HD'],

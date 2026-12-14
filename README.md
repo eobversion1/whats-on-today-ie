@@ -93,6 +93,10 @@ V364 separates the magazine and timeline evidence maps by date and projection so
 
 This does not create new source coverage or guarantee subjective editorial judgement. Independently check and supplement missing confirmed episodes where necessary; never invent future schedules. V363 (`f50d574d271d1592a93341160201fb44bfe9295c`) is the immediate rollback baseline. No reader cache change.
 
+## V364 source maintenance — original soap outlets
+
+TVmaze's EastEnders show currently identifies BBC iPlayer as its original web outlet; its episode release date/time must not be relabelled as a linear BBC One airing. Add BBC One London HD (published Sky service-key reference GB#3000, candidate exact label BBC One Lon HD) to the existing owner-authorised Sky adapter. The live regional directory must independently confirm the exact identity, HD format and broadcast availability; mismatches fail closed. No inferred evening slots, no substitution of BBC One NI, no new feed permissions and no additional request budget. Prioritise BBC One and ITV1 within the existing weekly schedule budget, after near-term priority sport/media checks. Retain all freshness, completeness, access, repeat and editorial safeguards. The dated 16–17 December EastEnders supplements remain in place while independent automated coverage is tested. Source identity and first-run flag completeness must be confirmed from real refresh results before calling the issue resolved. If provider identity fails or flags suppress genuinely new episodes, investigate without guessing or weakening repeat exclusions. Reader and ranking are unchanged.
+
 ## Personalise
 
 Settings supports priority and ordinary follows, films, TV series and seasons, actors, directors, genres, radio stations, categories, accessible channels, subscriptions and theme. Use the bookmark beside a transmission to save or remove it. Preferences stay in this browser. Export preferences before moving devices or clearing data. Import taste profile preserves device access, theme, hidden entries and watchlist. Import full backup replaces local settings. Keep backups private.

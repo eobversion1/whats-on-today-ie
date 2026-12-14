@@ -186,3 +186,14 @@ class PublicationTests(TestCase):
         rows = reconciled([a, b])
         self.assertEqual(rows[0]['alternatives'][0]['source'], 'tvmaze-gb')
         check_public({**self.data, 'listings': rows})
+
+
+class LondonSoapDirectoryTests(TestCase):
+    def test_london_identity_requires_correct_region_label_and_format(self):
+        row = directory('GB-LONDON','3000')
+        self.assertEqual(sky.services(row, region='GB-LONDON')['3000'].channel, 'bbc-one')
+        self.assertEqual(sky.services(row, region='IE'), {})
+        for change in ({'t':'BBC One NI HD'}, {'sf':'SD'}, {'adult':True}, {'avail':['OTT']}):
+            bad = deepcopy(row)
+            bad['services'][0].update(change)
+            self.assertEqual(sky.services(bad, region='GB-LONDON'), {})

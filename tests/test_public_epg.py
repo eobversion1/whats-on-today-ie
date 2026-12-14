@@ -448,3 +448,29 @@ class CachedEPGIdentityTests(TestCase):
         self.assertNotIn('sky:IE:1270:'+DAY, results)
         self.assertFalse(epg.valid_cached_epg_unit(name, {**good,'rows':[]}))
         self.assertTrue(epg.valid_cached_epg_unit(name, {'source':epg.SKY,'day':DAY,'error':'DeferredError'}))
+
+
+class SoapSourcePriorityTests(TestCase):
+    def test_preferred_soap_outlets_cover_seven_dates_without_changing_request_budget(self):
+        plan = list(epg.planned_jobs(lambda u: None, NOW.date(), 7, ('sky','bbc','film')))
+        ordered = epg.priority_plan(plan, NOW.date())
+        names = [j.name for j in ordered]
+        self.assertCountEqual(names, [j.name for j in plan])
+        for offset in range(7):
+            from datetime import timedelta
+            day = (NOW.date() + timedelta(days=offset)).isoformat()
+            for sid in ('3000','6504'):
+                self.assertIn('sky:GB-LONDON:'+sid+':'+day, names)
+        self.assertLess(names.index('sky:GB-LONDON:3000:2026-12-17'), names.index('sky:IE:3082:2026-12-12'))
+        self.assertLess(names.index('sky:GB-LONDON:6504:2026-12-17'), names.index('sky:IE:2816:2026-12-17'))
+        self.assertLess(names.index('sky:IE:4022:2026-12-13'), names.index('sky:GB-LONDON:3000:2026-12-17'))
+
+    def test_bbc_one_schedule_does_not_invent_new_episode_evidence(self):
+        service = sky_epg.services(directory('GB-LONDON','3000'), region='GB-LONDON')['3000']
+        raw = sky_epg.parse_schedule(schedule(event(title='EastEnders', new=False), sid='3000'), service=service, requested_day='20261211')[0]
+        row = epg.schedule_row(raw)
+        self.assertEqual(row['channel'], 'bbc-one')
+        self.assertEqual(row['market'], 'GB')
+        self.assertEqual(row['category'], 'Soaps')
+        self.assertIs(row['providerNewFlag'], False)
+        self.assertNotEqual(row.get('broadcast'), 'New')

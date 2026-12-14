@@ -241,13 +241,22 @@ PRIORITY_MEDIA_JOBS = {
 
 
 PRIORITY_WEEKLY_CHANNELS = {
-    'rte-one','rte2','tg4','vm-one','bbc-one-ni','bbc-two-ni','itv1','channel-4',
+    'rte-one','rte2','tg4','vm-one','bbc-one','bbc-one-ni','bbc-two-ni','itv1','channel-4',
     'film4','rte-radio-1','rte-lyric','gold','sky-sports-nfl','premier-sports-1','premier-sports-2',
     'tnt-sports-1','tnt-sports-2','sky-sports-main-event','sky-sports-darts',
 }
 PRIORITY_WEEKLY_JOBS = {
     (region,sid) for region,seeds in sky_epg.SEEDS.items()
     for sid,(channel,_,_) in seeds.items() if channel in PRIORITY_WEEKLY_CHANNELS
+}
+
+
+# Reserve coverage for the two preferred original soap outlets across the
+# existing seven-day horizon. This changes ordering, not request limits,
+# freshness requirements, source authorisation or first-run evidence.
+PRIORITY_SOAP_JOBS = {
+    (region, sid) for region, seeds in sky_epg.SEEDS.items()
+    for sid, (channel, _, _) in seeds.items() if channel in {"bbc-one", "itv1"}
 }
 
 
@@ -286,13 +295,14 @@ def priority_plan(plan, today, previous=None):
         # Reserve near-term coverage for core channels and BBC radio before
         # specialist film channels. Within a tier, fill the oldest or absent
         # successful checks first, rather than repeatedly starving the same channel.
+        soap = len(parts) == 4 and parts[0] == 'sky' and tuple(parts[1:3]) in PRIORITY_SOAP_JOBS
         tier = (2 if sports and offset <= 2 else 3 if weekly and offset == 1 else
-                4 if media and offset <= 2 else 5 if weekly else
+                4 if media and offset <= 2 else 4.5 if soap else 5 if weekly else
                 6 if parts[0] == "sky" and tuple(parts[1:3]) in SECONDARY_WEEKLY_JOBS else 7)
         last = last_check(job)
         # For the remainder of the week, fill untouched dates before repeating
         # successful checks on nearer dates. Near-term tiers retain date order.
-        if tier in (5, 6):
+        if tier in (4.5, 5, 6):
             return (tier, last, job.day)
         return (tier, job.day, last)
     ordered = sorted(plan, key=rank)
