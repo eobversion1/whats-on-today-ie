@@ -2711,3 +2711,14 @@ test("V360 routine lunchtime news stays in the edition but not the headline shor
   assert.ok(!picks.includes(lunch.id));assert.ok(picks.includes(evening.id));assert.ok(picks.includes(film.id));
   assert.ok(eveningEditorial([lunch],day,now,makePreferences({saved:[lunch.id]})).viewing.some(i=>i.id===lunch.id));
 });
+
+
+test("V362 daily mainstream cinema remains available when the weekly pool omits it",()=>{
+  const day="2026-12-15",now=new Date("2026-12-14T22:00:00Z"),prefs=makePreferences();
+  const base={date:day,verifiedAt:"2026-12-14T22:00:00Z",source:"sky-epg-authorised",market:"GB"};
+  const film=pickRow("v362-cinema",{...base,title:"Acclaimed example",category:"Films",channel:"film4",start:day+"T21:00:00Z",end:day+"T23:00:00Z",editorial:{fit:4.7,filmTier:"acclaimed"}});
+  assert.ok(eveningEditorial([],day,now,prefs,[film]).viewing.some(i=>i.id===film.id));
+  assert.deepEqual(eveningEditorial([],day,now,makePreferences({hidden:[film.id]}),[film]).viewing,[]);
+  assert.deepEqual(eveningEditorial([],day,now,prefs,[{...film,editorial:{fit:3.6}}]).viewing,[]);
+  assert.deepEqual(eveningEditorial([],day,new Date(day+"T23:30:00Z"),prefs,[film]).viewing,[]);
+});

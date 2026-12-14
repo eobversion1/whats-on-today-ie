@@ -71,7 +71,7 @@ for(let n=0;n<7;n++){
     const present=keys(rows);
     for(const k of required) if(!present.has(k)) failures.push(day+" "+stage+" missing "+k);
   }
-  const overview=eveningEditorial(pool,day,now,prefs).viewing;
+  const overview=eveningEditorial(pool,day,now,prefs,items).viewing;
   for(const i of overview){
     if(i.category==="News" && (!allowedNews.has(i.channel)||localTime(i.start)<"17:00"&&!i.editorial?.exceptionalProgramme)) failures.push(day+" inappropriate news headline: "+i.title);
     if(i.category==="Soaps" && !(i.source==="verified"&&Number(i.significance)>=4)) failures.push(day+" routine soap headline: "+i.title);

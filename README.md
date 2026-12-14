@@ -1,8 +1,8 @@
-# What's On Today Ireland · V361 Editorial Reliability
+# What's On Today Ireland · V362 Dated Soap Recovery
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
-The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 361 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
+The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 362 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
 
 The guide uses Irish local time. Start with the essential pick and Today at a glance. The date strip opens on the coming seven days. Open a card for programme details, viewing options and evidence. Use the date strip or the planner for future dates. Use Search for all loaded dates, All Listings for original linear transmissions and Streaming for dated Irish releases. The live guide refreshes automatically. A download contains the schedule at build time and continues to update elapsed labels offline.
 
@@ -74,6 +74,10 @@ Keep confirmed, fresh original-outlet evening soap schedule rows in For You even
 ## V361 editorial reliability
 
 No reader feature or visual changes. Before publishing any refreshed snapshot, inspect seven consecutive Irish dates for protected original-channel soap opportunities, live championship darts and significant verified wrestling, and check the personal-news and compact-headline rules. Report source exclusions, missing soap evidence, selected headlines and other acclaimed prime-time candidates in the workflow summary. Missing source evidence is an advisory, not permission to invent a listing or falsely declare a first run. For code releases additionally open the actual refreshed guide locally at desktop and mobile widths, navigate all seven dates and compare the rendered magazine, timeline and overview with the acceptance report. A failed invariant blocks publication. The release gate does not assert that every subjective film selection is ideal, nor that an absent source row means a programme was cancelled. V360 (`e7fb4c02b3a303d854347204245601f0f82d8b89`) is rollback. Cache 3610.
+
+## V362 dated soap recovery
+
+Independently verified Tuesday 15 December original-channel soap episodes (BBC One 19:30, ITV1 20:00 and 21:00, with both ITV episodes an hour long) supplement the incomplete automated source data. The daily headline shortlist may restore one qualified, same-day mainstream cinema screening from the full schedule when weekly deduplication leaves no substantial daytime or evening film. Preserve protected sport, saved picks, imminent classics and the separate Essential Pick. V361's seven-day production and browser gate remains enabled. This dated source supplement does not solve general upstream soap coverage; verify the next dates independently rather than inferring schedules. V361 (`fdb769fdb5480a6ad25aa3f36db9d4e8736268bd`) is rollback. Cache 3620.
 
 ## Personalise
 

@@ -512,5 +512,44 @@
     "url": "https://www.itv.com/watch/tv-guide/2026-12-14",
     "verifiedAt": "2026-12-14T17:04:00Z",
     "changeNote": "Dated episode and evening transmission corroborated against today's published listings; not a recurring schedule assumption."
+  },
+  {
+    "title": "EastEnders",
+    "category": "Soaps",
+    "channel": "bbc-one",
+    "start": "2026-12-15T19:30:00Z",
+    "end": "2026-12-15T20:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-15",
+    "url": "https://bbcinsight.pages.dev/schedules/p00fzl6p/2026/12/15",
+    "verifiedAt": "2026-12-14T22:00:00Z",
+    "changeNote": "Dated 15 December episode and transmission verified from channel schedule and corroborating episode listings; not inferred from weekly pattern."
+  },
+  {
+    "title": "Emmerdale",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2026-12-15T20:00:00Z",
+    "end": "2026-12-15T21:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-15",
+    "url": "https://www.itv.com/watch/tv-guide/2026-12-15",
+    "verifiedAt": "2026-12-14T22:00:00Z",
+    "changeNote": "Dated 15 December episode and transmission verified from channel schedule and corroborating episode listings; not inferred from weekly pattern."
+  },
+  {
+    "title": "Coronation Street",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2026-12-15T21:00:00Z",
+    "end": "2026-12-15T22:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-15",
+    "url": "https://www.itv.com/watch/tv-guide/2026-12-15",
+    "verifiedAt": "2026-12-14T22:00:00Z",
+    "changeNote": "Dated 15 December episode and transmission verified from channel schedule and corroborating episode listings; not inferred from weekly pattern."
   }
 ]

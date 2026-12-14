@@ -2291,7 +2291,7 @@ function overviewFilmAllowed(item,preferences) {
      !e.overviewPriority && e.filmTier!=="acclaimed") return false;
   return !["arthur christmas","chicken run","ghostbusters"].includes(title);
 }
-export function eveningEditorial(items, day, now, preferences) {
+export function eveningEditorial(items, day, now, preferences, dailyCandidates=items) {
   const next = shift(day, 1);
   const window = items.filter(item => {
     if (!item.start || item.category === "Streaming" || item.date && item.date!==day && item.date!==next) return false;
@@ -2449,6 +2449,27 @@ export function eveningEditorial(items, day, now, preferences) {
       .sort((a,b)=>compareFilms(b,a))[0];
     if(!weakest || compareFilms(candidate,weakest)>=0) break;
     viewing=viewing.map(i=>i.id===weakest.id?candidate:i);
+  }
+  // A weekly recommendation can prefer a different screening, but the
+  // daily cover should not omit all accessible, substantial same-day cinema.
+  // Consult the full daily schedule only for this one fallback; no title rule.
+  const substantialCinema=i=>i.category==="Films" && i.date===day && i.start &&
+    localTime(i.start)>="12:00" && localTime(i.start)<"23:30" &&
+    (i.editorial?.filmClassic || i.editorial?.filmTier==="acclaimed" || i.editorial?.personalFavourite) &&
+    filmOutletTier(i)==="mainstream" && overviewFilmAllowed(i,preferences) &&
+    (!i.editorial?.forYouOnly || preferences.saved.includes(i.id));
+  if(!viewing.some(substantialCinema)) {
+    const cinema=bestShowings(dailyCandidates.filter(i=>substantialCinema(i) &&
+      editorialEligible(i,day,now,preferences)),now,preferences).sort(compareFilms)[0];
+    if(cinema && !viewing.some(i=>key(i)===key(cinema))) {
+      const replaceable=viewing.filter(i=>!preferences.saved.includes(i.id)&&!imminentClassic(i,now)&&
+        !overviewFilm(i)&&!protectedNFL(i)&&!protectedDarts(i)&&!premiumWrestling(i)&&
+        !protectedWeekdaySport(i,preferences)&&!specialWWE(i)&&sportingPriority(i)<79 &&
+        (i.category==="Films" || overviewFeature(i) || regularNews(i)&&!i.editorial?.exceptionalProgramme))
+        .sort((a,b)=>priority(a)-priority(b)||b.start.localeCompare(a.start))[0];
+      if(viewing.length<5) viewing.push(cinema);
+      else if(replaceable) viewing=viewing.map(i=>i.id===replaceable.id?cinema:i);
+    }
   }
   viewing.sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const listening=ranked.filter(i=>i.category==="Radio");
