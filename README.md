@@ -1,8 +1,8 @@
-# What's On Today Ireland · V355 Headline Balance
+# What's On Today Ireland · V356 Reader Performance
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
-The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 355 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
+The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 356 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
 
 The guide uses Irish local time. Start with the essential pick and Today at a glance. The date strip opens on the coming seven days. Open a card for programme details, viewing options and evidence. Use the date strip or the planner for future dates. Use Search for all loaded dates, All Listings for original linear transmissions and Streaming for dated Irish releases. The live guide refreshes automatically. A download contains the schedule at build time and continues to update elapsed labels offline.
 
@@ -50,6 +50,10 @@ The owner’s editorial benchmark is RTÉ Guide: concise, original, specific obs
 ## V355 headline balance
 
 Owner-approved refinement: when surplus films crowd the compact overview, preserve an eligible live evening PDC World Darts Championship session and a verified, significant special WWE broadcast (including its original next-morning Irish date) ahead of weaker film choices. Keep at least one film, protect saved and explicitly prioritised cinema, and retain Bring Them Down ahead of competing surplus cinema where possible. Bob & Carol & Ted & Alice remains available in For You and All Listings; it is not banned from a quieter overview. No routine early darts or unverified/ordinary wrestling gets a new guaranteed headline. The independent Essential Pick, detailed schedule, access, freshness and replay rules remain unchanged. V354 (`b907d654089c017635e3fbb231edbdab7c204add`, [run 49388478523](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49388478523)) is the immediate rollback baseline; use the normal guarded release procedure with current data. Cache 3550 keeps reader assets consistent.
+
+## V356 reader performance
+
+Reduce repeated Irish civil-date/time formatting and repeated ranking calculations without changing eligibility, selections or display. Absolute timestamp and calendar validity caches are bounded and memory-only; mutable Date objects and timezone-less strings are not cached. Sort scores live only within one edition at its fixed clock and preferences. Validation and the complete schedule remain intact. On the V355 production snapshot (11,347 listings, 21:02 Irish time 14 December, [run 49391815672](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49391815672)), three paired local Node runs of validation, decoration, promotion and upcoming planning showed reduced CPU work. This is not a measurement of live network latency. Actual portable edition browser comparisons at 1280 and 390px retained identical ordered Essential Pick, overview, magazine and timeline IDs on 14, 16 and 18 December and identical 1,520 Monday full-listing IDs. V355 (`060967d05966ba0d37b942987a42f14966a4c390`) is the immediate rollback point. Cache 3560 updates the reader atomically via the existing service worker. Keep the existing source, privacy and freshness requirements.
 
 ## Personalise
 
