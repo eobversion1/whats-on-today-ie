@@ -2318,7 +2318,12 @@ export function eveningEditorial(items, day, now, preferences) {
   }
   // Owner-reviewed cinema preferences affect only this compact overview.
   const overviewFilm=item=>item.category==="Films" && item.editorial?.overviewPriority===true;
-  const priority=item=>dailyEditorialPriority(item,preferences,day)+(overviewFilm(item)?12:0);
+  // Documented major awards recognition is a modest distinction between
+  // already-qualified acclaimed films, not an automatic headline or a title exception.
+  const filmDistinction=item=>item.category==="Films" && item.editorial?.filmTier==="acclaimed" &&
+    Number.isInteger(item.editorial?.academyAwardNominations) && item.editorial.academyAwardNominations>=8 &&
+    /^https:\/\/www\.oscars\.org\/oscars\/ceremonies\/\d{4}$/.test(item.editorial?.academyAwardsSource??"") ? 3 : 0;
+  const priority=item=>dailyEditorialPriority(item,preferences,day)+(overviewFilm(item)?12:0)+filmDistinction(item);
   const ranked = picks.sort((a,b)=>Number(!!elapsedLabel(a,now))-Number(!!elapsedLabel(b,now))||priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const select = (rows, limit, key) => {
     const seen = new Set();
@@ -2380,7 +2385,9 @@ export function eveningEditorial(items, day, now, preferences) {
     if(weaker) viewing=viewing.map(i=>i.id===weaker.id?nfl:i);
   }
   const compareFilms=(a,b)=>Number(preferences.saved.includes(b.id))-Number(preferences.saved.includes(a.id)) ||
-    Number(overviewFilm(b))-Number(overviewFilm(a)) || compareEditorialFilms(a,b,preferences);
+    Number(overviewFilm(b))-Number(overviewFilm(a)) ||
+    (editorialPriority(b,preferences)+filmDistinction(b))-(editorialPriority(a,preferences)+filmDistinction(a)) ||
+    compareEditorialFilms(a,b,preferences);
   const film=watch.filter(i=>i.category==="Films").sort(compareFilms)[0];
   const currentFilm=viewing.filter(i=>i.category==="Films"&&!imminentClassic(i,now)&&!preferences.saved.includes(i.id)).sort((a,b)=>compareFilms(b,a))[0];
   if(film && currentFilm && !viewing.some(i=>key(i)===key(film)) && compareFilms(film,currentFilm)<0) viewing=viewing.map(i=>i.id===currentFilm.id?film:i);
@@ -2402,8 +2409,6 @@ export function eveningEditorial(items, day, now, preferences) {
   const specialWWE=i=>regularWrestling(i) && i.source==="verified" &&
     !!i.eventId && Number(i.significance)>=4;
   const eveningDarts=i=>priorityDarts(i) && i.date===day && localTime(i.start)>="18:00";
-  const reviewedTitle=i=>i.category==="Films"?filmTitle(i).replace(/ (?:19|20)\d{2}$/," ").trim():"";
-  const reviewedFilm=i=>reviewedTitle(i)==="once upon a time in hollywood";
   const surplusCinema=viewing.filter(i=>i.category==="Films").length>1;
   if(surplusCinema) {
     for(const predicate of [eveningDarts,specialWWE]) {
@@ -2412,17 +2417,23 @@ export function eveningEditorial(items, day, now, preferences) {
       if(!candidate) continue;
       const films=viewing.filter(i=>i.category==="Films");
       const replaceable=films.filter(i=>!preferences.saved.includes(i.id)&&!imminentClassic(i,now)&&!overviewFilm(i))
-        .sort((a,b)=>Number(reviewedFilm(a))-Number(reviewedFilm(b))||compareFilms(b,a))[0];
+        .sort((a,b)=>compareFilms(b,a))[0];
       if(viewing.length<5) viewing.push(candidate);
       else if(films.length>1&&replaceable) viewing=viewing.map(i=>i.id===replaceable.id?candidate:i);
     }
   }
-  // Owner-reviewed head-to-head choice: only trade these two eligible films,
-  // never an explicit bookmark, an imminent classic or protected sport.
-  const hollywood=watch.find(reviewedFilm);
-  const bring=viewing.find(i=>reviewedTitle(i)==="bring them down" && !preferences.saved.includes(i.id) && !imminentClassic(i,now) && !overviewFilm(i));
-  if(hollywood && bring && !viewing.some(i=>key(i)===key(hollywood)))
-    viewing=viewing.map(i=>i.id===bring.id?hollywood:i);
+  // Recheck the film slots after all cross-category substitutions. The same
+  // comparator must govern both admission and eviction; do not restore a weak
+  // title because of a previous day’s feedback. Never displace a saved or
+  // imminent screening, or change the number of film slots.
+  const remainingFilms=watch.filter(i=>i.category==="Films").sort(compareFilms);
+  for(const candidate of remainingFilms) {
+    if(viewing.some(i=>key(i)===key(candidate))) continue;
+    const weakest=viewing.filter(i=>i.category==="Films"&&!preferences.saved.includes(i.id)&&!imminentClassic(i,now))
+      .sort((a,b)=>compareFilms(b,a))[0];
+    if(!weakest || compareFilms(candidate,weakest)>=0) break;
+    viewing=viewing.map(i=>i.id===weakest.id?candidate:i);
+  }
   viewing.sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const listening=ranked.filter(i=>i.category==="Radio");
   // Saved choices and still-playing late favourites outrank tomorrow's

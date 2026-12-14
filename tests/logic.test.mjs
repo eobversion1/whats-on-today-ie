@@ -2604,7 +2604,7 @@ test("V355 preserves evening championship darts and a verified special Raw over 
   const day="2026-12-14",next="2026-12-15",now=new Date(day+"T20:50:00Z"),prefs=makePreferences();
   const row=(id,changes={})=>pickRow(id,{title:id,date:day,channel:"film4",market:"GB",source:"sky-epg-authorised",verifiedAt:day+"T20:45:00Z",start:day+"T21:00:00Z",end:day+"T23:00:00Z",editorial:{fit:4.7,filmTier:"acclaimed"},...changes});
   const films=[
-    row("once",{title:"Once Upon a Time in Hollywood",start:day+"T22:30:00Z",end:next+"T01:28:00Z"}),
+    row("once",{title:"Once Upon a Time in Hollywood",start:day+"T22:30:00Z",end:next+"T01:28:00Z",editorial:{fit:4.7,filmTier:"acclaimed",academyAwardNominations:10,academyAwardsSource:"https://www.oscars.org/oscars/ceremonies/2020"}}),
     row("bring",{title:"Bring Them Down",channel:"bbc-two-ni",start:day+"T23:15:00Z",end:next+"T00:55:00Z"}),
     row("bob",{title:"Bob & Carol & Ted & Alice",channel:"talking-pictures",start:day+"T23:50:00Z",end:next+"T01:55:00Z",editorial:{fit:4.6,filmTier:"acclaimed"}}),
     row("clock",{title:"A Clockwork Orange",channel:"sky-cinema-thriller",date:next,start:next+"T00:45:00Z",end:next+"T03:10:00Z",editorial:{fit:4.9,filmClassic:true}})
@@ -2618,6 +2618,14 @@ test("V355 preserves evening championship darts and a verified special Raw over 
   assert.ok(picks(all,makePreferences({saved:["bring"]})).includes("bring"));
   assert.ok(!picks(all,makePreferences({hidden:["once"]})).includes("once"));
   assert.ok(picks(all.filter(i=>i.id!=="once")).includes("bring"));
+  // The same evidence must work independently of the actual film titles or input order.
+  const renamed=all.map(i=>i.id==="once"?{...i,title:"Acclaimed example A"}:i.id==="bring"?{...i,title:"Acclaimed example B"}:i);
+  assert.deepEqual(picks(renamed),picks(all));
+  assert.deepEqual(picks([...renamed].reverse()),picks(all));
+  const noEvidence=renamed.map(i=>i.id==="once"?{...i,editorial:{fit:4.7,filmTier:"acclaimed",academyAwardNominations:10}}:i);
+  assert.deepEqual(picks(noEvidence),picks(noEvidence.map(i=>i.id==="once"?{...i,editorial:{fit:4.7,filmTier:"acclaimed"}}:i)));
+  const ended=renamed.map(i=>i.id==="once"?{...i,start:day+"T18:00:00Z",end:day+"T20:00:00Z"}:i);
+  assert.ok(!picks(ended).includes("once"));
   assert.ok(picks(base).includes("bob")); // not a blanket film ban
   assert.ok(flattened(editorialEdition(all,day,now,prefs,true)).some(i=>i.id==="bob"));
   assert.ok(overnightWrestling(all,day,now,prefs).some(i=>i.id==="raw"));
