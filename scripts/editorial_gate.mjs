@@ -49,7 +49,10 @@ const pool=promotionPool(items,now,prefs);
 const today=irelandDate(now), days=[], failures=[];
 const key=i=>soapName(i)?"soap:"+soapName(i):priorityDarts(i)?"darts:"+i.start:
   i.category==="Sport"&&i.source==="verified"&&liveSportEligible(i)&&i.eventId&&Number(i.significance)>=4&&/^(?:WWE|AEW)$/.test(i.competition??"")?"event:"+i.eventId:null;
-const mapKeys=Object.fromEntries(canonical.map(i=>[i.id,key(i)]).filter(([,k])=>k));
+// A reconciled card covers its actual sourced alternate broadcasts as well.
+// Do not infer identity merely from overlapping time or a shared title.
+const cardKeys=i=>[...new Set([key(i),...(i.alternatives??[]).map(a=>key({...i,...a,date:a.start?irelandDate(a.start):i.date,alternatives:[]}))].filter(Boolean))];
+const mapKeys=Object.fromEntries(canonical.map(i=>[i.id,cardKeys(i)]));
 for(let n=0;n<7;n++){
   const day=shift(today,n), sourceRows=canonical.filter(i=>i.date===day), daily=items.filter(i=>i.date===day);
   const soapSource=sourceRows.filter(i=>soapName(i)).map(i=>({title:i.title,channel:i.channel,start:i.start,reason:soapEvidence(i)}));
@@ -62,7 +65,8 @@ for(let n=0;n<7;n++){
   const edition=editorialEdition(daily.filter(i=>i.category!=="Streaming"),day,now,prefs,true);
   const selected=[edition.lead,...edition.sections.flatMap(s=>s.items)].filter(Boolean);
   const timeline=curatedBroadcasts(daily.filter(i=>!editorialReplay(i)),prefs,now).filter(i=>personalRelevant(i,prefs));
-  const keys=rows=>new Set(rows.map(key).filter(Boolean));
+  const keys=rows=>new Set(rows.flatMap(cardKeys));
+  for(const i of [...selected,...timeline]) mapKeys[i.id]=[...new Set([...(mapKeys[i.id]??[]),...cardKeys(i)])];
   for(const [stage,rows] of [["edition",selected],["timeline",timeline]]){
     const present=keys(rows);
     for(const k of required) if(!present.has(k)) failures.push(day+" "+stage+" missing "+k);

@@ -37,7 +37,7 @@ def check(site, report):
                     (".magazine .edition-card[data-open], #cover-slot [data-open]", "data-open", "magazine"),
                 ]:
                     ids = page.locator(selector).evaluate_all("(els,attr)=>els.map(e=>e.getAttribute(attr))", attr)
-                    seen = {keys.get(uid) for uid in ids}
+                    seen = {key for uid in ids for key in keys.get(uid, [])}
                     for missing in set(day["required"]) - seen:
                         failures.append(f"{width}px {date} {stage} missing {missing}")
                 overview = page.locator("#tonight-slot .tonight-panel").first.locator(".tonight-item")
