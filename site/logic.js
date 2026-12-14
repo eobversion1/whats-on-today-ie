@@ -85,12 +85,13 @@ export function liveSportEligible(item) {
     item.sportKind === "live-labelled-event" && item.source === "sky-epg-authorised";
 }
 // Seasonal editorial priority: only actual eligible championship broadcasts.
+function worldDartsTitle(item) {
+  return [item.title,item.competition,...(item.sportAliases??[])].some(value=>
+    /\b(?:world darts championship|world championship darts|darts world championship)\b/.test(normalize(value))) &&
+    !/\b(?:replay|repeat|rerun|highlights?|preview|archive|darts gold|qualifying|qualifiers?|build up)\b/.test(normalize(item.title));
+}
 export function priorityDarts(item) {
-  return liveSportEligible(item) && !editorialReplay(item) &&
-    ([item.competition, ...(item.sportAliases ?? [])].some(value =>
-      ["world darts championship", "pdc world darts championship"].includes(normalize(value))) ||
-      /\b(?:pdc )?world darts championship\b/.test(normalize(item.title))) &&
-    !/\b(?:replay|repeat|rerun|highlights?|preview|archive|darts gold)\b/.test(normalize(item.title));
+  return liveSportEligible(item) && !editorialReplay(item) && worldDartsTitle(item);
 }
 // Later rounds require an explicit stage in an eligible live listing, not a calendar guess.
 export function worldSnooker(item) {
@@ -1480,6 +1481,7 @@ function dailyBulletin(item) {
 // Source titles can have New: prefixes or a generic EPG category. Do not
 // let either bypass the user's broadcaster or live-only editorial rules.
 export function canonicalEditorialItem(item) {
+  if (item.category==="TV" && worldDartsTitle(item) && liveSportEligible({...item,category:"Sport"})) return {...item,category:"Sport"};
   if (["TV","News","Soaps"].includes(item.category)) {
     if (soapOutlets.has(programmeTitle(item))) return {...item, category:"Soaps"};
     if (bulletinIdentity(item)) return {...item, category:"News"};
@@ -2187,6 +2189,13 @@ export function weeklyEditorial(items, start, days, now, preferences) {
 
 // The daily overview preserves the actual Irish civil date of every listing.
 // Include daytime highlights and the following early morning, without moving listings.
+// Explicit owner feedback is specific to the compact headline shortlist,
+// not a ban on the films in the detailed guide or an override of a bookmark.
+function overviewFilmAllowed(item,preferences) {
+  if(item.category!=="Films" || preferences.saved.includes(item.id)) return true;
+  const title=programmeTitle(item).replace(/ (?:19|20)\d{2}$/,"");
+  return !["arthur christmas","chicken run","ghostbusters"].includes(title);
+}
 export function eveningEditorial(items, day, now, preferences) {
   const next = shift(day, 1);
   const window = items.filter(item => {
@@ -2232,7 +2241,7 @@ export function eveningEditorial(items, day, now, preferences) {
     return rows.filter(item => !seen.has(key(item)) && seen.add(key(item))).slice(0,limit)
       .sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   };
-  const watch=ranked.filter(i=>i.category!=="Radio"&&i.category!=="Soaps"&&(i.category!=="News"||i.editorial?.exceptionalProgramme) &&
+  const watch=ranked.filter(i=>overviewFilmAllowed(i,preferences) && i.category!=="Radio"&&i.category!=="Soaps"&&(i.category!=="News"||i.editorial?.exceptionalProgramme) &&
     (!i.editorial?.forYouOnly || preferences.saved.includes(i.id)) &&
     (!protectedNFL(i) || headlineNFL(i,preferences)) &&
     // Ordinary non-provincial Champions Cup matches belong in the detailed

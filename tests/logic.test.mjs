@@ -2448,3 +2448,25 @@ test("V346 retains weekday flagship bulletins, same-day original soaps and elaps
   assert.ok(!result.some(i=>[repeat.id,older.id].includes(i.id)));
   assert.ok(overnightWrestling([raw],"2026-12-13",now,prefs).some(i=>i.id===raw.id));
 });
+
+
+test("V347 keeps every eligible live championship darts session and avoids weak headline films",()=>{
+  const day="2026-12-14", now=new Date(day+"T14:00:00Z"), prefs=makePreferences();
+  const base={date:day,verifiedAt:day+"T08:00:00Z",market:"GB",status:"confirmed",source:"sky-epg-authorised"};
+  const darts=["Live World Championship Darts","Live PDC World Darts Championship"].map((title,n)=>pickRow("darts-v347-"+n,{...base,title,category:"Sport",channel:"sky-sports-darts",start:day+"T"+(15+n*4)+":00:00Z",end:null,sportKind:"live-labelled-event",broadcast:"Live",editorial:null}));
+  for(const item of darts) {
+    assert.ok(priorityDarts(item));
+    assert.ok(personalRelevant(item,prefs));
+    assert.ok(!priorityDarts({...item,title:"World Championship Darts Highlights"}));
+    assert.ok(!priorityDarts({...item,broadcast:"Replay"}));
+  }
+  assert.equal(canonicalEditorialItem({...darts[0],category:"TV"}).category,"Sport");
+  const films=["Arthur Christmas","Ghostbusters","Chicken Run","Once Upon a Time in Hollywood"].map((title,n)=>pickRow("film-v347-"+n,{...base,title,category:"Films",channel:"film4",start:day+"T"+(17+n)+":00:00Z",end:null,editorial:{fit:4.8,modernClassic:true,overviewPriority:n===3}}));
+  const rows=[...darts,...films];
+  const edition=flattened(editorialEdition(rows,day,now,prefs,true));
+  for(const item of darts) assert.ok(edition.some(i=>i.id===item.id),item.id);
+  for(const item of films) assert.ok(edition.some(i=>i.id===item.id),item.id);
+  const overview=eveningEditorial(rows,day,now,prefs).viewing;
+  assert.ok(overview.some(i=>i.id===films[3].id));
+  for(const item of films.slice(0,3)) assert.ok(!overview.some(i=>i.id===item.id),item.id);
+});
