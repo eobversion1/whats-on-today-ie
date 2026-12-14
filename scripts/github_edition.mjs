@@ -43,6 +43,8 @@ const style = await read("style.css");
 const html = (await read("index.html"))
   .replace('href="./icon.svg"', 'href="' + iconURL + '"')
   .replace('<link rel="manifest" href="./manifest.webmanifest">', "")
+  .replace(/<link rel="modulepreload" href="\.\/logic\.js\?v=\d+">/, "")
+  .replace(/<script id="guide-bootstrap">[\s\S]*?<\/script>/, "")
   .replace(/<link rel="stylesheet" href="\.\/style\.css(?:\?v=\d+)?">/, () => '<style>' + style + '</style>')
   .replace(/<script type="module" src="\.\/app\.js(?:\?v=\d+)?"><\/script>/, () =>
     '<script type="application/json" id="embedded-guide">' + embed + '</script>\n<script type="module">' + module + '</script>')

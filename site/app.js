@@ -2,7 +2,7 @@ import {
   nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, priorityDarts, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3560";
+} from "./logic.js?v=3570";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -756,7 +756,7 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 356 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 357 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
@@ -1130,7 +1130,11 @@ document.addEventListener("keydown", event => {
 async function fetchJSON(name) {
   if (portableData) return portableData[name];
   const filename = name === "profile" ? "public-defaults" : name;
-  const response = await fetch(`./data/${filename}.json`, {cache: "no-cache"});
+  const initial = globalThis.__guideInitialRequests;
+  const request = initial?.get(filename);
+  initial?.delete(filename);
+  if (initial?.size === 0) delete globalThis.__guideInitialRequests;
+  const response = await (request ?? fetch(`./data/${filename}.json`, {cache: "no-cache"}));
   if (!response.ok || response.redirected) throw new Error(`Could not load ${name}`);
   return response.json();
 }

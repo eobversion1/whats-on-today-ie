@@ -1,8 +1,8 @@
-# What's On Today Ireland · V356 Reader Performance
+# What's On Today Ireland · V357 Faster Startup
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
-The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 356 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
+The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 357 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
 
 The guide uses Irish local time. Start with the essential pick and Today at a glance. The date strip opens on the coming seven days. Open a card for programme details, viewing options and evidence. Use the date strip or the planner for future dates. Use Search for all loaded dates, All Listings for original linear transmissions and Streaming for dated Irish releases. The live guide refreshes automatically. A download contains the schedule at build time and continues to update elapsed labels offline.
 
@@ -54,6 +54,10 @@ Owner-approved refinement: when surplus films crowd the compact overview, preser
 ## V356 reader performance
 
 Reduce repeated Irish civil-date/time formatting and repeated ranking calculations without changing eligibility, selections or display. Absolute timestamp and calendar validity caches are bounded and memory-only; mutable Date objects and timezone-less strings are not cached. Sort scores live only within one edition at its fixed clock and preferences. Validation and the complete schedule remain intact. On the V355 production snapshot (11,347 listings, 21:02 Irish time 14 December, [run 49391815672](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49391815672)), three paired local Node runs of validation, decoration, promotion and upcoming planning showed reduced CPU work. This is not a measurement of live network latency. Actual portable edition browser comparisons at 1280 and 390px retained identical ordered Essential Pick, overview, magazine and timeline IDs on 14, 16 and 18 December and identical 1,520 Monday full-listing IDs. V355 (`060967d05966ba0d37b942987a42f14966a4c390`) is the immediate rollback point. Cache 3560 updates the reader atomically via the existing service worker. Keep the existing source, privacy and freshness requirements.
+
+## V357 faster startup
+
+Begin the four existing revalidated public data requests during HTML parsing, before reader-module execution, and preload the versioned logic module. Consume each initial request once; subsequent refreshes use the existing network and cache rules. The portable edition removes the web-only bootstrap and module preload. The service worker overlaps cached and incoming snapshot validation, keeping freshness comparison and writes serialized. No editorial, source or preference rules change. V356 (`3787d8d789d1e331ef2fc81b8d7955628cd4850b`) is the rollback baseline. Cache 3570. This release reduces avoidable startup sequencing; live browser timing has not yet been measured.
 
 ## Personalise
 

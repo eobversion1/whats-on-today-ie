@@ -1,7 +1,7 @@
-import {acceptableSnapshot} from "./logic.js?v=3560";
+import {acceptableSnapshot} from "./logic.js?v=3570";
 
-const CACHE = "wot-ie-public-v3560";
-const SHELL = ["./", "./index.html", "./style.css?v=3560", "./app.js?v=3560", "./logic.js?v=3560", "./icon.svg", "./manifest.webmanifest",
+const CACHE = "wot-ie-public-v3570";
+const SHELL = ["./", "./index.html", "./style.css?v=3570", "./app.js?v=3570", "./logic.js?v=3570", "./icon.svg", "./manifest.webmanifest",
   "./data/channels.json", "./data/public-defaults.json", "./data/editorial.json"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(url=>new Request(url,{cache:"reload"})))).then(() => self.skipWaiting()));
@@ -31,8 +31,11 @@ async function newestSchedule(cache) {
 let pending=Promise.resolve();
 function storeSchedule(cache,request,response) {
   const operation=pending.then(async()=>{
-    const {response:old,stamp:previous,current}=await newestSchedule(cache);
-    const stamp=await snapshotStamp(response);
+    // Read the cached snapshot and validate the incoming response concurrently,
+    // while keeping the comparison and write serialized across tabs.
+    const [{response:old,stamp:previous,current},stamp]=await Promise.all([
+      newestSchedule(cache),snapshotStamp(response)
+    ]);
     if(previous && stamp<=previous) {
       // Retry migration even when the network response is stale or invalid.
       if(current<previous)
@@ -75,7 +78,7 @@ self.addEventListener("fetch", event => {
     // Only the exact versioned code assets are immutable within this release.
     // Always revalidate schedule JSON, navigation and unversioned resources.
     const url=new URL(request.url);
-    const immutable=["./app.js?v=3560","./logic.js?v=3560","./style.css?v=3560"]
+    const immutable=["./app.js?v=3570","./logic.js?v=3570","./style.css?v=3570"]
       .some(path=>new URL(path,self.registration.scope).href===url.href);
     if(immutable){
       const hit=await cache.match(request);

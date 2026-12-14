@@ -153,3 +153,26 @@ test("offline and stale network recover newest retained compatible schedule afte
   assert.deepEqual(await (await load()).json(),latest);
   assert.deepEqual(await saved.json(),latest);
 });
+
+
+test("V357 startup requests overlap reader loading and are single use",async()=>{
+  const html=await readFile(new URL("../site/index.html",import.meta.url),"utf8");
+  const app=await readFile(new URL("../site/app.js",import.meta.url),"utf8");
+  const block=html.match(/<script id="guide-bootstrap">([\s\S]*?)<\/script>/)[1];
+  const functionText=app.match(/async function fetchJSON\(name\) \{[\s\S]*?\n\}/)[0];
+  const calls=[];
+  const context=vm.createContext({portableData:null,fetch:async(url,options)=>{
+    calls.push([url,options.cache]);return {ok:true,redirected:false,json:async()=>url};
+  }});
+  vm.runInContext(block,context);
+  assert.equal(calls.length,4);
+  vm.runInContext(functionText,context);
+  for(const name of ["profile","schedule","channels","editorial"])
+    assert.equal(await context.fetchJSON(name),`./data/${name==="profile"?"public-defaults":name}.json`);
+  assert.equal(calls.length,4);
+  assert.equal(context.__guideInitialRequests,undefined);
+  await context.fetchJSON("schedule");assert.equal(calls.length,5);
+  assert.ok(calls.every(([,cache])=>cache==="no-cache"));
+  const builder=await readFile(new URL("../scripts/github_edition.mjs",import.meta.url),"utf8");
+  assert.ok(builder.includes("guide-bootstrap"));
+});
