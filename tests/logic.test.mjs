@@ -2614,7 +2614,10 @@ test("V355 preserves evening championship darts and a verified special Raw over 
   const raw=row("raw",{category:"Sport",title:"WWE Raw: John Cena Classic",competition:"WWE",following:"WWE",source:"verified",market:"IE",channel:null,platform:"Netflix",access:"subscription",date:next,start:next+"T01:00:00Z",end:null,sportKind:"live-event",broadcast:"Live",eventId:"wwe:john-cena-classic-2026",significance:5,editorial:{fit:5}});
   const base=[...films,news],all=[...base,darts,raw];
   const picks=(rows,p=prefs)=>eveningEditorial(rows,day,now,p).viewing.map(i=>i.id);
-  assert.deepEqual(picks(all),["darts","news","bring","clock","raw"]);
+  assert.deepEqual(picks(all),["darts","news","once","clock","raw"]); // V358 owner-reviewed film preference
+  assert.ok(picks(all,makePreferences({saved:["bring"]})).includes("bring"));
+  assert.ok(!picks(all,makePreferences({hidden:["once"]})).includes("once"));
+  assert.ok(picks(all.filter(i=>i.id!=="once")).includes("bring"));
   assert.ok(picks(base).includes("bob")); // not a blanket film ban
   assert.ok(flattened(editorialEdition(all,day,now,prefs,true)).some(i=>i.id==="bob"));
   assert.ok(overnightWrestling(all,day,now,prefs).some(i=>i.id==="raw"));

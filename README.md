@@ -1,8 +1,8 @@
-# What's On Today Ireland · V357 Faster Startup
+# What's On Today Ireland · V358 Headline Film Preference
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
-The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 357 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
+The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 358 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
 
 The guide uses Irish local time. Start with the essential pick and Today at a glance. The date strip opens on the coming seven days. Open a card for programme details, viewing options and evidence. Use the date strip or the planner for future dates. Use Search for all loaded dates, All Listings for original linear transmissions and Streaming for dated Irish releases. The live guide refreshes automatically. A download contains the schedule at build time and continues to update elapsed labels offline.
 
@@ -49,7 +49,7 @@ The owner’s editorial benchmark is RTÉ Guide: concise, original, specific obs
 
 ## V355 headline balance
 
-Owner-approved refinement: when surplus films crowd the compact overview, preserve an eligible live evening PDC World Darts Championship session and a verified, significant special WWE broadcast (including its original next-morning Irish date) ahead of weaker film choices. Keep at least one film, protect saved and explicitly prioritised cinema, and retain Bring Them Down ahead of competing surplus cinema where possible. Bob & Carol & Ted & Alice remains available in For You and All Listings; it is not banned from a quieter overview. No routine early darts or unverified/ordinary wrestling gets a new guaranteed headline. The independent Essential Pick, detailed schedule, access, freshness and replay rules remain unchanged. V354 (`b907d654089c017635e3fbb231edbdab7c204add`, [run 49388478523](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49388478523)) is the immediate rollback baseline; use the normal guarded release procedure with current data. Cache 3550 keeps reader assets consistent.
+Owner-approved refinement: when surplus films crowd the compact overview, preserve an eligible live evening PDC World Darts Championship session and a verified, significant special WWE broadcast (including its original next-morning Irish date) ahead of weaker film choices. Keep at least one film, protect saved and explicitly prioritised cinema, and retain the owner-reviewed film ahead of competing surplus cinema where possible (V358 supersedes the earlier Bring Them Down preference). Bob & Carol & Ted & Alice remains available in For You and All Listings; it is not banned from a quieter overview. No routine early darts or unverified/ordinary wrestling gets a new guaranteed headline. The independent Essential Pick, detailed schedule, access, freshness and replay rules remain unchanged. V354 (`b907d654089c017635e3fbb231edbdab7c204add`, [run 49388478523](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49388478523)) is the immediate rollback baseline; use the normal guarded release procedure with current data. Cache 3550 keeps reader assets consistent.
 
 ## V356 reader performance
 
@@ -58,6 +58,10 @@ Reduce repeated Irish civil-date/time formatting and repeated ranking calculatio
 ## V357 faster startup
 
 Begin the four existing revalidated public data requests during HTML parsing, before reader-module execution, and preload the versioned logic module. Consume each initial request once; subsequent refreshes use the existing network and cache rules. The portable edition removes the web-only bootstrap and module preload. The service worker overlaps cached and incoming snapshot validation, keeping freshness comparison and writes serialized. No editorial, source or preference rules change. V356 (`3787d8d789d1e331ef2fc81b8d7955628cd4850b`) is the rollback baseline. Cache 3570. This release reduces avoidable startup sequencing; live browser timing has not yet been measured.
+
+## V358 headline film preference
+
+When eligible screenings compete in Today at a glance, prefer Once Upon a Time in Hollywood to Bring Them Down, including when protected live championship darts and significant special wrestling require surplus cinema slots. Keep saved screenings, explicit cinema priorities, eligibility, the independent Essential Pick and the full guide intact. This is a compact-overview comparison, not a blanket exclusion of Bring Them Down. Preserve V357 startup changes; rollback commit `d729bbf3454c30bd8a587478a4d1110fa90a1389`. Cache 3580.
 
 ## Personalise
 

@@ -2402,9 +2402,10 @@ export function eveningEditorial(items, day, now, preferences) {
   const specialWWE=i=>regularWrestling(i) && i.source==="verified" &&
     !!i.eventId && Number(i.significance)>=4;
   const eveningDarts=i=>priorityDarts(i) && i.date===day && localTime(i.start)>="18:00";
+  const reviewedTitle=i=>i.category==="Films"?filmTitle(i).replace(/ (?:19|20)\d{2}$/," ").trim():"";
+  const reviewedFilm=i=>reviewedTitle(i)==="once upon a time in hollywood";
   const surplusCinema=viewing.filter(i=>i.category==="Films").length>1;
   if(surplusCinema) {
-    const reviewedFilm=i=>filmTitle(i).replace(/ (?:19|20)\d{2}$/," ").trim()==="bring them down";
     for(const predicate of [eveningDarts,specialWWE]) {
       if(viewing.some(predicate===eveningDarts?priorityDarts:predicate)) continue;
       const candidate=ranked.find(predicate);
@@ -2416,6 +2417,12 @@ export function eveningEditorial(items, day, now, preferences) {
       else if(films.length>1&&replaceable) viewing=viewing.map(i=>i.id===replaceable.id?candidate:i);
     }
   }
+  // Owner-reviewed head-to-head choice: only trade these two eligible films,
+  // never an explicit bookmark, an imminent classic or protected sport.
+  const hollywood=watch.find(reviewedFilm);
+  const bring=viewing.find(i=>reviewedTitle(i)==="bring them down" && !preferences.saved.includes(i.id) && !imminentClassic(i,now) && !overviewFilm(i));
+  if(hollywood && bring && !viewing.some(i=>key(i)===key(hollywood)))
+    viewing=viewing.map(i=>i.id===bring.id?hollywood:i);
   viewing.sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const listening=ranked.filter(i=>i.category==="Radio");
   // Saved choices and still-playing late favourites outrank tomorrow's
