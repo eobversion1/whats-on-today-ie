@@ -230,6 +230,23 @@ export function firstRunSoap(item) {
     /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(normalize(item.broadcast??"")) ||
     /^\s*(?:new|premiere)\s*:/i.test(item.title??"");
 }
+// An original-date match is positive episode evidence even when the provider
+// omits its new flag. Never override an explicit repeat or a conflicting date.
+export function regularSoap(item) {
+  if (item.category !== "Soaps" || editorialReplay(item) || item.providerNewFlag === false) return false;
+  const outlets=soapOutlets.get(programmeTitle(item));
+  if (!outlets?.includes(item.channel)) return false;
+  return firstRunSoap(item) || !!(item.start && validDate(item.originalDate) && item.originalDate === irelandDate(item.start));
+}
+function regularNews(item) {
+  if (item.category !== "News" || editorialReplay(item)) return false;
+  const bulletin=bulletinIdentity(item);
+  return !!bulletin && bulletin[2].includes(item.channel);
+}
+function regularWrestling(item) {
+  return item.competition==="WWE" && !!item.following && liveSportEligible(item) &&
+    /^wwe (?:raw|nxt|smackdown)(?: live)?$/.test(programmeTitle(item));
+}
 export function dailyEditorialPriority(item,preferences,day=item.date,time=item.start?localTime(item.start):"12:00") {
   const base=editorialPriority(item,preferences);
   if (!weekdayEditorial(day,time) || preferences.saved.includes(item.id)) return base;
@@ -237,8 +254,8 @@ export function dailyEditorialPriority(item,preferences,day=item.date,time=item.
     if (protectedWeekdaySport(item,preferences)) return Math.max(base,85);
     return Math.min(base,5)+Number(item.editorial?.fit||0)/4;
   }
-  if (item.category==="News" && (item.following || item.editorial?.exceptionalProgramme)) return Math.max(base,24);
-  if (item.category==="Soaps" && item.following && firstRunSoap(item)) return Math.max(base,23);
+  if (item.category==="News" && (regularNews(item) || item.following || item.editorial?.exceptionalProgramme)) return Math.max(base,24);
+  if (item.category==="Soaps" && (item.following && firstRunSoap(item) || regularSoap(item))) return Math.max(base,23);
   if (item.category==="Films" && qualifiedSelection(item)) return base+3;
   return base;
 }
@@ -740,8 +757,9 @@ export function personalRelevant(item, preferences) {
       item.publicationEligible === false || item.status !== "confirmed" || item.stale || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return false;
   if (!qualifiedSelection(item) || !accessAllowed(item,preferences) || item.access==="UK-only" ||
       item.category === "Streaming" && !newIrishRelease(item)) return false;
+  if (regularNews(item) || regularSoap(item)) return true;
   if (item.category === "Sport") return ["IE","GB"].includes(item.market) && liveSportEligible(item) &&
-    rugbyEditorialScope(item)!==false && (irishFootballQualifier(item) || footballFinalsTournament(item) || protectedNFL(item) || protectedDarts(item) || Number(item.editorial?.fit) >= 3.5);
+    rugbyEditorialScope(item)!==false && (irishFootballQualifier(item) || footballFinalsTournament(item) || protectedNFL(item) || protectedDarts(item) || regularWrestling(item) || Number(item.editorial?.fit) >= 3.5);
   if (item.category === "Radio" || item.category === "Films") return Number(item.editorial?.fit) >= 3.5;
   return !!(item.following || item.editorial);
 }
@@ -1354,9 +1372,14 @@ const dailyBulletins = [
   ["rte-six-one", ["rte news six one","six one news","rte news six one and weather","rte news six one news"], ["rte-one","rte-news"]],
   ["rte-nine-news", ["rte news nine o clock","rte news nine o clock and weather","nine o clock news"], ["rte-one","rte-news"]],
   ["bbc-one-news", ["bbc news at one","bbc news at one including bbc newsline"], ["bbc-one-ni","bbc-one","bbc-news"]],
-  ["bbc-six-news", ["bbc news at six"], ["bbc-one-ni","bbc-one","bbc-news"]],
-  ["bbc-ten-news", ["bbc news at ten"], ["bbc-one-ni","bbc-one","bbc-news"]],
-  ["itv-ten-news", ["itv news at ten"], ["itv1","utv"]],
+  ["bbc-six-news", ["bbc news at six","bbc news at 6"], ["bbc-one-ni","bbc-one","bbc-news"]],
+  ["bbc-ten-news", ["bbc news at ten","bbc news at 10"], ["bbc-one-ni","bbc-one","bbc-news"]],
+  ["itv-lunchtime-news", ["itv lunchtime news","itv news at lunchtime","itv news lunchtime"], ["itv1","utv"]],
+  ["itv-evening-news", ["itv evening news","itv news evening","itv news at 6 30"], ["itv1","utv"]],
+  ["itv-ten-news", ["itv news at ten","itv news at 10","itv news ten"], ["itv1","utv"]],
+  ["virgin-midday-news", ["virgin media news at 12 30","virgin media news at 12","virgin media news at 12 30pm"], ["vm-one"]],
+  ["virgin-evening-news", ["virgin media news at 5 30","virgin media news at 5 30pm","virgin media news at five thirty","the 5 30"], ["vm-one"]],
+  ["tg4-nuacht", ["nuacht tg4","nuacht"], ["tg4"]],
   ["channel-four-news", ["channel 4 news"], ["channel-4","channel-4-ni"]],
   ["five-lunchtime", ["5 news at lunchtime"], ["5"]],
   ["five-at-five", ["5 news at 5"], ["5"]],
@@ -1794,7 +1817,7 @@ export function currentPersonalChoices(items,now,preferences) {
   const rows=curatedBroadcasts(items.filter(i=>i.date>=first && i.date<=last &&
     i.category!=="Streaming" && i.start && editorialEligible(i,i.date,now,preferences) &&
     personalRelevant(i,preferences) && !completedProgramme(i,now) &&
-    (i.category!=="Soaps" || firstRunSoap(i)) &&
+    (i.category!=="Soaps" || firstRunSoap(i) || regularSoap(i)) &&
     (stateOf(i,now)==="On now" || Date.parse(i.start)>clock && Date.parse(i.start)<=clock+90*60000)),preferences,now)
     .filter(i=>editorialEligible(i,i.date,now,preferences) && personalRelevant(i,preferences));
   const rank=(a,b)=>dailyEditorialPriority(b,preferences,day,localTime(now))-dailyEditorialPriority(a,preferences,day,localTime(now)) ||
@@ -1996,7 +2019,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const fit = item => Number(item.editorial?.fit) || 0;
   const live = item => item.category === "Sport" && item.sportKind === "live-event" && item.market === "IE" && !!(item.channel || item.platform);
   const followedSchedule = item => liveSportEligible(item) && item.sportKind === "live-labelled-event" && !!item.following;
-  const wrestling = item => item.category === "Sport" && ["WWE","AEW"].includes(item.competition) &&
+  const wrestling = item => regularWrestling(item) || item.category === "Sport" && ["WWE","AEW"].includes(item.competition) &&
     item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
   const premium = item => wrestling(item) && premiumWrestling(item);
   const weekday=weekdayEditorial(day,day===irelandDate(now)?localTime(now):"12:00");
@@ -2053,8 +2076,9 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],
     ["Radio", "Your regular favourites", item => item.category === "Radio" && item.editorial?.radioFavourite, Number.MAX_SAFE_INTEGER],
     ["Radio", "Listening highlights", item => item.category === "Radio" && !item.editorial?.radioFavourite && fit(item) >= 3.5, 3],
-    ["News", "News & current affairs", item => item.category === "News" && (item.following || item.editorial?.exceptionalProgramme), 3],
-    ["Soaps", "Soaps you follow", item => item.category === "Soaps" && item.following, 3],
+    ["News", "Regular news bulletins", item => regularNews(item), Number.MAX_SAFE_INTEGER],
+    ["News", "News & current affairs", item => item.category === "News" && !regularNews(item) && (item.following || item.editorial?.exceptionalProgramme), 3],
+    ["Soaps", "Soaps you follow", item => item.category === "Soaps" && (item.following || regularSoap(item)), Number.MAX_SAFE_INTEGER],
   ];
   if(weekday) {
     // Put regular weekday viewing first without hiding any sporting section.
@@ -2064,7 +2088,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const sections = definitions.map(([view, title, predicate, count]) => ({view, title,
     // A non-sport lead must not shrink the five-place overview's eligible
     // sports pool to the four-place magazine section before protection runs.
-    items: pick(today.filter(predicate).filter(item=>!weekday || view!=="Soaps" || firstRunSoap(item)), forOverview && view==="Sport" ? Math.max(5,count) : count)})).filter(section => section.items.length);
+    items: pick(today.filter(predicate).filter(item=>!weekday || view!=="Soaps" || firstRunSoap(item) || regularSoap(item)), forOverview && view==="Sport" ? Math.max(5,count) : count)})).filter(section => section.items.length);
   // Multi-day recommendations are rendered only by the separate planner.
   return {lead, sections, upcoming:[], upcomingPremium:[]};
 }
@@ -2077,7 +2101,7 @@ export function overnightWrestling(items,day,now,preferences) {
     i.competition==="WWE" && i.source==="verified" && i.following &&
     /^wwe (?:raw|nxt|smackdown)(?: |$)/.test(normalize(i.title)) &&
     !premiumWrestling(i));
-  const edition=editorialEdition(rows,next,now,preferences);
+  const edition=editorialEdition(rows,next,now,preferences,true);
   return [edition.lead,...edition.sections.flatMap(s=>s.items)].filter(Boolean);
 }
 
