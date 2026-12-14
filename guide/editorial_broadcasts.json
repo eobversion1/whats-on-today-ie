@@ -551,5 +551,31 @@
     "url": "https://www.itv.com/watch/tv-guide/2026-12-15",
     "verifiedAt": "2026-12-14T22:00:00Z",
     "changeNote": "Dated 15 December episode and transmission verified from channel schedule and corroborating episode listings; not inferred from weekly pattern."
+  },
+  {
+    "title": "EastEnders",
+    "category": "Soaps",
+    "channel": "bbc-one",
+    "start": "2026-12-16T19:30:00Z",
+    "end": "2026-12-16T20:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-16",
+    "url": "https://bbcinsight.pages.dev/schedules/p00fzl6p/2026/12/16",
+    "verifiedAt": "2026-12-14T23:14:48Z",
+    "changeNote": "Dated BBC One London schedule and separately listed original episode corroborated by TV Radar and TV24. Not inferred from recurring times; retain normal freshness and source-reconciliation safeguards."
+  },
+  {
+    "title": "EastEnders",
+    "category": "Soaps",
+    "channel": "bbc-one",
+    "start": "2026-12-17T19:30:00Z",
+    "end": "2026-12-17T20:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-17",
+    "url": "https://bbcinsight.pages.dev/schedules/p00fzl6p/2026/12/17",
+    "verifiedAt": "2026-12-14T23:14:48Z",
+    "changeNote": "Dated BBC One London schedule and separately listed original episode corroborated by TV Radar and TV24. Not inferred from recurring times; retain normal freshness and source-reconciliation safeguards."
   }
 ]
