@@ -2681,3 +2681,33 @@ test("V356 ranking memoization is scoped to one edition and recomputes after clo
   assert.equal(editorialEdition(rows,day,new Date(day+"T22:01:00Z"),makePreferences()).lead.id,"b");
   assert.equal(editorialEdition(rows,day,now,makePreferences()).lead.id,"a");
 });
+
+
+test("V360 weekday evening soaps remain visible without inventing first-run evidence",()=>{
+  const day="2026-12-15",now=new Date("2026-12-14T21:40:00Z"),prefs=makePreferences();
+  const soaps=[["EastEnders","bbc-one"],["Emmerdale","itv1"],["Coronation Street","itv1"]].map(([title,channel],n)=>pickRow("v360-soap-"+n,{title,channel,date:day,category:"Soaps",source:"sky-epg-authorised",market:"GB",verifiedAt:"2026-12-14T21:00:00Z",start:day+"T19:30:00Z",end:day+"T20:00:00Z",editorial:null,following:null,broadcast:undefined,providerNewFlag:undefined,originalDate:undefined}));
+  for(const soap of soaps){
+    assert.ok(personalRelevant(soap,prefs));
+    assert.ok(flattened(editorialEdition([soap],day,now,prefs,true)).some(i=>i.id===soap.id));
+    assert.ok(!firstRunSoap(soap));assert.ok(!regularSoap(soap));
+    assert.deepEqual(eveningEditorial([soap],day,now,prefs).viewing,[]);
+    for(const changes of [{providerNewFlag:false},{broadcast:"Repeat"},{originalDate:"2026-12-14"},{start:day+"T13:00:00Z"}]){
+      const repeat={...soap,...changes};assert.ok(!personalRelevant(repeat,prefs));
+      assert.deepEqual(flattened(editorialEdition([repeat],day,now,prefs,true)),[]);
+    }
+    assert.deepEqual(flattened(editorialEdition([soap],day,now,makePreferences({unfollowed:[soap.title]}),true)),[]);
+  }
+  assert.deepEqual(flattened(editorialEdition([{...soaps[0],channel:"bbc-one-ni"},{...soaps[2],channel:"utv"}],day,now,prefs,true)),[]);
+});
+
+test("V360 routine lunchtime news stays in the edition but not the headline shortlist",()=>{
+  const day="2026-12-15",now=new Date("2026-12-14T21:40:00Z"),prefs=makePreferences();
+  const base={date:day,verifiedAt:"2026-12-14T21:00:00Z",source:"sky-epg-authorised",market:"GB",editorial:null,following:null};
+  const lunch=pickRow("lunch-v360",{...base,title:"5 News at Lunchtime",channel:"5",category:"News",start:day+"T12:30:00Z",end:day+"T13:00:00Z"});
+  const evening=pickRow("evening-v360",{...base,title:"5 News with Dan Walker",channel:"5",category:"News",start:day+"T17:00:00Z",end:day+"T17:30:00Z"});
+  const film=pickRow("film-v360",{...base,title:"Acclaimed evening thriller",channel:"film4",start:day+"T21:00:00Z",end:day+"T23:00:00Z",editorial:{fit:4.6,filmTier:"acclaimed"}});
+  assert.ok(flattened(editorialEdition([lunch,evening,film],day,now,prefs,true)).some(i=>i.id===lunch.id));
+  const picks=eveningEditorial([lunch,evening,film],day,now,prefs).viewing.map(i=>i.id);
+  assert.ok(!picks.includes(lunch.id));assert.ok(picks.includes(evening.id));assert.ok(picks.includes(film.id));
+  assert.ok(eveningEditorial([lunch],day,now,makePreferences({saved:[lunch.id]})).viewing.some(i=>i.id===lunch.id));
+});

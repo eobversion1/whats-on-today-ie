@@ -1,8 +1,8 @@
-# What's On Today Ireland · V359 Editorial Floor
+# What's On Today Ireland · V360 Weekday Editorial Balance
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
-The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 359 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
+The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 360 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
 
 The guide uses Irish local time. Start with the essential pick and Today at a glance. The date strip opens on the coming seven days. Open a card for programme details, viewing options and evidence. Use the date strip or the planner for future dates. Use Search for all loaded dates, All Listings for original linear transmissions and Streaming for dated Irish releases. The live guide refreshes automatically. A download contains the schedule at build time and continues to update elapsed labels offline.
 
@@ -66,6 +66,10 @@ When eligible screenings compete in Today at a glance, prefer Once Upon a Time i
 ## V359 editorial floor
 
 Remove the V358 two-title exception. All compact-overview film comparisons and surplus-film evictions use one ranking policy with a final quality check after sport substitutions. A modest three-point distinction for already-acclaimed films with documented eight or more Academy Award nominations is an evidence signal, not a requirement or a guaranteed place. Missing evidence is neutral; explicit preferences, personal relevance, classics, imminent screenings, eligibility and live sport protections still apply. The Essential Pick uses its independent existing policy. Test the original contention, renamed titles, input reversal, saved and hidden choices, missing awards evidence and ended screenings. For future releases, distinguish transient editorial feedback from durable preference; compare eligible alternatives before adding rules; never treat an exact-title regression fixture as proof of overall editorial quality. V358 (`f3f122d2d2ced910a0ae958705c4865b514e005b`) is rollback. Cache 3590.
+
+## V360 weekday editorial balance
+
+Keep confirmed, fresh original-outlet evening soap schedule rows in For You even if first-run metadata is omitted; the reader retains its unverified new/repeat label. No explicit repeat, earlier episode, daytime unmarked or wrong-outlet transmission is promoted. The stricter verified exceptional-episode headline policy is unchanged. Routine lunchtime bulletins remain in For You and All Listings, not the compact overview, unless explicitly saved or exceptional; evening RTÉ/Channel 5 bulletins remain eligible. Give qualified acclaimed prime-time films a bounded overview-only scheduling advantage, not a title exception. V359 (`2dbcf960cbabdd1b6607532fc1965205abbdc11b`) is rollback. Cache 3600. Regression fixtures cover Tuesday and alternate programme names, missing metadata, opt-outs, repeat and wrong-outlet rejection, news and cinema competition. Raw Tuesday production schedule could not be independently retrieved at change time; verify actual source rows as well as fixture results.
 
 ## Personalise
 

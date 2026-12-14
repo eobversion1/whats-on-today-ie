@@ -256,6 +256,17 @@ export function regularSoap(item) {
   if (!outlets?.includes(item.channel)) return false;
   return firstRunSoap(item) || !!(item.start && validDate(item.originalDate) && item.originalDate === irelandDate(item.start));
 }
+// A fresh original-outlet evening soap listing remains useful when the
+// schedule omits new/repeat metadata. It is not proof of a first-run episode.
+// Keep the stricter regularSoap/firstRunSoap predicates for headline eligibility.
+function scheduledEveningSoap(item) {
+  if(item.category!=="Soaps" || item.status!=="confirmed" || !item.start ||
+    editorialReplay(item) || !["sky-epg-authorised","verified","tvmaze-ie","tvmaze-gb"].includes(item.source)) return false;
+  const outlets=soapOutlets.get(programmeTitle(item));
+  const time=localTime(item.start);
+  return !!outlets?.includes(item.channel) && time>="17:00" && time<"23:00" &&
+    (!item.originalDate || item.originalDate===irelandDate(item.start));
+}
 // Personal news is restricted to the two owner-selected broadcasters.
 function personalNewsAllowed(item) {
   return item.category !== "News" || ["rte-one","rte2","rte-news","5"].includes(item.channel);
@@ -795,7 +806,7 @@ export function personalRelevant(item, preferences) {
       item.publicationEligible === false || item.status !== "confirmed" || item.stale || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return false;
   if (!qualifiedSelection(item) || !accessAllowed(item,preferences) || item.access==="UK-only" ||
       item.category === "Streaming" && !newIrishRelease(item)) return false;
-  if (regularNews(item) || regularSoap(item)) return true;
+  if (regularNews(item) || regularSoap(item) || scheduledEveningSoap(item)) return true;
   if (item.category === "Sport") return ["IE","GB"].includes(item.market) && liveSportEligible(item) &&
     rugbyEditorialScope(item)!==false && (irishFootballQualifier(item) || footballFinalsTournament(item) || protectedNFL(item) || protectedDarts(item) || regularWrestling(item) || Number(item.editorial?.fit) >= 3.5);
   if (item.category === "Radio" || item.category === "Films") return Number(item.editorial?.fit) >= 3.5;
@@ -2162,7 +2173,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     ["Radio", "Listening highlights", item => item.category === "Radio" && !item.editorial?.radioFavourite && fit(item) >= 3.5, 3],
     ["News", "Regular news bulletins", item => regularNews(item), Number.MAX_SAFE_INTEGER],
     ["News", "News & current affairs", item => item.category === "News" && !regularNews(item) && (item.following || item.editorial?.exceptionalProgramme), 3],
-    ["Soaps", "Soaps you follow", item => item.category === "Soaps" && (item.following || regularSoap(item)), Number.MAX_SAFE_INTEGER],
+    ["Soaps", "Soaps you follow", item => item.category === "Soaps" && (item.following || regularSoap(item) || scheduledEveningSoap(item)), Number.MAX_SAFE_INTEGER],
   ];
   if(weekday) {
     // Put regular weekday viewing first without hiding any sporting section.
@@ -2172,7 +2183,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const sections = definitions.map(([view, title, predicate, count]) => ({view, title,
     // A non-sport lead must not shrink the five-place overview's eligible
     // sports pool to the four-place magazine section before protection runs.
-    items: pick(today.filter(predicate).filter(item=>!weekday || view!=="Soaps" || firstRunSoap(item) || regularSoap(item)), forOverview && view==="Sport" ? Math.max(5,count) : count)})).filter(section => section.items.length);
+    items: pick(today.filter(predicate).filter(item=>!weekday || view!=="Soaps" || firstRunSoap(item) || regularSoap(item) || scheduledEveningSoap(item)), forOverview && view==="Sport" ? Math.max(5,count) : count)})).filter(section => section.items.length);
   // Multi-day recommendations are rendered only by the separate planner.
   return {lead, sections, upcoming:[], upcomingPremium:[]};
 }
@@ -2323,7 +2334,11 @@ export function eveningEditorial(items, day, now, preferences) {
   const filmDistinction=item=>item.category==="Films" && item.editorial?.filmTier==="acclaimed" &&
     Number.isInteger(item.editorial?.academyAwardNominations) && item.editorial.academyAwardNominations>=8 &&
     /^https:\/\/www\.oscars\.org\/oscars\/ceremonies\/\d{4}$/.test(item.editorial?.academyAwardsSource??"") ? 3 : 0;
-  const priority=item=>dailyEditorialPriority(item,preferences,day)+(overviewFilm(item)?12:0)+filmDistinction(item);
+  // Prime-time acclaimed cinema is more actionable than a routine daytime
+  // slot; keep the bonus bounded and do not change the independent cover pick.
+  const primeCinema=i=>i.category==="Films" && i.editorial?.filmTier==="acclaimed" && i.date===day &&
+    localTime(i.start)>="19:00" && localTime(i.start)<"23:00" ? 4 : 0;
+  const priority=item=>dailyEditorialPriority(item,preferences,day)+(overviewFilm(item)?12:0)+filmDistinction(item)+primeCinema(item);
   const ranked = picks.sort((a,b)=>Number(!!elapsedLabel(a,now))-Number(!!elapsedLabel(b,now))||priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const select = (rows, limit, key) => {
     const seen = new Set();
@@ -2335,7 +2350,8 @@ export function eveningEditorial(items, day, now, preferences) {
   const weekdayPick=i=>i.date===day && weekdayEditorial(day,localTime(i.start));
   const watch=ranked.filter(i=>overviewFilmAllowed(i,preferences) && i.category!=="Radio" &&
     (i.category!=="Soaps" || headlineSoap(i)) &&
-    personalNewsAllowed(i) && (i.category!=="News" || i.editorial?.exceptionalProgramme || weekdayPick(i) && regularNews(i)) &&
+    personalNewsAllowed(i) && (i.category!=="News" || i.editorial?.exceptionalProgramme ||
+      preferences.saved.includes(i.id) || weekdayPick(i) && regularNews(i) && localTime(i.start)>="17:00") &&
     (i.category!=="Sport" || !weekdayPick(i) || protectedWeekdaySport(i,preferences) ||
       i.editorial?.priorityTeam || i.editorial?.majorEvent || regularWrestling(i)) &&
     (!i.editorial?.forYouOnly || preferences.saved.includes(i.id)) &&
@@ -2386,7 +2402,7 @@ export function eveningEditorial(items, day, now, preferences) {
   }
   const compareFilms=(a,b)=>Number(preferences.saved.includes(b.id))-Number(preferences.saved.includes(a.id)) ||
     Number(overviewFilm(b))-Number(overviewFilm(a)) ||
-    (editorialPriority(b,preferences)+filmDistinction(b))-(editorialPriority(a,preferences)+filmDistinction(a)) ||
+    (editorialPriority(b,preferences)+filmDistinction(b)+primeCinema(b))-(editorialPriority(a,preferences)+filmDistinction(a)+primeCinema(a)) ||
     compareEditorialFilms(a,b,preferences);
   const film=watch.filter(i=>i.category==="Films").sort(compareFilms)[0];
   const currentFilm=viewing.filter(i=>i.category==="Films"&&!imminentClassic(i,now)&&!preferences.saved.includes(i.id)).sort((a,b)=>compareFilms(b,a))[0];
