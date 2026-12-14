@@ -2494,6 +2494,8 @@
     "modernClassic": true
   },
   "Chicken Run": {
+    "secondaryRecommendation": true,
+    "forYouOnly": true,
     "category": "Films",
     "year": 2000,
     "director": "Peter Lord, Nick Park",

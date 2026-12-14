@@ -1139,13 +1139,29 @@ test("structured tournament stages affect priority without inventing match ident
   assert.equal(clashAdvice({...generic,stage:"SF"},munster,editionNow).preferred.id,munster.id);
   assert.equal(clashAdvice({...generic,stage:"First round"},leinster,editionNow).preferred.id,leinster.id);
 });
-test("Sherlock Holmes personal archive recommendation is once per day, prefers Irish channel",()=>{
+test("V352 excludes Sherlock Holmes from default personal editorial but preserves explicit choices and all listings",()=>{
   const base=pickRow("sherlock",{category:"TV",title:"The Adventures of Sherlock Holmes",channel:"itv4",market:"GB",start:"2026-12-11T19:00:00Z",end:"2026-12-11T20:00:00Z"});
   const vm={...base,id:"vm",channel:"vm-four",market:"IE",start:"2026-12-11T20:00:00Z",end:"2026-12-11T21:00:00Z"};
   const early={...base,id:"early",start:"2026-12-11T06:00:00Z",end:"2026-12-11T07:00:00Z"};
-  assert.deepEqual(personalArchivePicks([base,vm,early],makePreferences(),editionNow).map(i=>i.id),["vm"]);
-  assert.deepEqual(flattened(edition([base,vm,early])).map(i=>i.id),["vm"]);
+  assert.deepEqual(personalArchivePicks([base,vm,early],makePreferences(),editionNow),[]);
+  assert.deepEqual(flattened(edition([base,vm,early])),[]);
+  assert.ok(!personalRelevant(vm,makePreferences()));
+  assert.ok(!currentPersonalChoices([vm],editionNow,makePreferences()).watch);
+  const saved=makePreferences({saved:["vm"]});
+  assert.deepEqual(personalArchivePicks([base,vm,early],saved,editionNow).map(i=>i.id),["vm"]);
+  assert.ok(personalRelevant(vm,saved));
+  assert.deepEqual(flattened(edition([base,vm,early],{saved:["vm"]})).map(i=>i.id),["vm"]);
   assert.equal(curatedBroadcasts([base,vm,early],makePreferences(),editionNow).length,3);
+});
+test("V352 keeps a secondary film in For You without headline or discovery promotion",()=>{
+  const prefs=makePreferences();
+  const row=pickRow("chicken",{title:"Chicken Run",channel:"sky-cinema-animation",editorial:{fit:3.8,filmTier:"acclaimed",modernClassic:true,forYouOnly:true,secondaryRecommendation:true,why:"A worthwhile film."}});
+  assert.ok(personalRelevant(row,prefs));
+  assert.ok(flattened(edition([row])).some(i=>i.id===row.id));
+  assert.equal(edition([row]).lead,null);
+  assert.deepEqual(eveningEditorial([row],editionDay,editionNow,prefs).viewing,[]);
+  assert.deepEqual(editorialDiscoveries([{...row,editorial:{...row.editorial,fit:4.8}}],editionNow),[]);
+  assert.equal(currentPersonalChoices([row],new Date("2026-12-11T19:00:00Z"),prefs).watch,undefined);
 });
 test("personal streaming is strictly date-specific and omits unverified releases",()=>{
   const release=pickRow("release",{category:"Streaming",platform:"Netflix",channel:null,start:null,end:null,broadcast:"Premiere"});
