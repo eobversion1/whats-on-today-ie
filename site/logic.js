@@ -1960,7 +1960,7 @@ export function promotionPool(items,now,preferences) {
   const today=irelandDate(now), second=shift(today,7), end=shift(today,14);
   const byDay=new Map(), weeks=[[],[]];
   for(const item of items) {
-    if(item.date<today || item.date>=end || !item.start || !item.editorial && !item.following) continue;
+    if(!personalArchiveAllowed(item,preferences) || item.date<today || item.date>=end || !item.start || !item.editorial && !item.following) continue;
     if(!byDay.has(item.date)) byDay.set(item.date,[]);
     byDay.get(item.date).push(item);
   }
@@ -1986,6 +1986,7 @@ export function promotionPool(items,now,preferences) {
     }
   });
   return items.filter(i=>{
+    if(!personalArchiveAllowed(i,preferences)) return false;
     if(i.date<today || i.date>=end || !i.start || !i.editorial || preferences.saved.includes(i.id) ||
         completedProgramme(i,now)) return true;
     // Today and the next overnight window remain actionable. Later daily

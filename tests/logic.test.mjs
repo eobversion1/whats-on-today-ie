@@ -1147,6 +1147,7 @@ test("V352 excludes Sherlock Holmes from default personal editorial but preserve
   assert.deepEqual(flattened(edition([base,vm,early])),[]);
   assert.ok(!personalRelevant(vm,makePreferences()));
   assert.ok(!currentPersonalChoices([vm],editionNow,makePreferences()).watch);
+  assert.deepEqual(promotionPool([base,vm,early],editionNow,makePreferences()),[]);
   const saved=makePreferences({saved:["vm"]});
   assert.deepEqual(personalArchivePicks([base,vm,early],saved,editionNow).map(i=>i.id),["vm"]);
   assert.ok(personalRelevant(vm,saved));
@@ -1514,7 +1515,7 @@ test("later sports joins need a shared session and retain each outlet's time",()
 test("weekly promotion selects useful alternatives without watch history or lost episodes",()=>{
   const movie=pickRow("late",{title:"Love Actually",programmeId:"film",start:"2026-12-11T23:55:00Z",end:"2026-12-12T02:00:00Z"});
   const evening={...movie,id:"evening",date:"2026-12-12",start:"2026-12-12T19:00:00Z",end:"2026-12-12T21:30:00Z"};
-  const archive={...movie,id:"classic",category:"TV",title:"The Adventures of Sherlock Holmes",seriesId:"show",episodeNumber:1,programmeId:"one"};
+  const archive={...movie,id:"classic",category:"TV",title:"Synthetic Archive Mystery",seriesId:"show",episodeNumber:1,programmeId:"one"};
   const later={...evening,id:"later",category:"TV",title:archive.title,seriesId:"show",episodeNumber:2,programmeId:"two"};
   const rows=[movie,evening,archive,later];
   const picks=(rows,p={})=>promotionPool(rows,editionNow,makePreferences(p)).map(i=>i.id);
