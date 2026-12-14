@@ -2630,3 +2630,43 @@ test("V355 preserves evening championship darts and a verified special Raw over 
   assert.ok(!picks([...base,afternoon,raw]).includes("afternoon"));
   assert.ok(picks([...base,darts,afternoon,raw]).filter(i=>["darts","afternoon"].includes(i)).length===1);
 });
+
+test("V356 bounded calendar caches preserve absolute timestamps, Irish DST and mutable dates",()=>{
+  const dateFmt=new Intl.DateTimeFormat("sv-SE",{timeZone:"Europe/Dublin",year:"numeric",month:"2-digit",day:"2-digit"});
+  const timeFmt=new Intl.DateTimeFormat("en-IE",{timeZone:"Europe/Dublin",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+  const instants=["2026-03-29T00:59:00Z","2026-03-29T01:00:00Z","2026-06-01T23:30:00Z",
+    "2026-10-25T00:59:00Z","2026-10-25T01:00:00Z","2026-12-14T20:50:00+02:00","2026-12-14T20:50:00"];
+  for(let n=0;n<3;n++) for(const value of instants) {
+    for(const input of [value,Date.parse(value),new Date(value)]) {
+      assert.equal(irelandDate(input),dateFmt.format(new Date(input)));
+      assert.equal(localTime(input),timeFmt.format(new Date(input)));
+    }
+  }
+  const moving=new Date(instants[0]);
+  assert.equal(localTime(moving),"00:59");moving.setTime(Date.parse(instants[1]));
+  assert.equal(localTime(moving),"02:00");
+  for(let n=0;n<2;n++) {
+    assert.equal(validDate("2028-02-29"),true);
+    assert.equal(validDate("2026-02-29"),false);
+    assert.equal(validDate("2026-13-01"),false);
+    assert.throws(()=>irelandDate("not-a-date"),RangeError);
+    assert.equal(localTime(null),"TBC");
+  }
+  // Exercise cache turnover without relying on wall-clock timing in CI.
+  for(let n=0;n<16400;n++) {
+    const value=Date.UTC(2026,0,1)+n*60000;
+    assert.equal(localTime(value),timeFmt.format(new Date(value)));
+  }
+  assert.equal(localTime(instants[1]),"02:00");
+});
+test("V356 ranking memoization is scoped to one edition and recomputes after clock or preference changes",()=>{
+  const day="2026-12-14", now=new Date(day+"T19:00:00Z");
+  const base={date:day,verifiedAt:day+"T18:00:00Z",start:day+"T20:00:00Z",end:day+"T22:00:00Z",channel:"film4"};
+  const a=pickRow("a",{...base,editorial:{fit:5,filmClassic:true}});
+  const b=pickRow("b",{...base,start:day+"T22:00:00Z",end:"2026-12-15T00:00:00Z",editorial:{fit:4.7,filmTier:"acclaimed"}});
+  const rows=[a,b];
+  assert.equal(editorialEdition(rows,day,now,makePreferences()).lead.id,"a");
+  assert.equal(editorialEdition(rows,day,now,makePreferences({saved:["b"]})).lead.id,"b");
+  assert.equal(editorialEdition(rows,day,new Date(day+"T22:01:00Z"),makePreferences()).lead.id,"b");
+  assert.equal(editorialEdition(rows,day,now,makePreferences()).lead.id,"a");
+});

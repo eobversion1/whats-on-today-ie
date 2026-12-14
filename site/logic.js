@@ -10,11 +10,24 @@ const dateFormatter = new Intl.DateTimeFormat("en-IE", {
 });
 export const categories = ["Sport", "Films", "Soaps", "News", "TV", "Streaming", "Radio"];
 
+// Listing times repeat across channels and across selection passes. Keep
+// bounded, memory-only caches of immutable timestamp strings/numbers; never
+// key on mutable Date objects or retain arbitrarily long supplied strings.
+const dayStrings=new Map(), timeStrings=new Map(), validDays=new Map();
+function cachedFormat(formatter,value,cache) {
+  if(!(typeof value==="string" && value.length<=40 && /T.*(?:Z|[+-]\d\d:\d\d)$/.test(value) || typeof value==="number"))
+    return formatter.format(new Date(value));
+  if(cache.has(value)) return cache.get(value);
+  const result=formatter.format(new Date(value));
+  if(cache.size>=16384) cache.clear();
+  cache.set(value,result);
+  return result;
+}
 export function irelandDate(value = new Date()) {
-  return dayFormatter.format(new Date(value));
+  return cachedFormat(dayFormatter,value,dayStrings);
 }
 export function localTime(value) {
-  return value ? timeFormatter.format(new Date(value)) : "TBC";
+  return value ? cachedFormat(timeFormatter,value,timeStrings) : "TBC";
 }
 export function displayDate(value) {
   return dateFormatter.format(new Date(value + "T12:00:00Z"));
@@ -26,8 +39,14 @@ export function shift(day, offset) {
 }
 export function validDate(day) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day ?? "")) return false;
+  if(typeof day==="string" && validDays.has(day)) return validDays.get(day);
   const parsed = new Date(day + "T12:00:00Z");
-  return Number.isFinite(parsed.valueOf()) && parsed.toISOString().startsWith(day);
+  const valid=Number.isFinite(parsed.valueOf()) && parsed.toISOString().startsWith(day);
+  if(typeof day==="string") {
+    if(validDays.size>=256) validDays.clear();
+    validDays.set(day,valid);
+  }
+  return valid;
 }
 export function monday(day) {
   return shift(day, -((new Date(day + "T12:00:00Z").getUTCDay() + 6) % 7));
@@ -2077,8 +2096,14 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     item.following && fit(item) >= 3.5 && ["verified","sky-epg-authorised"].includes(item.source);
   const premium = item => wrestling(item) && premiumWrestling(item);
   const weekday=weekdayEditorial(day,day===irelandDate(now)?localTime(now):"12:00");
-  const score = item => elapsedLabel(item,now) ? -100+fit(item) :
-    imminentClassic(item,now) ? 76 : dailyEditorialPriority(item,preferences,day);
+  // Sorting may compare a candidate many times. Its score is constant
+  // for this edition's fixed clock and preferences, not across editions.
+  const scores=new WeakMap();
+  const score = item => {
+    if(!scores.has(item)) scores.set(item,elapsedLabel(item,now) ? -100+fit(item) :
+      imminentClassic(item,now) ? 76 : dailyEditorialPriority(item,preferences,day));
+    return scores.get(item);
+  };
   const candidates = groupStreamingReleases(curatedRadioPicks(personalArchivePicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = bestShowings(candidates,now,preferences).filter(item=>item.date===day);
