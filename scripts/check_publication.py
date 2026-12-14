@@ -40,6 +40,7 @@ def editorial_gate(path):
     raw = subprocess.check_output(command, text=True)
     report = json.loads(raw)
     print("\n### Seven-day production editorial acceptance")
+    print(f'Commit: {os.environ.get("GITHUB_SHA", "local")}; snapshot: {report["snapshot"]}; evaluation clock: {report["clock"]}.', flush=True)
     for day in report["days"]:
         print(f'\n- {day["day"]}: {day["coverage"]} {day["editionCount"]} editorial cards; {day["timelineCount"]} personal listings.')
         print("  - Protected opportunities: " + (", ".join(day["required"]) or "none identified in source rows"))

@@ -7,7 +7,7 @@ import {
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
-import {datedSoapKey, datedSoapExpectations} from "../scripts/editorial_contract.mjs";
+import {datedSoapKey, datedSoapExpectations, datedSoapKeysForDay, stageKeyMap, missingStageKeys} from "../scripts/editorial_contract.mjs";
 
 const profile = JSON.parse(await readFile(new URL("../site/data/public-defaults.json", import.meta.url), "utf8"));
 const later = date => new Date(date);
@@ -2738,4 +2738,23 @@ test("V363 dated editorial evidence is independent of the refreshed schedule and
   assert.deepEqual(datedSoapExpectations([{...row,url:undefined}],now),[]);
   assert.deepEqual(datedSoapExpectations([{...row,verifiedAt:"2026-12-10T12:00:00Z"}],now),[]);
   assert.deepEqual(datedSoapExpectations([row],new Date("2026-12-16T00:01:00Z")),[]);
+});
+
+
+test("V364 stage-local editorial checks cannot borrow proof from another card or projection",()=>{
+  const required=new Set(["soap:eastenders","dated-soap:eastenders:bbc-one:2026-12-15T19:30:00.000Z","darts:evening"]);
+  const common=[...required];
+  const magazine=stageKeyMap([{id:"same",keys:[common[0],common[1]]},{id:"same",keys:[common[2]]}],i=>i.keys);
+  const timeline=stageKeyMap([{id:"same",keys:[common[0],common[2]]}],i=>i.keys);
+  assert.deepEqual(missingStageKeys(required,magazine),[]);
+  assert.deepEqual(missingStageKeys(required,timeline),[common[1]]);
+  assert.deepEqual(missingStageKeys(required,magazine,["not-rendered"]),common);
+  assert.deepEqual(missingStageKeys(required,timeline,["same"]),[common[1]]);
+});
+test("V364 dated source contract uses Irish civil date for midnight-crossing schedules",()=>{
+  const row={title:"EastEnders",category:"Soaps",channel:"bbc-one",start:"2027-06-22T23:30:00Z",broadcast:"New",originalDate:"2027-06-23",verifiedAt:"2027-06-22T20:00:00Z",url:"https://example.test/dated-guide"};
+  const keys=datedSoapExpectations([row],new Date("2027-06-22T21:00:00Z"));
+  assert.equal(keys.length,1);
+  assert.deepEqual(datedSoapKeysForDay(keys,"2027-06-22"),[]);
+  assert.deepEqual(datedSoapKeysForDay(keys,"2027-06-23"),keys);
 });

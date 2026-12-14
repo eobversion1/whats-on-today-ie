@@ -1,4 +1,4 @@
-# What's On Today Ireland · V363 Editorial Standards Lock
+# What's On Today Ireland · V364 Stability & Editorial Assurance
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -10,7 +10,7 @@ Version 300 keeps the two-column daily edition. It checks which film is actually
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
 
-## Minimum editorial acceptance standard — V363 (V362 owner-approved balance)
+## Minimum editorial acceptance standard — V364 (V362 owner-approved balance, locked in V363)
 
 Owner-approved balance across Monday evening and Tuesday, 14–15 December 2026, following V362. Preserve the editorial principles, not the exact daily titles or a frozen ranking. A quiet Monday without standout listings is a minimum-quality test, not a reason to publish a sparse personal edition. All future reader changes must preserve or improve this standard.
 
@@ -82,6 +82,16 @@ Independently verified Tuesday 15 December original-channel soap episodes (BBC O
 ## V363 editorial standards lock
 
 No changes to V362 selection weights, layout, or preference defaults. Extend the existing release gate to require fresh, explicitly dated original-channel EastEnders, Emmerdale and Coronation Street evidence from the independent editorial source catalogue to survive source reconciliation, For You edition selection, timeline filtering and browser rendering. Check exact outlet and start time; do not infer a future episode from the usual weekly slot. Evidence expires, and legitimate schedule revisions require a sourced update. Report coverage gaps per soap rather than treating one soap as proof of all three. Check the entire seven-day personal edition and timeline for non-live sport and news from disallowed outlets, not just the headline shortlist. Current source completeness is not guaranteed by this gate; other gaps remain advisories pending dated verification. Keep V362 as rollback (`150f72baff25c511696d9d9196246abb1e49e462`). Cache 3630.
+
+## V364 stability and editorial assurance
+
+The V362 balance, V363 reader, ranking and eligibility logic, source catalogue, preferences, styling and service worker are retained byte-for-byte. The reader continues to identify itself as Reader 363; V364 is a maintenance and publication-assurance release, not a feature update. Do not invalidate the reader cache merely to advance a maintenance release number.
+
+**Release discipline:** stop discretionary feature work while a known regression is unresolved. Preserve the existing quiet-weekday, live-event, source conflict, access, blackout, replay and offline recovery tests. A passing build is not sufficient if a confirmed programme is absent or headline quality has demonstrably declined. Compare actual daily editions against the editorial standards, not against an arbitrary number of releases. Fix and test the failing stage; retain the last successful publication if the mandatory gate fails. Do not relax the gate to obtain a successful release.
+
+V364 separates the magazine and timeline evidence maps by date and projection so a card cannot satisfy a requirement using evidence from another projection. The dated soap contract groups evidence by Irish civil date, including summer time. The existing browser test explicitly targets What to watch, and CI records commit, source snapshot, evaluation clock, seven-day acceptance details and browser results in the deployment log and job summary. The pipeline retains failure exit status while logging. Tests cover a missing exact soap opportunity in one projection despite another passing, missing rendered cards and midnight-crossing evidence.
+
+This does not create new source coverage or guarantee subjective editorial judgement. Independently check and supplement missing confirmed episodes where necessary; never invent future schedules. V363 (`f50d574d271d1592a93341160201fb44bfe9295c`) is the immediate rollback baseline. No reader cache change.
 
 ## Personalise
 

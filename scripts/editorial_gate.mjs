@@ -7,7 +7,7 @@ import {acceptableSnapshot, canonicalEditorialItem, currentCredits, editorialMat
   accessAllowed, priorityDarts, liveSportEligible, editorialEdition, eveningEditorial, promotionPool,
   personalRelevant, curatedBroadcasts, filmBreaks, personalScreenings, dayCoverage} from "../site/logic.js";
 
-import {datedSoapKey, datedSoapExpectations} from "./editorial_contract.mjs";
+import {datedSoapKey, datedSoapExpectations, datedSoapKeysForDay, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
 const dir=process.argv[2], now=new Date(process.argv[3]);
 // Only the real refresh supplies the independent evidence catalogue. Fixtures
 // must not inherit production expectations from another date or snapshot.
@@ -58,7 +58,6 @@ const key=i=>soapName(i)?"soap:"+soapName(i):priorityDarts(i)?"darts:"+i.start:
 // Do not infer identity merely from overlapping time or a shared title.
 const directDatedKey=i=>baseEligible(i)&&datedExpectations.has(datedSoapKey(i))?datedSoapKey(i):null;
 const cardKeys=i=>[...new Set([key(i),directDatedKey(i),...(i.alternatives??[]).map(a=>key({...i,...a,date:a.start?irelandDate(a.start):i.date,alternatives:[]}))].filter(Boolean))];
-const mapKeys=Object.fromEntries(canonical.map(i=>[i.id,cardKeys(i)]));
 for(let n=0;n<7;n++){
   const day=shift(today,n), sourceRows=canonical.filter(i=>i.date===day), daily=items.filter(i=>i.date===day);
   const soapSource=sourceRows.filter(i=>soapName(i)).map(i=>({title:i.title,channel:i.channel,start:i.start,reason:soapEvidence(i)}));
@@ -70,7 +69,7 @@ for(let n=0;n<7;n++){
   }).map(key).filter(Boolean));
   // The dated evidence catalogue is independent of the refreshed snapshot.
   // A dropped input must not make its own acceptance criterion disappear.
-  const dated=[...datedExpectations].filter(k=>k.includes(":"+day+"T"));
+  const dated=datedSoapKeysForDay(datedExpectations,day);
   for(const k of dated){
     if(!sourceRows.some(i=>directDatedKey(i)===k)) failures.push(day+" source reconciliation missing "+k);
     required.add(k);
@@ -78,11 +77,9 @@ for(let n=0;n<7;n++){
   const edition=editorialEdition(daily.filter(i=>i.category!=="Streaming"),day,now,prefs,true);
   const selected=[edition.lead,...edition.sections.flatMap(s=>s.items)].filter(Boolean);
   const timeline=curatedBroadcasts(daily.filter(i=>!editorialReplay(i)),prefs,now).filter(i=>personalRelevant(i,prefs));
-  const keys=rows=>new Set(rows.flatMap(cardKeys));
-  for(const i of [...selected,...timeline]) mapKeys[i.id]=[...new Set([...(mapKeys[i.id]??[]),...cardKeys(i)])];
-  for(const [stage,rows] of [["edition",selected],["timeline",timeline]]){
-    const present=keys(rows);
-    for(const k of required) if(!present.has(k)) failures.push(day+" "+stage+" missing "+k);
+  const stageKeys={magazine:stageKeyMap(selected,cardKeys),timeline:stageKeyMap(timeline,cardKeys)};
+  for(const [stage,map] of Object.entries(stageKeys)){
+    for(const k of missingStageKeys(required,map)) failures.push(day+" "+stage+" missing "+k);
   }
   const overview=eveningEditorial(pool,day,now,prefs,items).viewing;
   for(const i of overview){
@@ -100,7 +97,7 @@ for(let n=0;n<7;n++){
   const contenders=daily.filter(i=>i.category==="Films"&&i.editorial?.filmTier==="acclaimed"&&baseEligible(i)&&
     localTime(i.start)>="19:00"&&localTime(i.start)<"23:00"&&!overview.some(x=>x.id===i.id))
     .map(i=>({title:i.title,channel:i.channel,at:localTime(i.start)})).slice(0,12);
-  days.push({day,coverage:dayCoverage(data,day,now).message,required:[...required],soapSource,soapCoverage,
+  days.push({day,coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
     overview:shown,contenders,editionCount:selected.length,timelineCount:timeline.length});
 }
-console.log(JSON.stringify({clock:now.toISOString(),days,mapKeys,failures}));
+console.log(JSON.stringify({clock:now.toISOString(),snapshot:data.attemptedAt,days,failures}));

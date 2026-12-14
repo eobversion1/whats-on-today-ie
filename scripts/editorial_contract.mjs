@@ -16,3 +16,26 @@ export function datedSoapExpectations(rows,now) {
     return day>=today && day<end && row.originalDate===day && row.broadcast==="New";
   }).map(datedSoapKey).filter(Boolean))];
 }
+
+/** Group the UTC evidence key by its Irish civil date, including summer time. */
+export function datedSoapKeysForDay(keys,day) {
+  return [...keys].filter(key=>{
+    const timestamp=key.split(":").slice(3).join(":");
+    return Number.isFinite(Date.parse(timestamp)) && irelandDate(timestamp)===day;
+  });
+}
+
+/** Evidence must belong to this projection, not another projection of the same ID. */
+export function stageKeyMap(rows,keysForRow) {
+  const map=new Map();
+  for(const row of rows) {
+    if(!row.id) continue;
+    map.set(row.id,[...new Set([...(map.get(row.id)??[]),...keysForRow(row)])]);
+  }
+  return Object.fromEntries(map);
+}
+
+export function missingStageKeys(required,map,ids=Object.keys(map)) {
+  const covered=new Set(ids.flatMap(id=>Object.hasOwn(map,id)?map[id]:[]));
+  return [...required].filter(key=>!covered.has(key));
+}

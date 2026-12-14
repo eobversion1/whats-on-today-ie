@@ -11,7 +11,6 @@ from local_preview import serve
 
 def check(site, report):
     clock = datetime.fromisoformat(report["clock"])
-    keys = report["mapKeys"]
     failures = []
     with serve(site) as url, sync_playwright() as runtime:
         browser = runtime.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN", "/usr/bin/google-chrome"),
@@ -37,17 +36,18 @@ def check(site, report):
                     (".magazine .edition-card[data-open], #cover-slot [data-open]", "data-open", "magazine"),
                 ]:
                     ids = page.locator(selector).evaluate_all("(els,attr)=>els.map(e=>e.getAttribute(attr))", attr)
+                    keys = day["stageKeys"][stage]
                     seen = {key for uid in ids for key in keys.get(uid, [])}
                     for missing in set(day["required"]) - seen:
                         failures.append(f"{width}px {date} {stage} missing {missing}")
-                overview = page.locator("#tonight-slot .tonight-panel").first.locator(".tonight-item")
-                # The first panel is viewing. A quiet edition has no panel.
-                actual = overview.evaluate_all("els=>els.map(e=>e.dataset.open)") if page.locator("#tonight-slot .tonight-panel").count() else []
+                panel = page.locator("#tonight-slot .tonight-panel").filter(has=page.get_by_role("heading", name="What to watch", exact=True))
+                actual = panel.locator(".tonight-item").evaluate_all("els=>els.map(e=>e.dataset.open)")
                 expected = [i["id"] for i in day["overview"]]
                 if actual != expected:
                     failures.append(f"{width}px {date} headline projection differs: {actual} vs {expected}")
             if errors:
                 failures.extend(f"{width}px browser error: {e}" for e in errors)
+            print(f"Checked seven refreshed dates at {width}px against independent magazine and timeline projections.", flush=True)
             context.close()
         browser.close()
     if failures:
