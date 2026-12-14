@@ -473,5 +473,44 @@
     "start": "2026-12-14T17:00:00Z",
     "url": "https://www.channel5.com/5-news-at-5/season-2026/5-news-with-dan-walker-0ff6f0ee-35fa-4f0a-8c5d-7821b8241e7c",
     "verifiedAt": "2026-12-14T15:37:00Z"
+  },
+  {
+    "title": "EastEnders",
+    "category": "Soaps",
+    "channel": "bbc-one",
+    "start": "2026-12-14T19:30:00Z",
+    "end": "2026-12-14T20:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-14",
+    "url": "https://meleleh.pages.dev/schedules/p00fzl6p/2026/12/14",
+    "verifiedAt": "2026-12-14T17:04:00Z",
+    "changeNote": "Dated episode and evening transmission corroborated against today's published listings; not a recurring schedule assumption."
+  },
+  {
+    "title": "Emmerdale",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2026-12-14T20:00:00Z",
+    "end": "2026-12-14T20:30:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-14",
+    "url": "https://www.itv.com/watch/tv-guide/2026-12-14",
+    "verifiedAt": "2026-12-14T17:04:00Z",
+    "changeNote": "Dated episode and evening transmission corroborated against today's published listings; not a recurring schedule assumption."
+  },
+  {
+    "title": "Coronation Street",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2026-12-14T20:30:00Z",
+    "end": "2026-12-14T21:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-14",
+    "url": "https://www.itv.com/watch/tv-guide/2026-12-14",
+    "verifiedAt": "2026-12-14T17:04:00Z",
+    "changeNote": "Dated episode and evening transmission corroborated against today's published listings; not a recurring schedule assumption."
   }
 ]
