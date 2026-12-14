@@ -2,6 +2,12 @@
 
 [Production](https://eobversion1.github.io/whats-on-today-ie/) · [Refresh runs](https://github.com/eobversion1/whats-on-today-ie/actions/workflows/refresh.yml) · [Tests](https://github.com/eobversion1/whats-on-today-ie/actions/workflows/test.yml)
 
+## V353 recovery
+
+The immediate baseline is [V352](https://github.com/eobversion1/whats-on-today-ie/commit/9d86b78cfd4c8ca2ae6cb9cd40e61b2d57eff378), published by [run 49382181774](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49382181774). V353 changes only test coverage, development CI and documentation; the reader and cache version 3520 are unchanged. The V352 artifact contained 11,350 listings, 65 of 66 complete service-day checks on 14 December, and no publication quality errors. BBC Four had an incomplete day; this is a source limitation, not a reason to infer listings or bypass freshness controls. Both schedule and portable HTML digests were verified against the manifest. The actual portable artifact was exercised at 1280 and 390 pixels with the Irish clock fixed on 14 December, including the three soaps, Chicken Run, the Sherlock Holmes exclusion and All Listings.
+
+To recover from a V353-specific regression, revert the V353 release commit on an isolated branch from current main, preserve later verified fixes, rerun the documented tests and publish current data through the normal guarded release procedure. Do not rewind main, restore an old schedule, change the reader cache key or disable ordinary scheduled refreshes. The stable-edition policy below remains in effect after this consolidation.
+
 ## V349 recovery
 
 The immediate rollback point is V348 at `debd034d00cc3795763ee6cc83f0a2cf5c5c552f`, published by [run 49328242810](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49328242810). To recover, revert the V349 release commit on a branch from current main, run the README checks, verify the expected main SHA and fast-forward through the normal refresh workflow. Use fresh data. Verify the Pages manifest, schedule digest, portable HTML digest and rendered desktop and mobile editions. The older reader uses cache version 3480.

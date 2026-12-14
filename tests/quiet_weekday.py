@@ -79,6 +79,7 @@ def fixture():
     add("film", "Scannán: Once Upon a Time in Hollywood", "Films", "tg4", "21:30", 160)
     add("arthur", "Arthur Christmas", "Films", "film4", "16:30", 90)
     add("chicken", "Chicken Run", "Films", "film4", "18:30", 90)
+    add("sherlock", "The Adventures of Sherlock Holmes", "TV", "vm-four", "18:00", 60)
     add("ghost", "Ghostbusters (1984)", "Films", "film4", "20:30", 110)
     for name, label in [("release", "Premiere"), ("library", "Catalogue")]:
         rows[name] = listing("Irish Premiere", "Streaming", "verified", URL, day=DAY, market="IE",
@@ -133,7 +134,7 @@ def check_weekday(browser, url, dist):
         ("Soaps", "Television highlights"): "east emmerdale corrie fair",
         ("Sport", "PDC World Darts Championship"): "afternoon evening",
         ("Sport", "WWE & AEW"): "raw aew tomorrow",
-        ("Films", "Films worth watching"): "film",
+        ("Films", "Films worth watching"): "film chicken",
         ("TV", None): "show",
         ("Radio", None): "radio night",
     }
@@ -172,9 +173,10 @@ def check_weekday(browser, url, dist):
                     for element in (card.first, row):
                         assert "elapsed-pick" in element.get_attribute("class"), f"elapsed rendering: {name}"
                     assert ("3h passed" if name == "raw" else "Finished") in card.first.inner_text()
+        assert not page.get_by_role("heading", name="Soaps you follow", exact=True).count()
         for name in ("arthur", "chicken", "ghost"):
             assert page.locator('#timeline #item-' + rows[name]["id"]).is_visible(), f"detailed film: {name}"
-        for name in "rolling overnight-news simulcast other repeat emmerdale-repeat omnibus archive highlights replay library bbc1 bbc6 bbc10 itv1 itv6 itv10 four virgin nuacht".split():
+        for name in "rolling overnight-news simulcast other repeat emmerdale-repeat omnibus archive highlights replay library bbc1 bbc6 bbc10 itv1 itv6 itv10 four virgin nuacht sherlock".split():
             uid = rows[name]["id"]
             assert uid in published, f"negative control missing: {name}"
             assert not page.locator(f'[data-open="{uid}"], #item-{uid}').count(), f"unexpected recommendation: {name}"
@@ -184,10 +186,12 @@ def check_weekday(browser, url, dist):
             assert rows[name]["id"] in picks, f"headline missing: {name}"
         for name in ("arthur", "chicken", "ghost", "evening", "raw", "east", "emmerdale", "corrie", "fair", "bbc1", "bbc6", "bbc10", "itv1", "itv6", "itv10", "four", "virgin", "nuacht"):
             assert rows[name]["id"] not in picks, f"unexpected headline: {name}"
+        for selector in ("#cover-slot", "#now-next", ".tonight-overview"):
+            assert not page.locator(selector + f' [data-open="{rows["chicken"]["id"]}"]').count(), f"secondary film promoted: {selector}"
         assert page.locator(".tonight-panel").count() == 2
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.locator('[data-view="All Listings"]').first.click()
-        for name in "bbc1 bbc6 bbc10 itv1 itv6 itv10 four virgin nuacht".split():
+        for name in "bbc1 bbc6 bbc10 itv1 itv6 itv10 four virgin nuacht sherlock chicken replay highlights archive repeat emmerdale-repeat omnibus".split():
             assert page.locator('#item-' + rows[name]["id"]).count() == 1, f"All Listings missing: {name}"
         page.locator('[data-view="For You"]').first.click()
         page.locator('[data-date="tomorrow"]').first.click()

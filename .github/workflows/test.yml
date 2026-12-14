@@ -17,6 +17,8 @@ jobs:
         with:
           node-version: "24"
       - run: python -m unittest discover -s tests -v
+      - name: Rehearse seven days of refresh and recovery (offline fixtures)
+        run: python tests/operational_week.py
       - run: node tests/logic.test.mjs
       - run: node --test tests/service_worker.test.mjs
       - run: node --check site/app.js
