@@ -1,8 +1,8 @@
 import {
   nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
-  currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
+  currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, fullDartsReplay, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3480";
+} from "./logic.js?v=3490";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -285,7 +285,7 @@ function filterItems(items) {
     if (query && !matchesListingSearch(item, query, searchIndex)) return false;
     if (state.view === searchView) return item.category!=="Streaming" || newIrishRelease(item)&&!item.stale;
     if (state.view === "All Listings") return item.category !== "Streaming";
-    if (state.view === "For You") return (item.category !== "Sport" || (state.upcoming ? liveSportRemaining(item,state.now) : liveSportEligible(item))) &&
+    if (state.view === "For You") return (item.category !== "Sport" || (fullDartsReplay(item) || (state.upcoming ? liveSportRemaining(item,state.now) : liveSportEligible(item)))) &&
       (item.category !== "Radio" || state.preferences.radio) && relevant(item);
     if (item.category !== state.view) return false;
     if (item.category === "Streaming") return newIrishRelease(item) && !item.stale;
@@ -594,7 +594,7 @@ function magazine(overview) {
   for(const section of sections) {
     const rows=section.items.filter(i=>{
       // Only repeat an overview pick when the card adds personal or programme detail.
-      if(!["Films","News","Soaps"].includes(section.view) && section.title!=="WWE & AEW" && overview.ids.has(i.id) && (seasonalClassic(i) || !(featuredPeople(i) || i.editorial?.personalFavourite ||
+      if(!["Films","News","Soaps"].includes(section.view) && section.title!=="WWE & AEW" && section.title!=="PDC World Darts Championship" && overview.ids.has(i.id) && (seasonalClassic(i) || !(featuredPeople(i) || i.editorial?.personalFavourite ||
           i.editorial?.newFavourite || i.editorial?.lateNightFavourite || state.preferences.saved.includes(i.id)))) return false;
       if(rugbyEditorialScope(i)==="Champions Cup rugby" && !rugbyHighlightPriority(i) && !i.teams?.some(team=>normalize(team)===normalize(i.following))) return false;
       return true;
@@ -615,7 +615,7 @@ function magazine(overview) {
   const discoveryIds=new Set(discoveries.map(i=>i.id));
   const remaining=groups.map(g=>({...g,items:g.items.filter(i=>g.view==="Films" || !discoveryIds.has(i.id))})).filter(g=>g.items.length);
   // Keep the entire earlier edition, below sections that still have something to see.
-  const keepSection=g=>["Films","News","Soaps"].includes(g.view) || g.title==="WWE & AEW";
+  const keepSection=g=>["Films","News","Soaps"].includes(g.view) || g.title==="WWE & AEW" || g.title==="PDC World Darts Championship";
   const earlier=remaining.filter(g=>!keepSection(g) && g.items.every(elapsed)).flatMap(g=>g.items);
   const showing=remaining.filter(g=>keepSection(g) || !g.items.every(elapsed));
   // Pair neighbouring short sections before a long film grid.
@@ -876,7 +876,7 @@ function render() {
     const curatedView = ["For You","Soaps","News"].includes(state.view);
     // Apply preferred-broadcaster rules before search/category/upcoming
     // filters; searching for a duplicate outlet cannot resurrect it.
-    const candidates = state.view==="For You" ? personalArchivePicks(curatedBroadcasts(windowed.filter(i=>!editorialReplay(i)),state.preferences,state.now),state.preferences,state.now) : curatedView ? curatedBroadcasts(windowed,state.preferences,state.now) :
+    const candidates = state.view==="For You" ? personalArchivePicks(curatedBroadcasts(windowed.filter(i=>!editorialReplay(i)||fullDartsReplay(i)),state.preferences,state.now),state.preferences,state.now) : curatedView ? curatedBroadcasts(windowed,state.preferences,state.now) :
       state.view === "Watchlist" ? all : windowed;
     const filtered = filterItems(candidates);
     const items = state.view === "For You" ? curatedRadioPicks(filtered, state.preferences,state.now,!state.upcoming) :
