@@ -1784,6 +1784,7 @@ export function curatedBroadcasts(items, preferences, now) {
     const bucket = selected.get(key) ?? [];
     const same = old => {
       if(old.id===item.id || knownSoap) return true;
+      if(fullDartsReplay(item) && fullDartsReplay(old) && item.channel===old.channel && item.end===old.end) return true;
       if(old.status!=="confirmed" || item.status!=="confirmed" || item.category==="Sport" ||
          ["episodeId","seriesId","eventId"].some(k=>idConflict(item,old,k)) ||
          ["season","episodeNumber","episodeTitle"].some(k=>item[k] && old[k] && knownConflict(item,old,k))) return false;
