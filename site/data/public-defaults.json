@@ -190,7 +190,7 @@
     ],
     "Cinematic Soundtracks": [
       "Film music",
-      "Your regular film music and screen soundtracks selection.",
+      "Film music without the screen: a chance to hear familiar themes in their own right.",
       [
         "bbc-radio-3-unwind"
       ],
@@ -218,7 +218,7 @@
     ],
     "Sound of Cinema": [
       "Film music",
-      "A dedicated film-music programme.",
+      "A chance to listen closely to the film music that often works almost unnoticed beneath the action.",
       [
         "bbc-radio-3"
       ]
@@ -275,7 +275,7 @@
     ],
     "Gold Nightcap": [
       "Oldies",
-      "Your regular late-night listening on RTÉ Gold.",
+      "Familiar melodies and a gentler pace make this a dependable late-night companion.",
       [
         "rte-gold"
       ],
@@ -334,7 +334,7 @@
     ],
     "Late Night Gold Radio": [
       "Oldies",
-      "Your regular late-night classic hits on Gold Radio UK.",
+      "A familiar classic-hits soundtrack for winding down, especially when you want music rather than another television programme.",
       [
         "gold"
       ],
@@ -366,7 +366,7 @@
     ],
     "Movies and Musicals": [
       "Film music",
-      "One of your regular favourites: film and stage scores on RTÉ Lyric FM.",
+      "Film and stage scores reward a listen away from the images and dialogue they usually accompany.",
       [
         "rte-lyric"
       ],
@@ -406,7 +406,7 @@
     ],
     "Marty in the Morning": [
       "Classical music",
-      "Your preferred morning programme on RTÉ Lyric FM.",
+      "A familiar Lyric FM companion for easing into the morning with music.",
       [
         "rte-lyric"
       ],
@@ -415,7 +415,7 @@
     ],
     "Gold Breakfast": [
       "Oldies",
-      "Your preferred breakfast programme on RTÉ Gold.",
+      "Classic hits offer an uncomplicated start to the morning, with no screen needed.",
       [
         "rte-gold"
       ],
@@ -424,7 +424,7 @@
     ],
     "Through the Night": [
       "Classical music",
-      "Your regular overnight classical listening on BBC Radio 3.",
+      "An overnight alternative to the television, with classical music to keep you company into the small hours.",
       [
         "bbc-radio-3"
       ],
@@ -433,7 +433,7 @@
     ],
     "Classical Wind Down": [
       "Classical music",
-      "A regular evening wind-down selection on BBC Radio 3 Unwind.",
+      "A softer classical listening option for the transition from a busy day into the evening.",
       [
         "bbc-radio-3-unwind"
       ],
@@ -442,7 +442,7 @@
     ],
     "Classical Unwind": [
       "Classical music",
-      "A dedicated relaxing classical music programme on BBC Radio 3 Unwind.",
+      "An easy way to make room for classical music without committing to a full concert.",
       [
         "bbc-radio-3-unwind"
       ]

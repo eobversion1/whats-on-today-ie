@@ -1,8 +1,8 @@
-# What's On Today Ireland · V353 Stable Consolidation
+# What's On Today Ireland · V354 Editorial Excellence
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
-The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 352 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
+The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 354 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
 
 The guide uses Irish local time. Start with the essential pick and Today at a glance. The date strip opens on the coming seven days. Open a card for programme details, viewing options and evidence. Use the date strip or the planner for future dates. Use Search for all loaded dates, All Listings for original linear transmissions and Streaming for dated Irish releases. The live guide refreshes automatically. A download contains the schedule at build time and continues to update elapsed labels offline.
 
@@ -42,6 +42,10 @@ Before merging reader changes, retain the V346/V347 regression cases in `tests/l
 ## V353 consolidation
 
 V353 intentionally retains the V352 reader, cache version, ranking rules, source configuration, and styling byte-for-byte. The existing weekday browser gate now explicitly protects secondary film placement, integrated soap cards, excluded archive television and retention of original broadcasts in All Listings. The existing seven-day offline recovery rehearsal runs in development CI, not as an extra scheduled refresh. This is a deterministic rehearsal, not proof of future provider uptime. V352 is the immediate recovery baseline; see [operations and recovery](deploy/README.md#v353-recovery).
+
+## V354 editorial writing and Essential Pick
+
+The owner’s editorial benchmark is RTÉ Guide: concise, original, specific observations that help a reader decide what to watch or listen to, rather than a generic synopsis or invented significance. Retain the best existing notes; improve weaker notes incrementally. Never imply a verified guest, episode, fixture, result or playlist without evidence. When only a format or schedule is known, describe its appeal honestly. Protect Today’s Essential Pick as a single prominent, merit-based choice with an informative note; do not force a lead from secondary films or elapsed broadcasts. Preserve every V353 eligibility, ranking, source, visual and operational safeguard. V354 changes 20 existing catalogue notes, 10 radio notes and one live-darts note, without changing recommendation scores or source policy. Cache 3540 refreshes the editorial assets for offline readers. The immediate recovery baseline is V353 (`c5988c8c9970cac4555a1cc66cfec600025df2e7`), deployed by [run 49383763232](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49383763232). Use the existing guarded recovery procedure and current data.
 
 ## Personalise
 

@@ -592,7 +592,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
   if (item.category === "Sport") {
     if (!liveSportEligible(item) || rugbyEditorialScope(item) === false) return null;
     const followed = followMatch(item, profile, preferences);
-    if (priorityDarts(item)) return {fit:5,why:"A live session from the PDC World Championship.",priorityDarts:true};
+    if (priorityDarts(item)) return {fit:5,why:"Live championship darts: an easy event to dip into, with each match carrying its own stakes in the tournament.",priorityDarts:true};
     if (["WWE","AEW"].includes(item.competition) && followed) {
       if (premiumWrestling(item)) return {fit:5,why:`A premium ${item.competition} event on your wrestling list.`,premiumWrestling:true};
       return {fit:item.significance>=4?5:4.2,why:`Live ${item.competition} action.`};

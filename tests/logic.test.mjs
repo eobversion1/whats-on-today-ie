@@ -2570,3 +2570,32 @@ test("V350 only RTÉ and Channel 5 news qualify and routine soaps never make the
     assert.deepEqual(eveningEditorial([{...soap,significance:4,providerNewFlag:false}],day,now,prefs).viewing,[]);
   }
 });
+
+test("V354 editorial writing is specific without changing the owner-approved secondary-film and essential-pick rules",async()=>{
+  const catalogue=JSON.parse(await readFile(new URL("../site/data/editorial.json",import.meta.url),"utf8"));
+  const catalog=Object.fromEntries(Object.entries(catalogue).map(([k,v])=>[normalize(k),v]));
+  const prefs=makePreferences();
+  assert.match(catalogue["Dog Day Afternoon"].why,/Al Pacino.*John Cazale/);
+  assert.match(catalogue["Paddington 2"].why,/Hugh Grant/);
+  assert.match(catalogue["Arrival"].why,/Amy Adams.*sound design/);
+  assert.match(catalogue["Chicken Run"].why,/Aardman.*prison-escape/);
+  for(const name of ["Arrival","Blade Runner 2049","Terminator 2: Judgment Day"]) assert.equal(catalogue[name].overviewPriority,true);
+  assert.equal(catalogue["Chicken Run"].secondaryRecommendation,true);
+  assert.equal(catalogue["Chicken Run"].forYouOnly,true);
+  assert.equal(catalogue["Die Hard 2"].forYouOnly,true);
+  const title="Dog Day Afternoon";
+  const lead=pickRow("essential-v354",{title,channel:"film4",releaseYear:1975});
+  const decorated={...lead,editorial:editorialMatch(lead,profile,prefs,catalog)};
+  assert.equal(decorated.editorial.why,catalogue[title].why);
+  const chicken=pickRow("secondary-v354",{title:"Chicken Run",channel:"film4",releaseYear:2000});
+  const secondary={...chicken,editorial:editorialMatch(chicken,profile,prefs,catalog)};
+  assert.equal(editorialEdition([decorated,secondary],editionDay,editionNow,prefs).lead.id,lead.id);
+  assert.equal(editorialEdition([secondary],editionDay,editionNow,prefs).lead,null);
+  assert.equal(editorialEdition([{...decorated,end:"2026-12-11T17:00:00Z",start:"2026-12-11T15:00:00Z"},secondary],editionDay,editionNow,prefs,true).lead,null);
+  for(const [name,channel] of [["Gold Nightcap","rte-gold"],["Cinematic Soundtracks","bbc-radio-3-unwind"]]){
+    const row=pickRow(name,{category:"Radio",title:name,channel});
+    const note=editorialMatch(row,profile,prefs,catalog);
+    assert.equal(note.why,profile.radioPicks[name][1]);
+    assert.equal(note.radioFavourite,true);
+  }
+});
