@@ -160,7 +160,8 @@ class PublicEPGTests(TestCase):
             if url.endswith('/schedule/20261211/2816'): return json.dumps(schedule(event(duration=86400)))
             raise ValueError('synthetic unavailable')
         jobs=list(epg.planned_jobs(fetch,NOW.date(),1,('sky','bbc','film')))
-        self.assertEqual(len(jobs),67)
+        self.assertEqual(len(jobs),68)  # includes the new BBC One London service
+        self.assertIn('sky:GB-LONDON:3000:'+DAY, {j.name for j in jobs})
         selected=next(j for j in jobs if j.name=='sky:IE:2816:'+DAY)
         unit=refresh.run_job(selected,{},NOW,False)
         doc=refresh.published_snapshot({selected.name:unit},NOW,NOW.date(),NOW.date())
