@@ -80,7 +80,7 @@ jobs:
       - name: Validate and build public assets
         run: |
           set -eu
-          gate_args=()
+          gate_args=(--editorial-source-contract)
           if [ "$GITHUB_EVENT_NAME" = push ]; then gate_args+=(--editorial-browser); fi
           python scripts/check_publication.py site/data/schedule.json "${gate_args[@]}" >> "$GITHUB_STEP_SUMMARY"
           python scripts/build.py --public

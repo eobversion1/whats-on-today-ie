@@ -2,7 +2,7 @@ import {
   nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, priorityDarts, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3620";
+} from "./logic.js?v=3630";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -229,9 +229,9 @@ function decorated() {
   function boundary(row) {
     const stamp=Date.parse(row.verifiedAt||row.retrievedAt);
     const cap=row.source==="verified"&&row.status==="announced"&&!row.start?336:48;
-    const expiry=stamp+Math.min(cap,Math.max(1,row.maxAgeHours??36))*3620000;
+    const expiry=stamp+Math.min(cap,Math.max(1,row.maxAgeHours??36))*3630000;
     const credits=Date.parse(row.creditsVerifiedAt);
-    for(const t of [stamp-5000,expiry+1,credits,credits+36*3620000+1])
+    for(const t of [stamp-5000,expiry+1,credits,credits+36*3630000+1])
       if(t>now) until=Math.min(until,t);
   }
   const items=filmBreaks((state.data?.listings ?? []).map(raw => {
@@ -756,7 +756,7 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 362 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 363 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>

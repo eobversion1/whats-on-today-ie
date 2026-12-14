@@ -7,6 +7,7 @@ import {
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
+import {datedSoapKey, datedSoapExpectations} from "../scripts/editorial_contract.mjs";
 
 const profile = JSON.parse(await readFile(new URL("../site/data/public-defaults.json", import.meta.url), "utf8"));
 const later = date => new Date(date);
@@ -2721,4 +2722,20 @@ test("V362 daily mainstream cinema remains available when the weekly pool omits 
   assert.deepEqual(eveningEditorial([],day,now,makePreferences({hidden:[film.id]}),[film]).viewing,[]);
   assert.deepEqual(eveningEditorial([],day,now,prefs,[{...film,editorial:{fit:3.6}}]).viewing,[]);
   assert.deepEqual(eveningEditorial([],day,new Date(day+"T23:30:00Z"),prefs,[film]).viewing,[]);
+});
+
+
+test("V363 dated editorial evidence is independent of the refreshed schedule and never rolls forward",()=>{
+  const now=new Date("2026-12-14T22:15:00Z");
+  const row={title:"EastEnders",category:"Soaps",channel:"bbc-one",start:"2026-12-15T19:30:00Z",broadcast:"New",originalDate:"2026-12-15",verifiedAt:"2026-12-14T22:00:00Z",url:"https://example.test/dated-guide"};
+  const key=datedSoapKey(row);
+  assert.ok(key);
+  assert.deepEqual(datedSoapExpectations([row,row],now),[key]);
+  assert.equal(datedSoapKey({...row,channel:"bbc-one-ni"}),null);
+  assert.equal(datedSoapKey({...row,providerNewFlag:false}),null);
+  assert.notEqual(datedSoapKey({...row,start:"2026-12-15T20:00:00Z"}),key);
+  assert.deepEqual(datedSoapExpectations([{...row,originalDate:undefined}],now),[]);
+  assert.deepEqual(datedSoapExpectations([{...row,url:undefined}],now),[]);
+  assert.deepEqual(datedSoapExpectations([{...row,verifiedAt:"2026-12-10T12:00:00Z"}],now),[]);
+  assert.deepEqual(datedSoapExpectations([row],new Date("2026-12-16T00:01:00Z")),[]);
 });
