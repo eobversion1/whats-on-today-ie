@@ -161,6 +161,29 @@ class ScheduleTests(TestCase):
         row, = reconciled([{**fresh, "providerNewFlag": False}, official])
         self.assertFalse(row["providerNewFlag"])
 
+    def test_verified_same_day_new_soap_does_not_inherit_secondary_false_flags(self):
+        for title in ("Emmerdale", "Coronation Street"):
+            common = dict(channel="itv1", start="2026-12-14T20:00:00Z",
+                          verifiedAt="2026-12-14T17:04:00Z")
+            verified = listing(title, "Soaps", "verified", SOURCE, **common,
+                               broadcast="New", originalDate="2026-12-14")
+            sky = listing(title, "Soaps", "sky-epg-authorised", SOURCE, **common,
+                          providerNewFlag=False, providerNewLabel=False)
+            for pair in ([verified, sky], [sky, verified]):
+                row, = reconciled(pair)
+                self.assertEqual(row["source"], "verified")
+                self.assertEqual(row["broadcast"], "New")
+                self.assertNotIn("providerNewFlag", row)
+                self.assertNotIn("providerNewLabel", row)
+            row, = reconciled([sky])
+            self.assertFalse(row["providerNewFlag"])
+            row, = reconciled([{**verified, "originalDate": None}, sky])
+            self.assertFalse(row["providerNewFlag"])
+            row, = reconciled([{**verified, "providerNewFlag": False}, sky])
+            self.assertFalse(row["providerNewFlag"])
+            row, = reconciled([{**verified, "broadcast": "Repeat"}, sky])
+            self.assertFalse(row["providerNewFlag"])
+
     def test_same_slot_does_not_import_stale_or_conflicting_metadata(self):
         manual = listing("Synthetic programme", "TV", "verified", SOURCE,
                          channel="rte-one", start="2026-12-11T20:00:00Z", episodeId="ep:1")
