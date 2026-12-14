@@ -1,4 +1,4 @@
-# What's On Today Ireland · V344 Stable Edition
+# What's On Today Ireland · V347 Editorial Baseline
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -9,6 +9,19 @@ The guide uses Irish local time. Start with the essential pick and Today at a gl
 Version 300 keeps the two-column daily edition. It checks which film is actually showing before giving it a recommendation, picks one useful future screening and makes room for concerts, opera and guest appearances. Save any listing to Watchlist even if it falls outside the editorial selection. Use Hide recommendation on a single broadcast without unfollowing the series. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-300), [coverage audit](COVERAGE.md#version-300) and [Irish release evidence](DATA_SOURCES.md#version-300).
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
+
+## Minimum editorial acceptance standard — V347
+
+Owner-approved baseline, 14 December 2026. A quiet Monday without standout listings is a minimum-quality test, not a reason to publish a sparse personal edition. All future reader changes must preserve or improve this standard.
+
+- **For You:** retain distinct confirmed regular news bulletins (RTÉ One, BBC One, ITV1, Channel 4, Channel 5, Virgin Media One and TG4 where available), first-run soaps on preferred outlets (EastEnders on BBC One, Coronation Street on ITV1), all distinct eligible live PDC World Darts Championship sessions, relevant verified WWE broadcasts, suitable films, first-run personal entertainment and selected radio. Respect explicit user preferences, access, source freshness and repeat protections.
+- **Daily continuity:** preserve dedicated news, soap, film and wrestling sections when eligible items exist, independently of overview/discovery deduplication. Retain elapsed selections and black them out rather than remove them. Retain verified overnight wrestling on its actual civil date and relevant preceding evening.
+- **Today at a glance:** a selective headline shortlist, not a quota. On weekdays prefer compelling personal viewing over routine sport, while protecting major events and late-stage darts/snooker. Early darts sessions need not appear here but must remain in For You. Prefer cinema in the spirit of Once Upon a Time in Hollywood; Arthur Christmas, Chicken Run and Ghostbusters are excluded from the compact overview unless explicitly saved. Do not treat seasonal relevance as sufficient for a headline.
+- **No invented coverage:** never manufacture listings or label unverified episodes as first runs; explain missing source coverage separately from editorial filtering. Do not force films, streaming or radio picks without qualifying evidence.
+
+### Release gate
+
+Before merging reader changes, retain the V346/V347 regression cases in `tests/logic.test.mjs`, add tests for any new editorial behavior, and run the existing editorial browser and publication checks. Include a quiet weekday fixture in acceptance review: verify the rendered For You schedule and dedicated sections, elapsed states, and headline selection on desktop and mobile. Compare eligible underlying schedule rows to rendered personal selections to catch missing news, soaps, films, darts and overnight WWE; distinguish source gaps from reader regressions. Do not approve a release that regresses this baseline. After publication, verify the live build and its current editorial output where accessible; report any verification limitations explicitly. CI success alone is not proof of editorial completeness.
 
 ## Personalise
 
