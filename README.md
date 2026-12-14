@@ -1,8 +1,8 @@
-# What's On Today Ireland · V354 Editorial Excellence
+# What's On Today Ireland · V355 Headline Balance
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
-The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 354 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
+The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 355 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
 
 The guide uses Irish local time. Start with the essential pick and Today at a glance. The date strip opens on the coming seven days. Open a card for programme details, viewing options and evidence. Use the date strip or the planner for future dates. Use Search for all loaded dates, All Listings for original linear transmissions and Streaming for dated Irish releases. The live guide refreshes automatically. A download contains the schedule at build time and continues to update elapsed labels offline.
 
@@ -46,6 +46,10 @@ V353 intentionally retains the V352 reader, cache version, ranking rules, source
 ## V354 editorial writing and Essential Pick
 
 The owner’s editorial benchmark is RTÉ Guide: concise, original, specific observations that help a reader decide what to watch or listen to, rather than a generic synopsis or invented significance. Retain the best existing notes; improve weaker notes incrementally. Never imply a verified guest, episode, fixture, result or playlist without evidence. When only a format or schedule is known, describe its appeal honestly. Protect Today’s Essential Pick as a single prominent, merit-based choice with an informative note; do not force a lead from secondary films or elapsed broadcasts. Preserve every V353 eligibility, ranking, source, visual and operational safeguard. V354 changes 20 existing catalogue notes, 10 radio notes and one live-darts note, without changing recommendation scores or source policy. Cache 3540 refreshes the editorial assets for offline readers. The immediate recovery baseline is V353 (`c5988c8c9970cac4555a1cc66cfec600025df2e7`), deployed by [run 49383763232](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49383763232). Use the existing guarded recovery procedure and current data.
+
+## V355 headline balance
+
+Owner-approved refinement: when surplus films crowd the compact overview, preserve an eligible live evening PDC World Darts Championship session and a verified, significant special WWE broadcast (including its original next-morning Irish date) ahead of weaker film choices. Keep at least one film, protect saved and explicitly prioritised cinema, and retain Bring Them Down ahead of competing surplus cinema where possible. Bob & Carol & Ted & Alice remains available in For You and All Listings; it is not banned from a quieter overview. No routine early darts or unverified/ordinary wrestling gets a new guaranteed headline. The independent Essential Pick, detailed schedule, access, freshness and replay rules remain unchanged. V354 (`b907d654089c017635e3fbb231edbdab7c204add`, [run 49388478523](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49388478523)) is the immediate rollback baseline; use the normal guarded release procedure with current data. Cache 3550 keeps reader assets consistent.
 
 ## Personalise
 

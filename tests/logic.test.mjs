@@ -2599,3 +2599,34 @@ test("V354 editorial writing is specific without changing the owner-approved sec
     assert.equal(note.radioFavourite,true);
   }
 });
+
+test("V355 preserves evening championship darts and a verified special Raw over surplus weekday films",()=>{
+  const day="2026-12-14",next="2026-12-15",now=new Date(day+"T20:50:00Z"),prefs=makePreferences();
+  const row=(id,changes={})=>pickRow(id,{title:id,date:day,channel:"film4",market:"GB",source:"sky-epg-authorised",verifiedAt:day+"T20:45:00Z",start:day+"T21:00:00Z",end:day+"T23:00:00Z",editorial:{fit:4.7,filmTier:"acclaimed"},...changes});
+  const films=[
+    row("once",{title:"Once Upon a Time in Hollywood",start:day+"T22:30:00Z",end:next+"T01:28:00Z"}),
+    row("bring",{title:"Bring Them Down",channel:"bbc-two-ni",start:day+"T23:15:00Z",end:next+"T00:55:00Z"}),
+    row("bob",{title:"Bob & Carol & Ted & Alice",channel:"talking-pictures",start:day+"T23:50:00Z",end:next+"T01:55:00Z",editorial:{fit:4.6,filmTier:"acclaimed"}}),
+    row("clock",{title:"A Clockwork Orange",channel:"sky-cinema-thriller",date:next,start:next+"T00:45:00Z",end:next+"T03:10:00Z",editorial:{fit:4.9,filmClassic:true}})
+  ];
+  const news=row("news",{category:"News",title:"RTÉ News: Nine O'Clock",channel:"rte-one",market:"IE",end:day+"T21:35:00Z",editorial:null});
+  const darts=row("darts",{category:"Sport",title:"Live World Darts Championship",competition:"World Darts Championship",sportKind:"live-labelled-event",channel:"sky-sports-darts",start:day+"T19:00:00Z",end:day+"T23:00:00Z",editorial:{fit:5,priorityDarts:true}});
+  const raw=row("raw",{category:"Sport",title:"WWE Raw: John Cena Classic",competition:"WWE",following:"WWE",source:"verified",market:"IE",channel:null,platform:"Netflix",access:"subscription",date:next,start:next+"T01:00:00Z",end:null,sportKind:"live-event",broadcast:"Live",eventId:"wwe:john-cena-classic-2026",significance:5,editorial:{fit:5}});
+  const base=[...films,news],all=[...base,darts,raw];
+  const picks=(rows,p=prefs)=>eveningEditorial(rows,day,now,p).viewing.map(i=>i.id);
+  assert.deepEqual(picks(all),["darts","news","bring","clock","raw"]);
+  assert.ok(picks(base).includes("bob")); // not a blanket film ban
+  assert.ok(flattened(editorialEdition(all,day,now,prefs,true)).some(i=>i.id==="bob"));
+  assert.ok(overnightWrestling(all,day,now,prefs).some(i=>i.id==="raw"));
+  for(const changed of [{broadcast:"Replay"},{stale:true},{status:"announced"}]) {
+    assert.ok(!picks([...base,{...darts,...changed},raw]).includes("darts"));
+    assert.ok(!picks([...base,darts,{...raw,...changed}]).includes("raw"));
+  }
+  assert.ok(!picks([...base,{...raw,significance:1}]).includes("raw"));
+  assert.ok(!picks([...base,{...raw,source:"sky-epg-authorised"}]).includes("raw"));
+  assert.ok(!picks(all,makePreferences({hidden:["raw","darts"]})).some(i=>i==="raw"||i==="darts"));
+  assert.ok(picks(all,makePreferences({saved:["bob"]})).includes("bob"));
+  const afternoon={...darts,id:"afternoon",start:day+"T15:00:00Z",end:day+"T22:00:00Z"};
+  assert.ok(!picks([...base,afternoon,raw]).includes("afternoon"));
+  assert.ok(picks([...base,darts,afternoon,raw]).filter(i=>["darts","afternoon"].includes(i)).length===1);
+});
