@@ -2456,7 +2456,7 @@ export function eveningEditorial(items, day, now, preferences, dailyCandidates=i
   const substantialCinema=i=>i.category==="Films" && i.date===day && i.start &&
     localTime(i.start)>="12:00" && localTime(i.start)<"23:30" &&
     (i.editorial?.filmClassic || i.editorial?.filmTier==="acclaimed" || i.editorial?.personalFavourite) &&
-    filmOutletTier(i)==="mainstream" && overviewFilmAllowed(i,preferences) &&
+    (filmOutletTier(i)==="mainstream" || i.channel==="film4") && overviewFilmAllowed(i,preferences) &&
     (!i.editorial?.forYouOnly || preferences.saved.includes(i.id));
   if(!viewing.some(substantialCinema)) {
     const cinema=bestShowings(dailyCandidates.filter(i=>substantialCinema(i) &&
