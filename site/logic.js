@@ -237,8 +237,17 @@ export function regularSoap(item) {
   if (!outlets?.includes(item.channel)) return false;
   return firstRunSoap(item) || !!(item.start && validDate(item.originalDate) && item.originalDate === irelandDate(item.start));
 }
+// Personal news is restricted to the two owner-selected broadcasters.
+function personalNewsAllowed(item) {
+  return item.category !== "News" || ["rte-one","rte2","rte-news","5"].includes(item.channel);
+}
+// Significance is episode-specific verified evidence, not a series popularity score.
+function headlineSoap(item) {
+  return item.category === "Soaps" && (regularSoap(item) || firstRunSoap(item)) &&
+    item.source === "verified" && Number(item.significance) >= 4;
+}
 function regularNews(item) {
-  if (item.category !== "News" || editorialReplay(item)) return false;
+  if (item.category !== "News" || !personalNewsAllowed(item) || editorialReplay(item)) return false;
   const bulletin=bulletinIdentity(item);
   return !!bulletin && bulletin[2].includes(item.channel);
 }
@@ -761,7 +770,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
 
 // Following a league is not a request for every repeat or studio programme.
 export function personalRelevant(item, preferences) {
-  if (regularOptOut(item,preferences) || preferences.hidden.includes(item.id) || !preferences.categories.includes(item.category) ||
+  if (!personalNewsAllowed(item) || regularOptOut(item,preferences) || preferences.hidden.includes(item.id) || !preferences.categories.includes(item.category) ||
       item.category === "Radio" && !preferences.radio ||
       item.publicationEligible === false || item.status !== "confirmed" || item.stale || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return false;
   if (!qualifiedSelection(item) || !accessAllowed(item,preferences) || item.access==="UK-only" ||
@@ -2011,7 +2020,7 @@ function compareEditorialFilms(a,b,preferences) {
 
 function editorialEligible(item,day,now,preferences,retainElapsed=false) {
   const clock=now.valueOf();
-  return item.date === day && !regularOptOut(item,preferences) && qualifiedSelection(item) && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
+  return item.date === day && personalNewsAllowed(item) && !regularOptOut(item,preferences) && qualifiedSelection(item) && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
     (item.category !== "Sport" || (rugbyEditorialScope(item)!==false && (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now)))) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
     preferences.categories.includes(item.category) &&
@@ -2283,12 +2292,12 @@ export function eveningEditorial(items, day, now, preferences) {
     return rows.filter(item => !seen.has(key(item)) && seen.add(key(item))).slice(0,limit)
       .sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   };
-  // Let the next regular bulletin and a first-run soap compete on weekdays.
-  // Limit each strand to one headline without limiting the daily edition.
+  // Regular first-run soaps belong in the daily edition, not the headline shortlist.
+  // Only a verified exceptional episode may compete for a headline.
   const weekdayPick=i=>i.date===day && weekdayEditorial(day,localTime(i.start));
   const watch=ranked.filter(i=>overviewFilmAllowed(i,preferences) && i.category!=="Radio" &&
-    (i.category!=="Soaps" || weekdayPick(i) && (regularSoap(i) || i.following && firstRunSoap(i))) &&
-    (i.category!=="News" || i.editorial?.exceptionalProgramme || weekdayPick(i) && regularNews(i)) &&
+    (i.category!=="Soaps" || headlineSoap(i)) &&
+    personalNewsAllowed(i) && (i.category!=="News" || i.editorial?.exceptionalProgramme || weekdayPick(i) && regularNews(i)) &&
     (i.category!=="Sport" || !weekdayPick(i) || protectedWeekdaySport(i,preferences) ||
       i.editorial?.priorityTeam || i.editorial?.majorEvent || regularWrestling(i)) &&
     (!i.editorial?.forYouOnly || preferences.saved.includes(i.id)) &&
