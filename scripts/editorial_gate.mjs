@@ -39,6 +39,8 @@ function soapEvidence(i) {
 }
 const raw=data.listings.flatMap(i=>[i,...(i.alternatives??[]).map(a=>({...i,...a,date:a.start?irelandDate(a.start):i.date,alternatives:[]}))]);
 const canonical=raw.map(canonicalEditorialItem);
+// An alternate outlet with a later join time is not a separate sporting session.
+const primaryIds=new Set(data.listings.map(i=>i.id));
 const items=personalScreenings(filmBreaks(data.listings.map(raw=>{
   const i=canonicalEditorialItem(currentCredits({...raw,stale:isStale(raw,now)},now));
   return {...i,following:followMatch(i,profile,prefs),editorial:editorialMatch(i,profile,prefs,catalogue)};
@@ -55,7 +57,7 @@ for(let n=0;n<7;n++){
     const reason=soapEvidence(i);
     if(reason) return reason==="positive evidence"||reason==="unmarked evening slot";
     if(!baseEligible(i)||editorialReplay(i)) return false;
-    return priorityDarts(i) || key(i)?.startsWith("event:") && Date.parse(i.start)>=now.valueOf();
+    return primaryIds.has(i.id) && (priorityDarts(i) || key(i)?.startsWith("event:") && Date.parse(i.start)>=now.valueOf());
   }).map(key).filter(Boolean));
   const edition=editorialEdition(daily.filter(i=>i.category!=="Streaming"),day,now,prefs,true);
   const selected=[edition.lead,...edition.sections.flatMap(s=>s.items)].filter(Boolean);

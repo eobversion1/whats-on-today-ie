@@ -80,7 +80,9 @@ jobs:
       - name: Validate and build public assets
         run: |
           set -eu
-          python scripts/check_publication.py site/data/schedule.json >> "$GITHUB_STEP_SUMMARY"
+          gate_args=()
+          if [ "$GITHUB_EVENT_NAME" = push ]; then gate_args+=(--editorial-browser); fi
+          python scripts/check_publication.py site/data/schedule.json "${gate_args[@]}" >> "$GITHUB_STEP_SUMMARY"
           python scripts/build.py --public
           node scripts/github_edition.mjs dist edition "ireland-guide-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.html" "$GITHUB_REPOSITORY"
       - name: Cache only redistributable listing units

@@ -52,7 +52,7 @@ def editorial_gate(path):
             print("  - Soap source evidence: " + "; ".join(labels))
     if report["failures"]:
         raise SystemExit("Editorial release gate failed:\n" + "\n".join(report["failures"]))
-    if os.environ.get("GITHUB_EVENT_NAME") == "push":
+    if "--editorial-browser" in sys.argv[2:]:
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp) / "editorial-report.json"
             out.write_text(raw)
