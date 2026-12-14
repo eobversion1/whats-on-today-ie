@@ -1,4 +1,4 @@
-# What's On Today Ireland · V352 Modest Editorial Refinement
+# What's On Today Ireland · V353 Stable Consolidation
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -38,6 +38,10 @@ The V349 quiet Monday check runs inside `python tests/editorial_browser_smoke.py
 For live checks, compare the public schedule with the reader at the same Irish time. Count a late join with the same confirmed finish and session identity as an alternative. Check both the channel and the start time for short bulletin titles. A provider flag of `false` on an original provider-only soap still prevents a first-run recommendation. V351 prevents a secondary provider’s false flag from overwriting an independently verified, current, same-date first-run soap on the exact same slot. The rendered weekday gate reproduces this production conflict. Keep unconfirmed transmissions available in All Listings.
 
 Before merging reader changes, retain the V346/V347 regression cases in `tests/logic.test.mjs`, add tests for any new editorial behavior, and run the existing editorial browser and publication checks. Include a quiet weekday fixture in acceptance review: verify the rendered For You schedule and dedicated sections, elapsed states, and headline selection on desktop and mobile. Compare eligible underlying schedule rows to rendered personal selections to catch missing news, soaps, films, darts and overnight WWE; distinguish source gaps from reader regressions. Do not approve a release that regresses this baseline. After publication, verify the live build and its current editorial output where accessible; report any verification limitations explicitly. CI success alone is not proof of editorial completeness.
+
+## V353 consolidation
+
+V353 intentionally retains the V352 reader, cache version, ranking rules, source configuration, and styling byte-for-byte. The existing weekday browser gate now explicitly protects secondary film placement, integrated soap cards, excluded archive television and retention of original broadcasts in All Listings. The existing seven-day offline recovery rehearsal runs in development CI, not as an extra scheduled refresh. This is a deterministic rehearsal, not proof of future provider uptime. V352 is the immediate recovery baseline; see [operations and recovery](deploy/README.md#v353-recovery).
 
 ## Personalise
 
