@@ -1183,6 +1183,8 @@ test("snapshot updates cannot regress to stale cached data or rejected builds",(
   for(const candidate of [null,{...row,attemptedAt:"2026-12-12T10:00:00Z"},{...row,attemptedAt:"2026-12-12T13:00:00Z"},{...row,attemptedAt:null},{...row,market:"GB"},{...row,quality:{status:"rejected"}},{...row,listings:null},{...row,listings:[]},{...row,sources:[null]},{...row,sources:[{id:"verified",status:"ok",errors:42}]},{...row,quality:{status:"partial",warnings:"bad"}},
     {...row,listings:[...row.listings,...row.listings]},...[{id:""},{title:null},{date:"2026-12-12"},{start:"garbage"},
       {end:editionDay+"T17:00:00Z"},{teams:"bad"},{corroboration:[null]},
+      {maxAgeHours:"bad"},{publicationEligible:"false"},{stale:0},{providerNewFlag:"false"},
+      {alternatives:[{source:"verified",maxAgeHours:-1}]},
       {irishOptions:"not an array"},{tmdb:{cast:"not an array"}},{tmdb:{director:{name:"bad"}}},
       {fixtureStart:"not a timestamp"},{alternatives:[{source:"verified",start:"bad"}]},
       {corroboration:[{source:"verified",alternatives:[null]}]},{releaseEpisodes:[null]}].map(changes=>({...row,listings:[{...row.listings[0],...changes}]}))])
@@ -2490,4 +2492,41 @@ test("V348 preserves presenter-branded five o'clock news and both distinct Raw b
   assert.ok(picks.some(i=>i.id===raw.id));
   assert.ok(overnightWrestling([raw,special],day,now,prefs).some(i=>i.id===special.id));
   assert.ok(!personalRelevant({...raw,broadcast:"Replay"},prefs));
+});
+
+test("V349 explicit non-live evidence beats live flags, priority follows and saves",()=>{
+  const base=pickRow("darts",{title:"Live PDC World Darts Championship",source:"sky-epg-authorised",
+    category:"Sport",sportKind:"live-labelled-event",channel:"sky-sports-darts",following:"Darts"});
+  const prefs=makePreferences({saved:[base.id],priorityFollows:["Darts"]});
+  for(const label of ["Full replay","Delayed transmission","Archive","Highlights","Hlts","Recorded","As live","Re-run"]) {
+    for(const row of [{...base,title:base.title+" "+label},{...base,broadcast:label},{...base,releaseFormat:label}]) {
+      assert.ok(!liveSportEligible(row),label);
+      assert.ok(!personalRelevant(row,prefs),label);
+      assert.deepEqual(flattened(editorialEdition([row],editionDay,editionNow,prefs,true)),[]);
+      assert.deepEqual(eveningEditorial([row],editionDay,editionNow,prefs).viewing,[]);
+    }
+  }
+});
+
+test("V349 scoped bulletin aliases and regular selections respect opt-outs",()=>{
+  const news=pickRow("news",{title:"BBC News",category:"TV",channel:"bbc-one-ni",start:editionDay+"T18:00:00Z"});
+  assert.equal(canonicalEditorialItem({...news,channel:"bbc-two-ni"}).category,"TV");
+  assert.equal(canonicalEditorialItem({...news,start:editionDay+"T02:00:00Z"}).category,"TV");
+  const rows=[canonicalEditorialItem(news),pickRow("soap",{title:"EastEnders",category:"Soaps",
+    channel:"bbc-one",providerNewFlag:true}),pickRow("five",{title:"5 News at 5",category:"News",channel:"5"})];
+  const prefs=makePreferences({unfollowed:["BBC News at Six","EastEnders","5 News"]});
+  for(const row of rows) {
+    assert.ok(personalRelevant(row,preferences));
+    assert.ok(!personalRelevant(row,prefs));
+  }
+  assert.deepEqual(flattened(editorialEdition(rows,editionDay,editionNow,prefs,true)),[]);
+});
+
+test("V349 a sparse shortlist does not promote weak seasonal films or strand aliases",()=>{
+  for(const title of ["Scannán: Ghostbusters (1984)","Arthur Christmas","Chicken Run","Synthetic festive film"]) {
+    const row=pickRow("seasonal",{title,channel:"tg4",editorial:{fit:4.9,modernClassic:true,seasonal:true}});
+    assert.deepEqual(eveningEditorial([row],editionDay,editionNow,preferences).viewing,[]);
+    assert.equal(flattened(edition([row]))[0].id,row.id);
+    assert.equal(eveningEditorial([row],editionDay,editionNow,makePreferences({saved:[row.id]})).viewing.length,1);
+  }
 });

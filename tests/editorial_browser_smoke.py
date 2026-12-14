@@ -19,6 +19,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from guide.model import listing
+from quiet_weekday import check_weekday
 from guide.refresh import published_snapshot
 from scripts import build as builder
 
@@ -423,6 +424,7 @@ def main():
             with serve(dist) as local:
                 check_recovery(browser,local,dist,data,expect)
                 check_seasonal(browser,local,dist,data,expect)
+                check_weekday(browser,local,dist)
             browser.close()
 
 

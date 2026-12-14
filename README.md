@@ -1,4 +1,4 @@
-# What's On Today Ireland · V347 Editorial Baseline
+# What's On Today Ireland · V349 Stability & Editorial Assurance Edition
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -20,6 +20,10 @@ Owner-approved baseline, 14 December 2026. A quiet Monday without standout listi
 - **No invented coverage:** never manufacture listings or label unverified episodes as first runs; explain missing source coverage separately from editorial filtering. Do not force films, streaming or radio picks without qualifying evidence.
 
 ### Release gate
+
+The V349 quiet Monday check runs inside `python tests/editorial_browser_smoke.py` in the test and code-deployment workflows. It uses synthetic listings, the publication pipeline and the built reader at 1280 and 390 pixels. The expected programmes are listed independently in [the fixture](tests/quiet_weekday.py). A failure names the first missing stage, from source presence and reconciliation through classification, personal selection, magazine and timeline rendering. The trace runs only in tests.
+
+For live checks, compare the public schedule with the reader at the same Irish time. Count a late join with the same confirmed finish and session identity as an alternative. Check both the channel and the start time for short bulletin titles. A provider flag of `false` on a soap still prevents a first-run recommendation. Keep unconfirmed transmissions available in All Listings.
 
 Before merging reader changes, retain the V346/V347 regression cases in `tests/logic.test.mjs`, add tests for any new editorial behavior, and run the existing editorial browser and publication checks. Include a quiet weekday fixture in acceptance review: verify the rendered For You schedule and dedicated sections, elapsed states, and headline selection on desktop and mobile. Compare eligible underlying schedule rows to rendered personal selections to catch missing news, soaps, films, darts and overnight WWE; distinguish source gaps from reader regressions. Do not approve a release that regresses this baseline. After publication, verify the live build and its current editorial output where accessible; report any verification limitations explicitly. CI success alone is not proof of editorial completeness.
 

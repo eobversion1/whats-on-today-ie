@@ -70,10 +70,33 @@ def listing(title, category, source, url, *, start=None, end=None, day=None, cha
     }
 
 
+def non_live_sport(row):
+    """Negative transmission evidence wins even when the title starts with Live."""
+    label = key(" ".join(row.get(k) or "" for k in ("title", "broadcast", "releaseFormat")))
+    if re.search(r"\b(?:highlights?|hlighlights?|hlts|netbusters|reload|urc in 60|recap)\b", label):
+        return "highlights"
+    if re.search(r"\b(?:preview|countdown)\b", label):
+        return "preview"
+    if re.search(r"\b(?:replays?|repeats?|repeated|rerun|re run|rebroadcast|re broadcast|encore|delayed|as live|recorded|archive[ds]?|darts gold)\b", label):
+        return "replay"
+    return None
+
+
 def _sport_identity_conflict(a, b):
     """Explicit contradictions outrank a shared provider event identifier."""
     if a.get("category") != "Sport" or b.get("category") != "Sport":
         return False
+    # Event IDs can be reused for a repeat or a later session. Do not
+    # transfer live evidence between broadcasts, or swallow a correction.
+    if a["status"] == b["status"] == "confirmed":
+        if non_live_sport(a) != non_live_sport(b):
+            return True
+        if a.get("fixtureStart") and b.get("fixtureStart") and a["fixtureStart"] != b["fixtureStart"]:
+            return True
+        if a.get("channel") != b.get("channel") and any(
+                x.get("endConfidence") == "confirmed" and x.get("end") and y.get("start")
+                and utc(x["end"]) <= utc(y["start"]) for x, y in ((a, b), (b, a))):
+            return True
     redzone = lambda row: bool(re.search(r"\bred\s*zone\b", key(row.get("title", ""))))
     if redzone(a) != redzone(b):
         return True

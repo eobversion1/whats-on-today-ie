@@ -2,6 +2,10 @@
 
 [Production](https://eobversion1.github.io/whats-on-today-ie/) · [Refresh runs](https://github.com/eobversion1/whats-on-today-ie/actions/workflows/refresh.yml) · [Tests](https://github.com/eobversion1/whats-on-today-ie/actions/workflows/test.yml)
 
+## V349 recovery
+
+The immediate rollback point is V348 at `debd034d00cc3795763ee6cc83f0a2cf5c5c552f`, published by [run 49328242810](https://github.com/eobversion1/whats-on-today-ie/actions/runs/49328242810). To recover, revert the V349 release commit on a branch from current main, run the README checks, verify the expected main SHA and fast-forward through the normal refresh workflow. Use fresh data. Verify the Pages manifest, schedule digest, portable HTML digest and rendered desktop and mobile editions. The older reader uses cache version 3480.
+
 ## Stable edition policy
 
 Keep discretionary development paused until the owner explicitly resumes it.

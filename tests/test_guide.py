@@ -102,6 +102,16 @@ class ScheduleTests(TestCase):
                      "fixtureStart": verified["start"]}
         self.assertEqual(len(reconciled([fixture, broadcast])), 2)
 
+    def test_reused_event_id_cannot_turn_a_replay_or_separate_session_into_an_alternative(self):
+        def session(channel, hour, label):
+            return listing("World Darts Championship", "Sport", "sky-epg-authorised", SOURCE,
+                           start=f"2026-12-14T{hour:02}:00:00Z", end=f"2026-12-14T{hour+3:02}:00:00Z",
+                           endConfidence="confirmed", channel=channel, eventId="shared", broadcast=label)
+        rows = [session("sky-sports-mix", 12, "Full replay"), session("sky-sports-darts", 12, "Live"),
+                session("sky-sports-main-event", 19, "Live")]
+        for catalogue in (rows, rows[::-1]):
+            self.assertEqual({i["id"] for i in reconciled(catalogue)}, {i["id"] for i in rows})
+
     def test_duplicate_and_simulcast(self):
         alternative = listing("Fair City", "Soaps", "xmltv", SOURCE, start="2026-12-10T21:15:00Z",
                               episodeId=self.soap["episodeId"], channel="rte-one-plus-1")

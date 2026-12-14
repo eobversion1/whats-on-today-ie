@@ -4,6 +4,7 @@ No network calls, entitlement changes, inferred kickoff times or event-ID mergin
 """
 import re
 from .config import key
+from .model import non_live_sport
 from .reconciliation import evidence
 
 # Exact aliases, scoped to a competition: bare city/nickname matches outside
@@ -53,7 +54,7 @@ COMPETITIONS = {
     'Conference League': ('UEFA Conference League', 'Conference League', 'UCoL'),
     'Champions League': ('UEFA Champions League', 'Champions League', 'UCL'),
     'La Liga': ('LaLiga', 'La Liga'), 'SPFL': ('SPFL',), 'NHL': ('NHL',),
-    'World Darts Championship': ('World Darts Championship', 'PDC World Darts Championship', 'WDC'),
+    'World Darts Championship': ('World Darts Championship', 'PDC World Darts Championship', 'World Championship Darts', 'Darts World Championship', 'WDC'),
     'Snooker': ('Snooker',), 'Cricket': ('Cricket', 'ILT20'),
 }
 RUGBY_COMPETITIONS = {'European Champions Cup', 'European Challenge Cup', 'United Rugby Championship', 'Six Nations'}
@@ -138,12 +139,8 @@ def classify(item):
     if competition and not item.get('competition'):
         result['competition'] = competition
     # Classify negative evidence before live: live highlights are not live games.
-    if broadcast in {'highlights', 'live highlights'} or re.search(r'\b(?:highlights?|hlighlights?|hlts|netbusters|reload)\b|\burc in 60\b', text):
-        kind = 'highlights'
-    elif re.search(r'\b(?:preview|countdown)\b', text):
-        kind = 'preview'
-    elif broadcast in {'repeat', 'replay', 'delayed coverage'} or re.search(r'\b(?:replay|repeat|re run|darts gold)\b', text):
-        kind = 'replay'
+    if excluded := non_live_sport(item):
+        kind = excluded
     elif re.search(r'\b(?:documentary|behind the scenes|stories|the franchise|49 hours|game of throws|the luke littler effect|journey|beacon of hope|date with destiny)\b', text):
         kind = 'documentary'
     elif re.search(r'\b(?:magazine|analysis|fantasy|talk|news|good morning football|gameday|on the fly|unbuttoned|interview|specials)\b', text):
@@ -161,7 +158,7 @@ def classify(item):
                      and live and item.get('timeKind') == 'Coverage starts'
                      and (pair_marker or len(item.get('teams') or []) >= 2 or item.get('fixtureStart')
                           or (competition in {'WWE','AEW'} and item.get('eventId'))))
-        named_session = bool(re.match(r'live\s+(?:world darts championship|snooker|formula 1|f1|motogp|wwe|aew)\b', text))
+        named_session = bool(re.match(r'live\s+(?:(?:pdc )?(?:world darts championship|world championship darts|darts world championship)|snooker|formula 1|f1|motogp|wwe|aew)\b', text))
         # A separately corroborated championship session may be timed by the
         # organiser rather than the broadcaster. Never describe that instant
         # as the start of TV coverage.

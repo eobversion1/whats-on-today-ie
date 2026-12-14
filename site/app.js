@@ -1,8 +1,8 @@
 import {
   nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
-  elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, liveSportEligible, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3480";
+  elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, priorityDarts, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
+} from "./logic.js?v=3490";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -269,10 +269,6 @@ function selectedWindow(items) {
   return items.filter(item => item.date >= day && item.date <= end);
 }
 
-function relevant(item) {
-  return personalRelevant(item, state.preferences);
-}
-
 const searchIndex=new WeakMap();
 function filterItems(items) {
   const query = normalize(state.query);
@@ -285,8 +281,8 @@ function filterItems(items) {
     if (query && !matchesListingSearch(item, query, searchIndex)) return false;
     if (state.view === searchView) return item.category!=="Streaming" || newIrishRelease(item)&&!item.stale;
     if (state.view === "All Listings") return item.category !== "Streaming";
-    if (state.view === "For You") return (item.category !== "Sport" || (state.upcoming ? liveSportRemaining(item,state.now) : liveSportEligible(item))) &&
-      (item.category !== "Radio" || state.preferences.radio) && relevant(item);
+    if (state.view === "For You") return personalRelevant(item,state.preferences) &&
+      (!state.upcoming || item.category!=="Sport" || liveSportRemaining(item,state.now));
     if (item.category !== state.view) return false;
     if (item.category === "Streaming") return newIrishRelease(item) && !item.stale;
     return true; // Category tabs browse the complete eligible schedule; For You remains curated.
@@ -539,19 +535,22 @@ function dailyOverview(items) {
     promotionCache={items,now:state.now,pool:promotionPool(items,state.now,state.preferences)};
   const {pool}=promotionCache;
   const picks=eveningEditorial(pool,selectedDay(),state.now,state.preferences);
-  // The weekly promotion pool may favour a later screening of a film.
-  // The daily magazine is a separate opportunity: keep today's best showing.
-  const dayRows=selectedWindow(items).filter(i=>i.category==="Films");
-  const edition=editorialEdition([...selectedWindow(pool).filter(i=>i.category!=="Streaming" && i.category!=="Films"),...dayRows],selectedDay(),state.now,state.preferences,true);
-  if(edition.lead?.category==="Films" && !edition.sections.some(s=>s.view==="Films")) {
-    edition.sections.push({view:"Films",title:"Films worth watching",items:[edition.lead]});
+  // Weekly promotion can prefer a later showing. Select each daily edition
+  // independently, then keep the cover pick in its dedicated section too.
+  const daily=selectedWindow(items).filter(i=>i.category!=="Streaming");
+  const edition=editorialEdition(daily,selectedDay(),state.now,state.preferences,true);
+  const {lead,sections}=edition;
+  function include(view,title,item) {
+    const section=sections.find(s=>s.title===title);
+    if(!section) sections.push({view,title,items:[item]});
+    else if(!section.items.some(i=>i.id===item.id)) section.items.push(item);
   }
-  const overnight=overnightWrestling(pool,selectedDay(),state.now,state.preferences);
-  if(overnight.length) {
-    const section=edition.sections.find(s=>s.title==="WWE & AEW");
-    if(section) section.items.push(...overnight.filter(i=>!section.items.some(x=>x.id===i.id)));
-    else edition.sections.push({view:"Sport",title:"WWE & AEW",items:overnight});
-  }
+  if(lead?.category==="Films") include("Films","Films worth watching",lead);
+  if(lead && priorityDarts(lead)) include("Sport","PDC World Darts Championship",lead);
+  if(lead?.category==="Sport" && ["WWE","AEW"].includes(lead.competition))
+    include("Sport",premiumWrestling(lead)?"Must-watch · WWE PLEs & AEW PPVs":"WWE & AEW",lead);
+  const overnight=overnightWrestling(items,selectedDay(),state.now,state.preferences);
+  for(const item of overnight) include("Sport","WWE & AEW",item);
   return {...picks,pool,edition,ids:new Set([...picks.viewing,...picks.listening].map(i=>i.id))};
 }
 function tonightAtAGlance({viewing,listening,edition}) {
@@ -590,12 +589,16 @@ function magazine(overview) {
   if(!lead && !sections.length && advance) return advance;
   if (!lead && !sections.length && personalStreamingReleases(items,selectedDay(),state.now,state.preferences).length) return "";
   if (!lead && !sections.length) return `<section class="edition-quiet"><h2>${scheduleNote.state==="checked"?"No personal picks for this date":"No confirmed personal picks from available listings"}</h2><p>Browse the available listings below.</p></section>`;
+  // These sections are destinations even when all their cards were
+  // promoted elsewhere or every broadcast has already finished.
+  const keepSection=g=>["Films","News","Soaps"].includes(g.view) ||
+    g.items.some(i=>priorityDarts(i) || i.category==="Sport" && ["WWE","AEW"].includes(i.competition));
   const groups=[];
   for(const section of sections) {
+    const dedicated=keepSection(section);
     const rows=section.items.filter(i=>{
-      // Only repeat an overview pick when the card adds personal or programme detail.
-      if(!["Films","News","Soaps"].includes(section.view) && section.title!=="WWE & AEW" && overview.ids.has(i.id) && (seasonalClassic(i) || !(featuredPeople(i) || i.editorial?.personalFavourite ||
-          i.editorial?.newFavourite || i.editorial?.lateNightFavourite || state.preferences.saved.includes(i.id)))) return false;
+      if(!dedicated && overview.ids.has(i.id) && (seasonalClassic(i) || !(featuredPeople(i) || i.editorial?.personalFavourite ||
+          i.editorial?.newFavourite || i.editorial?.lateNightFavourite || i.editorial?.radioFavourite || state.preferences.saved.includes(i.id)))) return false;
       if(rugbyEditorialScope(i)==="Champions Cup rugby" && !rugbyHighlightPriority(i) && !i.teams?.some(team=>normalize(team)===normalize(i.following))) return false;
       return true;
     });
@@ -613,9 +616,8 @@ function magazine(overview) {
   const excluded=new Set([...overview.ids,...(lead?[lead.id]:[])]);
   const discoveries=editorialDiscoveries(groups.flatMap(g=>g.items),state.now,excluded,3);
   const discoveryIds=new Set(discoveries.map(i=>i.id));
-  const remaining=groups.map(g=>({...g,items:g.items.filter(i=>g.view==="Films" || !discoveryIds.has(i.id))})).filter(g=>g.items.length);
+  const remaining=groups.map(g=>keepSection(g)?g:{...g,items:g.items.filter(i=>!discoveryIds.has(i.id))}).filter(g=>g.items.length);
   // Keep the entire earlier edition, below sections that still have something to see.
-  const keepSection=g=>["Films","News","Soaps"].includes(g.view) || g.title==="WWE & AEW";
   const earlier=remaining.filter(g=>!keepSection(g) && g.items.every(elapsed)).flatMap(g=>g.items);
   const showing=remaining.filter(g=>keepSection(g) || !g.items.every(elapsed));
   // Pair neighbouring short sections before a long film grid.

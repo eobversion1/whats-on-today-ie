@@ -61,6 +61,16 @@ class SportTests(TestCase):
         self.assertEqual(classify(self.row('Live Snooker: Synthetic Cup'))['sportKind'], 'live-labelled-event')
         self.assertEqual(classify(self.row('Live World Darts Championship'))['sportKind'], 'live-labelled-event')
 
+    def test_championship_aliases_and_negative_coverage_evidence(self):
+        for title in ("Live PDC World Darts Championship", "Live World Championship Darts",
+                      "Live Darts World Championship"):
+            row = self.row(title)
+            self.assertEqual(classify(row)["sportKind"], "live-labelled-event")
+            self.assertEqual(classify(row)["competition"], "World Darts Championship")
+            for label in ("Delayed", "Full-length replay", "Archive", "As live", "Re-run"):
+                self.assertEqual(classify(dict(row, broadcast=label))["sportKind"], "replay")
+            self.assertEqual(classify(dict(row, title=title + " Hlts"))["sportKind"], "highlights")
+
     def test_ambiguous_live_at_is_not_a_match(self):
         self.assertNotEqual(classify(self.row('Live: A look at the stadium'))['sportKind'], 'live-labelled-event')
 
