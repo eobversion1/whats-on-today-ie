@@ -48,6 +48,8 @@ def fixture():
     add("overnight-news", "Nuacht TG4", "TV", "tg4", "02:00")
     add("simulcast", "Six One News", "News", "rte-news", "18:01")
     add("east", "EastEnders", "TV", "bbc-one", "19:30", originalDate=DAY)
+    add("emmerdale", "Emmerdale", "TV", "itv1", "20:00", broadcast="New")
+    add("emmerdale-repeat", "Emmerdale", "TV", "itv1", "15:00", providerNewFlag=False)
     add("corrie", "New: Coronation Street", "TV", "itv1", "20:30", providerNewFlag=True)
     add("fair", "Fair City", "Soaps", "rte-one", "20:00", broadcast="New")
     add("other", "EastEnders", "Soaps", "rte-one", "19:30", broadcast="New")
@@ -119,7 +121,7 @@ def check_weekday(browser, url, dist):
     published = {i["id"]: i for i in data["listings"]}
     groups = {
         ("News", "Regular news bulletins"): "one six nine bbc1 bbc6 bbc10 itv1 itv6 itv10 four five virgin nuacht",
-        ("Soaps", "Soaps you follow"): "east corrie fair",
+        ("Soaps", "Soaps you follow"): "east emmerdale corrie fair",
         ("Sport", "PDC World Darts Championship"): "afternoon evening",
         ("Sport", "WWE & AEW"): "raw aew tomorrow",
         ("Films", "Films worth watching"): "film",
@@ -163,7 +165,7 @@ def check_weekday(browser, url, dist):
                     assert ("3h passed" if name == "raw" else "Finished") in card.first.inner_text()
         for name in ("arthur", "chicken", "ghost"):
             assert page.locator('#timeline #item-' + rows[name]["id"]).is_visible(), f"detailed film: {name}"
-        for name in "rolling overnight-news simulcast other repeat omnibus archive highlights replay library".split():
+        for name in "rolling overnight-news simulcast other repeat emmerdale-repeat omnibus archive highlights replay library".split():
             uid = rows[name]["id"]
             assert uid in published, f"negative control missing: {name}"
             assert not page.locator(f'[data-open="{uid}"], #item-{uid}').count(), f"unexpected recommendation: {name}"
