@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  weekdayEditorial, firstRunSoap, regularSoap, irishFootballQualifier, protectedWeekdaySport, dailyEditorialPriority, currentPersonalChoices,
+  weekdayEditorial, firstRunSoap, regularSoap, fullDartsReplay, irishFootballQualifier, protectedWeekdaySport, dailyEditorialPriority, currentPersonalChoices,
   shift, normalize, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
@@ -2490,4 +2490,27 @@ test("V348 preserves presenter-branded five o'clock news and both distinct Raw b
   assert.ok(picks.some(i=>i.id===raw.id));
   assert.ok(overnightWrestling([raw,special],day,now,prefs).some(i=>i.id===special.id));
   assert.ok(!personalRelevant({...raw,broadcast:"Replay"},prefs));
+});
+
+
+test("V349 keeps two full-length recent darts replays and live session in For You but not replay headlines",()=>{
+  const day="2026-12-14", now=new Date(day+"T15:52:10Z"), prefs=makePreferences();
+  const base={date:day,verifiedAt:now.toISOString(),market:"GB",status:"confirmed",source:"verified",category:"Sport",channel:"sky-sports-darts",competition:"World Darts Championship",endConfidence:"confirmed",editorial:null,following:null};
+  const replay=(id,start,end)=>pickRow(id,{...base,title:"World Darts Championship",start:day+"T"+start+":00Z",end:day+"T"+end+":00Z",sportKind:"replay",broadcast:"Replay",originalDate:"2026-12-13"});
+  const first=replay("darts-replay-1","00:30","04:30"),second=replay("darts-replay-2","06:00","10:00");
+  const live=pickRow("darts-live",{...base,title:"Live World Darts Championship",start:day+"T19:00:00Z",end:day+"T23:00:00Z",sportKind:"live-event",broadcast:"Live"});
+  for(const item of [first,second]){
+    assert.ok(fullDartsReplay(item));
+    assert.ok(personalRelevant(item,prefs));
+    assert.ok(editorialReplay(item));
+    assert.ok(!liveSportEligible(item));
+    assert.ok(elapsedLabel(item,now));
+    assert.ok(!personalRelevant(item,makePreferences({hidden:[item.id]})));
+  }
+  for(const change of [{title:"World Darts Championship Highlights"},{originalDate:"2026-12-10"},{originalDate:null},{endConfidence:"estimated"},{stale:true},{sportKind:"highlights"},{end:day+"T01:30:00Z"}]) assert.ok(!fullDartsReplay({...first,...change}));
+  const picks=flattened(editorialEdition([first,second,live],day,now,prefs,true));
+  for(const item of [first,second,live]) assert.ok(picks.some(i=>i.id===item.id),item.id);
+  const overview=eveningEditorial([first,second,live],day,now,prefs).viewing;
+  assert.ok(!overview.some(fullDartsReplay));
+  assert.equal(curatedBroadcasts([first,{...first,id:"duplicate-replay"},second],prefs,now).length,2);
 });
