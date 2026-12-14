@@ -1,8 +1,8 @@
-# What's On Today Ireland · V360 Weekday Editorial Balance
+# What's On Today Ireland · V361 Editorial Reliability
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
-The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 360 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
+The production refresh runs independently of feature development. The main EPG covers a rolling seven days and the fourteen-day planner also shows early announcements and supplementary listings. Later dates can be sparse. Check Source health for missing services or older evidence. Reader 361 keeps live overnight favourites visible after midnight and reserves the compact NFL shortlist for games with a personal or sporting reason. All eligible live games remain in the schedule.
 
 The guide uses Irish local time. Start with the essential pick and Today at a glance. The date strip opens on the coming seven days. Open a card for programme details, viewing options and evidence. Use the date strip or the planner for future dates. Use Search for all loaded dates, All Listings for original linear transmissions and Streaming for dated Irish releases. The live guide refreshes automatically. A download contains the schedule at build time and continues to update elapsed labels offline.
 
@@ -70,6 +70,10 @@ Remove the V358 two-title exception. All compact-overview film comparisons and s
 ## V360 weekday editorial balance
 
 Keep confirmed, fresh original-outlet evening soap schedule rows in For You even if first-run metadata is omitted; the reader retains its unverified new/repeat label. No explicit repeat, earlier episode, daytime unmarked or wrong-outlet transmission is promoted. The stricter verified exceptional-episode headline policy is unchanged. Routine lunchtime bulletins remain in For You and All Listings, not the compact overview, unless explicitly saved or exceptional; evening RTÉ/Channel 5 bulletins remain eligible. Give qualified acclaimed prime-time films a bounded overview-only scheduling advantage, not a title exception. V359 (`2dbcf960cbabdd1b6607532fc1965205abbdc11b`) is rollback. Cache 3600. Regression fixtures cover Tuesday and alternate programme names, missing metadata, opt-outs, repeat and wrong-outlet rejection, news and cinema competition. Raw Tuesday production schedule could not be independently retrieved at change time; verify actual source rows as well as fixture results.
+
+## V361 editorial reliability
+
+No reader feature or visual changes. Before publishing any refreshed snapshot, inspect seven consecutive Irish dates for protected original-channel soap opportunities, live championship darts and significant verified wrestling, and check the personal-news and compact-headline rules. Report source exclusions, missing soap evidence, selected headlines and other acclaimed prime-time candidates in the workflow summary. Missing source evidence is an advisory, not permission to invent a listing or falsely declare a first run. For code releases additionally open the actual refreshed guide locally at desktop and mobile widths, navigate all seven dates and compare the rendered magazine, timeline and overview with the acceptance report. A failed invariant blocks publication. The release gate does not assert that every subjective film selection is ideal, nor that an absent source row means a programme was cancelled. V360 (`e7fb4c02b3a303d854347204245601f0f82d8b89`) is rollback. Cache 3610.
 
 ## Personalise
 

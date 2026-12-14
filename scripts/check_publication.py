@@ -1,5 +1,8 @@
 """Reject unusable releases and report source health to the operator."""
 import json
+import os
+import subprocess
+import tempfile
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
@@ -28,5 +31,37 @@ def check(path):
         print(f'- {source["name"]} — {source["status"]}, {source["count"]} rows')
 
 
+def editorial_gate(path):
+    root = Path(__file__).resolve().parents[1]
+    now = datetime.now(UTC).isoformat()
+    raw = subprocess.check_output(["node", str(root / "scripts/editorial_gate.mjs"),
+                                   str(path.resolve().parent), now], text=True)
+    report = json.loads(raw)
+    print("\n### Seven-day production editorial acceptance")
+    for day in report["days"]:
+        print(f'\n- {day["day"]}: {day["coverage"]} {day["editionCount"]} editorial cards; {day["timelineCount"]} personal listings.')
+        print("  - Protected opportunities: " + (", ".join(day["required"]) or "none identified in source rows"))
+        print("  - Overview: " + ("; ".join(f'{r["at"]} {r["title"]}' for r in day["overview"]) or "no viewing picks"))
+        print("  - Other acclaimed prime-time films: " + ("; ".join(f'{r["at"]} {r["title"]}' for r in day["contenders"]) or "none"))
+        evidence = day["soapSource"]
+        if not any(k.startswith("soap:") for k in day["required"]):
+            print("  - Soap coverage advisory: no eligible original-outlet episode found; no transmission inferred.")
+        # Deduplicate evidence in the summary, including rejected rows.
+        labels = sorted({f'{r["title"]} [{r["channel"]}] {r["reason"]}' for r in evidence})
+        if labels:
+            print("  - Soap source evidence: " + "; ".join(labels))
+    if report["failures"]:
+        raise SystemExit("Editorial release gate failed:\n" + "\n".join(report["failures"]))
+    if os.environ.get("GITHUB_EVENT_NAME") == "push":
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "editorial-report.json"
+            out.write_text(raw)
+            subprocess.run([sys.executable, str(root / "tests/production_editorial_gate.py"),
+                            str(path.resolve().parent.parent), str(out)], check=True)
+    print("PASS: protected editorial selections and headline rules across seven refreshed dates.")
+
+
 if __name__ == "__main__":
-    check(Path(sys.argv[1]))
+    path = Path(sys.argv[1])
+    check(path)
+    editorial_gate(path)

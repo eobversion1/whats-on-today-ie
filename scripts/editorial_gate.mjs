@@ -1,0 +1,82 @@
+// Production editorial acceptance: independently identify must-retain
+// opportunities in the actual refreshed snapshot, not only synthetic fixtures.
+import {readFile} from "node:fs/promises";
+import path from "node:path";
+import {acceptableSnapshot, canonicalEditorialItem, currentCredits, editorialMatch, followMatch,
+  isStale, makePreferences, normalize, irelandDate, localTime, shift, validDate, editorialReplay,
+  accessAllowed, priorityDarts, liveSportEligible, editorialEdition, eveningEditorial, promotionPool,
+  personalRelevant, curatedBroadcasts, filmBreaks, personalScreenings, dayCoverage} from "../site/logic.js";
+
+const dir=process.argv[2], now=new Date(process.argv[3]);
+const read=async name=>JSON.parse(await readFile(path.join(dir,name+".json"),"utf8"));
+const [data,profile,rawCatalogue]=await Promise.all(["schedule","public-defaults","editorial"].map(read));
+if(!acceptableSnapshot(data,null,now)) throw Error("Editorial gate: invalid refreshed snapshot");
+const catalogue=Object.fromEntries(Object.entries(rawCatalogue).map(([k,v])=>[normalize(k),v]));
+const prefs=makePreferences();
+const soapChannels={"eastenders":["bbc-one"],"emmerdale":["itv1","utv"],
+  "coronation street":["itv1"],"fair city":["rte-one"],"ros na run":["tg4"]};
+const allowedNews=new Set(["rte-one","rte2","rte-news","5"]);
+const title=i=>normalize(i.title).replace(/^(?:new |live )+/,"");
+const soapName=i=>Object.hasOwn(soapChannels,title(i))?title(i):null;
+const baseEligible=i=>i.status==="confirmed" && i.publicationEligible!==false && i.start &&
+  ["IE","GB"].includes(i.market) && i.access!=="UK-only" && accessAllowed(i,prefs) && !isStale(i,now);
+function soapEvidence(i) {
+  const name=soapName(i);
+  if(!name) return null;
+  if(!soapChannels[name].includes(i.channel)) return "other outlet";
+  if(!baseEligible(i)) return "unavailable or stale";
+  if(i.providerNewFlag===false || /\b(?:repeat|repeated|replay|rerun|omnibus|encore)\b/.test(normalize(i.broadcast))) return "explicit repeat flag";
+  if(i.originalDate && validDate(i.originalDate) && i.originalDate<irelandDate(i.start) &&
+    i.providerNewFlag!==true && i.providerNewLabel!==true && !/\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(normalize(i.broadcast))) return "earlier episode";
+  const fresh=i.providerNewFlag===true || i.providerNewLabel===true ||
+    /\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(normalize(i.broadcast)) ||
+    /^\s*(?:new|premiere)\s*:/i.test(i.title);
+  if(fresh || i.originalDate===irelandDate(i.start) && localTime(i.start)>="17:00") return "positive evidence";
+  if(!["sky-epg-authorised","verified","tvmaze-ie","tvmaze-gb"].includes(i.source) ||
+    localTime(i.start)<"17:00" || localTime(i.start)>="23:00" ||
+    i.originalDate && i.originalDate!==irelandDate(i.start)) return "unconfirmed timing or identity";
+  return "unmarked evening slot";
+}
+const raw=data.listings.flatMap(i=>[i,...(i.alternatives??[]).map(a=>({...i,...a,date:a.start?irelandDate(a.start):i.date,alternatives:[]}))]);
+const canonical=raw.map(canonicalEditorialItem);
+const items=personalScreenings(filmBreaks(data.listings.map(raw=>{
+  const i=canonicalEditorialItem(currentCredits({...raw,stale:isStale(raw,now)},now));
+  return {...i,following:followMatch(i,profile,prefs),editorial:editorialMatch(i,profile,prefs,catalogue)};
+})),prefs);
+const pool=promotionPool(items,now,prefs);
+const today=irelandDate(now), days=[], failures=[];
+const key=i=>soapName(i)?"soap:"+soapName(i):priorityDarts(i)?"darts:"+i.start:
+  i.category==="Sport"&&i.source==="verified"&&liveSportEligible(i)&&i.eventId&&Number(i.significance)>=4&&/^(?:WWE|AEW)$/.test(i.competition??"")?"event:"+i.eventId:null;
+const mapKeys=Object.fromEntries(canonical.map(i=>[i.id,key(i)]).filter(([,k])=>k));
+for(let n=0;n<7;n++){
+  const day=shift(today,n), sourceRows=canonical.filter(i=>i.date===day), daily=items.filter(i=>i.date===day);
+  const soapSource=sourceRows.filter(i=>soapName(i)).map(i=>({title:i.title,channel:i.channel,start:i.start,reason:soapEvidence(i)}));
+  const required=new Set(sourceRows.filter(i=>{
+    const reason=soapEvidence(i);
+    if(reason) return reason==="positive evidence"||reason==="unmarked evening slot";
+    if(!baseEligible(i)||editorialReplay(i)) return false;
+    return priorityDarts(i) || key(i)?.startsWith("event:") && Date.parse(i.start)>=now.valueOf();
+  }).map(key).filter(Boolean));
+  const edition=editorialEdition(daily.filter(i=>i.category!=="Streaming"),day,now,prefs,true);
+  const selected=[edition.lead,...edition.sections.flatMap(s=>s.items)].filter(Boolean);
+  const timeline=curatedBroadcasts(daily.filter(i=>!editorialReplay(i)),prefs,now).filter(i=>personalRelevant(i,prefs));
+  const keys=rows=>new Set(rows.map(key).filter(Boolean));
+  for(const [stage,rows] of [["edition",selected],["timeline",timeline]]){
+    const present=keys(rows);
+    for(const k of required) if(!present.has(k)) failures.push(day+" "+stage+" missing "+k);
+  }
+  const overview=eveningEditorial(pool,day,now,prefs).viewing;
+  for(const i of overview){
+    if(i.category==="News" && (!allowedNews.has(i.channel)||localTime(i.start)<"17:00"&&!i.editorial?.exceptionalProgramme)) failures.push(day+" inappropriate news headline: "+i.title);
+    if(i.category==="Soaps" && !(i.source==="verified"&&Number(i.significance)>=4)) failures.push(day+" routine soap headline: "+i.title);
+    if(i.category==="Sport"&&editorialReplay(i)) failures.push(day+" replay headline: "+i.title);
+  }
+  for(const i of timeline) if(i.category==="News"&&!allowedNews.has(i.channel)) failures.push(day+" non-personal news: "+i.title);
+  const shown=overview.map(i=>({id:i.id,title:i.title,channel:i.channel,at:localTime(i.start)}));
+  const contenders=daily.filter(i=>i.category==="Films"&&i.editorial?.filmTier==="acclaimed"&&baseEligible(i)&&
+    localTime(i.start)>="19:00"&&localTime(i.start)<"23:00"&&!overview.some(x=>x.id===i.id))
+    .map(i=>({title:i.title,channel:i.channel,at:localTime(i.start)})).slice(0,12);
+  days.push({day,coverage:dayCoverage(data,day,now).message,required:[...required],soapSource,
+    overview:shown,contenders,editionCount:selected.length,timelineCount:timeline.length});
+}
+console.log(JSON.stringify({clock:now.toISOString(),days,mapKeys,failures}));
