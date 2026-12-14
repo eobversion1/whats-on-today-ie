@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  weekdayEditorial, firstRunSoap, irishFootballQualifier, protectedWeekdaySport, dailyEditorialPriority, currentPersonalChoices,
+  weekdayEditorial, firstRunSoap, regularSoap, irishFootballQualifier, protectedWeekdaySport, dailyEditorialPriority, currentPersonalChoices,
   shift, normalize, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
@@ -2429,4 +2429,22 @@ test("current choices surface independently verified watch and listen options wi
   assert.equal(choose([{...film,stale:true},{...radio,endConfidence:"estimated"}]).watch,undefined);
   assert.equal(choose([{...radio,endConfidence:"estimated"}]).listen,undefined);
   assert.equal(choose([{...film,editorial:{fit:2}}]).watch,undefined);
+});
+
+
+test("V346 retains weekday flagship bulletins, same-day original soaps and elapsed verified WWE",()=>{
+  const day="2026-12-14", now=new Date(day+"T14:00:00Z"), prefs=makePreferences();
+  const base={date:day,verifiedAt:day+"T08:00:00Z",market:"GB",status:"confirmed",source:"sky-epg-authorised",editorial:null,following:null};
+  const news=[["BBC News at One","bbc-one","13:00"],["BBC News at Six","bbc-one","18:00"],["BBC News at Ten","bbc-one","22:00"],["ITV Lunchtime News","itv1","13:30"],["ITV Evening News","itv1","18:30"],["ITV News at Ten","itv1","22:00"]].map(([title,channel,time],n)=>pickRow("bulletin-"+n,{...base,title,channel,category:"News",start:day+"T"+time+":00Z",end:null}));
+  const soap=pickRow("eastenders",{...base,title:"EastEnders",category:"Soaps",channel:"bbc-one",start:day+"T19:30:00Z",end:null,originalDate:day});
+  const repeat={...soap,id:"repeat-soap",providerNewFlag:false};
+  const older={...soap,id:"older-soap",originalDate:"2026-12-13"};
+  const raw=pickRow("raw-overnight",{...base,source:"verified",category:"Sport",title:"WWE Raw",channel:null,platform:"Netflix",market:"IE",access:"subscription",competition:"WWE",broadcast:"Live",sportKind:"live-event",following:"WWE",start:day+"T01:00:00Z",end:day+"T04:00:00Z",endConfidence:"confirmed"});
+  const result=flattened(editorialEdition([...news,soap,repeat,older,raw],day,now,prefs,true));
+  for(const item of [...news,soap,raw]) assert.ok(result.some(i=>i.id===item.id),item.id);
+  assert.ok(regularSoap(soap));
+  assert.ok(!regularSoap(repeat));
+  assert.ok(!regularSoap(older));
+  assert.ok(!result.some(i=>[repeat.id,older.id].includes(i.id)));
+  assert.ok(overnightWrestling([raw],"2026-12-13",now,prefs).some(i=>i.id===raw.id));
 });
