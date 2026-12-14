@@ -2369,6 +2369,28 @@ export function eveningEditorial(items, day, now, preferences) {
     if (viewing.length>=5 && replaceable) viewing=viewing.filter(i=>i.id!==replaceable.id);
     viewing.push(candidate);
   }
+  // A film-heavy weekday shortlist must not crowd out a live evening
+  // championship session or a verified, significant special WWE broadcast.
+  // Reuse the eligible ranked pool (including next-morning wrestling), and
+  // only trade surplus film slots: preserve ordinary quiet weekdays, explicit
+  // cinema priorities, saved choices and the independent Essential Pick.
+  const specialWWE=i=>regularWrestling(i) && i.source==="verified" &&
+    !!i.eventId && Number(i.significance)>=4;
+  const eveningDarts=i=>priorityDarts(i) && i.date===day && localTime(i.start)>="18:00";
+  const surplusCinema=viewing.filter(i=>i.category==="Films").length>1;
+  if(surplusCinema) {
+    const reviewedFilm=i=>filmTitle(i).replace(/ (?:19|20)\d{2}$/," ").trim()==="bring them down";
+    for(const predicate of [eveningDarts,specialWWE]) {
+      if(viewing.some(predicate===eveningDarts?priorityDarts:predicate)) continue;
+      const candidate=ranked.find(predicate);
+      if(!candidate) continue;
+      const films=viewing.filter(i=>i.category==="Films");
+      const replaceable=films.filter(i=>!preferences.saved.includes(i.id)&&!imminentClassic(i,now)&&!overviewFilm(i))
+        .sort((a,b)=>Number(reviewedFilm(a))-Number(reviewedFilm(b))||compareFilms(b,a))[0];
+      if(viewing.length<5) viewing.push(candidate);
+      else if(films.length>1&&replaceable) viewing=viewing.map(i=>i.id===replaceable.id?candidate:i);
+    }
+  }
   viewing.sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const listening=ranked.filter(i=>i.category==="Radio");
   // Saved choices and still-playing late favourites outrank tomorrow's
