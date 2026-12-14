@@ -48,9 +48,9 @@ def fixture():
     add("overnight-news", "Nuacht TG4", "TV", "tg4", "02:00")
     add("simulcast", "Six One News", "News", "rte-news", "18:01")
     add("east", "EastEnders", "TV", "bbc-one", "19:30", originalDate=DAY)
-    add("emmerdale", "Emmerdale", "TV", "itv1", "20:00", broadcast="New")
+    add("emmerdale", "Emmerdale", "Soaps", "itv1", "20:00", broadcast="New", originalDate=DAY)
     add("emmerdale-repeat", "Emmerdale", "TV", "itv1", "15:00", providerNewFlag=False)
-    add("corrie", "New: Coronation Street", "TV", "itv1", "20:30", providerNewFlag=True)
+    add("corrie", "Coronation Street", "Soaps", "itv1", "20:30", broadcast="New", originalDate=DAY)
     add("fair", "Fair City", "Soaps", "rte-one", "20:00", broadcast="New")
     add("other", "EastEnders", "Soaps", "rte-one", "19:30", broadcast="New")
     add("repeat", "Coronation Street", "Soaps", "itv1", "21:30", providerNewFlag=False)
@@ -84,6 +84,15 @@ def fixture():
         rows[name] = listing("Irish Premiere", "Streaming", "verified", URL, day=DAY, market="IE",
                              platform="Netflix", rightsUrl=URL, mediaType="tv", broadcast=label,
                              episodeId=name, verifiedAt=NOW.isoformat())
+    # Reproduce the actual V350 conflict: verified new episodes matched
+    # by same-slot Sky rows with false provider flags.
+    for name in ("emmerdale", "corrie"):
+        r = rows[name]
+        rows[name + "-sky"] = listing(r["title"], "Soaps", "sky-epg-authorised",
+            "https://awk.epgsky.com/hawk/linear/schedule/20261214/6504",
+            channel="itv1", start=r["start"], end=r["end"], endConfidence="confirmed",
+            verifiedAt=NOW.isoformat(), providerNewFlag=False, providerNewLabel=False,
+            publicationEligible=True)
     units = {source: dict(source=source, day=None, attemptedAt=NOW.isoformat(), succeededAt=NOW.isoformat(),
                           rows=[r for r in rows.values() if r["source"] == source])
              for source in {r["source"] for r in rows.values()}}
