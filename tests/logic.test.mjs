@@ -2437,7 +2437,7 @@ test("current choices surface independently verified watch and listen options wi
 test("V346 retains weekday flagship bulletins, same-day original soaps and elapsed verified WWE",()=>{
   const day="2026-12-14", now=new Date(day+"T14:00:00Z"), prefs=makePreferences();
   const base={date:day,verifiedAt:day+"T08:00:00Z",market:"GB",status:"confirmed",source:"sky-epg-authorised",editorial:null,following:null};
-  const news=[["BBC News at One","bbc-one","13:00"],["BBC News at Six","bbc-one","18:00"],["BBC News at Ten","bbc-one","22:00"],["ITV Lunchtime News","itv1","13:30"],["ITV Evening News","itv1","18:30"],["ITV News at Ten","itv1","22:00"]].map(([title,channel,time],n)=>pickRow("bulletin-"+n,{...base,title,channel,category:"News",start:day+"T"+time+":00Z",end:null}));
+  const news=[["RTÉ News: One O’Clock","rte-one","13:00"],["RTÉ News: Six One","rte-one","18:01"],["RTÉ News: Nine O’Clock","rte-one","21:00"],["5 News at Lunchtime","5","12:30"],["5 News at 5","5","17:00"]].map(([title,channel,time],n)=>pickRow("bulletin-"+n,{...base,title,channel,category:"News",start:day+"T"+time+":00Z",end:null}));
   const soap=pickRow("eastenders",{...base,title:"EastEnders",category:"Soaps",channel:"bbc-one",start:day+"T19:30:00Z",end:null,originalDate:day});
   const repeat={...soap,id:"repeat-soap",providerNewFlag:false};
   const older={...soap,id:"older-soap",originalDate:"2026-12-13"};
@@ -2515,7 +2515,8 @@ test("V349 scoped bulletin aliases and regular selections respect opt-outs",()=>
   const rows=[canonicalEditorialItem(news),pickRow("soap",{title:"EastEnders",category:"Soaps",
     channel:"bbc-one",providerNewFlag:true}),pickRow("five",{title:"5 News at 5",category:"News",channel:"5"})];
   const prefs=makePreferences({unfollowed:["BBC News at Six","EastEnders","5 News"]});
-  for(const row of rows) {
+  assert.ok(!personalRelevant(rows[0],preferences));
+  for(const row of rows.slice(1)) {
     assert.ok(personalRelevant(row,preferences));
     assert.ok(!personalRelevant(row,prefs));
   }
@@ -2528,5 +2529,27 @@ test("V349 a sparse shortlist does not promote weak seasonal films or strand ali
     assert.deepEqual(eveningEditorial([row],editionDay,editionNow,preferences).viewing,[]);
     assert.equal(flattened(edition([row]))[0].id,row.id);
     assert.equal(eveningEditorial([row],editionDay,editionNow,makePreferences({saved:[row.id]})).viewing.length,1);
+  }
+});
+
+
+test("V350 only RTÉ and Channel 5 news qualify and routine soaps never make the overview",()=>{
+  const day="2026-12-14", now=new Date(day+"T16:00:00Z"), prefs=makePreferences();
+  const base={date:day,start:day+"T19:30:00Z",end:day+"T20:00:00Z",verifiedAt:day+"T15:00:00Z",source:"verified",broadcast:"New"};
+  const blocked=[["BBC News at Six","bbc-one"],["ITV Evening News","itv1"],["Channel 4 News","channel-4"],["Virgin Media News at 5.30","vm-one"],["Nuacht TG4","tg4"]].map(([title,channel],n)=>pickRow("blocked-"+n,{...base,title,channel,category:"News",following:title,editorial:{fit:5,majorEvent:true,exceptionalProgramme:"Special"}}));
+  const saved=makePreferences({saved:blocked.map(i=>i.id)});
+  for(const row of blocked) {
+    assert.ok(!personalRelevant(row,saved));
+    assert.deepEqual(flattened(editorialEdition([row],day,now,saved,true)),[]);
+    assert.deepEqual(eveningEditorial([row],day,now,saved).viewing,[]);
+  }
+  for(const [title,channel] of [["EastEnders","bbc-one"],["Emmerdale","itv1"],["Coronation Street","itv1"]]) {
+    const soap=pickRow(title,{...base,title,channel,category:"Soaps",providerNewFlag:true,following:title,editorial:{fit:5}});
+    assert.ok(personalRelevant(soap,prefs));
+    assert.ok(flattened(editorialEdition([soap],day,now,prefs,true)).some(i=>i.id===soap.id));
+    assert.deepEqual(eveningEditorial([soap],day,now,prefs).viewing,[]);
+    assert.equal(eveningEditorial([{...soap,significance:4}],day,now,prefs).viewing[0]?.id,soap.id);
+    assert.deepEqual(eveningEditorial([{...soap,significance:4,source:"sky-epg-authorised"}],day,now,prefs).viewing,[]);
+    assert.deepEqual(eveningEditorial([{...soap,significance:4,providerNewFlag:false}],day,now,prefs).viewing,[]);
   }
 });

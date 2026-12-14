@@ -120,7 +120,7 @@ def check_weekday(browser, url, dist):
     (dist / "data/schedule.json").write_text(json.dumps(data))
     published = {i["id"]: i for i in data["listings"]}
     groups = {
-        ("News", "Regular news bulletins"): "one six nine bbc1 bbc6 bbc10 itv1 itv6 itv10 four five virgin nuacht",
+        ("News", "Regular news bulletins"): "one six nine five",
         ("Soaps", "Soaps you follow"): "east emmerdale corrie fair",
         ("Sport", "PDC World Darts Championship"): "afternoon evening",
         ("Sport", "WWE & AEW"): "raw aew tomorrow",
@@ -159,24 +159,28 @@ def check_weekday(browser, url, dist):
                     assert not row.count() and card.first.get_attribute("data-open-date") == "2026-12-15"
                     continue
                 assert row.count() == 1 and row.is_visible(), f"timeline rendering: {name}"
-                if name in {"raw", "aew", "afternoon", "bbc1", "radio"}:
+                if name in {"raw", "aew", "afternoon", "one", "radio"}:
                     for element in (card.first, row):
                         assert "elapsed-pick" in element.get_attribute("class"), f"elapsed rendering: {name}"
                     assert ("3h passed" if name == "raw" else "Finished") in card.first.inner_text()
         for name in ("arthur", "chicken", "ghost"):
             assert page.locator('#timeline #item-' + rows[name]["id"]).is_visible(), f"detailed film: {name}"
-        for name in "rolling overnight-news simulcast other repeat emmerdale-repeat omnibus archive highlights replay library".split():
+        for name in "rolling overnight-news simulcast other repeat emmerdale-repeat omnibus archive highlights replay library bbc1 bbc6 bbc10 itv1 itv6 itv10 four virgin nuacht".split():
             uid = rows[name]["id"]
             assert uid in published, f"negative control missing: {name}"
             assert not page.locator(f'[data-open="{uid}"], #item-{uid}').count(), f"unexpected recommendation: {name}"
         assert page.locator('#streaming-releases #item-' + rows["release"]["id"]).is_visible()
         picks = page.locator(".tonight-item").evaluate_all("els=>els.map(e=>e.dataset.open)")
-        for name in ("film", "show", "five", "east"):
+        for name in ("film", "show", "five"):
             assert rows[name]["id"] in picks, f"headline missing: {name}"
-        for name in ("arthur", "chicken", "ghost", "evening", "raw"):
+        for name in ("arthur", "chicken", "ghost", "evening", "raw", "east", "emmerdale", "corrie", "fair", "bbc1", "bbc6", "bbc10", "itv1", "itv6", "itv10", "four", "virgin", "nuacht"):
             assert rows[name]["id"] not in picks, f"unexpected headline: {name}"
         assert page.locator(".tonight-panel").count() == 2
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        page.locator('[data-view="All Listings"]').first.click()
+        for name in "bbc1 bbc6 bbc10 itv1 itv6 itv10 four virgin nuacht".split():
+            assert page.locator('#item-' + rows[name]["id"]).count() == 1, f"All Listings missing: {name}"
+        page.locator('[data-view="For You"]').first.click()
         page.locator('[data-date="tomorrow"]').first.click()
         assert page.locator('#timeline #item-' + rows["tomorrow"]["id"]).is_visible()
         assert not errors, errors
