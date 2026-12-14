@@ -252,6 +252,8 @@ def main():
                 expect(compact).to_have_count(1)
                 expect(compact.locator(".edition-reason")).to_have_count(0)
                 expect(compact.locator(".edition-action")).to_be_visible()
+                expect(page.locator(".edition-lead")).to_have_count(1)
+                expect(page.locator(".edition-lead .cover-label")).to_contain_text("essential pick", ignore_case=True)
                 expect(page.locator(".edition-lead .edition-reason")).to_be_visible()
                 assert compact.bounding_box()["height"] < page.locator(".edition-lead").bounding_box()["height"]
                 expect(page.locator("#streaming-releases .listing").filter(has_text="Synthetic Series")).to_have_count(1)
