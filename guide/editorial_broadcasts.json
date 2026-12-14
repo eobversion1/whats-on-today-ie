@@ -465,5 +465,13 @@
     "rightsUrl": "https://www.netflix.com/ie/title/81037371",
     "watchUrl": "https://www.netflix.com/ie/title/81037371",
     "verifiedAt": "2026-12-12T15:44:23Z"
+  },
+  {
+    "title": "5 News with Dan Walker",
+    "category": "News",
+    "channel": "5",
+    "start": "2026-12-14T17:00:00Z",
+    "url": "https://www.channel5.com/5-news-at-5/season-2026/5-news-with-dan-walker-0ff6f0ee-35fa-4f0a-8c5d-7821b8241e7c",
+    "verifiedAt": "2026-12-14T15:37:00Z"
   }
 ]

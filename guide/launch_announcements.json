@@ -515,6 +515,25 @@
     "releaseFormat": "Premium live event"
   },
   {
+    "title": "WWE Raw – Perth",
+    "category": "Sport",
+    "url": "https://www.wwe.com/shows/raw/2026-12-14/episode-brief-1-raw-dec-14-2026",
+    "start": "2026-12-14T11:00:00Z",
+    "platform": "Netflix",
+    "market": "IE",
+    "access": "subscription",
+    "rightsUrl": "https://www.netflix.com/ie/title/81788927",
+    "watchUrl": "https://www.netflix.com/ie/title/81788927",
+    "eventId": "wwe:raw-perth-2026-12-14",
+    "competition": "WWE",
+    "broadcast": "Live",
+    "timeKind": "Coverage starts",
+    "sourceTimezone": "America/New_York",
+    "verifiedAt": "2026-12-14T15:37:00Z",
+    "significance": 4,
+    "changeNote": "Official WWE broadcast preview confirms separate 6am Eastern live Raw from Perth. No confirmed end time; distinct from the evening John Cena Classic."
+  },
+  {
     "title": "WWE Raw: John Cena Classic",
     "category": "Sport",
     "url": "https://www.wwe.com/shows/the-john-cena-classic/2026",
@@ -531,7 +550,7 @@
     "sourceTimezone": "America/New_York",
     "verifiedAt": "2026-12-13T19:16:51Z",
     "significance": 5,
-    "changeNote": "Netflix lists the dated John Cena Classic at 8pm Eastern; this is the Raw-slot special, not an additional simultaneous weekly listing."
+    "changeNote": "Separate second Raw broadcast from Orlando at 8pm Eastern; the Perth edition begins at 6am Eastern on the same US date."
   },
   {
     "title": "AEW Dynamite",

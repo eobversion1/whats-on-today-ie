@@ -246,7 +246,7 @@ function regularNews(item) {
 }
 function regularWrestling(item) {
   return item.competition==="WWE" && !!item.following && liveSportEligible(item) &&
-    /^wwe (?:raw|nxt|smackdown)(?: live)?$/.test(programmeTitle(item));
+    /^wwe (?:raw|nxt|smackdown)(?: live| perth)?$/.test(programmeTitle(item));
 }
 export function dailyEditorialPriority(item,preferences,day=item.date,time=item.start?localTime(item.start):"12:00") {
   const base=editorialPriority(item,preferences);
@@ -1383,7 +1383,7 @@ const dailyBulletins = [
   ["tg4-nuacht", ["nuacht tg4","nuacht"], ["tg4"]],
   ["channel-four-news", ["channel 4 news"], ["channel-4","channel-4-ni"]],
   ["five-lunchtime", ["5 news at lunchtime"], ["5"]],
-  ["five-at-five", ["5 news at 5"], ["5"]],
+  ["five-at-five", ["5 news at 5","5 news at five","5 news with dan walker"], ["5"]],
 ];
 // Presentation only. Catalogue matching, search and evidence retain the raw title.
 export function displayTitle(item) {
@@ -1472,7 +1472,10 @@ function flagshipTV(item) {
 }
 function bulletinIdentity(item) {
   if (!["TV","News","Soaps"].includes(item.category)) return null;
-  return dailyBulletins.find(([, aliases]) => aliases.includes(programmeTitle(item)));
+  const title=programmeTitle(item);
+  // The presenter-branded title is the 17:00 bulletin only on its original outlet.
+  if(title==="5 news with dan walker" && (item.channel!=="5" || !item.start || localTime(item.start)!=="17:00")) return null;
+  return dailyBulletins.find(([, aliases]) => aliases.includes(title));
 }
 function dailyBulletin(item) {
   if (item.status !== "confirmed" || !item.start) return null;

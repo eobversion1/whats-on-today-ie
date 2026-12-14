@@ -2470,3 +2470,24 @@ test("V347 keeps every eligible live championship darts session and avoids weak 
   assert.ok(overview.some(i=>i.id===films[3].id));
   for(const item of films.slice(0,3)) assert.ok(!overview.some(i=>i.id===item.id),item.id);
 });
+
+
+test("V348 preserves presenter-branded five o'clock news and both distinct Raw broadcasts",()=>{
+  const day="2026-12-14", now=new Date(day+"T15:37:00Z"), prefs=makePreferences();
+  const base={date:day,verifiedAt:day+"T15:37:00Z",status:"confirmed",editorial:null,following:null};
+  const news=pickRow("five-dan",{...base,title:"5 News with Dan Walker",category:"TV",channel:"5",source:"sky-epg-authorised",market:"GB",start:day+"T17:00:00Z",end:null});
+  const canonical=canonicalEditorialItem(news);
+  assert.equal(canonical.category,"News");
+  assert.ok(personalRelevant(canonical,prefs));
+  assert.equal(canonicalEditorialItem({...news,start:day+"T18:00:00Z"}).category,"TV");
+  assert.equal(curatedBroadcasts([canonical,{...canonical,id:"five-alias",title:"5 News at 5"}],prefs,now).length,1);
+  const raw=pickRow("perth-raw",{...base,title:"WWE Raw – Perth",category:"Sport",source:"verified",channel:null,platform:"Netflix",market:"IE",access:"subscription",competition:"WWE",following:"WWE",broadcast:"Live",sportKind:"live-event",eventId:"wwe:raw-perth-2026-12-14",start:day+"T11:00:00Z",end:null});
+  const special=pickRow("cena-raw",{...raw,id:"cena-raw",title:"WWE Raw: John Cena Classic",date:"2026-12-15",start:"2026-12-15T01:00:00Z",eventId:"wwe:john-cena-classic-2026",editorial:{fit:5}});
+  assert.ok(personalRelevant(raw,prefs));
+  assert.ok(elapsedLabel(raw,now));
+  const picks=flattened(editorialEdition([news,raw,special],day,now,prefs,true));
+  assert.ok(picks.some(i=>i.id===news.id));
+  assert.ok(picks.some(i=>i.id===raw.id));
+  assert.ok(overnightWrestling([raw,special],day,now,prefs).some(i=>i.id===special.id));
+  assert.ok(!personalRelevant({...raw,broadcast:"Replay"},prefs));
+});
