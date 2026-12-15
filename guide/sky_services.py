@@ -21,6 +21,8 @@ SEEDS = {'IE': {'2816': ['rte-one', 'RTÉ One HD', 'HD'],
         '4053': ['sky-atlantic', 'Sky Atlantic HD', 'HD'],
         '4063': ['sky-arts', 'Sky Arts HD', 'HD'],
         '4021': ['sky-cinema-premiere', 'SkyPremiereHD', 'HD'],
+        # Candidate from the public Sky EPG key reference; exact IE directory match required.
+        '4015': ['sky-cinema-greats', 'Sky Greats HD', 'HD'],
         '4020': ['sky-cinema-christmas', 'Sky Christmas HD', 'HD'],
         '4033': ['sky-cinema-animation', 'SkyAnimationHD', 'HD'],
         '4018': ['sky-cinema-family', 'Sky Family HD', 'HD'],
