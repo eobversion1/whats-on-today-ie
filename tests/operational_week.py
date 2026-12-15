@@ -1,6 +1,6 @@
 """Offline release rehearsal. Run with python tests/operational_week.py.
 
-Two warm-up days then all six Irish slots on 14–20 December. Exercise the
+Two warm-up days then all eight Irish slots on 14–20 December. Exercise the
 production job planner, cache, source parsing, quality gate and public policy.
 No real provider requests or production state are used.
 """
@@ -58,7 +58,7 @@ def rehearse():
     completed = 0
     for offset in range(9):
         today = date(2026, 12, 12) + timedelta(days=offset)
-        for hour in (6, 9, 12, 15, 18, 21):
+        for hour in (0, 3, 6, 9, 12, 15, 18, 21):
             now = datetime.combine(today, datetime.min.time(), DUBLIN).replace(
                 hour=hour, minute=7).astimezone(UTC)
             feed = FixtureFeed(now)
@@ -95,8 +95,8 @@ def rehearse():
             if offset >= 2:
                 completed += 1
             previous, reference = units, quality.reference(doc, now)
-    assert completed == 42
-    print('42 scheduled refresh simulations passed including failure, recovery and date rollover.')
+    assert completed == 56
+    print('56 scheduled refresh simulations passed including failure, recovery and date rollover.')
 
 
 if __name__ == '__main__':
