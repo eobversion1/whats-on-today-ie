@@ -27,13 +27,25 @@ class Schedule(HTMLParser):
         self.groups = []
         self.text = []
         self.ignored = 0
+        self.programme_list = False
+        self.list_seen = False
 
     def handle_starttag(self, tag, attrs):
         if tag in {"script", "style", "template"}:
             self.ignored += 1
         if self.ignored:
             return
-        if self.tag is None and (tag == "h2" or self.active and (tag == "h3" or tag == "li" and self.day)):
+        # The programme section also contains undated navigation lists after
+        # the final dated ordered list. Never interpret those links as slots.
+        if self.active and self.day and tag == "ol":
+            if self.programme_list or self.list_seen:
+                raise ScheduleError("unexpected-programme-list")
+            self.programme_list = True
+            self.list_seen = True
+        elif self.programme_list and tag == "ul":
+            raise ScheduleError("nested-programme-list")
+        if self.tag is None and (tag == "h2" or self.active and
+                                 (tag == "h3" or tag == "li" and self.programme_list)):
             self.tag, self.parts = tag, []
 
     def handle_data(self, data):
@@ -48,14 +60,22 @@ class Schedule(HTMLParser):
         if tag in {"script", "style", "template"} and self.ignored:
             self.ignored -= 1
             return
-        if self.ignored or tag != self.tag:
+        if self.ignored:
+            return
+        if tag == "ol" and self.programme_list:
+            if self.tag == "li":
+                raise ScheduleError("unclosed-programme-row")
+            self.programme_list = False
+        if tag != self.tag:
             return
         value = " ".join(" ".join(self.parts).split())
         self.tag, self.parts = None, []
         if tag == "h2":
             self.active = value.casefold() == "programmes by day"
             self.day = None
+            self.programme_list = self.list_seen = False
         elif self.active and tag == "h3":
+            self.programme_list = self.list_seen = False
             self.day = (value, [])
             self.groups.append(self.day)
         elif self.active and tag == "li" and self.day:
