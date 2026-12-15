@@ -1,7 +1,7 @@
 // Acceptance criteria for explicitly dated, independently sourced episodes.
 // No recurring timetable inference and no synthetic listing creation.
 import {normalize, irelandDate, shift, isStale, editorialReplay} from "../site/logic.js";
-const outlets=new Map([["eastenders","bbc-one"],["emmerdale","itv1"],["coronation street","itv1"]]);
+const outlets=new Map([["eastenders","bbc-one"],["emmerdale","itv1"],["coronation street","itv1"],["fair city","rte-one"]]);
 export function datedSoapKey(row) {
   const name=normalize(row.title).replace(/^(?:new |live )+/,"");
   const instant=Date.parse(row.start);
