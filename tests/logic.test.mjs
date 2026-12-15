@@ -2758,3 +2758,30 @@ test("V364 dated source contract uses Irish civil date for midnight-crossing sch
   assert.deepEqual(datedSoapKeysForDay(keys,"2027-06-22"),[]);
   assert.deepEqual(datedSoapKeysForDay(keys,"2027-06-23"),keys);
 });
+
+
+test("V366 protects new BBC One magazine episodes and original RTÉ Fair City",()=>{
+  const prefs=makePreferences();
+  const raw=pickRow("one-show",{title:"The One Show",category:"TV",channel:"bbc-one",source:"verified",
+    broadcast:"New",originalDate:editionDay,editorial:null});
+  const decorate=(row,p=prefs)=>({...row,following:followMatch(row,profile,p),editorial:editorialMatch(row,profile,p,{})});
+  const show=decorate(raw);
+  assert.equal(show.following,"The One Show");
+  assert.ok(personalRelevant(show,prefs));
+  assert.ok(flattened(editorialEdition([show],editionDay,editionNow,prefs,true)).some(x=>x.id===show.id));
+  assert.ok(!eveningEditorial([show],editionDay,editionNow,prefs).viewing.some(x=>x.id===show.id));
+  for(const changes of [{channel:"bbc-two"},{providerNewFlag:false},{broadcast:"Repeat"},{originalDate:"2026-12-10"},{broadcast:null,originalDate:null}]){
+    const row=decorate({...raw,...changes});
+    assert.equal(personalRelevant(row,prefs),false);
+    assert.ok(!flattened(editorialEdition([row],editionDay,editionNow,prefs,true)).some(x=>x.id===row.id));
+  }
+  assert.equal(personalRelevant(show,makePreferences({unfollowed:["The One Show"]})),false);
+  const fair=decorate(pickRow("fair-city",{title:"Fair City",category:"Soaps",channel:"rte-one",source:"verified",
+    broadcast:"New",originalDate:editionDay,editorial:null}));
+  assert.ok(personalRelevant(fair,prefs));
+  assert.ok(flattened(editorialEdition([fair],editionDay,editionNow,prefs,true)).some(x=>x.id===fair.id));
+  assert.ok(!eveningEditorial([fair],editionDay,editionNow,prefs).viewing.some(x=>x.id===fair.id));
+  assert.ok(datedSoapKey(fair).startsWith("dated-soap:fair city:rte-one:"));
+  assert.equal(datedSoapKey({...fair,channel:"rte2"}),null);
+  assert.deepEqual(curatedBroadcasts([{...fair,channel:"rte2"}],prefs,editionNow),[]);
+});
