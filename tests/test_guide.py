@@ -184,6 +184,23 @@ class ScheduleTests(TestCase):
             row, = reconciled([{**verified, "broadcast": "Repeat"}, sky])
             self.assertFalse(row["providerNewFlag"])
 
+    def test_v366_verified_original_magazine_preserves_exact_episode_evidence(self):
+        common = dict(channel="bbc-one", start="2026-12-15T19:00:00Z",
+                      verifiedAt="2026-12-15T17:00:00Z")
+        verified = listing("The One Show", "TV", "verified", SOURCE, **common,
+                           broadcast="New", originalDate="2026-12-15")
+        sky = listing("The One Show", "TV", "sky-epg-authorised", SOURCE, **common,
+                      providerNewFlag=False, providerNewLabel=False)
+        for pair in ([verified, sky], [sky, verified]):
+            row, = reconciled(pair)
+            self.assertEqual(row["source"], "verified")
+            self.assertNotIn("providerNewFlag", row)
+            self.assertNotIn("providerNewLabel", row)
+        self.assertFalse(reconciled([sky])[0]["providerNewFlag"])
+        self.assertFalse(reconciled([{**verified, "originalDate": None}, sky])[0]["providerNewFlag"])
+        self.assertFalse(reconciled([{**verified, "broadcast": "Repeat"}, sky])[0]["providerNewFlag"])
+        self.assertFalse(reconciled([{**verified, "providerNewFlag": False}, sky])[0]["providerNewFlag"])
+
     def test_same_slot_does_not_import_stale_or_conflicting_metadata(self):
         manual = listing("Synthetic programme", "TV", "verified", SOURCE,
                          channel="rte-one", start="2026-12-11T20:00:00Z", episodeId="ep:1")
