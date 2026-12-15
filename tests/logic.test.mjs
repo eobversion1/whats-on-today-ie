@@ -2770,6 +2770,12 @@ test("V366 protects new BBC One magazine episodes and original RTÉ Fair City",(
   assert.ok(datedProgrammeKey(show).startsWith("dated-tv:the one show:bbc-one:"));
   assert.equal(datedProgrammeKey({...show,providerNewFlag:false}),null);
   assert.ok(personalRelevant(show,prefs));
+  const network={...show,programmeId:"sky:one-show-episode"};
+  const regional={...network,id:"regional-one-show",channel:"bbc-one-ni",source:"sky-epg-authorised",providerNewFlag:false,broadcast:null,originalDate:null};
+  for(const rows of [[regional,network],[network,regional]]){
+    const timeline=curatedBroadcasts(rows,prefs,editionNow).filter(i=>personalRelevant(i,prefs));
+    assert.deepEqual(timeline.map(i=>i.id),[network.id]);
+  }
   assert.ok(flattened(editorialEdition([show],editionDay,editionNow,prefs,true)).some(x=>x.id===show.id));
   assert.ok(!eveningEditorial([show],editionDay,editionNow,prefs).viewing.some(x=>x.id===show.id));
   for(const changes of [{channel:"bbc-two"},{providerNewFlag:false},{broadcast:"Repeat"},{originalDate:"2026-12-10"},{broadcast:null,originalDate:null}]){
