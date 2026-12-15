@@ -1,7 +1,7 @@
 name: Refresh and deploy Irish guide
 on:
   schedule:
-    - cron: "7 6,9,12,15,18,21 * * *"
+    - cron: "17 0,3,6,9,12,15,18,21 * * *"
       timezone: Europe/Dublin
   workflow_dispatch:
   push:
@@ -16,6 +16,10 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 18
+    outputs:
+      pages_artifact: ${{ steps.identity.outputs.pages }}
+      edition_artifact: ${{ steps.identity.outputs.edition }}
+      schedule_sha: ${{ steps.identity.outputs.schedule_sha }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
@@ -85,6 +89,12 @@ jobs:
           python -u scripts/check_publication.py site/data/schedule.json "${gate_args[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
           python scripts/build.py --public
           node scripts/github_edition.mjs dist edition "ireland-guide-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.html" "$GITHUB_REPOSITORY"
+      - name: Identify this validated build
+        id: identity
+        run: |
+          echo "pages=github-pages-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          echo "edition=public-edition-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
+          echo "schedule_sha=$(sha256sum dist/data/schedule.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Cache only redistributable listing units
         run: |
           python - <<'PY'
@@ -99,11 +109,12 @@ jobs:
           PY
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
+          name: ${{ steps.identity.outputs.pages }}
           path: dist
           retention-days: 1
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: public-edition
+          name: ${{ steps.identity.outputs.edition }}
           path: edition
           if-no-files-found: error
           retention-days: 1
@@ -123,6 +134,27 @@ jobs:
           enablement: true
       - id: rollout
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
+        with:
+          artifact_name: ${{ needs.refresh.outputs.pages_artifact }}
+      - name: Verify the public schedule matches the validated build
+        env:
+          PAGE_URL: ${{ steps.rollout.outputs.page_url }}
+          EXPECTED_SHA: ${{ needs.refresh.outputs.schedule_sha }}
+        run: |
+          set -euo pipefail
+          test -n "$EXPECTED_SHA"
+          for attempt in 1 2 3 4 5 6; do
+            if curl -fsSL --max-time 25 -H "Cache-Control: no-cache" "${PAGE_URL%/}/data/schedule.json?verify=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${attempt}" -o "$RUNNER_TEMP/live-schedule.json"; then
+              actual=$(sha256sum "$RUNNER_TEMP/live-schedule.json" | cut -d' ' -f1)
+              if [ "$actual" = "$EXPECTED_SHA" ]; then
+                echo "Public schedule matches the validated artifact." | tee -a "$GITHUB_STEP_SUMMARY"
+                exit 0
+              fi
+            fi
+            sleep 10
+          done
+          echo "::error::Public schedule is missing or does not match the validated artifact."
+          exit 1
 
   github-edition:
     needs: refresh
@@ -135,7 +167,7 @@ jobs:
           persist-credentials: false
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
-          name: public-edition
+          name: ${{ needs.refresh.outputs.edition_artifact }}
           path: edition
       - name: Publish web-readable schedule and offline download
         env:
