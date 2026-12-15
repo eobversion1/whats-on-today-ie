@@ -1,4 +1,4 @@
-# What's On Today Ireland · V366 Performance & Editorial Refinement
+# What's On Today Ireland · V367 Infrastructure & Reliability
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -9,6 +9,10 @@ The guide uses Irish local time. Start with the essential pick and Today at a gl
 Version 300 keeps the two-column daily edition. It checks which film is actually showing before giving it a recommendation, picks one useful future screening and makes room for concerts, opera and guest appearances. Save any listing to Watchlist even if it falls outside the editorial selection. Use Hide recommendation on a single broadcast without unfollowing the series. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-300), [coverage audit](COVERAGE.md#version-300) and [Irish release evidence](DATA_SOURCES.md#version-300).
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
+
+## V367 infrastructure and reliability (15 December 2026)
+
+Reader 366 and its editorial policy remain unchanged. V366 production run 49661490415 exposed a budget imbalance: Friday and Saturday each had only 1 of 67 current service checks although the last horizon day had 63. Keep the existing 100-request ceiling, pacing, TTLs and near-term/protected channel order; allocate other due forward slots toward under-covered dates before repeating established coverage. Log actual per-date coverage and request utilisation; deferrals and failures remain stale and cannot renew evidence. RTÉ Gold: parse the dated programme lists separately from undated navigation links, still fail closed on invalid timed rows, dates and overlaps. Update first-party Actions to verified, commit-pinned Node 24 releases; keep permissions and cache keys unchanged, and explicitly disable unnecessary setup-node package-manager caching. Exercise the current eight daily refresh slots in the offline rehearsal. No source authorization expansion, editorial/ranking change, or new schedule cadence. The live impact of forward allocation and RTÉ Gold is to be measured after actual refreshes. Rollback baseline: V366 b6f536715e2bce2d6e7fceae8efbb0c1b07e40cd, run 49661490415.
 
 ## V366 performance and regular viewing (15 December 2026)
 
