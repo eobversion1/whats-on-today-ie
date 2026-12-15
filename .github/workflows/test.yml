@@ -58,3 +58,14 @@ jobs:
           gh run download 49661490415 --repo "$GITHUB_REPOSITORY" --name github-pages-49661490415-1 --dir "$RUNNER_TEMP/v366-reference"
           tar -xf "$RUNNER_TEMP/v366-reference/artifact.tar" -C "$RUNNER_TEMP/v366-reference"
           python tests/v367_production_snapshot.py "$RUNNER_TEMP/v366-reference" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: V368 premerge real Greats and V367 snapshot
+        if: github.event_name == 'pull_request' && github.head_ref == 'v368-greats-coverage' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v367-reference"
+          gh run download 49665991085 --repo "$GITHUB_REPOSITORY" --name github-pages-49665991085-1 --dir "$RUNNER_TEMP/v367-reference"
+          tar -xf "$RUNNER_TEMP/v367-reference/artifact.tar" -C "$RUNNER_TEMP/v367-reference"
+          python tests/v368_greats_snapshot.py "$RUNNER_TEMP/v367-reference" | tee -a "$GITHUB_STEP_SUMMARY"
