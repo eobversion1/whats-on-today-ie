@@ -7,12 +7,12 @@ import {acceptableSnapshot, canonicalEditorialItem, currentCredits, editorialMat
   accessAllowed, priorityDarts, liveSportEligible, editorialEdition, eveningEditorial, promotionPool,
   personalRelevant, curatedBroadcasts, filmBreaks, personalScreenings, dayCoverage, regularOneShow, oneShowTitle} from "../site/logic.js";
 
-import {datedSoapKey, datedSoapExpectations, datedSoapKeysForDay, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
+import {datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
 const dir=process.argv[2], now=new Date(process.argv[3]);
 // Only the real refresh supplies the independent evidence catalogue. Fixtures
 // must not inherit production expectations from another date or snapshot.
 const sourceContract=process.argv[4] ? JSON.parse(await readFile(process.argv[4],"utf8")) : [];
-const datedExpectations=new Set(datedSoapExpectations(sourceContract,now));
+const datedExpectations=new Set(datedSoapExpectations(sourceContract,now,datedProgrammeKey));
 const read=async name=>JSON.parse(await readFile(path.join(dir,name+".json"),"utf8"));
 const [data,profile,rawCatalogue]=await Promise.all(["schedule","public-defaults","editorial"].map(read));
 if(!acceptableSnapshot(data,null,now)) throw Error("Editorial gate: invalid refreshed snapshot");
@@ -56,7 +56,7 @@ const key=i=>soapName(i)?"soap:"+soapName(i):regularOneShow(i)?"one-show:"+i.sta
   i.category==="Sport"&&i.source==="verified"&&liveSportEligible(i)&&i.eventId&&Number(i.significance)>=4&&/^(?:WWE|AEW)$/.test(i.competition??"")?"event:"+i.eventId:null;
 // A reconciled card covers its actual sourced alternate broadcasts as well.
 // Do not infer identity merely from overlapping time or a shared title.
-const directDatedKey=i=>baseEligible(i)&&datedExpectations.has(datedSoapKey(i))?datedSoapKey(i):null;
+const directDatedKey=i=>baseEligible(i)&&datedExpectations.has(datedProgrammeKey(i))?datedProgrammeKey(i):null;
 const cardKeys=i=>[...new Set([key(i),directDatedKey(i),...(i.alternatives??[]).map(a=>key({...i,...a,date:a.start?irelandDate(a.start):i.date,alternatives:[]}))].filter(Boolean))];
 for(let n=0;n<7;n++){
   const day=shift(today,n), sourceRows=canonical.filter(i=>i.date===day), daily=items.filter(i=>i.date===day);
