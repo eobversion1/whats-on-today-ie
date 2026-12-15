@@ -141,6 +141,9 @@ def schedule_row(row):
     if (source == SKY and row.get("skyServiceId") == "4018" and row.get("scheduleRegion") == "IE"
             and row["channel"] == "sky-cinema-family" and row.get("outlet") == "Sky Jumanji HD · 304"):
         fields["outlet"] = "Sky Jumanji HD · 304"
+    if (source == SKY and row.get("skyServiceId") == "4015" and row.get("scheduleRegion") == "IE"
+            and row["channel"] == "sky-cinema-greats" and row.get("outlet") == "Sky Cinema Favourites HD · 307"):
+        fields["outlet"] = "Sky Cinema Favourites HD · 307"
     if source == SKY and row.get("category") == "TV" and isinstance(row.get("synopsis"), str):
         for form, pattern in FORMS:
             if re.search(pattern, row["synopsis"][:1500], re.I):
@@ -159,7 +162,52 @@ def schedule_row(row):
     return classify(result)
 
 
-def planned_jobs(fetch, today, horizon, enabled):
+class PartialDay(list):
+    """Individually checked slots with a known, elapsed leading coverage gap."""
+    def __init__(self, rows, gap_seconds):
+        super().__init__(rows)
+        self.gap_seconds = gap_seconds
+
+
+def elapsed_greats_gap(rows, requested_day, now):
+    """Narrow exception: a small, entirely elapsed start-of-day omission.
+
+    The rest of the civil day must be continuous and non-overlapping. Never
+    infer the missing programme, accept a future gap or change another outlet.
+    Return the actual missing seconds, not a successful full-day check.
+    """
+    if not now or not rows or any(
+        r.get("scheduleRegion") != "IE" or r.get("skyServiceId") != "4015" or
+        r.get("channel") != "sky-cinema-greats" for r in rows):
+        return 0
+    day = date.fromisoformat(requested_day)
+    lo, hi = sky_epg._bounds(day)
+    if day > now.astimezone(DUBLIN).date():
+        return 0
+    coverage = sky_epg.coverage(rows, requested_day=requested_day.replace("-", ""))
+    starts = [max(lo, utc(r["start"])) for r in rows
+              if utc(r["start"]) < hi and utc(r["end"]) > lo]
+    if not starts:
+        return 0
+    first = min(starts)
+    leading = int((first-lo).total_seconds())
+    return leading if (0 < leading <= 1800 and first <= now and
+                       coverage["gapSeconds"] == leading and
+                       coverage["overlapSeconds"] == 0) else 0
+
+
+def checked_sky_day(rows, day, now=None):
+    """Keep normal full-day validation; disclose a verified partial day."""
+    coverage = sky_epg.coverage(rows, requested_day=day.replace("-", ""))
+    gap = elapsed_greats_gap(rows, day, now) if coverage["gapSeconds"] else 0
+    if not gap:
+        coverage_error(coverage)
+    selected = [schedule_row(row) for row in rows if row['date'] <= day and
+                utc(row['end']).astimezone(DUBLIN).date().isoformat() >= day]
+    return PartialDay(selected, gap) if gap else selected
+
+
+def planned_jobs(fetch, today, horizon, enabled, now=None):
     """Near-term priority, then later dates; directory identity checked once per run."""
     from . import refresh
     directories = {}
@@ -182,10 +230,7 @@ def planned_jobs(fetch, today, horizon, enabled):
         compact = day.replace('-', '')
         rows = sky_epg.parse_schedule(json.loads(fetch(f'{sky_epg.ROOT}/schedule/{compact}/{sid}')),
                                       service=service, requested_day=compact)
-        coverage = sky_epg.coverage(rows, requested_day=compact)
-        coverage_error(coverage)
-        return [schedule_row(row) for row in rows if row['date'] <= day and
-                utc(row['end']).astimezone(DUBLIN).date().isoformat() >= day]
+        return checked_sky_day(rows, day, now)
 
     def bbc_day(service, day):
         rows = bbc_rms.parse_schedule(json.loads(fetch(f'{bbc_rms.ROOT}/{service}/{day}')),
@@ -439,6 +484,12 @@ def valid_cached_epg_unit(name, unit):
             if source != VIRGIN or unit.get('fallbackScope') == VIRGIN_CACHE_SCOPE:
                 if not row['date'] <= day <= end.astimezone(DUBLIN).date().isoformat():
                     return False
+        if "partialCoverageSeconds" in unit:
+            gap = unit["partialCoverageSeconds"]
+            if (source != SKY or type(gap) is not int or not 0 < gap <= 1800 or
+                    not unit.get("succeededAt") or
+                    elapsed_greats_gap(rows, day, utc(unit["succeededAt"])) != gap):
+                return False
         return True
     except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
         return False
@@ -486,7 +537,7 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None):
                 (not (unit.get('source') in LISTING_SOURCES or
                       name.startswith(('sky:', 'bbc:', 'virgin-authorised:')))
                  or valid_cached_epg_unit(name, unit))}
-    plan = priority_plan(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film')), today, previous)
+    plan = priority_plan(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film'), now), today, previous)
     plan = fair_forward_plan(plan, previous, now, today, force)
     results = {name: unit for name, unit in previous.items()
                if unit.get('source') in LISTING_SOURCES and unit.get('day') == (today-timedelta(days=1)).isoformat()}
@@ -580,11 +631,14 @@ def channel_checks(units):
         if not channel:
             continue
         state = ('deferred' if unit.get('error') == 'DeferredError' else
-                 'failed' if unit.get('error') or not unit.get('succeededAt') else 'complete')
+                 'failed' if unit.get('error') or unit.get("partialCoverageSeconds") or not unit.get('succeededAt') else 'complete')
         record = {'status':state, 'rows':len(unit.get('rows', []))}
         failure_kinds = {'ScheduleGapError':'incomplete day', 'ScheduleOverlapError':'overlapping schedule', 'ScheduleIdentityError':'service identity changed'}
         if unit.get('error') in failure_kinds:
             record['failureKind'] = failure_kinds[unit['error']]
+        elif unit.get("partialCoverageSeconds") and not unit.get("error"):
+            record["failureKind"] = "incomplete day"
+            record["partialCoverageSeconds"] = unit["partialCoverageSeconds"]
         if unit.get('succeededAt') and unit.get('maxAgeHours'):
             record.update(checkedAt=unit['succeededAt'], maxAgeHours=unit['maxAgeHours'])
         day_checks = checks.setdefault(day, {})

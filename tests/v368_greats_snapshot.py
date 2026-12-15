@@ -33,7 +33,7 @@ def main(base):
     new_catalogue = json.loads((ROOT/"site/data/editorial.json").read_text())
     assert {k for k in old_catalogue.keys() | new_catalogue.keys()
             if old_catalogue.get(k) != new_catalogue.get(k)} == {"Raiders of the Lost Ark"}
-    fetch = public_epg.EPGFetcher(budget=4)
+    fetch = public_epg.EPGFetcher(budget=2)
     raw = json.loads(fetch(f"{sky_epg.ROOT}/services/{sky_epg.DIRECTORIES['IE']}"))
     candidate = [i for i in raw["services"] if i.get("sid")=="4015"]
     print("Greats candidate identity:", [{k:i.get(k) for k in ("sid","t","sf","c","sg","xsg","adult","avail")} for i in candidate], flush=True)
@@ -41,27 +41,10 @@ def main(base):
     assert service is not None, "Irish directory did not confirm the registered Greats identity"
     compact=DAY.replace("-","")
     raw_rows=sky_epg.parse_schedule(json.loads(fetch(f"{sky_epg.ROOT}/schedule/{compact}/4015")), service=service, requested_day=compact)
-    # Inspect day boundaries before deciding on a repair; do not persist provider prose.
-    print("Requested-day coverage:", sky_epg.coverage(raw_rows,requested_day=compact),flush=True)
-    print("Requested-day intervals:", [(r["start"],r["end"],r["category"]) for r in raw_rows],flush=True)
-    from datetime import timedelta
-    civil = datetime.strptime(compact,"%Y%m%d").date()
-    batches = [raw_rows]
-    for offset in (-1,1):
-        adjacent = (civil+timedelta(days=offset)).strftime("%Y%m%d")
-        try:
-            extra=sky_epg.parse_schedule(json.loads(fetch(f"{sky_epg.ROOT}/schedule/{adjacent}/4015")), service=service, requested_day=adjacent)
-            batches.append(extra)
-            print("Adjacent",adjacent,"intervals:",[(r["start"],r["end"]) for r in extra],flush=True)
-        except (OSError,ValueError) as error:
-            print("Adjacent",adjacent,"unavailable:",type(error).__name__,flush=True)
-    lo,hi=sky_epg._bounds(civil)
-    from guide.model import utc
-    merged=sky_epg.merge_schedules(*[[r for r in batch if utc(r["start"])<hi and utc(r["end"])>lo] for batch in batches])
-    print("Adjacent combined coverage:",sky_epg.coverage(merged,requested_day=compact),flush=True)
-    public_epg.coverage_error(sky_epg.coverage(merged,requested_day=compact))
     checked = datetime.now(UTC)
-    rows=[public_epg.schedule_row(i) for i in raw_rows]
+    print("Requested-day coverage:",sky_epg.coverage(raw_rows,requested_day=compact),flush=True)
+    rows=public_epg.checked_sky_day(raw_rows,DAY,checked)
+    print("Checked slots:",len(rows),"partial leading gap:",getattr(rows,"gap_seconds",0),flush=True)
     raiders=[i for i in rows if i["date"]==DAY and key(i["title"]) in {"raiders of the lost ark","raiders of the lost ark 1981"}]
     assert raiders and all(i["category"]=="Films" and i["channel"]=="sky-cinema-greats" for i in raiders), "Dated actual Raiders airing not found"
     print("Verified provider slots:", [(i["title"],i["start"],i["end"]) for i in raiders], flush=True)
@@ -101,7 +84,7 @@ def main(base):
             for uid in common:
                 today["stageKeys"][stage][uid].append("actual-raiders-slot")
         browser(candidate_report)
-    print("PASS: verified Greats identity, complete dated source schedule, Raiders in both personal projections, existing reader and seven-day release gates preserved.",flush=True)
+    print("PASS: verified Favourites identity, dated checked slots with explicit coverage status, Raiders in both personal projections, existing reader and seven-day release gates preserved.",flush=True)
 
 if __name__=="__main__":
     main(Path(sys.argv[1]))

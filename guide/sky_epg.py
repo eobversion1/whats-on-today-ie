@@ -60,7 +60,7 @@ def services(payload, *, region):
         if (region == "IE" and sid == "4015" and channel == "sky-cinema-greats"
                 and raw.get("t") == "Favourites HD" and raw.get("c") == "307"
                 and raw.get("sg") == raw.get("xsg") == 6 and raw.get("sf") == fmt == "HD"):
-            found[sid] = Service(sid, channel, region, name, fmt)
+            found[sid] = Service(sid, channel, region, raw["t"], fmt)
             continue
         if raw.get("t") != name or raw.get("sf") != fmt:
             continue  # Do not silently remap a renamed or reassigned service.
@@ -110,7 +110,8 @@ def parse_schedule(payload, *, service, requested_day):
     day = _day(requested_day)
     seed = SEEDS.get(service.region, {}).get(service.sid)
     branded = service == Service("4018", "sky-cinema-family", "IE", "SkyJumanjiHD", "HD")
-    if not seed or (not branded and list(seed) != [service.channel, service.name, service.format]):
+    favourites = service == Service("4015", "sky-cinema-greats", "IE", "Favourites HD", "HD")
+    if not seed or (not branded and not favourites and list(seed) != [service.channel, service.name, service.format]):
         raise ValueError("Service identity has not been validated")
     if not isinstance(payload, dict) or payload.get("date") != requested_day:
         raise ValueError("Wrong schedule date")
@@ -147,6 +148,8 @@ def parse_schedule(payload, *, service, requested_day):
                        providerNewLabel=key(title).startswith("new "))
         if branded:
             details["outlet"] = "Sky Jumanji HD · 304"
+        if favourites:
+            details["outlet"] = "Sky Cinema Favourites HD · 307"
         if isinstance(event.get("new"), bool):
             details["providerNewFlag"] = event["new"]
         if isinstance(event.get("hd"), bool):

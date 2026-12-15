@@ -305,11 +305,19 @@ def run_job(job, previous, now, force):
         return {**previous, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
     attempted = iso(now)
     try:
-        rows = list(job.run())
+        result = job.run()
+        rows = list(result)
         if not rows and not job.allow_empty:
             raise ValueError("No programme rows found")
         LOG.info("%s: %s usable rows", job.name, len(rows))
-        return {"source": job.source, "day": job.day, "rows": rows, "attemptedAt": attempted, "succeededAt": attempted, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
+        unit = {"source": job.source, "day": job.day, "rows": rows, "attemptedAt": attempted, "succeededAt": attempted, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
+        if isinstance(result, public_epg.PartialDay):
+            unit["partialCoverageSeconds"] = result.gap_seconds
+            if not public_epg.valid_cached_epg_unit(job.name, unit):
+                raise ValueError("Invalid partial coverage evidence")
+            LOG.info("%s: individually checked slots; incomplete day (%ss leading gap)",
+                     job.name, result.gap_seconds)
+        return unit
     except public_epg.DeferredError:
         LOG.info("%s: check deferred", job.name)
         return defer_job(job, previous, now)
@@ -340,6 +348,8 @@ def published_snapshot(units, now, start, end):
             for checked in {day} if day else {item["date"] for item in records}:
                 health = checks.setdefault(checked, {"ok": 0, "failed": 0})
                 health["failed" if error else "ok"] += 1
+                if unit.get("partialCoverageSeconds") and not error:
+                    health["failed"] += 1
             if old:
                 dates.update({day} if day else (item["date"] for item in records))
             for item in records:
@@ -358,7 +368,7 @@ def published_snapshot(units, now, start, end):
                 # (e.g. RTÉ Gold). Never renew the check by reading it again.
                 selected_rows.sort(key=lambda row: row.get("verifiedAt") or "", reverse=True)
             rows.extend(selected_rows)
-        has_error = any(unit.get("error") for unit in subset)
+        has_error = any(unit.get("error") or unit.get("partialCoverageSeconds") for unit in subset)
         succeeded = ([item["verifiedAt"] for item in selected_rows if item.get("verifiedAt")] if source == "verified" else
                      [unit["succeededAt"] for unit in subset if unit.get("succeededAt")])
         attempts = [unit["attemptedAt"] for unit in subset if unit.get("attemptedAt")]
@@ -370,7 +380,8 @@ def published_snapshot(units, now, start, end):
             "lastAttempt": max(attempts, default=None), "lastSuccess": max(succeeded, default=None),
             "checks": {day: ("partial" if counts["failed"] and counts["ok"] else "failed" if counts["failed"] else "ok")
                        for day, counts in sorted(checks.items()) if start.isoformat() <= day <= end.isoformat()},
-            "errors": sorted({unit["error"] for unit in subset if unit.get("error")}),
+            "errors": sorted({unit["error"] for unit in subset if unit.get("error")} |
+                             ({"IncompleteDay"} if any(unit.get("partialCoverageSeconds") for unit in subset) else set())),
             "range": [min(dates), max(dates)] if dates else None,
             "channels": sorted({item["outlet"] for item in selected_rows if item.get("channel")}),
             "competitions": sorted({item["competition"] for item in selected_rows if item.get("competition")}),

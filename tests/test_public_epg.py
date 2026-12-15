@@ -511,3 +511,52 @@ class SoapSourcePriorityTests(TestCase):
         self.assertEqual(row['category'], 'Soaps')
         self.assertIs(row['providerNewFlag'], False)
         self.assertNotEqual(row.get('broadcast'), 'New')
+
+class GreatsPartialCoverageTests(TestCase):
+    def raw(self, intervals, sid="4015"):
+        from test_sky_epg import service
+        return sky_epg.parse_schedule(schedule(*[
+            event(DAY+"T"+start+":00Z", duration, "g"+str(i),
+                  title="Raiders Of The Lost Ark" if i==0 else "Synthetic film", eg=6)
+            for i,(start,duration) in enumerate(intervals)], sid=sid),
+            service=service("IE",sid), requested_day=DAY.replace("-",""))
+
+    def test_only_elapsed_leading_gap_can_yield_fresh_slots(self):
+        rows=self.raw([("00:20",85200)])
+        selected=epg.checked_sky_day(rows,DAY,NOW)
+        self.assertIsInstance(selected,epg.PartialDay)
+        self.assertEqual(selected.gap_seconds,1200)
+        name="sky:IE:4015:"+DAY
+        job=refresh.Job(name,epg.SKY,DAY,6,lambda:selected,False)
+        unit=refresh.run_job(job,{},NOW,False)
+        self.assertTrue(epg.valid_cached_epg_unit(name,unit))
+        self.assertEqual(unit["succeededAt"],iso(NOW))
+        self.assertEqual(epg.channel_checks({name:unit})[DAY]["sky-cinema-greats"]["status"],"failed")
+        doc=refresh.published_snapshot({name:unit},NOW,NOW.date(),NOW.date())
+        self.assertFalse(doc["listings"][0]["stale"])
+        self.assertEqual(next(s for s in doc["sources"] if s["id"]==epg.SKY)["status"],"partial")
+        doc["distribution"]="public"
+        doc["channelChecks"]=epg.channel_checks({name:unit})
+        check_public(doc)
+        self.assertFalse(epg.valid_cached_epg_unit(name,{**unit,"partialCoverageSeconds":60}))
+        self.assertFalse(epg.valid_cached_epg_unit(name,{**unit,"succeededAt":DAY+"T00:10:00Z"}))
+        reused=refresh.run_job(job,unit,NOW+timedelta(minutes=1),False)
+        self.assertEqual(reused["succeededAt"],unit["succeededAt"])
+        deferred=refresh.defer_job(job,unit,NOW+timedelta(hours=7))
+        self.assertEqual(deferred["error"],"DeferredError")
+        self.assertTrue(refresh.published_snapshot({name:deferred},NOW+timedelta(hours=7),NOW.date(),NOW.date())["listings"][0]["stale"])
+
+    def test_gap_and_overlap_guards_remain_strict(self):
+        for intervals,sid,clock in [
+            ([("00:20",85200)],"2816",NOW),
+            ([("00:20",85200)],"4015",NOW.replace(hour=0,minute=10)),
+            ([("00:40",84000)],"4015",NOW),
+            ([("00:00",43200),("12:20",42000)],"4015",NOW),
+            ([("00:20",84000)],"4015",NOW),
+            ([("00:20",43200),("12:00",43200)],"4015",NOW),
+            ([("00:20",85200)],"4015",NOW-timedelta(days=1)),
+        ]:
+            with self.subTest(intervals=intervals,sid=sid,clock=clock):
+                with self.assertRaises((epg.ScheduleGapError,epg.ScheduleOverlapError)):
+                    epg.checked_sky_day(self.raw(intervals,sid),DAY,clock)
+        self.assertNotIsInstance(epg.checked_sky_day(self.raw([("00:00",86400)]),DAY,NOW),epg.PartialDay)

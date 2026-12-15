@@ -67,6 +67,9 @@ class DirectoryTests(TestCase):
         row, = sky.parse_schedule(schedule(event(title="Raiders Of The Lost Ark", eg=6), sid="4015"),
                                    service=validated, requested_day="20261211")
         self.assertEqual(row["category"], "Films")
+        self.assertEqual(row["outlet"], "Sky Cinema Favourites HD · 307")
+        from guide.public_epg import schedule_row
+        self.assertEqual(schedule_row(row)["outlet"], "Sky Cinema Favourites HD · 307")
         for changed in ({"t":"Unrelated HD"},{"c":"308"},{"sf":"SD"},{"sg":5},{"xsg":5},
                         {"adult":True},{"avail":["OTT"]}):
             candidate = deepcopy(raw)
