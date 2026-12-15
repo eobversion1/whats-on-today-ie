@@ -2793,3 +2793,17 @@ test("V366 protects new BBC One magazine episodes and original RTÉ Fair City",(
   assert.equal(datedSoapKey({...fair,channel:"rte2"}),null);
   assert.deepEqual(curatedBroadcasts([{...fair,channel:"rte2"}],prefs,editionNow),[]);
 });
+
+test("Raiders is an owner-reviewed modern classic without forcing an overview place",async()=>{
+  const catalogue=Object.fromEntries(Object.entries(JSON.parse(await readFile(new URL("../site/data/editorial.json",import.meta.url),"utf8"))).map(([k,v])=>[normalize(k),v]));
+  const row=pickRow("raiders-greats",{title:"Raiders Of The Lost Ark",category:"Films",channel:"sky-cinema-greats",market:"IE",access:"additional subscription",source:"sky-epg-authorised",start:editionDay+"T21:00:00Z",end:editionDay+"T23:00:00Z"});
+  row.editorial=editorialMatch(row,profile,preferences,catalogue);
+  assert.equal(row.editorial.modernClassic,true);
+  assert.ok(personalRelevant(row,preferences));
+  const edition=editorialEdition([row],editionDay,editionNow,preferences);
+  assert.ok([edition.lead,...edition.sections.flatMap(s=>s.items)].filter(Boolean).some(i=>i.id===row.id));
+  assert.notEqual(row.editorial.overviewPriority,true);
+  assert.equal(personalRelevant(row,makePreferences({accessOnly:true,availableChannels:[]})),false);
+  assert.equal(personalRelevant({...row,stale:true},preferences),false);
+  assert.equal(editorialMatch({...row,releaseYear:2000},profile,preferences,catalogue),null);
+});
