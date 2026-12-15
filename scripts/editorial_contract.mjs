@@ -8,13 +8,22 @@ export function datedSoapKey(row) {
   if(row.category!=="Soaps" || outlets.get(name)!==row.channel || !Number.isFinite(instant) || editorialReplay(row)) return null;
   return "dated-soap:"+name+":"+row.channel+":"+new Date(instant).toISOString();
 }
-export function datedSoapExpectations(rows,now) {
+export function datedProgrammeKey(row) {
+  const soap=datedSoapKey(row);
+  if(soap) return soap;
+  const name=normalize(row.title).replace(/^(?:new |live )+/,"");
+  const instant=Date.parse(row.start);
+  if(row.category!=="TV" || !["the one show","one show"].includes(name) || row.channel!=="bbc-one" ||
+      !Number.isFinite(instant) || editorialReplay(row) || row.providerNewFlag===false) return null;
+  return "dated-tv:the one show:bbc-one:"+new Date(instant).toISOString();
+}
+export function datedSoapExpectations(rows,now,key=datedSoapKey) {
   const today=irelandDate(now),end=shift(today,7);
   return [...new Set(rows.filter(row=>{
     if(!row.start || !row.verifiedAt || isStale(row,now) || !/^https:\/\//.test(row.url??"")) return false;
     const day=irelandDate(row.start);
     return day>=today && day<end && row.originalDate===day && row.broadcast==="New";
-  }).map(datedSoapKey).filter(Boolean))];
+  }).map(key).filter(Boolean))];
 }
 
 /** Group the UTC evidence key by its Irish civil date, including summer time. */
