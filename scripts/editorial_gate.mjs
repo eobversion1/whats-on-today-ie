@@ -5,7 +5,7 @@ import path from "node:path";
 import {acceptableSnapshot, canonicalEditorialItem, currentCredits, editorialMatch, followMatch,
   isStale, makePreferences, normalize, irelandDate, localTime, shift, validDate, editorialReplay,
   accessAllowed, priorityDarts, liveSportEligible, editorialEdition, eveningEditorial, promotionPool,
-  personalRelevant, curatedBroadcasts, filmBreaks, personalScreenings, dayCoverage} from "../site/logic.js";
+  personalRelevant, curatedBroadcasts, filmBreaks, personalScreenings, dayCoverage, regularOneShow, oneShowTitle} from "../site/logic.js";
 
 import {datedSoapKey, datedSoapExpectations, datedSoapKeysForDay, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
 const dir=process.argv[2], now=new Date(process.argv[3]);
@@ -52,7 +52,7 @@ const items=personalScreenings(filmBreaks(data.listings.map(raw=>{
 })),prefs);
 const pool=promotionPool(items,now,prefs);
 const today=irelandDate(now), days=[], failures=[];
-const key=i=>soapName(i)?"soap:"+soapName(i):priorityDarts(i)?"darts:"+i.start:
+const key=i=>soapName(i)?"soap:"+soapName(i):regularOneShow(i)?"one-show:"+i.start:priorityDarts(i)?"darts:"+i.start:
   i.category==="Sport"&&i.source==="verified"&&liveSportEligible(i)&&i.eventId&&Number(i.significance)>=4&&/^(?:WWE|AEW)$/.test(i.competition??"")?"event:"+i.eventId:null;
 // A reconciled card covers its actual sourced alternate broadcasts as well.
 // Do not infer identity merely from overlapping time or a shared title.
@@ -65,6 +65,7 @@ for(let n=0;n<7;n++){
     const reason=soapEvidence(i);
     if(reason) return reason==="positive evidence"||reason==="unmarked evening slot";
     if(!baseEligible(i)||editorialReplay(i)) return false;
+    if(regularOneShow(i)) return true;
     return primaryIds.has(i.id) && (priorityDarts(i) || key(i)?.startsWith("event:") && Date.parse(i.start)>=now.valueOf());
   }).map(key).filter(Boolean));
   // The dated evidence catalogue is independent of the refreshed snapshot.
@@ -86,12 +87,14 @@ for(let n=0;n<7;n++){
     if(i.category==="News" && (!allowedNews.has(i.channel)||localTime(i.start)<"17:00"&&!i.editorial?.exceptionalProgramme)) failures.push(day+" inappropriate news headline: "+i.title);
     if(i.category==="Soaps" && !(i.source==="verified"&&Number(i.significance)>=4)) failures.push(day+" routine soap headline: "+i.title);
     if(i.category==="Sport"&&editorialReplay(i)) failures.push(day+" replay headline: "+i.title);
+    if(oneShowTitle(i)&&!(i.source==="verified"&&Number(i.significance)>=4)) failures.push(day+" routine One Show headline");
   }
   for(const i of [...selected,...timeline]) {
     if(i.category==="News"&&!allowedNews.has(i.channel)) failures.push(day+" non-personal news: "+i.title);
     if(i.category==="Sport"&&!liveSportEligible(i)) failures.push(day+" non-live personal sport: "+i.title);
+    if(oneShowTitle(i)&&!regularOneShow(i)) failures.push(day+" ineligible One Show transmission");
   }
-  const soapCoverage=["eastenders","emmerdale","coronation street"].map(name=>({name,eligible:required.has("soap:"+name),
+  const soapCoverage=["eastenders","emmerdale","coronation street","fair city"].map(name=>({name,eligible:required.has("soap:"+name),
     evidence:soapSource.filter(r=>title(r)===name).length}));
   const shown=overview.map(i=>({id:i.id,title:i.title,channel:i.channel,at:localTime(i.start)}));
   const contenders=daily.filter(i=>i.category==="Films"&&i.editorial?.filmTier==="acclaimed"&&baseEligible(i)&&
