@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  actions: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -34,3 +35,14 @@ jobs:
           python -m pip install playwright==1.56.0
           python tests/preferences_browser_smoke.py
           python tests/editorial_browser_smoke.py
+      - name: V366 premerge real published snapshot (release branch only)
+        if: github.event_name == 'pull_request' && github.head_ref == 'v366-performance-editorial' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v365-reference"
+          gh run download 49564767650 --repo "$GITHUB_REPOSITORY" --name github-pages-49564767650-1 --dir "$RUNNER_TEMP/v365-reference"
+          tar -xf "$RUNNER_TEMP/v365-reference/artifact.tar" -C "$RUNNER_TEMP/v365-reference"
+          python tests/v366_real_snapshot.py "$RUNNER_TEMP/v365-reference" | tee -a "$GITHUB_STEP_SUMMARY"
