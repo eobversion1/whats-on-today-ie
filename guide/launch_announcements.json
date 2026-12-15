@@ -567,9 +567,9 @@
     "broadcast": "Live",
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
-    "verifiedAt": "2026-12-11T20:34:34Z",
+    "verifiedAt": "2026-12-15T23:38:46Z",
     "significance": 3,
-    "changeNote": "Dated Oklahoma City event and AEW's published Wednesday broadcast slot; check MyAEW for any local start-time change."
+    "changeNote": "Dated Oklahoma City Dynamite/Collision event and published Wednesday 8pm Eastern broadcast slot; special combined edition. Check MyAEW for local availability and any timing changes."
   },
   {
     "title": "The Late Late Show",
@@ -975,15 +975,15 @@
     "broadcast": "Live",
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
-    "verifiedAt": "2026-12-13T19:16:51Z",
+    "verifiedAt": "2026-12-15T23:38:46Z",
     "significance": 3,
     "title": "WWE NXT",
-    "url": "https://www.whats-on-netflix.com/upcoming-netflix-live-events/",
+    "url": "https://www.wwe.com/shows/wwenxt/2026-12-15",
     "start": "2026-12-16T01:00:00Z",
     "eventId": "wwe:nxt-2026-12-15",
     "rightsUrl": "https://www.netflix.com/ie/title/81788953",
     "watchUrl": "https://www.netflix.com/ie/title/81788953",
-    "changeNote": "Dated upcoming broadcast corroborated by Netflix's published weekly Tuesday 8pm Eastern slot. No confirmed end time."
+    "changeNote": "Dated WWE preview confirms Tuesday 8pm Eastern; Netflix Ireland lists NXT. No confirmed end time."
   },
   {
     "category": "Sport",
@@ -1003,5 +1003,25 @@
     "rightsUrl": "https://www.netflix.com/ie/title/81788930",
     "watchUrl": "https://www.netflix.com/ie/title/81788930",
     "changeNote": "Dated upcoming broadcast corroborated by Netflix's Friday 8pm Eastern slot; WWE event doors/start listing is not the stream start."
+  },
+  {
+    "title": "WWE Worlds Collide: Doomsday",
+    "category": "Sport",
+    "url": "https://www.wwe.com/shows/wwe-worlds-collide/worlds-collide-doomsday-match-card-how-to-watch-start-time",
+    "start": "2026-12-17T01:00:00Z",
+    "platform": "YouTube",
+    "market": "IE",
+    "access": "free",
+    "rightsUrl": "https://www.wwe.com/shows/wwe-worlds-collide/worlds-collide-doomsday-match-card-how-to-watch-start-time",
+    "watchUrl": "https://www.youtube.com/@WWE",
+    "eventId": "wwe:worlds-collide-doomsday-2026",
+    "competition": "WWE",
+    "broadcast": "Delayed coverage",
+    "timeKind": "Scheduled broadcast",
+    "sourceTimezone": "America/New_York",
+    "originalDate": "2026-12-15",
+    "verifiedAt": "2026-12-15T23:38:46Z",
+    "significance": 4,
+    "changeNote": "First scheduled international presentation of the December 15 taped event, Wednesday 8pm Eastern (Thursday 01:00 Irish time). WWE confirms YouTube outside the US. Not live sport; no confirmed end time."
   }
 ]
