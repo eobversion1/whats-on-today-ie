@@ -267,6 +267,26 @@ function scheduledEveningSoap(item) {
   return !!outlets?.includes(item.channel) && time>="17:00" && time<"23:00" &&
     (!item.originalDate || item.originalDate===irelandDate(item.start));
 }
+// The weekday magazine is a regular personal pick only on its original outlet.
+export function oneShowTitle(item) {
+  return ["TV","News"].includes(item.category) &&
+    /^(?:the )?one show$/.test(programmeTitle(item).replace(/^(?:premiere|repeat|replay|rerun) /,"").replace(/ (?:repeat|replay|rerun|encore)$/,""));
+}
+export function regularOneShow(item) {
+  if(!oneShowTitle(item) || item.channel!=="bbc-one" || item.status!=="confirmed" ||
+      !item.start || item.providerNewFlag===false || editorialReplay(item) ||
+      /\b(?:repeat|replay|rerun|encore)\b/.test(normalize(item.title))) return false;
+  const day=irelandDate(item.start);
+  if(item.originalDate && validDate(item.originalDate) && item.originalDate!==day) return false;
+  return item.providerNewFlag===true || item.providerNewLabel===true ||
+    item.originalDate===day ||
+    /\b(?:new|live|premiere|first run|first airing|first broadcast)\b/.test(normalize(item.broadcast??"")) ||
+    /^\s*(?:new|live|premiere)\s*:/i.test(item.title??"");
+}
+function oneShowAllowed(item,preferences) {
+  return !oneShowTitle(item) || regularOneShow(item) &&
+    !preferences.unfollowed.some(name=>/^(?:the )?one show$/.test(normalize(name)));
+}
 // Personal news is restricted to the two owner-selected broadcasters.
 function personalNewsAllowed(item) {
   return item.category !== "News" || ["rte-one","rte2","rte-news","5"].includes(item.channel);
@@ -514,7 +534,10 @@ function qualifiedSelection(item) {
 
 export function editorialMatch(item, profile, preferences, editorial) {
   if (["cancelled", "rescheduled"].includes(item.status) || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return null;
-  if(item.publicationEligible===false || item.stale) return null;
+  if(item.publicationEligible===false || item.stale || !oneShowAllowed(item,preferences)) return null;
+  if(regularOneShow(item)) return {fit:4.1,regularMagazine:true,
+    forYouOnly:!(item.source==="verified" && Number(item.significance)>=4),
+    why:"A new edition of the BBC’s early-evening magazine."};
   const metadata = item.tmdb;
   const mediaType = item.mediaType ?? metadata?.mediaType ?? (item.category === "Films" ? "movie" : item.category === "TV" ? "tv" : null);
   if (item.category==="Films" && mediaType!=="movie" || item.category==="TV" && mediaType!=="tv" ||
@@ -801,12 +824,12 @@ export function editorialMatch(item, profile, preferences, editorial) {
 
 // Following a league is not a request for every repeat or studio programme.
 export function personalRelevant(item, preferences) {
-  if (!personalArchiveAllowed(item,preferences) || !personalNewsAllowed(item) || regularOptOut(item,preferences) || preferences.hidden.includes(item.id) || !preferences.categories.includes(item.category) ||
+  if (!oneShowAllowed(item,preferences) || !personalArchiveAllowed(item,preferences) || !personalNewsAllowed(item) || regularOptOut(item,preferences) || preferences.hidden.includes(item.id) || !preferences.categories.includes(item.category) ||
       item.category === "Radio" && !preferences.radio ||
       item.publicationEligible === false || item.status !== "confirmed" || item.stale || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return false;
   if (!qualifiedSelection(item) || !accessAllowed(item,preferences) || item.access==="UK-only" ||
       item.category === "Streaming" && !newIrishRelease(item)) return false;
-  if (regularNews(item) || regularSoap(item) || scheduledEveningSoap(item)) return true;
+  if (regularNews(item) || regularSoap(item) || scheduledEveningSoap(item) || regularOneShow(item)) return true;
   if (item.category === "Sport") return ["IE","GB"].includes(item.market) && liveSportEligible(item) &&
     rugbyEditorialScope(item)!==false && (irishFootballQualifier(item) || footballFinalsTournament(item) || protectedNFL(item) || protectedDarts(item) || regularWrestling(item) || Number(item.editorial?.fit) >= 3.5);
   if (item.category === "Radio" || item.category === "Films") return Number(item.editorial?.fit) >= 3.5;
@@ -1557,8 +1580,9 @@ function dailyBulletin(item) {
 export function canonicalEditorialItem(item) {
   if (item.category==="TV" && item.sportKind) return {...item,category:"Sport"};
   if (["TV","News","Soaps"].includes(item.category)) {
-    if (soapOutlets.has(programmeTitle(item))) return {...item, category:"Soaps"};
-    if (bulletinIdentity(item)) return {...item, category:"News"};
+    if (oneShowTitle(item)) return item.category==="TV" ? item : {...item,category:"TV"};
+    if (soapOutlets.has(programmeTitle(item))) return item.category==="Soaps" ? item : {...item, category:"Soaps"};
+    if (bulletinIdentity(item)) return item.category==="News" ? item : {...item, category:"News"};
   }
   return item;
 }
@@ -1633,7 +1657,7 @@ export function curatedBroadcasts(items, preferences, now) {
     const available = options.filter(x => eligible(x));
     const preferred = outlets.map(ch => available.find(x => x.channel === ch && !isStale(x, now))).find(Boolean);
     if (preferred) expanded.push({...preferred, alternatives: []});
-    else if (!["coronation street","eastenders"].includes(name) && eligible(item)) expanded.push(item);
+    else if (!["coronation street","eastenders","fair city"].includes(name) && eligible(item)) expanded.push(item);
     // Do not substitute a different broadcaster for the explicit ITV1 rule.
   }
   // A conflicting numbering scheme is not an identity match. The raw rows
@@ -1928,7 +1952,7 @@ function selectionKey(item,weekly) {
     const film=item.tmdb?.id || item.imdbId || item.programmeId;
     if(film || year) return JSON.stringify(["film",film||programmeTitle(item),year??null]);
   }
-  if(item.category==="TV" && !e.newFavourite && !e.lateNightFavourite && !e.majorEvent) {
+  if(item.category==="TV" && !regularOneShow(item) && !e.newFavourite && !e.lateNightFavourite && !e.majorEvent) {
     if(!e.personalFavourite && !e.exceptionalProgramme && !e.seasonal && !item.following && !item.providerNewFlag && !item.providerNewLabel &&
         item.seriesId && !item.guests && !item.performers && !/\b(?:new|premiere|first run|first airing|first broadcast)\b/.test(normalize(item.broadcast)))
       return JSON.stringify(["series",item.seriesId,weekly ? null : item.season]);
@@ -2057,7 +2081,7 @@ function compareEditorialFilms(a,b,preferences) {
 
 function editorialEligible(item,day,now,preferences,retainElapsed=false) {
   const clock=now.valueOf();
-  return item.date === day && personalArchiveAllowed(item,preferences) && personalNewsAllowed(item) && !regularOptOut(item,preferences) && qualifiedSelection(item) && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
+  return item.date === day && oneShowAllowed(item,preferences) && personalArchiveAllowed(item,preferences) && personalNewsAllowed(item) && !regularOptOut(item,preferences) && qualifiedSelection(item) && item.publicationEligible !== false && item.status === "confirmed" && !editorialReplay(item) && lateNightFirstRunAllowed(item) &&
     (item.category !== "Sport" || (rugbyEditorialScope(item)!==false && (retainElapsed ? liveSportEligible(item) : liveSportRemaining(item, now)))) &&
     !isStale(item, now) && !preferences.hidden.includes(item.id) && accessAllowed(item, preferences) &&
     preferences.categories.includes(item.category) &&
@@ -2115,7 +2139,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
       imminentClassic(item,now) ? 76 : dailyEditorialPriority(item,preferences,day));
     return scores.get(item);
   };
-  const candidates = groupStreamingReleases(curatedRadioPicks(personalArchivePicks(curatedBroadcasts(items.map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
+  const candidates = groupStreamingReleases(curatedRadioPicks(personalArchivePicks(curatedBroadcasts(items.filter(item=>item.date===day).map(canonicalEditorialItem).filter(eligible), preferences, now),preferences,now),preferences,now,retainElapsed)).sort((a,b) => score(b)-score(a) ||
     (a.start ?? "~").localeCompare(b.start ?? "~") || a.id.localeCompare(b.id));
   const today = bestShowings(candidates,now,preferences).filter(item=>item.date===day);
   const used = new Set();
@@ -2168,7 +2192,8 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     ["Films", "Major films on main TV channels", item => item.category === "Films" && !item.editorial?.filmClassic && !item.editorial?.daytimeFilm && filmOutletTier(item) === "mainstream" && recommended(item), weekend?8:5],
     ["Films", "Selected Film4, Sky Cinema & specialist films", item => item.category === "Films" && !item.editorial?.filmClassic && !item.editorial?.daytimeFilm && filmOutletTier(item) === "specialist" && recommended(item), weekend?5:3],
     ["Films", weekend?"Weekend daytime movies":"Daytime movies", item => !!item.editorial?.daytimeFilm && recommended(item), weekend?8:4],
-    ["TV", "Television highlights", item => item.category === "TV" && recommended(item), 3],
+    ["TV", "Television highlights", item => regularOneShow(item), Number.MAX_SAFE_INTEGER],
+    ["TV", "Television highlights", item => item.category === "TV" && !regularOneShow(item) && recommended(item), 3],
     ["Radio", "Your regular favourites", item => item.category === "Radio" && item.editorial?.radioFavourite, Number.MAX_SAFE_INTEGER],
     ["Radio", "Listening highlights", item => item.category === "Radio" && !item.editorial?.radioFavourite && fit(item) >= 3.5, 3],
     ["News", "Regular news bulletins", item => regularNews(item), Number.MAX_SAFE_INTEGER],
