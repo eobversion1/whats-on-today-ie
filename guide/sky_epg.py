@@ -54,6 +54,14 @@ def services(payload, *, region):
                 and raw.get("sg") == raw.get("xsg") == 6 and raw.get("sf") == fmt == "HD"):
             found[sid] = Service(sid, channel, region, raw["t"], fmt)
             continue
+        # Sky's November 2026 lineup notice identifies Favourites HD as a
+        # temporary rename of Greats on 307. Accept only the exact candidate
+        # identity, HD broadcast format and cinema group; do not infer a new SID.
+        if (region == "IE" and sid == "4015" and channel == "sky-cinema-greats"
+                and raw.get("t") == "Favourites HD" and raw.get("c") == "307"
+                and raw.get("sg") == raw.get("xsg") == 6 and raw.get("sf") == fmt == "HD"):
+            found[sid] = Service(sid, channel, region, name, fmt)
+            continue
         if raw.get("t") != name or raw.get("sf") != fmt:
             continue  # Do not silently remap a renamed or reassigned service.
         if channel not in CHANNELS:
