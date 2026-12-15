@@ -344,6 +344,57 @@ def priority_plan(plan, today, previous=None):
     return sorted(ordered, key=lambda job: 0 if job.day in (None, today) else share.get(job.name, 2))
 
 
+def fair_forward_plan(ordered, previous, now, today, force=False):
+    """Distribute due forward checks by coverage, not just age of the last check.
+
+    Keep the existing near-term ordering, two-day priority sports and original
+    soap-outlet protection. Only reallocate other due day+2..day+6 slots.
+    A cached, failed or deferred row never acquires a new success timestamp.
+    """
+    from collections import defaultdict, deque
+    from heapq import heappop, heappush
+
+    first_forward = today + timedelta(days=2)
+    queues = defaultdict(deque)
+    current = defaultdict(int)
+    movable = set()
+
+    for job in ordered:
+        if job.day is None or date.fromisoformat(job.day) < first_forward:
+            continue
+        old = previous.get(job.name, {})
+        stamp = old.get("succeededAt")
+        reusable = bool(stamp and not old.get("error") and
+                        timedelta(0) <= now - utc(stamp) < timedelta(hours=job.ttl))
+        if reusable:
+            current[job.day] += 1
+        if reusable and not force:
+            continue
+        parts = job.name.split(":")
+        sky_key = tuple(parts[1:3]) if len(parts) == 4 and parts[0] == "sky" else None
+        protected = (sky_key in PRIORITY_SOAP_JOBS or
+                     job.day == first_forward.isoformat() and sky_key in PRIORITY_SKY_JOBS)
+        if protected:
+            continue
+        queues[job.day].append(job)
+        movable.add(job.name)
+
+    # Greedy equalisation of projected checks. Nearest date wins ties.
+    # This prevents a freshly added day at the end of the horizon from
+    # consuming the remaining budget while an intermediate date goes empty.
+    heap = []
+    for day, jobs in queues.items():
+        if jobs:
+            heappush(heap, (current[day], day))
+    balanced = deque()
+    while heap:
+        count, day = heappop(heap)
+        balanced.append(queues[day].popleft())
+        if queues[day]:
+            heappush(heap, (count + 1, day))
+    return [balanced.popleft() if job.name in movable else job for job in ordered]
+
+
 def valid_cached_epg_unit(name, unit):
     """Match cached listing evidence to its original service and requested day.
 
@@ -436,6 +487,7 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None):
                       name.startswith(('sky:', 'bbc:', 'virgin-authorised:')))
                  or valid_cached_epg_unit(name, unit))}
     plan = priority_plan(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film')), today, previous)
+    plan = fair_forward_plan(plan, previous, now, today, force)
     results = {name: unit for name, unit in previous.items()
                if unit.get('source') in LISTING_SOURCES and unit.get('day') == (today-timedelta(days=1)).isoformat()}
     for job in plan:
@@ -481,6 +533,16 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None):
         # Keep the cache available if Sky coverage changes on the next run;
         # publication_units suppresses it while Sky is current.
         results[name] = old
+    if isinstance(fetch, EPGFetcher):
+        refresh.LOG.info("EPG budget: %s/%s requests; %s deferred units",
+                         fetch.requests, fetch.budget,
+                         sum(unit.get("error") == "DeferredError" for unit in results.values()))
+        checks = channel_checks(results)
+        for day, services in sorted(checks.items()):
+            counts = {state: sum(v["status"] == state for v in services.values())
+                      for state in ("complete", "failed", "deferred")}
+            refresh.LOG.info("EPG coverage %s: %s complete, %s failed, %s deferred",
+                             day, counts["complete"], counts["failed"], counts["deferred"])
     return results
 
 
