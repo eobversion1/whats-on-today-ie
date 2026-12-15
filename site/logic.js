@@ -1697,6 +1697,9 @@ export function curatedBroadcasts(items, preferences, now) {
   const regionGroups = [["bbc-one-ni","bbc-one"],["bbc-two-ni","bbc-two"],["channel-4","channel-4-ni"],["itv1","utv"]];
   const regionalPair = (a,b) => a.channel !== b.channel && regionGroups.some(g=>g.includes(a.channel)&&g.includes(b.channel));
   const preferredRegion = (a,b) => {
+    // The owner follows the original BBC One network slot, not a regional duplicate.
+    if(oneShowTitle(a)&&oneShowTitle(b)&&[a.channel,b.channel].includes("bbc-one"))
+      return Number(b.channel==="bbc-one")-Number(a.channel==="bbc-one");
     const group=regionGroups.find(g=>g.includes(a.channel)&&g.includes(b.channel));
     return group ? group.indexOf(a.channel)-group.indexOf(b.channel) : 0;
   };
