@@ -117,8 +117,14 @@ def main(base):
                 new = browser_read(browser, candidate, report["days"], width, report, corrections, data["listings"])
                 for day in old:
                     for stage in PROJECTIONS:
-                        assert [i for i in old[day][stage] if i not in target_ids] == [
-                            i for i in new[day][stage] if i not in target_ids], (width, day, stage, "unrelated editorial change")
+                        old_ids = [i for i in old[day][stage] if i not in target_ids]
+                        new_ids = [i for i in new[day][stage] if i not in target_ids]
+                        if old_ids != new_ids:
+                            names = {i["id"]: i["title"] for i in original + corrections}
+                            print(json.dumps({"width": width, "date": day, "projection": stage,
+                                "old": [[i,names.get(i)] for i in old_ids],
+                                "new": [[i,names.get(i)] for i in new_ids]}, ensure_ascii=False), flush=True)
+                        assert old_ids == new_ids, (width, day, stage, "unrelated editorial change")
                 print(f"PASS: {width}px, seven dates, eight verified episode slots, unchanged unrelated projections, original rows retained.", flush=True)
             browser.close()
     print(f"PASS: candidate {os.environ.get('GITHUB_SHA', 'local')}; V365 reference run {manifest['workflowRunId']}; "
