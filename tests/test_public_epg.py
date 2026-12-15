@@ -300,6 +300,42 @@ class CoverageBudgetTests(TestCase):
         ordered=[j.name for j in epg.priority_plan(plan,NOW.date(),prev)]
         self.assertLess(ordered.index(untouched),ordered.index(failed))
         self.assertLess(ordered.index(failed),ordered.index('sky:IE:4022:2026-12-13'))
+    def test_forward_budget_balances_intermediate_dates_without_moving_protected_checks(self):
+        plan = list(epg.planned_jobs(None, NOW.date(), 7, ('sky','bbc','film')))
+        # Simulate the real failure pattern: one current check on two middle
+        # days, a nearly full newly added day, and budget pressure everywhere.
+        days = [(NOW.date() + timedelta(days=n)).isoformat() for n in range(7)]
+        previous = {}
+        for j in plan:
+            if j.day == days[6] or j.day in days[3:5] and j.name.startswith("bbc:bbc_radio_three_unwind:"):
+                previous[j.name] = {"succeededAt": iso(NOW), "rows": [{}]}
+        ordered = epg.priority_plan(plan, NOW.date(), previous)
+        balanced = epg.fair_forward_plan(ordered, previous, NOW, NOW.date())
+        self.assertCountEqual([j.name for j in ordered], [j.name for j in balanced])
+        for before, after in zip(ordered, balanced):
+            parts = before.name.split(":")
+            sky_key = tuple(parts[1:3]) if len(parts)==4 and parts[0]=="sky" else None
+            if (before.day is None or before.day in days[:2] or
+                sky_key in epg.PRIORITY_SOAP_JOBS or
+                before.day == days[2] and sky_key in epg.PRIORITY_SKY_JOBS or
+                before.name in previous):
+                self.assertEqual(before.name, after.name)
+        due = [j for j in balanced if j.day in days[2:] and j.name not in previous]
+        first = due[:45]
+        for day in days[2:6]:
+            self.assertTrue(any(j.day == day for j in first), day)
+        self.assertEqual(sum(j.day == days[6] for j in due), 0)
+
+    def test_forward_allocation_does_not_make_deferral_a_success(self):
+        jobs = list(epg.planned_jobs(None, NOW.date(), 7, ('sky','bbc','film')))
+        old = {j.name: {"succeededAt": iso(NOW-timedelta(hours=25)),
+                        "error": "DeferredError", "rows": [{}]}
+               for j in jobs if j.day == "2026-12-14"}
+        ordered = epg.priority_plan(jobs, NOW.date(), old)
+        before = json.dumps(old, sort_keys=True)
+        epg.fair_forward_plan(ordered, old, NOW, NOW.date())
+        self.assertEqual(json.dumps(old, sort_keys=True), before)
+
     def test_incomplete_and_overlapping_days_remain_rejected(self):
         for coverage, error in [({'gapSeconds':60,'overlapSeconds':0},epg.ScheduleGapError),
                                 ({'gapSeconds':0,'overlapSeconds':60},epg.ScheduleOverlapError)]:
