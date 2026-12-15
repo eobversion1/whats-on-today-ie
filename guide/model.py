@@ -166,12 +166,15 @@ def reconciled(entries):
                     previous["endConfidence"] = "confirmed"
                 if compatible and not item.get("stale") and item.get("publicationEligible") is not False:
                     # The verified first-run correction is authoritative for
-                    # this exact dated soap slot. A secondary provider's false
+                    # this exact dated soap or BBC One magazine slot. A secondary provider's false
                     # flag must not silently overwrite independent evidence.
                     # Explicit repeat flags on original provider-only rows
                     # remain untouched; no inference from the usual airtime.
-                    verified_soap = (
-                        previous["source"] == "verified" and previous["category"] == "Soaps"
+                    verified_original = (
+                        previous["source"] == "verified"
+                        and (previous["category"] == "Soaps" or (
+                            previous["category"] == "TV" and previous.get("channel") == "bbc-one"
+                            and key(previous["title"]) in {"the one show", "one show"}))
                         and previous["status"] == "confirmed" and previous.get("start")
                         and previous.get("channel") and not previous.get("stale")
                         and previous.get("publicationEligible") is not False
@@ -181,7 +184,7 @@ def reconciled(entries):
                     )
                     for field in ("providerNewFlag", "providerNewLabel"):
                         if field not in previous and type(item.get(field)) is bool:
-                            if verified_soap and item[field] is False:
+                            if verified_original and item[field] is False:
                                 continue
                             previous[field] = item[field]
                 # Identity and descriptive metadata need the same freshness
