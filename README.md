@@ -1,4 +1,4 @@
-# What's On Today Ireland · V367 Infrastructure & Reliability
+# What's On Today Ireland · V368 Greats Coverage & Film Refinement
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -9,6 +9,10 @@ The guide uses Irish local time. Start with the essential pick and Today at a gl
 Version 300 keeps the two-column daily edition. It checks which film is actually showing before giving it a recommendation, picks one useful future screening and makes room for concerts, opera and guest appearances. Save any listing to Watchlist even if it falls outside the editorial selection. Use Hide recommendation on a single broadcast without unfollowing the series. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-300), [coverage audit](COVERAGE.md#version-300) and [Irish release evidence](DATA_SOURCES.md#version-300).
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
+
+## V368 Greats coverage and film refinement (15 December 2026)
+
+Owner note: Raiders of the Lost Ark deserves For You consideration. Published V367 run 49665991085 contains no Sky Cinema Greats schedule rows, although the channel is registered and the film already has an acclaimed catalogue entry. Add candidate Sky EPG service 4015 (public service-key reference: https://iptvshub.net/channels/stations/gb/skycinemagreats/) to the existing authorised Irish directory adapter. Sky's November 2026 lineup notice identifies Favourites HD on 307 as the temporary Greats rebrand; require exact directory identity and preserve canonical channel access settings. Do not invent times, skip identity validation, or increase the 100-request refresh budget. Treat Raiders (1981) as an enduring modern classic; no forced headline, global film ranking change or unrelated preference change. Keep V367 pacing, fair forward allocation, freshness rules, RTÉ Gold parsing, Node 24 workflow pins and release gates. Source identity and actual programme coverage require verification before release. Rollback baseline: V367 6383b574f5b0033e984b5c6306611dc16ed8cacf.
 
 ## V367 infrastructure and reliability (15 December 2026)
 
