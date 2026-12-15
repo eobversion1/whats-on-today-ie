@@ -749,6 +749,11 @@ export function editorialMatch(item, profile, preferences, editorial) {
   const actor = (Array.isArray(known?.cast) ? known.cast : []).find(actor => (preferences.actors ?? []).some(name => normalize(name) === normalize(actor)));
   if (mediaType==="movie") {
     const outlet = filmOutletTier(item), tier = curated?.filmTier;
+    // Explicit owner feedback: an occasional seasonal film remains a
+    // detailed mainstream-channel option, not a daily pay-TV repetition.
+    // The full schedule, explicit favourites and saves are unaffected.
+    if (curated?.occasionalSeasonal && !preferences.saved.includes(item.id))
+      return seasonal && outlet==="mainstream" ? {...known,fit:3.6,filmOutlet:outlet,forYouOnly:true,why:curated.why} : null;
     if(curated?.secondaryRecommendation) return {...known,fit:3.8,filmOutlet:outlet,why:curated.why};
     const relevance = matches.length>0 || director || actor;
     // New films may have a dated Irish editorial verification before votes accumulate.

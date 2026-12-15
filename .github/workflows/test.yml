@@ -80,3 +80,14 @@ jobs:
           gh run download 49672521648 --repo "$GITHUB_REPOSITORY" --name github-pages-49672521648-1 --dir "$RUNNER_TEMP/v368-reference"
           tar -xf "$RUNNER_TEMP/v368-reference/artifact.tar" -C "$RUNNER_TEMP/v368-reference"
           python tests/v368_dated_wrestling_snapshot.py "$RUNNER_TEMP/v368-reference" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: V369 actual V368 snapshot and targeted editorial acceptance
+        if: github.event_name == 'pull_request' && github.head_ref == 'v369-stability-consolidation' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v369-reference"
+          gh run download 49672521648 --repo "$GITHUB_REPOSITORY" --name github-pages-49672521648-1 --dir "$RUNNER_TEMP/v369-reference"
+          tar -xf "$RUNNER_TEMP/v369-reference/artifact.tar" -C "$RUNNER_TEMP/v369-reference"
+          python tests/v369_production_snapshot.py "$RUNNER_TEMP/v369-reference" | tee -a "$GITHUB_STEP_SUMMARY"

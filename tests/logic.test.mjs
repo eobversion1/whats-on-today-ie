@@ -2807,3 +2807,23 @@ test("Raiders is an owner-reviewed modern classic without forcing an overview pl
   assert.equal(personalRelevant({...row,stale:true},preferences),false);
   assert.equal(editorialMatch({...row,releaseYear:2000},profile,preferences,catalogue),null);
 });
+
+test("V369 Arthur Christmas is occasional seasonal mainstream cinema, not repeated specialist promotion",async()=>{
+  const catalogue=Object.fromEntries(Object.entries(JSON.parse(await readFile(new URL("../site/data/editorial.json",import.meta.url),"utf8"))).map(([k,v])=>[normalize(k),v]));
+  const row=pickRow("arthur369",{title:"Arthur Christmas",channel:"sky-cinema-christmas",access:"additional subscription",source:"sky-epg-authorised"});
+  const match=(i,prefs=preferences)=>editorialMatch(i,profile,prefs,catalogue);
+  assert.equal(match(row),null);
+  const main={...row,id:"arthur-main",channel:"channel-4",access:"provider-dependent"};
+  const e=match(main);
+  assert.equal(e.forYouOnly,true);
+  assert.equal(e.fit,3.6);
+  assert.ok(personalRelevant({...main,editorial:e},preferences));
+  assert.ok(flattened(edition([{...main,editorial:e}])).some(i=>i.id===main.id));
+  assert.equal(edition([{...main,editorial:e}]).lead,null);
+  assert.equal(eveningEditorial([{...main,editorial:e}],editionDay,editionNow,preferences).viewing.length,0);
+  assert.equal(match({...main,date:"2026-07-11",start:"2026-07-11T20:00:00Z"}),null);
+  assert.equal(match({...main,releaseYear:2000}),null);
+  assert.ok(match(row,makePreferences({saved:[row.id]})));
+  assert.equal(match(row,makePreferences({favouriteFilms:["Arthur Christmas"]})).personalFavourite,true);
+  assert.equal(match({...row,title:"Raiders of the Lost Ark",releaseYear:1981}).modernClassic,true);
+});

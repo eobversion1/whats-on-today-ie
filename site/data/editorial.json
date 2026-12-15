@@ -1784,7 +1784,8 @@
       "Animation"
     ],
     "why": "Aardman turns a single undelivered present into a family argument about what makes a good Santa.",
-    "reputation": 3
+    "reputation": 3,
+    "occasionalSeasonal": true
   },
   "Close Encounters of the Third Kind": {
     "category": "Films",
