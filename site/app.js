@@ -620,7 +620,11 @@ function magazine(overview) {
   const excluded=new Set([...overview.ids,...(lead?[lead.id]:[])]);
   const discoveries=editorialDiscoveries(groups.flatMap(g=>g.items),state.now,excluded,3);
   const discoveryIds=new Set(discoveries.map(i=>i.id));
-  const remaining=groups.map(g=>keepSection(g)?g:{...g,items:g.items.filter(i=>!discoveryIds.has(i.id))}).filter(g=>g.items.length);
+  // A mixed television group must not turn a separate discovery into a
+  // duplicate merely because a protected daily programme joins the group.
+  const keepDiscoveryInGroup=(g,i)=>g.view==="TV" && g.title==="Television highlights"
+    ? i.category==="Soaps" || i.editorial?.regularMagazine : keepSection(g);
+  const remaining=groups.map(g=>({...g,items:g.items.filter(i=>!discoveryIds.has(i.id) || keepDiscoveryInGroup(g,i))})).filter(g=>g.items.length);
   // Keep the entire earlier edition, below sections that still have something to see.
   const earlier=remaining.filter(g=>!keepSection(g) && g.items.every(elapsed)).flatMap(g=>g.items);
   const showing=remaining.filter(g=>keepSection(g) || !g.items.every(elapsed));
