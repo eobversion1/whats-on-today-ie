@@ -58,6 +58,22 @@ class DirectoryTests(TestCase):
             raw['services'][0].update(change)
             self.assertEqual(sky.services(raw, region='IE'), {})
 
+    def test_greats_candidate_and_documented_favourites_rebrand(self):
+        self.assertEqual(service("IE", "4015").channel, "sky-cinema-greats")
+        raw = directory("IE", "4015")
+        raw["services"][0].update(t="Favourites HD", c="307", sg=6, xsg=6)
+        validated = sky.services(raw, region="IE")["4015"]
+        self.assertEqual(validated.channel, "sky-cinema-greats")
+        row, = sky.parse_schedule(schedule(event(title="Raiders Of The Lost Ark", eg=6), sid="4015"),
+                                   service=validated, requested_day="20261211")
+        self.assertEqual(row["category"], "Films")
+        for changed in ({"t":"Unrelated HD"},{"c":"308"},{"sf":"SD"},{"sg":5},{"xsg":5},
+                        {"adult":True},{"avail":["OTT"]}):
+            candidate = deepcopy(raw)
+            candidate["services"][0].update(changed)
+            self.assertEqual(sky.services(candidate, region="IE"), {})
+        self.assertEqual(sky.services(raw, region="GB-LONDON"), {})
+
     def test_duplicate_invalid_directory(self):
         raw = directory()
         raw['services'].append(deepcopy(raw['services'][0]))
