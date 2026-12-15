@@ -77,7 +77,8 @@ def fixture():
     add("radio", "Marty in the Morning", "Radio", "rte-lyric", "07:00", 180)
     add("night", "Through the Night", "Radio", "bbc-radio-3", "00:30", 330)
     add("film", "Scannán: Once Upon a Time in Hollywood", "Films", "tg4", "21:30", 160)
-    add("arthur", "Arthur Christmas", "Films", "film4", "16:30", 90)
+    add("arthur", "Arthur Christmas", "Films", "channel-4", "16:30", 90)
+    add("arthur-specialist", "Arthur Christmas", "Films", "film4", "18:00", 90)
     add("chicken", "Chicken Run", "Films", "film4", "18:30", 90)
     add("sherlock", "The Adventures of Sherlock Holmes", "TV", "vm-four", "18:00", 60)
     add("ghost", "Ghostbusters (1984)", "Films", "film4", "20:30", 110)
@@ -176,7 +177,7 @@ def check_weekday(browser, url, dist):
         assert not page.get_by_role("heading", name="Soaps you follow", exact=True).count()
         for name in ("arthur", "chicken", "ghost"):
             assert page.locator('#timeline #item-' + rows[name]["id"]).is_visible(), f"detailed film: {name}"
-        for name in "rolling overnight-news simulcast other repeat emmerdale-repeat omnibus archive highlights replay library bbc1 bbc6 bbc10 itv1 itv6 itv10 four virgin nuacht sherlock".split():
+        for name in "rolling overnight-news simulcast other repeat emmerdale-repeat omnibus archive highlights replay library bbc1 bbc6 bbc10 itv1 itv6 itv10 four virgin nuacht sherlock arthur-specialist".split():
             uid = rows[name]["id"]
             assert uid in published, f"negative control missing: {name}"
             assert not page.locator(f'[data-open="{uid}"], #item-{uid}').count(), f"unexpected recommendation: {name}"
@@ -191,7 +192,7 @@ def check_weekday(browser, url, dist):
         assert page.locator(".tonight-panel").count() == 2
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         page.locator('[data-view="All Listings"]').first.click()
-        for name in "bbc1 bbc6 bbc10 itv1 itv6 itv10 four virgin nuacht sherlock chicken replay highlights archive repeat emmerdale-repeat omnibus".split():
+        for name in "bbc1 bbc6 bbc10 itv1 itv6 itv10 four virgin nuacht sherlock chicken replay highlights archive repeat emmerdale-repeat omnibus arthur arthur-specialist".split():
             assert page.locator('#item-' + rows[name]["id"]).count() == 1, f"All Listings missing: {name}"
         page.locator('[data-view="For You"]').first.click()
         page.locator('[data-date="tomorrow"]').first.click()
