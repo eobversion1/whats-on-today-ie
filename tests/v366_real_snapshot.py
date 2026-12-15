@@ -3,6 +3,7 @@
 Only the independently sourced exact-slot corrections are replayed. This is
 a release test, not a publisher or a simulated claim of current freshness.
 """
+from collections import Counter
 from datetime import datetime
 import hashlib
 import json
@@ -54,6 +55,8 @@ def browser_read(browser, site, days, width, report=None, corrections=None, raw=
             sets = {name: page.locator(sel).evaluate_all(
                 "(els,attr)=>els.map(e=>e.getAttribute(attr))", attr)
                 for name, (sel, attr) in PROJECTIONS.items()}
+            sets["magazine_sections"] = page.locator(".magazine .edition-card[data-open], #cover-slot [data-open]").evaluate_all(
+                "els=>els.map(e=>[e.dataset.open,e.closest('section')?.querySelector('h2')?.textContent?.trim()||'Essential pick'])")
             results[date] = sets
             if report:
                 for stage in ("magazine", "timeline"):
@@ -119,13 +122,25 @@ def main(base):
                     for stage in PROJECTIONS:
                         old_ids = [i for i in old[day][stage] if i not in target_ids]
                         new_ids = [i for i in new[day][stage] if i not in target_ids]
-                        if old_ids != new_ids:
-                            names = {i["id"]: i["title"] for i in original + corrections}
-                            print(json.dumps({"width": width, "date": day, "projection": stage,
-                                "old": [[i,names.get(i)] for i in old_ids],
-                                "new": [[i,names.get(i)] for i in new_ids]}, ensure_ascii=False), flush=True)
-                        assert old_ids == new_ids, (width, day, stage, "unrelated editorial change")
-                print(f"PASS: {width}px, seven dates, eight verified episode slots, unchanged unrelated projections, original rows retained.", flush=True)
+                        if stage == "magazine":
+                            # New regular TV legitimately reflows the mixed section. Preserve
+                            # all unrelated unique picks and their order within each section;
+                            # only the duplicate TV card may disappear when it remains a discovery.
+                            assert set(old_ids) == set(new_ids), (width, day, stage, set(old_ids)^set(new_ids))
+                            assert not (Counter(new_ids) - Counter(old_ids)), (width, day, "new duplicate cards")
+                            old_sections = [(i, s) for i, s in old[day]["magazine_sections"] if i not in target_ids]
+                            new_sections = [(i, s) for i, s in new[day]["magazine_sections"] if i not in target_ids]
+                            for pair in set(old_sections) - set(new_sections):
+                                assert pair[1] == "Television highlights" and any(
+                                    i == pair[0] and s == "Discover something different" for i,s in new_sections
+                                ), (width, day, "unrelated section removal", pair)
+                            assert not (set(new_sections)-set(old_sections)), (width, day, "unrelated section addition")
+                            for section in {s for _,s in old_sections}:
+                                current = [i for i,s in new_sections if s==section]
+                                assert [i for i,s in old_sections if s==section and i in current] == current, (width, day, section, "unrelated order")
+                        else:
+                            assert old_ids == new_ids, (width, day, stage, "unrelated editorial change", old_ids, new_ids)
+                print(f"PASS: {width}px, seven dates, eight verified episode slots, unchanged unrelated picks and within-section order, no new duplicates, original rows retained.", flush=True)
             browser.close()
     print(f"PASS: candidate {os.environ.get('GITHUB_SHA', 'local')}; V365 reference run {manifest['workflowRunId']}; "
           f"snapshot {data['attemptedAt']}; evaluation {CLOCK}; {len(original)} published listings. "
