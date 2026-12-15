@@ -51,3 +51,18 @@ class LiveRadioTests(unittest.TestCase):
             liveradio.dated_schedule(PAGE.replace("Europe/Dublin", "UTC"), TODAY)
         page = '<nav><ul><li><ul><li>Station list</li></ul></li></ul></nav>' + PAGE
         self.assertEqual(len(liveradio.dated_schedule(page, TODAY)), 6)
+
+    def test_related_navigation_is_not_a_programme_row(self):
+        page = PAGE.replace("<h2>More radio schedules</h2>",
+            '<ul><li><a href="/stations/rte-gold">RTÉ Gold: listen live and station details →</a></li>'
+            '<li><a href="/schedule">Irish radio schedule: what’s on every station now →</a></li></ul>'
+            '<h2>More radio schedules</h2>')
+        self.assertEqual(liveradio.dated_schedule(page, TODAY), liveradio.dated_schedule(PAGE, TODAY))
+
+    def test_actual_malformed_programme_is_still_rejected(self):
+        page = PAGE.replace("02:00–05:30 Gold on RTE Radio 1", "Gold on RTE Radio 1")
+        with self.assertRaisesRegex(liveradio.ScheduleError, "^programme-row-invalid$"):
+            liveradio.dated_schedule(page, TODAY)
+        page = PAGE.replace("</ol>\n<h3>Tomorrow", "</ol><ol><li>22:00–23:00 Duplicate list</li></ol>\n<h3>Tomorrow")
+        with self.assertRaisesRegex(liveradio.ScheduleError, "^unexpected-programme-list$"):
+            liveradio.dated_schedule(page, TODAY)
