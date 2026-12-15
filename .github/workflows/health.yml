@@ -1,0 +1,53 @@
+name: Guide production health
+on:
+  schedule:
+    - cron: "47 * * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: guide-production-health
+  cancel-in-progress: false
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: "24"
+      - name: Check public guide and recover if degraded
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_DATA: https://eobversion1.github.io/whats-on-today-ie/data
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/live-guide"
+          for file in schedule public-defaults editorial; do
+            if ! curl -fsSL --retry 2 --retry-delay 3 --max-time 25 -H "Cache-Control: no-cache" "$PUBLIC_DATA/$file.json?health=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o "$RUNNER_TEMP/live-guide/$file.json"; then
+              rm -f "$RUNNER_TEMP/live-guide/$file.json"
+            fi
+          done
+          if python scripts/operational_watch.py --dir "$RUNNER_TEMP/live-guide" | tee -a "$GITHUB_STEP_SUMMARY"; then
+            exit 0
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/refresh.yml/runs?branch=main&per_page=30" > "$RUNNER_TEMP/runs.json"
+          decision=$(python scripts/operational_watch.py --runs "$RUNNER_TEMP/runs.json")
+          if [ "$decision" = dispatch ]; then
+            gh workflow run refresh.yml --repo "$GITHUB_REPOSITORY" --ref main
+            echo "Degraded public guide: fresh recovery workflow dispatched." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Degraded public guide: $decision." | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
+          # A queued recovery is not a healthy public service. The next
+          # independent check must confirm restoration.
+          echo "::error::Public guide degraded; see recovery decision above."
+          exit 1
