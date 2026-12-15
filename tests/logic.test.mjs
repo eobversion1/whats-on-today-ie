@@ -7,7 +7,7 @@ import {
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
-import {datedSoapKey, datedSoapExpectations, datedSoapKeysForDay, stageKeyMap, missingStageKeys} from "../scripts/editorial_contract.mjs";
+import {datedSoapKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, stageKeyMap, missingStageKeys} from "../scripts/editorial_contract.mjs";
 
 const profile = JSON.parse(await readFile(new URL("../site/data/public-defaults.json", import.meta.url), "utf8"));
 const later = date => new Date(date);
@@ -2767,6 +2767,8 @@ test("V366 protects new BBC One magazine episodes and original RTÉ Fair City",(
   const decorate=(row,p=prefs)=>({...row,following:followMatch(row,profile,p),editorial:editorialMatch(row,profile,p,{})});
   const show=decorate(raw);
   assert.equal(show.following,"The One Show");
+  assert.ok(datedProgrammeKey(show).startsWith("dated-tv:the one show:bbc-one:"));
+  assert.equal(datedProgrammeKey({...show,providerNewFlag:false}),null);
   assert.ok(personalRelevant(show,prefs));
   assert.ok(flattened(editorialEdition([show],editionDay,editionNow,prefs,true)).some(x=>x.id===show.id));
   assert.ok(!eveningEditorial([show],editionDay,editionNow,prefs).viewing.some(x=>x.id===show.id));
