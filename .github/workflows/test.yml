@@ -150,3 +150,36 @@ jobs:
               for key in ("date_switch_ms","section_films_ms","section_all_ms"):
                   assert new[key]["median"] <= old[key]["median"]*1.15, (width,key,"regression; hold release")
           PY
+
+      - name: V374 source review on actual published V373 snapshot
+        if: github.event_name == 'pull_request' && github.head_ref == 'v374-source-integrity-assurance' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v373-source-reference"
+          gh run download 49884850631 --repo "$GITHUB_REPOSITORY" --name github-pages-49884850631-1 --dir "$RUNNER_TEMP/v373-source-reference"
+          tar -xf "$RUNNER_TEMP/v373-source-reference/artifact.tar" -C "$RUNNER_TEMP/v373-source-reference"
+          python - "$RUNNER_TEMP/v373-source-reference" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys, subprocess
+          from datetime import UTC, datetime
+          from pathlib import Path
+          from guide.quality import schedule_audit
+          from scripts.source_review import review, report
+          site = Path(sys.argv[1])
+          data = json.loads((site / "data/schedule.json").read_text())
+          now = datetime(2026, 12, 16, 19, 31, 12, tzinfo=UTC)
+          counts, gaps = review(data, now)
+          audit = schedule_audit(data, now)
+          assert sum(counts.values()) == audit["startConflicts"]
+          assert len(gaps) == audit["incompleteChecks"]
+          report(data, now)
+          raw = subprocess.check_output(["node", "scripts/editorial_gate.mjs", str(site / "data"), now.isoformat(),
+              "guide/editorial_broadcasts.json", "guide/launch_announcements.json"], text=True)
+          result = json.loads(raw)
+          assert not result["failures"], result["failures"]
+          out = site.parent / "v374-editorial-report.json"
+          out.write_text(raw)
+          subprocess.run([sys.executable, "tests/production_editorial_gate.py", str(site), str(out)], check=True)
+          PY

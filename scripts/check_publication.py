@@ -12,8 +12,10 @@ from guide.quality import validate
 
 if __package__:
     from .publication_policy import check_public
+    from .source_review import report as source_review
 else:
     from publication_policy import check_public
+    from source_review import report as source_review
 
 
 def check(path):
@@ -21,7 +23,8 @@ def check(path):
     rows = data["listings"]
     if data.get("distribution") == "public":
         check_public(data)
-    result = validate(data, datetime.now(UTC))
+    now = datetime.now(UTC)
+    result = validate(data, now)
     print(f'Quality: {data.get("quality", result)["status"]}; {result["freshNetworkRows"]} fresh network-backed rows; {result["staleRows"]} older rows.')
     print("Schedule audit at validation", result["audit"])
     for warning in data.get("quality", result)["warnings"]:
@@ -29,6 +32,7 @@ def check(path):
     print(f'{len(rows)} dated listings. Snapshot generated {data["attemptedAt"]}.')
     for source in data["sources"]:
         print(f'- {source["name"]} — {source["status"]}, {source["count"]} rows')
+    source_review(data, now)
 
 
 def editorial_gate(path):
