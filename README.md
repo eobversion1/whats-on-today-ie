@@ -1,4 +1,4 @@
-# What's On Today Ireland · V370 Source Integrity & Performance
+# What's On Today Ireland · V371 Editorial Layout Refinement
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -166,3 +166,8 @@ Keep the V369 editorial floor. Include the named Channel 5 weekend bulletin on i
 Run `python tests/v370_benchmark.py V369_PAGES CANDIDATE_PAGES` with the same schedule and catalogues. Alternate reader order over seven samples per width. Use `BENCH_SW=1` for controlled reloads or `BENCH_CPU=2` for CDP slowdown. Timings use browser navigation or click through two animation frames, with civil time fixed and the native performance clock running. Compare within each run. Keep the existing refresh, health, publication and rollback procedures. V369 rollback commit is `3242c9c515c822412debe089a629266758b2936b`.
 
 See the [V370 comparison, release decision and rollback evidence](docs/version-370/README.md).
+
+
+## V371 layout-only refinement (16 December 2026)
+
+Owner-approved presentation-only adjustment to the For You magazine. Balance neighbouring compact sections and allow a lone section to fill the row; use responsive internal columns based on actual available width. Preserve original DOM, programme content, section names and sequence, text, typography, colours, controls, source handling, ranking and refresh policies. Reader/cache version changes solely ensure delivery of the new CSS. Require exact seven-date rendered HTML equivalence against the actual V370 publication and responsive geometry checks before merging. Rollback: V370 `ceafcb10eee6b5fa6dca58707e1489b830602e35`. No further discretionary development commissioned.
