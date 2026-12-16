@@ -183,3 +183,14 @@ jobs:
           out.write_text(raw)
           subprocess.run([sys.executable, "tests/production_editorial_gate.py", str(site), str(out)], check=True)
           PY
+
+      - name: V375 real V374 source correction and editorial equivalence
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/v375-source-reconciliation') || (github.event_name == 'pull_request' && github.head_ref == 'v375-source-reconciliation' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v374-source-reference"
+          gh run download 49926029315 --repo "$GITHUB_REPOSITORY" --name github-pages-49926029315-1 --dir "$RUNNER_TEMP/v374-source-reference"
+          tar -xf "$RUNNER_TEMP/v374-source-reference/artifact.tar" -C "$RUNNER_TEMP/v374-source-reference"
+          python tests/v375_source_snapshot.py "$RUNNER_TEMP/v374-source-reference"
