@@ -1,4 +1,4 @@
-# What's On Today Ireland · V372 Refresh Focus Maintenance
+# What's On Today Ireland · V373 Loading Efficiency & Cache Reliability
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -176,3 +176,8 @@ Owner-approved presentation-only adjustment to the For You magazine. Balance nei
 ## V372 targeted maintenance
 
 Preserve focus on the same uniquely identified programme control, filter or link during automatic schedule rerenders, with a safe heading fallback if the control disappears. Keep the existing clock and network refresh cadence, data acceptance, editorial projection, layout and navigation unchanged. Browser smoke regression exercises the automatic connectivity refresh path on desktop and mobile. Rollback: V371 `6ea26726c4db45b97d4dfb861729671af1a16a23`. No other maintenance commissioned.
+
+
+## V373 service-worker loading efficiency
+
+The V372 paired audit found slower warm reloads when a service worker handled the schedule, without a V372-specific regression. Reuse snapshot validation only for identical SHA-256 bytes already accepted during this worker lifetime; bound the memo to four digests and retain the future timestamp guard. All new or changed bytes receive full validation. Preserve serialized cache writes, older-snapshot prevention, quota recovery, offline fallback, refresh cadence and all editorial and visual behavior. Release only if paired warm reloads improve at least 10% at both tested widths without material cold or navigation regressions. Rollback: V372 `e35c7236ef1392094f6b76b7b989b099195a8ea6`. Audit run: 49843399163.

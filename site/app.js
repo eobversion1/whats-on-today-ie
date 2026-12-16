@@ -2,7 +2,7 @@ import {
   nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatcher, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, priorityDarts, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3720";
+} from "./logic.js?v=3730";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -779,7 +779,7 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 372 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 373 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
@@ -1152,6 +1152,7 @@ document.addEventListener("keydown", event => {
   }
 });
 
+let initialScheduleBytes=null;
 async function fetchJSON(name) {
   if (portableData) return portableData[name];
   const filename = name === "profile" ? "public-defaults" : name;
@@ -1161,6 +1162,11 @@ async function fetchJSON(name) {
   if (initial?.size === 0) delete globalThis.__guideInitialRequests;
   const response = await (request ?? fetch(`./data/${filename}.json`, {cache: "no-cache"}));
   if (!response.ok || response.redirected) throw new Error(`Could not load ${name}`);
+  // Preserve the actual response bytes for a first-visit worker seed.
+  // JSON reserialization can differ byte-for-byte from the publisher's file.
+  if(name==="schedule" && typeof navigator!=="undefined" &&
+      "serviceWorker" in navigator && !navigator.serviceWorker.controller)
+    initialScheduleBytes=response.clone().arrayBuffer().catch(()=>null);
   return response.json();
 }
 
@@ -1169,7 +1175,10 @@ const refreshSchedule=singleFlight(async()=>{
   lastRefreshAttempt=Date.now();
   try {
     const firstVisit=!portableData && "serviceWorker" in navigator && !navigator.serviceWorker.controller;
+    initialScheduleBytes=null;
     const data = await fetchJSON("schedule");
+    const seedBytes=initialScheduleBytes;
+    initialScheduleBytes=null;
     if (!acceptableSnapshot(data,state.data,new Date())) throw new Error("Invalid or older snapshot");
     // Identical immutable snapshot: retain decoration cache and data identity.
     if(!state.data||state.data.attemptedAt!==data.attemptedAt) {
@@ -1177,8 +1186,10 @@ const refreshSchedule=singleFlight(async()=>{
       state.data=data;
       // The first request can finish before the worker takes control. Seed
       // its validated cache from this response without a second network read.
-      if(firstVisit) navigator.serviceWorker.ready.then(registration=>{
-        registration.active?.postMessage({type:"initial-schedule",data});
+      if(firstVisit) navigator.serviceWorker.ready.then(async registration=>{
+        const bytes=await seedBytes;
+        if(bytes) registration.active?.postMessage({type:"initial-schedule",bytes},[bytes]);
+        else registration.active?.postMessage({type:"initial-schedule",data});
       }).catch(()=>{});
       if(migrated!==state.preferences) {
         state.preferences=migrated;
