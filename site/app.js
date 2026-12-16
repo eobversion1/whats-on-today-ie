@@ -2,7 +2,7 @@ import {
   nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatcher, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, priorityDarts, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3710";
+} from "./logic.js?v=3720";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -779,7 +779,7 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 371 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 372 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
@@ -1252,13 +1252,40 @@ function updateLiveSchedule() {
   }
 }
 
+// Preserve the same control on background renders, without changing user navigation.
+// Context distinguishes repeated programme cards (cover, magazine, timeline).
+function refreshFocusKey(element) {
+  const section=element.closest(".edition-section, .edition-discoveries, .tonight-panel, .current-choice");
+  const region=element.closest("[id]:not(button):not(a):not(input):not(select)");
+  return JSON.stringify([
+    element.tagName, element.id, element.getAttribute("href"),
+    element.getAttribute("name"), element.getAttribute("value"),
+    Object.entries(element.dataset).sort(),
+    element.closest(".listing")?.id,
+    section?.querySelector("h2,h3")?.textContent,
+    region?.id
+  ]);
+}
+function renderPreservingFocus() {
+  const previous=document.activeElement;
+  const controlSelector="button, a[href], select, input, textarea, summary";
+  const active=body.contains(previous) && previous.matches(controlSelector);
+  const key=active ? refreshFocusKey(previous) : null;
+  render();
+  if(!active || previous.isConnected || body.contains(document.activeElement)) return;
+  const matches=[...body.querySelectorAll(controlSelector)].filter(e=>refreshFocusKey(e)===key);
+  // Never send the reader to a different programme when the old one is gone.
+  const target=matches.length===1 ? matches[0] : $("#page-title");
+  target?.focus({preventScroll:true});
+}
+
 function tick() {
   const previous = currentDay();
   state.now = new Date();
   const changedDay = previous !== currentDay();
-  if (changedDay || isSchedule() && !document.activeElement?.matches("input, select, summary, button")) render();
+  if (changedDay || isSchedule() && !document.activeElement?.matches("input, select, summary, button")) renderPreservingFocus();
   else { $("#clock time").textContent = localTime(state.now); updateLiveSchedule(); }
-  if (changedDay) refreshSchedule().then(render);
+  if (changedDay) refreshSchedule().then(renderPreservingFocus);
 }
 
 renderHeader();
@@ -1276,7 +1303,7 @@ document.addEventListener("visibilitychange", () => {
   }
 });
 function renderRefresh() {
-  if(state.view!=="Settings") render();
+  if(state.view!=="Settings") renderPreservingFocus();
 }
 window.addEventListener("pageshow",event=>{if(event.persisted) tick();});
 window.addEventListener("online", () => { tick(); refreshSchedule().then(renderRefresh); });

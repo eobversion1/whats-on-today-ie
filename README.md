@@ -1,4 +1,4 @@
-# What's On Today Ireland · V371 Editorial Layout Refinement
+# What's On Today Ireland · V372 Refresh Focus Maintenance
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -171,3 +171,8 @@ See the [V370 comparison, release decision and rollback evidence](docs/version-3
 ## V371 layout-only refinement (16 December 2026)
 
 Owner-approved presentation-only adjustment to the For You magazine. Balance neighbouring compact sections and allow a lone section to fill the row; use responsive internal columns based on actual available width. Preserve original DOM, programme content, section names and sequence, text, typography, colours, controls, source handling, ranking and refresh policies. Reader/cache version changes solely ensure delivery of the new CSS. Require exact seven-date rendered HTML equivalence against the actual V370 publication and responsive geometry checks before merging. Rollback: V370 `ceafcb10eee6b5fa6dca58707e1489b830602e35`. No further discretionary development commissioned.
+
+
+## V372 targeted maintenance
+
+Preserve focus on the same uniquely identified programme control, filter or link during automatic schedule rerenders, with a safe heading fallback if the control disappears. Keep the existing clock and network refresh cadence, data acceptance, editorial projection, layout and navigation unchanged. Browser smoke regression exercises the automatic connectivity refresh path on desktop and mobile. Rollback: V371 `6ea26726c4db45b97d4dfb861729671af1a16a23`. No other maintenance commissioned.
