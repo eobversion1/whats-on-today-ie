@@ -298,6 +298,19 @@ def main():
                 expect(page.locator(".guide-shortcuts a[href=\"#timeline\"]")).to_be_visible()
                 expect(page.locator(".guide-shortcuts a[href=\"#streaming-releases\"]")).to_be_visible()
                 expect(page.locator(".guide-shortcuts [data-jump-now]")).to_be_visible()
+                # An automatic connectivity refresh replaces the body. The
+                # same control, not a duplicate programme in another section,
+                # must retain keyboard focus on both desktop and mobile.
+                for control in (page.locator(".magazine .edition-card[data-open]").first,
+                                page.locator("#category"),
+                                page.locator(".listing").filter(has_text="Open duration").locator("[data-save]"),
+                                page.locator('.guide-shortcuts a[href="#timeline"]')):
+                    control.focus()
+                    expect(control).to_be_focused()
+                    previous=control.element_handle()
+                    page.evaluate("window.dispatchEvent(new Event('offline'))")
+                    assert not previous.evaluate("e=>e.isConnected")
+                    expect(control).to_be_focused()
                 page.locator("#query").focus()
                 open_row=page.locator(".listing").filter(has_text="Open duration")
                 expect(open_row).not_to_have_class(re.compile("elapsed-pick"))
