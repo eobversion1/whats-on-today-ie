@@ -37,3 +37,45 @@ def report(document, now):
     for day, channel, status in gaps:
         print(f"- {day} / {channel}: {status}; retain existing freshness and eligibility rules.")
     print("Source labels are provenance, not proof of independent corroboration.")
+
+def dependencies(document, now):
+    """Count observed fresh future coverage by channel and source.
+
+    Count distinct transmission slots, not rows, and do not treat corroboration
+    links or discovery candidates as independent schedule coverage.
+    """
+    sources = defaultdict(set)
+    unique = defaultdict(set)
+    for row in document["listings"]:
+        if row.get("status") != "confirmed" or row.get("publicationEligible") is False:
+            continue
+        for offer in (row, *row.get("alternatives", [])):
+            if (not offer.get("channel") or not offer.get("start")
+                    or offer.get("status", "confirmed") != "confirmed" or not fresh(offer, now)
+                    or utc(offer.get("end") or offer["start"]) <= now):
+                continue
+            provider = offer.get("source")
+            if not provider:
+                continue
+            slot = (offer["channel"], iso(utc(offer["start"])))
+            sources[slot].add(provider)
+    by_channel = defaultdict(set)
+    for (channel, start), providers in sources.items():
+        by_channel[channel].update(providers)
+        if len(providers) == 1:
+            unique[next(iter(providers))].add((channel, start))
+    return dict(by_channel), {provider: len(slots) for provider, slots in unique.items()}
+
+
+def dependency_report(document, now):
+    channels, unique = dependencies(document, now)
+    grouped = defaultdict(list)
+    for channel, providers in channels.items():
+        if len(providers) == 1:
+            grouped[next(iter(providers))].append(channel)
+    print("\n### Observed source dependencies (fresh upcoming channel offers)")
+    for provider, outlets in sorted(grouped.items()):
+        print(f"- {provider}: {len(outlets)} single-source channels: {', '.join(sorted(outlets))}")
+    for provider, count in sorted(unique.items()):
+        print(f"- {provider}: {count} slots with no other visible fresh source offer")
+    print(f"{sum(len(v) > 1 for v in channels.values())} channels have multiple observed source labels; this does not establish interchangeable feeds or complete coverage.")
