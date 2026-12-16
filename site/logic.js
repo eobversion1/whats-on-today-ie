@@ -1047,20 +1047,26 @@ const lists=["genres","teams","sportAliases","hosts","guests","performers","musi
 const stringList=value=>Array.isArray(value)&&value.every(textField);
 const record=value=>!!value&&typeof value==="object"&&!Array.isArray(value);
 const optionalTime=(value)=>value==null||timestamp(value);
+const evidenceFlags=["stale","publicationEligible","providerNewFlag","providerNewLabel"];
+const evidenceTimes=["start","end","fixtureStart","creditsVerifiedAt","verifiedAt","retrievedAt","completionVerifiedAt","ongoingVerifiedAt","preliminaryStart","mainCardStart","ringWalkEstimate","catchupUntil","fixtureVerifiedAt"];
+const evidenceChildren=["alternatives","corroboration"];
 function readableEvidence(row,depth=0) {
   if(!record(row)||depth>8||!textField(row.source)) return false;
-  if(lists.some(k=>row[k]!=null&&!stringList(row[k]))) return false;
+  for(const k of lists) if(row[k]!=null&&!stringList(row[k])) return false;
   // Malformed freshness or eligibility flags must not replace a usable
   // offline snapshot, including via nested alternative broadcasts.
   if(row.maxAgeHours!=null && (!Number.isFinite(row.maxAgeHours) || row.maxAgeHours<=0)) return false;
-  if(["stale","publicationEligible","providerNewFlag","providerNewLabel"].some(k=>
-      row[k]!=null && typeof row[k]!=="boolean")) return false;
-  if(["start","end","fixtureStart","creditsVerifiedAt","verifiedAt","retrievedAt","completionVerifiedAt","ongoingVerifiedAt","preliminaryStart","mainCardStart","ringWalkEstimate","catchupUntil","fixtureVerifiedAt"].some(k=>!optionalTime(row[k]))) return false;
+  for(const k of evidenceFlags) if(row[k]!=null && typeof row[k]!=="boolean") return false;
+  for(const k of evidenceTimes) if(!optionalTime(row[k])) return false;
   if(row.tmdb!=null&&(!record(row.tmdb)||["cast","genres"].some(k=>row.tmdb[k]!=null&&!stringList(row.tmdb[k]))||
       row.tmdb.director!=null&&typeof row.tmdb.director!=="string")) return false;
   if(row.releaseEpisodes!=null&&(!Array.isArray(row.releaseEpisodes)||!row.releaseEpisodes.every(record))) return false;
-  return ["alternatives","corroboration"].every(k=>row[k]==null||
-    Array.isArray(row[k])&&row[k].every(child=>readableEvidence(child,depth+1)));
+  for(const k of evidenceChildren) {
+    const children=row[k];
+    if(children==null) continue;
+    if(!Array.isArray(children)||!children.every(child=>readableEvidence(child,depth+1))) return false;
+  }
+  return true;
 }
 const validCount=value=>Number.isSafeInteger(value)&&value>=0;
 const optionalCount=value=>value==null||validCount(value);
