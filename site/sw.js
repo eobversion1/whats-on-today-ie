@@ -70,8 +70,9 @@ function storeSchedule(cache,request,response) {
 }
 self.addEventListener("message", event=>{
   if(event.data?.type!=="initial-schedule" || !event.source?.url?.startsWith(self.registration.scope)) return;
+  const body=event.data.bytes instanceof ArrayBuffer ? event.data.bytes : JSON.stringify(event.data.data);
   event.waitUntil(caches.open(CACHE).then(cache=>storeSchedule(cache,scheduleURL,
-    new Response(JSON.stringify(event.data.data),{headers:{"Content-Type":"application/json"}}))).catch(()=>{}));
+    new Response(body,{headers:{"Content-Type":"application/json"}}))).catch(()=>{}));
 });
 self.addEventListener("activate", event => {
   event.waitUntil((async()=>{
