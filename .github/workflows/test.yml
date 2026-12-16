@@ -91,3 +91,14 @@ jobs:
           gh run download 49672521648 --repo "$GITHUB_REPOSITORY" --name github-pages-49672521648-1 --dir "$RUNNER_TEMP/v369-reference"
           tar -xf "$RUNNER_TEMP/v369-reference/artifact.tar" -C "$RUNNER_TEMP/v369-reference"
           python tests/v369_production_snapshot.py "$RUNNER_TEMP/v369-reference" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: V370 performance baseline on actual published V369 artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v370-source-integrity-performance'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v369-perf-reference"
+          gh run download 49677517119 --repo "$GITHUB_REPOSITORY" --name github-pages-49677517119-1 --dir "$RUNNER_TEMP/v369-perf-reference"
+          tar -xf "$RUNNER_TEMP/v369-perf-reference/artifact.tar" -C "$RUNNER_TEMP/v369-perf-reference"
+          python tests/v370_benchmark.py "$RUNNER_TEMP/v369-perf-reference" | tee -a "$GITHUB_STEP_SUMMARY"
