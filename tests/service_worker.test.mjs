@@ -208,3 +208,27 @@ test("digest memo only skips validation for identical previously accepted bytes,
   assert.equal(await stamp(sample),Date.parse(sample.attemptedAt));
   assert.equal(validations,3);
 });
+
+
+test("first-visit seed preserves exact network bytes and rejects invalid seed data",async()=>{
+  const {webcrypto}=await import("node:crypto");
+  const scope="https://example.test/guide/", listeners={};
+  let saved;
+  const cache={match:async()=>saved,put:async(_,v)=>{saved=v;}};
+  vm.runInNewContext(worker,{
+    acceptableSnapshot,self:{registration:{scope},addEventListener:(k,fn)=>listeners[k]=fn},
+    URL,Response,ArrayBuffer,crypto:webcrypto,TextDecoder,
+    caches:{open:async()=>cache,keys:async()=>[]}
+  });
+  const seed=async value=>{
+    let done;
+    const bytes=await new Response(value).arrayBuffer();
+    listeners.message({data:{type:"initial-schedule",bytes},source:{url:scope},waitUntil:p=>done=p});
+    await done;
+  };
+  const raw=JSON.stringify(sample,null,2);
+  await seed(raw);
+  assert.equal(await saved.clone().text(),raw);
+  await seed(JSON.stringify({...sample,attemptedAt:"2025-01-02T11:00:00Z",listings:[]}));
+  assert.equal(await saved.clone().text(),raw);
+});
