@@ -224,13 +224,13 @@ class SeasonalEpisodeEvidenceTests(TestCase):
         slot = dict(category="TV", channel="bbc-one", market="GB", status="confirmed", date="2026-12-20",
                     start="2026-12-20T19:00:00Z", end="2026-12-20T20:00:00Z", season=49, episodeNumber=11)
         sky = dict(slot, title="Antiques Roadshow: Unseen Treasures", programmeId="sky:p", seriesId="sky:s",
-                   skyEventId="x", source="sky-epg-authorised", id="a", endConfidence="confirmed")
+                   skyEventId="x", source="sky-epg-authorised", id="a", providerNewFlag=True, endConfidence="confirmed")
         tv = dict(slot, title="Antiques Roadshow", episodeId="tvmaze:3849250", source="tvmaze-gb",
                   id="b", originalDate=slot["date"], broadcast="New", endConfidence="estimated",
                   url="https://www.tvmaze.com/episodes/3849250/antiques-roadshow-49x11-unseen-treasures")
         merged, = reconcile_tv([tv, sky])
         self.assertEqual(merged["corroboration"][0]["id"], "b")
-        for change in (dict(title="Antiques Roadshow: Other Subject"), dict(season=48),
+        for change in (dict(title="Antiques Roadshow: Other Subject"), dict(providerNewFlag=False), dict(season=48),
                        dict(episodeNumber=12), dict(seriesId=None), dict(skyEventId=None),
                        dict(end="2026-12-20T20:05:00Z"), dict(stale=True), dict(broadcast="Replay")):
             self.assertEqual(len(reconcile_tv([tv, {**sky, **change}])), 2)

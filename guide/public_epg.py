@@ -404,16 +404,23 @@ def fair_forward_plan(ordered, previous, now, today, force=False):
     current = defaultdict(int)
     movable = set()
 
+    def current_check(job):
+        old = previous.get(job.name, {})
+        stamp = old.get("succeededAt")
+        return bool(stamp and not old.get("error") and not old.get("partialCoverageSeconds") and
+                    timedelta(0) <= now - utc(stamp) < timedelta(hours=job.ttl))
+
+    # A forced recovery can exhaust the whole budget on still-current
+    # checks. First process the normal due queue in its protected order.
+    # Spend remaining requests on rechecks, without renewing deferred data.
+    if force:
+        ordered = sorted(ordered, key=lambda job: job.day is not None and current_check(job))
+
     for job in ordered:
         if job.day is None or date.fromisoformat(job.day) < first_forward:
             continue
-        old = previous.get(job.name, {})
-        stamp = old.get("succeededAt")
-        reusable = bool(stamp and not old.get("error") and
-                        timedelta(0) <= now - utc(stamp) < timedelta(hours=job.ttl))
-        if reusable:
+        if current_check(job):
             current[job.day] += 1
-        if reusable and not force:
             continue
         parts = job.name.split(":")
         sky_key = tuple(parts[1:3]) if len(parts) == 4 and parts[0] == "sky" else None

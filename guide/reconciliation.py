@@ -25,7 +25,7 @@ def numbered_transmission(sky, tv, slug, numbers):
     The caller checks both boundaries and the TVmaze episode URL and ID.
     No season conversions, shortened subjects or inferred premiere flags.
     """
-    if (not numbers or not sky.get("seriesId") or not sky.get("skyEventId")
+    if (not numbers or sky.get("providerNewFlag") is not True or not sky.get("seriesId") or not sky.get("skyEventId")
             or tv.get("originalDate") != sky["date"] or tv.get("broadcast") != "New"
             or tv.get("category") != "TV" or sky.get("category") != "TV"
             or any(type(sky.get(k)) is not int or sky[k] <= 0 or type(tv.get(k)) is not int
@@ -47,7 +47,7 @@ def numbered_transmission(sky, tv, slug, numbers):
     return (sky["channel"] == "sky-one" and sky.get("skyServiceId") == "3082"
             and sky.get("scheduleRegion") == sky["market"] == "IE"
             and tv["market"] == "GB" and tv["source"] == "tvmaze-gb"
-            and sky.get("providerNewFlag") is True and sky.get("providerNewLabel") is True
+            and sky.get("providerNewLabel") is True
             and sky["title"].startswith("New: ") and key(sky["title"][5:]) == series)
 
 
