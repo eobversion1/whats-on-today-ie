@@ -1,17 +1,37 @@
-import {acceptableSnapshot} from "./logic.js?v=3720";
+import {acceptableSnapshot} from "./logic.js?v=3730";
 
-const CACHE = "wot-ie-public-v3720";
-const SHELL = ["./", "./index.html", "./style.css?v=3720", "./app.js?v=3720", "./logic.js?v=3720", "./icon.svg", "./manifest.webmanifest",
+const CACHE = "wot-ie-public-v3730";
+const SHELL = ["./", "./index.html", "./style.css?v=3730", "./app.js?v=3730", "./logic.js?v=3730", "./icon.svg", "./manifest.webmanifest",
   "./data/channels.json", "./data/public-defaults.json", "./data/editorial.json"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(url=>new Request(url,{cache:"reload"})))).then(() => self.skipWaiting()));
 });
 const scheduleURL=new URL("./data/schedule.json",self.registration.scope).href;
+// Reuse validation only for cryptographically identical bytes, within this
+// worker's lifetime. Never trust an ETag, timestamp, or cache name as proof.
+const validatedDigests=new Map();
 async function snapshotStamp(response) {
   if(!response?.ok || response.redirected) return 0;
   try {
-    const data=await response.clone().json();
-    return acceptableSnapshot(data,null,new Date()) ? Date.parse(data.attemptedAt) : 0;
+    let data, digest;
+    if(typeof crypto!=="undefined" && crypto.subtle && typeof TextDecoder!=="undefined" &&
+        typeof response.arrayBuffer==="function") {
+      const bytes=await response.clone().arrayBuffer();
+      try {
+        const hash=await crypto.subtle.digest("SHA-256",bytes);
+        digest=Array.from(new Uint8Array(hash),b=>b.toString(16).padStart(2,"0")).join("");
+      } catch { /* No digest support: perform full validation. */ }
+      const known=validatedDigests.get(digest);
+      if(known!==undefined && known<=Date.now()+300000) return known;
+      data=JSON.parse(new TextDecoder().decode(bytes));
+    } else data=await response.clone().json();
+    if(!acceptableSnapshot(data,null,new Date())) return 0;
+    const stamp=Date.parse(data.attemptedAt);
+    if(digest) {
+      validatedDigests.set(digest,stamp);
+      if(validatedDigests.size>4) validatedDigests.delete(validatedDigests.keys().next().value);
+    }
+    return stamp;
   } catch { return 0; }
 }
 // Older compatible schedules can survive a quota-limited shell upgrade.
@@ -78,7 +98,7 @@ self.addEventListener("fetch", event => {
     // Only the exact versioned code assets are immutable within this release.
     // Always revalidate schedule JSON, navigation and unversioned resources.
     const url=new URL(request.url);
-    const immutable=["./app.js?v=3720","./logic.js?v=3720","./style.css?v=3720"]
+    const immutable=["./app.js?v=3730","./logic.js?v=3730","./style.css?v=3730"]
       .some(path=>new URL(path,self.registration.scope).href===url.href);
     if(immutable){
       const hit=await cache.match(request);
