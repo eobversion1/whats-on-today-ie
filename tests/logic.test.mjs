@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   weekdayEditorial, firstRunSoap, regularSoap, irishFootballQualifier, protectedWeekdaySport, dailyEditorialPriority, currentPersonalChoices,
-  shift, normalize, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatch, groupStreamingReleases, irelandDate, localTime,
+  shift, normalize, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatcher, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -2826,4 +2826,26 @@ test("V369 Arthur Christmas is occasional seasonal mainstream cinema, not repeat
   assert.ok(match(row,makePreferences({saved:[row.id]})));
   assert.equal(match(row,makePreferences({favouriteFilms:["Arthur Christmas"]})).personalFavourite,true);
   assert.equal(match({...row,title:"Raiders of the Lost Ark",releaseYear:1981}).modernClassic,true);
+});
+
+test("V370 indexed follows preserve preference order, aliases and opt-outs",()=>{
+  for(const prefs of [preferences,makePreferences({priorityFollows:["NFL","Eagles"],extraFollows:["Eagles"]}),
+      makePreferences({unfollowed:["NFL","5 News","EastEnders"]})]) {
+    const match=followMatcher(profile,prefs);
+    for(const item of [{category:"Sport",title:"Live NFL",competition:"NFL",teams:["Eagles","Dallas Cowboys"]},
+        {category:"News",channel:"5",title:"5 News at 5"}, {category:"Soaps",title:"New: EastEnders"},
+        {category:"TV",title:"The One Show"}]) assert.equal(match(item),followMatch(item,profile,prefs));
+  }
+});
+
+test("V370 Channel 5 weekend bulletin keeps the actual outlet slot and respects opt-out",()=>{
+  const now=new Date("2026-12-19T15:00:00Z");
+  const row=canonicalEditorialItem(pickRow("weekend",{title:"5 News Weekend",category:"TV",channel:"5",
+    date:"2026-12-19",source:"sky-epg-authorised",start:"2026-12-19T18:40:00Z",end:"2026-12-19T18:45:00Z"}));
+  assert.equal(row.category,"News");
+  const other={...row,id:"estimate",source:"tvmaze-gb",start:"2026-12-19T19:25:00Z",end:"2026-12-19T19:30:00Z"};
+  assert.deepEqual(curatedBroadcasts([other,row],preferences,now).map(i=>i.id),[row.id]);
+  assert.ok(personalRelevant(row,preferences));
+  assert.ok(!personalRelevant(row,makePreferences({unfollowed:["5 News"]})));
+  assert.ok(!personalRelevant({...row,channel:"bbc-one"},preferences));
 });

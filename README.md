@@ -158,3 +158,9 @@ python tests/migration_browser.py
 ```
 
 See [operations and rollback](deploy/README.md), [design handover](ARCHITECTURE.md), [coverage](COVERAGE.md), [sources and licensing](DATA_SOURCES.md), [security](SECURITY.md) and [release evidence](PHASE2_STATUS.md). TVmaze data carries separate CC BY-SA attribution.
+
+## V370 candidate verification
+
+Keep the V369 editorial floor. Include the named Channel 5 weekend bulletin on its own outlet, with the same opt-out and source preference as other Channel 5 bulletins. Keep conflicting timings in All Listings. Check exact dated soap and wrestling evidence before each release. The evidence expires under the usual rules. A scheduled stream alone does not establish a live event.
+
+Run `python tests/v370_benchmark.py V369_PAGES CANDIDATE_PAGES` with the same schedule and catalogues. Alternate reader order over seven samples per width. Use `BENCH_SW=1` for controlled reloads or `BENCH_CPU=2` for CDP slowdown. Timings use browser navigation or click through two animation frames, with civil time fixed and the native performance clock running. Compare within each run. Keep the existing refresh, health, publication and rollback procedures. V369 rollback commit is `3242c9c515c822412debe089a629266758b2936b`.

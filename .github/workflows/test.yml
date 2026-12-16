@@ -101,4 +101,6 @@ jobs:
           mkdir -p "$RUNNER_TEMP/v369-perf-reference"
           gh run download 49677517119 --repo "$GITHUB_REPOSITORY" --name github-pages-49677517119-1 --dir "$RUNNER_TEMP/v369-perf-reference"
           tar -xf "$RUNNER_TEMP/v369-perf-reference/artifact.tar" -C "$RUNNER_TEMP/v369-perf-reference"
-          python tests/v370_benchmark.py "$RUNNER_TEMP/v369-perf-reference" | tee -a "$GITHUB_STEP_SUMMARY"
+          cp -R site "$RUNNER_TEMP/v370-reader"
+          cp "$RUNNER_TEMP/v369-perf-reference/data/schedule.json" "$RUNNER_TEMP/v370-reader/data/"
+          python tests/v370_benchmark.py "$RUNNER_TEMP/v369-perf-reference" "$RUNNER_TEMP/v370-reader" | tee -a "$GITHUB_STEP_SUMMARY"

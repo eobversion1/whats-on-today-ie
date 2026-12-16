@@ -222,8 +222,8 @@
     "status": "confirmed",
     "competition": "AEW",
     "timeKind": "Coverage starts",
-    "verifiedAt": "2026-12-11T20:34:34Z",
-    "changeNote": "MyAEW listed stream start; check Irish regional availability and PPV or eligible package.",
+    "verifiedAt": "2026-12-16T12:25:58Z",
+    "changeNote": "MyAEW lists this stream in Live & Upcoming. Check local availability and package.",
     "significance": 5,
     "start": "2026-12-20T00:00:00Z",
     "platform": "MyAEW",
@@ -555,7 +555,7 @@
   {
     "title": "AEW Dynamite",
     "category": "Sport",
-    "url": "https://www.allelitewrestling.com/aew-dynamite",
+    "url": "https://myaew.com/",
     "start": "2026-12-17T01:00:00Z",
     "platform": "MyAEW",
     "market": "IE",
@@ -567,9 +567,9 @@
     "broadcast": "Live",
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
-    "verifiedAt": "2026-12-15T23:38:46Z",
+    "verifiedAt": "2026-12-16T12:25:58Z",
     "significance": 3,
-    "changeNote": "Dated Oklahoma City Dynamite/Collision event and published Wednesday 8pm Eastern broadcast slot; special combined edition. Check MyAEW for local availability and any timing changes."
+    "changeNote": "MyAEW lists a combined Dynamite / Collision stream at 01:00 GMT on 17 December."
   },
   {
     "title": "The Late Late Show",
@@ -994,7 +994,7 @@
     "broadcast": "Live",
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
-    "verifiedAt": "2026-12-13T19:16:51Z",
+    "verifiedAt": "2026-12-16T12:22:30Z",
     "significance": 3,
     "title": "WWE SmackDown",
     "url": "https://www.wheresthematch.com/live-wwe-on-tv/",
@@ -1002,7 +1002,7 @@
     "eventId": "wwe:smackdown-2026-12-18",
     "rightsUrl": "https://www.netflix.com/ie/title/81788930",
     "watchUrl": "https://www.netflix.com/ie/title/81788930",
-    "changeNote": "Dated upcoming broadcast corroborated by Netflix's Friday 8pm Eastern slot; WWE event doors/start listing is not the stream start."
+    "changeNote": "Netflix Ireland lists this live stream at 01:00 GMT on 19 December, also listed by Where’s The Match."
   },
   {
     "title": "WWE Worlds Collide: Doomsday",
@@ -1023,5 +1023,43 @@
     "verifiedAt": "2026-12-15T23:38:46Z",
     "significance": 4,
     "changeNote": "First scheduled international presentation of the December 15 taped event, Wednesday 8pm Eastern (Thursday 01:00 Irish time). WWE confirms YouTube outside the US. Not live sport; no confirmed end time."
+  },
+  {
+    "category": "Sport",
+    "platform": "Netflix",
+    "market": "IE",
+    "access": "subscription",
+    "competition": "WWE",
+    "broadcast": "Live",
+    "timeKind": "Coverage starts",
+    "sourceTimezone": "America/New_York",
+    "verifiedAt": "2026-12-16T12:22:30Z",
+    "significance": 3,
+    "title": "WWE Raw",
+    "url": "https://www.netflix.com/ie/title/81788927",
+    "start": "2026-12-22T00:00:00Z",
+    "eventId": "wwe:raw-2026-12-21",
+    "rightsUrl": "https://www.netflix.com/ie/title/81788927",
+    "watchUrl": "https://www.netflix.com/ie/title/81788927",
+    "changeNote": "Netflix Ireland lists a live midnight start on 22 December. Where’s The Match lists 01:00. Check Netflix for any change."
+  },
+  {
+    "title": "AEW Collision",
+    "category": "Sport",
+    "url": "https://myaew.com/",
+    "start": "2026-12-19T22:00:00Z",
+    "platform": "MyAEW",
+    "market": "IE",
+    "access": "subscription",
+    "rightsUrl": "https://www.allelitewrestling.com/news/myaew-streaming-service-expands-content-offerings-on-the-road-to-aew-all-in-london",
+    "watchUrl": "https://myaew.com/",
+    "eventId": "aew:collision-2026-12-19",
+    "competition": "AEW",
+    "broadcast": "Scheduled coverage",
+    "timeKind": "Coverage starts",
+    "sourceTimezone": "America/New_York",
+    "verifiedAt": "2026-12-16T12:25:58Z",
+    "significance": 3,
+    "changeNote": "MyAEW lists the Collision stream at 22:00 GMT, separately from Worlds End at midnight."
   }
 ]
