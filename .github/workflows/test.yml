@@ -116,3 +116,37 @@ jobs:
           gh run download 49818072944 --repo "$GITHUB_REPOSITORY" --name github-pages-49818072944-1 --dir "$RUNNER_TEMP/v370-layout-reference"
           tar -xf "$RUNNER_TEMP/v370-layout-reference/artifact.tar" -C "$RUNNER_TEMP/v370-layout-reference"
           python tests/v371_layout.py "$RUNNER_TEMP/v370-layout-reference" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V373 paired warm-load performance and cache safety
+        if: github.event_name == 'pull_request' && github.head_ref == 'v373-cache-efficiency' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+          BENCH_SW: "1"
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v372-reference"
+          gh run download 49842436013 --repo "$GITHUB_REPOSITORY" --name github-pages-49842436013-1 --dir "$RUNNER_TEMP/v372-reference"
+          tar -xf "$RUNNER_TEMP/v372-reference/artifact.tar" -C "$RUNNER_TEMP/v372-reference"
+          cp -R "$RUNNER_TEMP/v372-reference" "$RUNNER_TEMP/v373-reader"
+          cp site/{index.html,app.js,sw.js} "$RUNNER_TEMP/v373-reader/"
+          python - "$RUNNER_TEMP/v372-reference" "$RUNNER_TEMP/v373-reader" <<'PY' | tee "$RUNNER_TEMP/v373-benchmark.json"
+          import sys
+          sys.path.insert(0,"tests")
+          import v370_benchmark as benchmark
+          benchmark.BASE="e35c7236ef1392094f6b76b7b989b099195a8ea6"
+          benchmark.main()
+          PY
+          cat "$RUNNER_TEMP/v373-benchmark.json" >> "$GITHUB_STEP_SUMMARY"
+          python - "$RUNNER_TEMP/v373-benchmark.json" <<'PY'
+          import json,sys
+          r=json.load(open(sys.argv[1]))
+          for width,v in r["results"].items():
+              old,new=v["v369"],v["candidate"]
+              ratio=new["warm_ms"]["median"]/old["warm_ms"]["median"]
+              print(width,"warm load ratio",ratio,flush=True)
+              assert ratio <= .90, "Warm improvement below 10%; hold release"
+              assert new["cold_ms"]["median"] <= old["cold_ms"]["median"]*1.10, "Cold load regression; hold release"
+              for key in ("date_switch_ms","section_films_ms","section_all_ms"):
+                  assert new[key]["median"] <= old[key]["median"]*1.15, (width,key,"regression; hold release")
+          PY
