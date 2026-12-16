@@ -104,3 +104,15 @@ jobs:
           cp -R site "$RUNNER_TEMP/v370-reader"
           cp "$RUNNER_TEMP/v369-perf-reference/data/schedule.json" "$RUNNER_TEMP/v370-reader/data/"
           python tests/v370_benchmark.py "$RUNNER_TEMP/v369-perf-reference" "$RUNNER_TEMP/v370-reader" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V371 actual V370 layout-only acceptance
+        if: github.event_name == 'pull_request' && github.head_ref == 'v371-layout-only' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v370-layout-reference"
+          gh run download 49818072944 --repo "$GITHUB_REPOSITORY" --name github-pages-49818072944-1 --dir "$RUNNER_TEMP/v370-layout-reference"
+          tar -xf "$RUNNER_TEMP/v370-layout-reference/artifact.tar" -C "$RUNNER_TEMP/v370-layout-reference"
+          python tests/v371_layout.py "$RUNNER_TEMP/v370-layout-reference" | tee -a "$GITHUB_STEP_SUMMARY"
