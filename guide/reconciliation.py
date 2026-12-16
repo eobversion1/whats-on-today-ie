@@ -162,6 +162,73 @@ def amended_films(rows, now):
     return [changes.get(r["id"], r) for r in rows if r["id"] not in removed]
 
 
+def amended_overnight_sport(rows, now):
+    """Resolve an exact non-live Sky event revision only with next-day continuity.
+
+    This is not a sporting-session deduplicator. Require two fresh revisions of
+    the same service/event/programme from consecutive schedule pages and a
+    separate confirmed successor on the next-day page. Keep all other rows.
+    """
+    groups = defaultdict(list)
+    by_channel = defaultdict(list)
+    for row in rows:
+        for offer in (row, *row.get("alternatives", [])):
+            if (offer.get("channel") and offer.get("start") and offer.get("end")
+                    and offer.get("status", "confirmed") == "confirmed"
+                    and offer.get("endConfidence") == "confirmed" and fresh(offer, now)):
+                by_channel[offer["channel"]].append(offer)
+        identity = tuple(row.get(k) for k in ("skyServiceId", "skyEventId", "programmeId",
+                                              "channel", "market", "scheduleRegion", "title", "date"))
+        if row.get("source") == "sky-epg-authorised" and row.get("category") == "Sport" and all(identity):
+            groups[identity].append(row)
+    changes, removed = {}, set()
+    for pair in groups.values():
+        if len(pair) != 2 or any(
+                r.get("status") != "confirmed" or not r.get("verifiedAt") or not fresh(r, now)
+                or r.get("endConfidence") != "confirmed" or not r.get("start") or not r.get("end")
+                or r.get("sportKind") != "other" or r.get("eventId") or r.get("fixtureStart")
+                or r.get("alternatives") or r.get("corroboration") or r.get("teams")
+                or r.get("competition") or r.get("rightsUrl") or r.get("creditsVerifiedAt")
+                or r.get("broadcast") in {"Live", "New"} or r.get("providerNewFlag") is True
+                or r.get("providerNewLabel") is True for r in pair):
+            continue
+        if any(pair[0].get(k) != pair[1].get(k) for k in
+               ("episodeId", "season", "episodeNumber", "seriesId", "releaseYear",
+                "broadcast", "access", "providerNewFlag", "providerNewLabel", "timeKind")):
+            continue
+        day = utc(pair[0]["start"]).astimezone(DUBLIN).date()
+        next_day = day + timedelta(days=1)
+        prefix = "https://awk.epgsky.com/hawk/linear/schedule/"
+        old_page = f"{prefix}{day:%Y%m%d}/{pair[0]['skyServiceId']}"
+        next_page = f"{prefix}{next_day:%Y%m%d}/{pair[0]['skyServiceId']}"
+        if {r.get("url") for r in pair} != {old_page, next_page}:
+            continue
+        old, selected = sorted(pair, key=lambda r: r["url"] != old_page)
+        start, end = utc(selected["start"]), utc(selected["end"])
+        old_start, old_end = utc(old["start"]), utc(old["end"])
+        shift = start - old_start
+        if (utc(selected["verifiedAt"]) < utc(old["verifiedAt"])
+                or not timedelta(0) < abs(shift) <= timedelta(minutes=30)
+                or shift != end - old_end or max(start, old_start) >= min(end, old_end)
+                or old_end.astimezone(DUBLIN).date() != next_day
+                or end.astimezone(DUBLIN).date() != next_day):
+            continue
+        others = [r for r in by_channel[selected["channel"]]
+                  if r.get("id") not in {old["id"], selected["id"]}]
+        successors = [r for r in others if r.get("source") == selected["source"]
+                      and r.get("url") == next_page and r.get("skyServiceId") == selected["skyServiceId"]
+                      and r.get("market") == selected["market"] and r.get("scheduleRegion") == selected["scheduleRegion"]
+                      and r.get("skyEventId") and r["skyEventId"] != selected["skyEventId"]
+                      and r.get("programmeId") and r["programmeId"] != selected["programmeId"]
+                      and r.get("verifiedAt") == selected["verifiedAt"] and utc(r["start"]) == end]
+        if len(successors) != 1 or any(utc(r["start"]) < end and utc(r["end"]) > start for r in others):
+            continue
+        changes[selected["id"]] = {**selected, "corroboration": [evidence(old)], "originalStart": old["start"],
+                                   "changeNote": "Overnight event schedule revised; next-day schedule confirms continuity."}
+        removed.add(old["id"])
+    return [changes.get(r["id"], r) for r in rows if r["id"] not in removed]
+
+
 def reconcile_tv(rows):
     slots = defaultdict(list)
     for row in rows:
