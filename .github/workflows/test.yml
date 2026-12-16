@@ -194,3 +194,14 @@ jobs:
           gh run download 49926029315 --repo "$GITHUB_REPOSITORY" --name github-pages-49926029315-1 --dir "$RUNNER_TEMP/v374-source-reference"
           tar -xf "$RUNNER_TEMP/v374-source-reference/artifact.tar" -C "$RUNNER_TEMP/v374-source-reference"
           python tests/v375_source_snapshot.py "$RUNNER_TEMP/v374-source-reference"
+      - name: V376 real V375 source resilience and unchanged reader
+        if: github.event_name == 'pull_request' && github.head_ref == 'v376-source-resilience' && github.event.pull_request.head.repo.full_name == github.repository
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v375-source-reference"
+          gh run download 49928765007 --repo "$GITHUB_REPOSITORY" --name github-pages-49928765007-1 --dir "$RUNNER_TEMP/v375-source-reference"
+          tar -xf "$RUNNER_TEMP/v375-source-reference/artifact.tar" -C "$RUNNER_TEMP/v375-source-reference"
+          python tests/v376_resilience_snapshot.py "$RUNNER_TEMP/v375-source-reference" | tee -a "$GITHUB_STEP_SUMMARY"
