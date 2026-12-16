@@ -561,9 +561,9 @@
     "endConfidence": "confirmed",
     "broadcast": "New",
     "originalDate": "2026-12-16",
-    "url": "https://bbcinsight.pages.dev/schedules/p00fzl6p/2026/12/16",
-    "verifiedAt": "2026-12-14T23:14:48Z",
-    "changeNote": "Dated BBC One London schedule and separately listed original episode corroborated by TV Radar and TV24. Not inferred from recurring times; retain normal freshness and source-reconciliation safeguards."
+    "url": "https://www.bbc.co.uk/schedules/p00fzl6p/2026/12/16",
+    "verifiedAt": "2026-12-16T12:36:06Z",
+    "changeNote": "BBC One London lists the dated episode at 19:30. TV Radar confirms episode 200 and distinguishes the later BBC Three repeat."
   },
   {
     "title": "EastEnders",
@@ -574,9 +574,9 @@
     "endConfidence": "confirmed",
     "broadcast": "New",
     "originalDate": "2026-12-17",
-    "url": "https://bbcinsight.pages.dev/schedules/p00fzl6p/2026/12/17",
-    "verifiedAt": "2026-12-14T23:14:48Z",
-    "changeNote": "Dated BBC One London schedule and separately listed original episode corroborated by TV Radar and TV24. Not inferred from recurring times; retain normal freshness and source-reconciliation safeguards."
+    "url": "https://www.bbc.co.uk/schedules/p00fzl6p/2026/12/17",
+    "verifiedAt": "2026-12-16T12:36:06Z",
+    "changeNote": "BBC One London lists the dated episode at 19:30. TV Radar confirms episode 201 and distinguishes the later BBC Three repeat."
   },
   {
     "title": "The One Show",

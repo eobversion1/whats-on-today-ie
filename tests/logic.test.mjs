@@ -7,7 +7,7 @@ import {
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
-import {datedSoapKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, stageKeyMap, missingStageKeys} from "../scripts/editorial_contract.mjs";
+import {evidenceForDay, wrestlingKey, datedSoapKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, stageKeyMap, missingStageKeys} from "../scripts/editorial_contract.mjs";
 
 const profile = JSON.parse(await readFile(new URL("../site/data/public-defaults.json", import.meta.url), "utf8"));
 const later = date => new Date(date);
@@ -2848,4 +2848,22 @@ test("V370 Channel 5 weekend bulletin keeps the actual outlet slot and respects 
   assert.ok(personalRelevant(row,preferences));
   assert.ok(!personalRelevant(row,makePreferences({unfollowed:["5 News"]})));
   assert.ok(!personalRelevant({...row,channel:"bbc-one"},preferences));
+});
+
+test("V370 live contract survives missing inputs, rejects substitutes and reports expiry",()=>{
+  const day="2026-12-22", now=new Date("2026-12-16T12:00Z");
+  const raw={title:"WWE Raw",eventId:"wwe:raw-2026-12-21",market:"IE",competition:"WWE",
+    category:"Sport",broadcast:"Live",platform:"Netflix",start:day+"T00:00:00Z",
+    url:"https://example.test/dated",rightsUrl:"https://example.test/ie",verifiedAt:now.toISOString()};
+  const {live}=evidenceForDay([raw],day,now);
+  assert.deepEqual([...live],[wrestlingKey(raw)]);
+  assert.deepEqual(missingStageKeys(live,{}),[wrestlingKey(raw)]);
+  for(const change of [{start:day+"T01:00Z"},{broadcast:"Delayed coverage"},{market:"GB"},
+      {status:"cancelled"},{platform:"Other service"},{eventId:"other"},{rightsUrl:null}]) {
+    assert.ok(!live.has(wrestlingKey({...raw,...change})));
+  }
+  assert.equal(evidenceForDay([raw],"2026-12-21",now).live.size,0);
+  const old=evidenceForDay([raw],day,new Date("2026-12-18T12:00Z"));
+  assert.equal(old.live.size,0);
+  assert.equal(old.expired.length,1);
 });

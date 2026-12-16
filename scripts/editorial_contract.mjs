@@ -48,3 +48,27 @@ export function missingStageKeys(required,map,ids=Object.keys(map)) {
   const covered=new Set(ids.flatMap(id=>Object.hasOwn(map,id)?map[id]:[]));
   return [...required].filter(key=>!covered.has(key));
 }
+
+// Independently verified transmission identity. A stream announced without
+// a live designation or another airing of the same series cannot satisfy it.
+export function wrestlingKey(row) {
+  const instant=Date.parse(row.start);
+  if(row.category!=="Sport" || row.market!=="IE" || !["WWE","AEW"].includes(row.competition) ||
+     !row.eventId || !row.platform || !Number.isFinite(instant) || row.broadcast!=="Live" ||
+     row.status && row.status!=="confirmed" || !/^https:\/\//.test(row.rightsUrl??"") ||
+     !/^https:\/\//.test(row.url??"") || editorialReplay(row)) return null;
+  return JSON.stringify([row.eventId,row.competition,row.platform,new Date(instant).toISOString()]);
+}
+
+export function evidenceForDay(records,day,now) {
+  const live=new Set(), expired=[];
+  for(const row of records) {
+    if(!row.verifiedAt || !row.start || !Number.isFinite(Date.parse(row.start)) ||
+        irelandDate(row.start)!==day || Date.parse(row.verifiedAt)>now.valueOf()) continue;
+    const event=wrestlingKey(row);
+    if(!event && !(row.originalDate===day && row.broadcast==="New" && datedProgrammeKey(row))) continue;
+    if(isStale(row,now)) expired.push(row.title+" "+row.start);
+    else if(event) live.add(event);
+  }
+  return {live,expired};
+}

@@ -7,11 +7,13 @@ import {acceptableSnapshot, canonicalEditorialItem, currentCredits, editorialMat
   accessAllowed, priorityDarts, liveSportEligible, editorialEdition, eveningEditorial, promotionPool,
   personalRelevant, curatedBroadcasts, filmBreaks, personalScreenings, dayCoverage, regularOneShow, oneShowTitle} from "../site/logic.js";
 
-import {datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
+import {evidenceForDay, wrestlingKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
 const dir=process.argv[2], now=new Date(process.argv[3]);
 // Only the real refresh supplies the independent evidence catalogue. Fixtures
 // must not inherit production expectations from another date or snapshot.
 const sourceContract=process.argv[4] ? JSON.parse(await readFile(process.argv[4],"utf8")) : [];
+const events=process.argv[5] ? JSON.parse(await readFile(process.argv[5],"utf8")) : [];
+const records=[...sourceContract,...events];
 const datedExpectations=new Set(datedSoapExpectations(sourceContract,now,datedProgrammeKey));
 const read=async name=>JSON.parse(await readFile(path.join(dir,name+".json"),"utf8"));
 const [data,profile,rawCatalogue]=await Promise.all(["schedule","public-defaults","editorial"].map(read));
@@ -57,7 +59,8 @@ const key=i=>soapName(i)?"soap:"+soapName(i):regularOneShow(i)?"one-show:"+i.sta
 // A reconciled card covers its actual sourced alternate broadcasts as well.
 // Do not infer identity merely from overlapping time or a shared title.
 const directDatedKey=i=>baseEligible(i)&&datedExpectations.has(datedProgrammeKey(i))?datedProgrammeKey(i):null;
-const cardKeys=i=>[...new Set([key(i),directDatedKey(i),...(i.alternatives??[]).map(a=>key({...i,...a,date:a.start?irelandDate(a.start):i.date,alternatives:[]}))].filter(Boolean))];
+const verifiedLiveKey=i=>baseEligible(i)&&i.source==="verified"&&liveSportEligible(i)?wrestlingKey(i):null;
+const cardKeys=i=>[...new Set([key(i),directDatedKey(i),verifiedLiveKey(i),...(i.alternatives??[]).map(a=>key({...i,...a,date:a.start?irelandDate(a.start):i.date,alternatives:[]}))].filter(Boolean))];
 for(let n=0;n<7;n++){
   const day=shift(today,n), sourceRows=canonical.filter(i=>i.date===day), daily=items.filter(i=>i.date===day);
   const soapSource=sourceRows.filter(i=>soapName(i)).map(i=>({title:i.title,channel:i.channel,start:i.start,reason:soapEvidence(i)}));
@@ -70,6 +73,11 @@ for(let n=0;n<7;n++){
   }).map(key).filter(Boolean));
   // The dated evidence catalogue is independent of the refreshed snapshot.
   // A dropped input must not make its own acceptance criterion disappear.
+  const {live,expired}=evidenceForDay(records,day,now);
+  for(const k of live) {
+    if(!sourceRows.some(i=>verifiedLiveKey(i)===k)) failures.push(day+" missing verified live transmission "+k);
+    required.add(k);
+  }
   const dated=datedSoapKeysForDay(datedExpectations,day);
   for(const k of dated){
     if(!sourceRows.some(i=>directDatedKey(i)===k)) failures.push(day+" source reconciliation missing "+k);
@@ -100,7 +108,7 @@ for(let n=0;n<7;n++){
   const contenders=daily.filter(i=>i.category==="Films"&&i.editorial?.filmTier==="acclaimed"&&baseEligible(i)&&
     localTime(i.start)>="19:00"&&localTime(i.start)<"23:00"&&!overview.some(x=>x.id===i.id))
     .map(i=>({title:i.title,channel:i.channel,at:localTime(i.start)})).slice(0,12);
-  days.push({day,coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
+  days.push({day,expired,coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
     overview:shown,contenders,editionCount:selected.length,timelineCount:timeline.length});
 }
 console.log(JSON.stringify({clock:now.toISOString(),snapshot:data.attemptedAt,days,failures}));
