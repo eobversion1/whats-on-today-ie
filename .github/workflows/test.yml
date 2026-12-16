@@ -129,7 +129,7 @@ jobs:
           gh run download 49842436013 --repo "$GITHUB_REPOSITORY" --name github-pages-49842436013-1 --dir "$RUNNER_TEMP/v372-reference"
           tar -xf "$RUNNER_TEMP/v372-reference/artifact.tar" -C "$RUNNER_TEMP/v372-reference"
           cp -R "$RUNNER_TEMP/v372-reference" "$RUNNER_TEMP/v373-reader"
-          cp site/{index.html,app.js,sw.js} "$RUNNER_TEMP/v373-reader/"
+          cp site/{index.html,app.js,sw.js,logic.js} "$RUNNER_TEMP/v373-reader/"
           python - "$RUNNER_TEMP/v372-reference" "$RUNNER_TEMP/v373-reader" <<'PY' | tee "$RUNNER_TEMP/v373-benchmark.json"
           import sys
           sys.path.insert(0,"tests")
