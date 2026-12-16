@@ -184,8 +184,8 @@ jobs:
           subprocess.run([sys.executable, "tests/production_editorial_gate.py", str(site), str(out)], check=True)
           PY
 
-      - name: V375 pre-change review of exact V374 publication
-        if: github.event_name == 'push' && github.ref == 'refs/heads/v375-source-reconciliation'
+      - name: V375 real V374 source correction and editorial equivalence
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/v375-source-reconciliation') || (github.event_name == 'pull_request' && github.head_ref == 'v375-source-reconciliation' && github.event.pull_request.head.repo.full_name == github.repository)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
