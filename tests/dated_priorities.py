@@ -14,6 +14,12 @@ SLOTS = [
     ("The One Show", "bbc-one", "original", "16/19:00 17/19:00 18/19:00"),
     ("The Graham Norton Show", "bbc-one", "listing", "18/22:40"),
     ("The Graham Norton Show", "bbc-one", "exclude", "21/00:50"),
+    # Individually confirmed BBC One, Four and Radio 3 schedules
+    ("Strictly Come Dancing: The Final", "bbc-one", "listing", "19/18:30"),
+    ("Charles Dickens and the Invention of Christmas", "bbc-four", "personal", "16/21:00"),
+    ("Alan Yentob: A Life at the BBC", "bbc-four", "personal", "20/20:00"),
+    ("Friday Night is Music Night", "bbc-radio-3", "listing", "18/19:30"),
+    ("Opera on 3", "bbc-radio-3", "listen", "19/18:00"),
     # ITV guide episode identifiers and TV Radar
     ("Emmerdale", "itv1", "soap", "18/20:00 21/20:00 22/19:30"),
     ("Coronation Street", "itv1", "soap", "18/20:30 21/20:30 22/20:00"),
@@ -78,6 +84,10 @@ def audit(rows, week, now):
         current = [i for i in matches if i["status"]=="confirmed" and fresh(i, now)]
         if not current:
             return issue("stale or ineligible evidence")
+        if kind == "listen":
+            if not any(i["id"] in views["headline"] and i["id"] in views["timeline"] for i in current):
+                issue("listening or timeline omission")
+            return
         if kind == "listing":
             return
         if kind in {"soap", "original"}:
@@ -96,7 +106,7 @@ def audit(rows, week, now):
             issue("timeline omission")
         if not ids.intersection(views["magazine"]) and not (kind=="fixture" and ids.intersection(views["headline"])):
             issue("magazine omission")
-        if label in ("WWE Raw", "WWE SmackDown", "AEW Worlds End"):
+        if label in ("WWE Raw", "WWE SmackDown", "WWE NXT", "AEW Dynamite", "AEW Worlds End"):
             evening = week.get(f"2026-12-{int(slot[:2])-1:02}")
             if evening and not ids.intersection(evening["headline"]+evening["magazine"]):
                 issue("previous evening omission")
@@ -108,6 +118,13 @@ def audit(rows, week, now):
     for first, second, slot in FIXTURES:
         check(first+" / "+second, slot, "fixture", [i for i in rows if i.get("start") and i.get("end")
             and i["start"]<=instant(slot)<i["end"] and first in i["title"] and second in i["title"]])
+    # Additional NFL games are full schedule checks, outside the compact
+    # personal shortlist. Sky Sports+ can have separate concurrent streams.
+    for a,b,slot in [("Browns","Giants","20/18:00"), ("Broncos","Raiders","20/21:25"),
+                     ("Jaguars","Texans","20/18:00")]:
+        check(a+" / "+b,slot,"listing",[i for i in rows if i.get("start") and i.get("end")
+              and i["start"]<=instant(slot)<i["end"] and a in i["title"] and b in i["title"]
+              and i.get("sportKind") in {"live-event","live-labelled-event"}])
     check("RedZone", "20/17:30", "fixture", [i for i in rows if i.get("start")==instant("20/17:30")
           and i.get("channel") in {"sky-sports-mix","sky-sports-nfl"} and "RedZone" in i["title"]])
     return findings

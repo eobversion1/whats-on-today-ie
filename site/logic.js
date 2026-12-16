@@ -2280,12 +2280,13 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   return {lead, sections, upcoming:[], upcomingPremium:[]};
 }
 
-// A weekly WWE broadcast after midnight belongs to the previous viewing
+// A weekly WWE or AEW broadcast after midnight belongs to the previous viewing
 // evening as well as its real civil date. Keep the actual date and time.
 export function overnightWrestling(items,day,now,preferences) {
   const next=shift(day,1);
   const rows=items.filter(i=>i.date===next && i.start && localTime(i.start)<"06:00" &&
-    regularWrestling(i) &&
+    (regularWrestling(i) || i.competition==="AEW" && i.following && i.broadcast==="Live" &&
+      liveSportEligible(i) && /^aew (?:dynamite|collision)(?: |$)/.test(programmeTitle(i))) &&
     !premiumWrestling(i));
   const edition=editorialEdition(rows,next,now,preferences,true);
   return [edition.lead,...edition.sections.flatMap(s=>s.items)].filter(Boolean);

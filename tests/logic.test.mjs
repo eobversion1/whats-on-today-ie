@@ -2390,6 +2390,21 @@ test("verified weekly WWE shows appear in the preceding evening without moving t
 });
 
 
+test("carry verified weekly AEW across midnight without promoting delayed or unverified coverage",()=>{
+  const next=shift(editionDay,1);
+  const event=pickRow("aew-night",{category:"Sport",title:"AEW Dynamite",source:"verified",
+    channel:null,platform:"MyAEW",market:"IE",access:"subscription",competition:"AEW",
+    broadcast:"Live",sportKind:"live-event",following:"AEW",date:next,
+    start:next+"T01:00:00Z",end:null,editorial:{fit:4.2}});
+  const picks=(patch={},prefs=makePreferences())=>overnightWrestling([{...event,...patch}],editionDay,editionNow,prefs);
+  assert.deepEqual(picks().map(i=>[i.id,i.date]),[[event.id,next]]);
+  assert.equal(picks({title:"AEW Collision"}).length,1);
+  for(const patch of [{stale:true},{broadcast:"Delayed coverage"},{broadcast:"Scheduled coverage"},
+      {source:"sky-epg-authorised"},{start:next+"T06:00:00Z"},{releaseFormat:"PPV"},{following:null}])
+    assert.equal(picks(patch).length,0);
+  assert.equal(picks({},makePreferences({hidden:[event.id]})).length,0);
+});
+
 test("weekday editorial priorities are contextual, with Friday evening and weekend transition",()=>{
   const day="2026-12-14", now=new Date(day+"T17:00:00Z"), prefs=makePreferences();
   const base={date:day,start:day+"T18:00:00Z",end:day+"T20:00:00Z",verifiedAt:day+"T16:00:00Z"};

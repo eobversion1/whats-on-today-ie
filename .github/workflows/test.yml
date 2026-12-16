@@ -91,7 +91,7 @@ jobs:
           gh run download 49672521648 --repo "$GITHUB_REPOSITORY" --name github-pages-49672521648-1 --dir "$RUNNER_TEMP/v369-reference"
           tar -xf "$RUNNER_TEMP/v369-reference/artifact.tar" -C "$RUNNER_TEMP/v369-reference"
           python tests/v369_production_snapshot.py "$RUNNER_TEMP/v369-reference" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: V370 performance baseline on actual published V369 artifact
+      - name: V370 paired comparison on actual published V369 artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/v370-source-integrity-performance'
         env:
           GH_TOKEN: ${{ github.token }}
@@ -104,34 +104,3 @@ jobs:
           cp -R site "$RUNNER_TEMP/v370-reader"
           cp "$RUNNER_TEMP/v369-perf-reference/data/schedule.json" "$RUNNER_TEMP/v370-reader/data/"
           python tests/v370_benchmark.py "$RUNNER_TEMP/v369-perf-reference" "$RUNNER_TEMP/v370-reader" | tee -a "$GITHUB_STEP_SUMMARY"
-          BENCH_SW=1 BENCH_CPU=2 python tests/v370_benchmark.py "$RUNNER_TEMP/v369-perf-reference" "$RUNNER_TEMP/v370-reader" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: Restore eligible public units for manual V370 rehearsal only
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/v370-source-integrity-performance'
-        uses: actions/cache/restore@caa296126883cff596d87d8935842f9db880ef25
-        with:
-          path: |
-            .cache/public/eligible-units.json
-            .cache/public/quality-reference.json
-            .cache/public/tmdb-metadata.json
-          key: public-guide-v2-49743313213-1
-          fail-on-cache-miss: true
-      - name: Rehearse forced recovery without publishing or writing the shared cache
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/v370-source-integrity-performance'
-        env:
-          GUIDE_AUTHORISED_EPG: "1"
-          CHROMIUM_BIN: /usr/bin/google-chrome
-        run: |
-          set -euo pipefail
-          cp .cache/public/eligible-units.json .cache/public/units.json
-          python -m guide.refresh --public --cache .cache/public --force
-          python scripts/check_publication.py site/data/schedule.json --editorial-source-contract --editorial-browser
-          python scripts/build.py --public
-          sha256sum dist/data/schedule.json
-      - name: Retain the checked public rehearsal for inspection
-        if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/v370-source-integrity-performance'
-        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
-        with:
-          name: v370-rehearsal
-          path: dist
-          retention-days: 1
-          if-no-files-found: error
