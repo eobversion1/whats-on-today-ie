@@ -36,7 +36,8 @@ def editorial_gate(path):
     now = datetime.now(UTC).isoformat()
     command = ["node", str(root / "scripts/editorial_gate.mjs"), str(path.resolve().parent), now]
     if "--editorial-source-contract" in sys.argv[2:]:
-        command.append(str(root / "guide/editorial_broadcasts.json"))
+        command.extend(str(root / "guide" / name) for name in
+                       ("editorial_broadcasts.json", "launch_announcements.json"))
     raw = subprocess.check_output(command, text=True)
     report = json.loads(raw)
     print("\n### Seven-day production editorial acceptance")
@@ -46,6 +47,8 @@ def editorial_gate(path):
         print("  - Protected opportunities: " + (", ".join(day["required"]) or "none identified in source rows"))
         print("  - Overview: " + ("; ".join(f'{r["at"]} {r["title"]}' for r in day["overview"]) or "no viewing picks"))
         print("  - Other acclaimed prime-time films: " + ("; ".join(f'{r["at"]} {r["title"]}' for r in day["contenders"]) or "none"))
+        for label in day["expired"]:
+            print(f"  - Dated evidence expired for {label}. Recheck the source before treating this as an original or live transmission.")
         for soap in day["soapCoverage"]:
             if not soap["eligible"]:
                 print(f'  - {soap["name"]}: no eligible episode confirmed ({soap["evidence"]} matching source rows); review dated coverage, not assumed cancellation.')

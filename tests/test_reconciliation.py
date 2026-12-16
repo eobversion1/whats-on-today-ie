@@ -219,3 +219,31 @@ class SeasonalEpisodeEvidenceTests(TestCase):
         left = dict(season=13, episodeNumber=35)
         right = dict(season=13, episodeNumber=17)
         self.assertEqual(quality.slot_reason([left, right]), "episode-disagreement")
+
+    def test_exact_episode_subject_and_irish_simulcast(self):
+        slot = dict(category="TV", channel="bbc-one", market="GB", status="confirmed", date="2026-12-20",
+                    start="2026-12-20T19:00:00Z", end="2026-12-20T20:00:00Z", season=49, episodeNumber=11)
+        sky = dict(slot, title="Antiques Roadshow: Unseen Treasures", programmeId="sky:p", seriesId="sky:s",
+                   skyEventId="x", source="sky-epg-authorised", id="a", providerNewFlag=True, endConfidence="confirmed")
+        tv = dict(slot, title="Antiques Roadshow", episodeId="tvmaze:3849250", source="tvmaze-gb",
+                  id="b", originalDate=slot["date"], broadcast="New", endConfidence="estimated",
+                  url="https://www.tvmaze.com/episodes/3849250/antiques-roadshow-49x11-unseen-treasures")
+        merged, = reconcile_tv([tv, sky])
+        self.assertEqual(merged["corroboration"][0]["id"], "b")
+        for change in (dict(title="Antiques Roadshow: Other Subject"), dict(providerNewFlag=False), dict(season=48),
+                       dict(episodeNumber=12), dict(seriesId=None), dict(skyEventId=None),
+                       dict(end="2026-12-20T20:05:00Z"), dict(stale=True), dict(broadcast="Replay")):
+            self.assertEqual(len(reconcile_tv([tv, {**sky, **change}])), 2)
+        sky.update(channel="sky-one", market="IE", scheduleRegion="IE", skyServiceId="3082",
+                   title="New: Dynamo Vs Houdini", season=1, episodeNumber=1,
+                   providerNewFlag=True, providerNewLabel=True)
+        tv.update(channel="sky-one", title="Dynamo Vs Houdini", season=1, episodeNumber=1,
+                  url="https://www.tvmaze.com/episodes/3849250/dynamo-vs-houdini-1x01-the-burning-car-escape")
+        merged, = reconcile_tv([sky, tv])
+        self.assertEqual((merged["id"], merged["market"], merged["corroboration"][0]["market"]), ("a", "IE", "GB"))
+        for change in (dict(providerNewFlag=False), dict(skyServiceId="3083"), dict(scheduleRegion="NI"),
+                       dict(title="New: Dynamo"), dict(start="2026-12-20T02:00:00Z")):
+            self.assertEqual(len(reconcile_tv([{**sky, **change}, tv])), 2)
+        for change in (dict(url=tv["url"].replace("houdini", "other")), dict(episodeId="tvmaze:9"),
+                       dict(originalDate="2026-12-19"), dict(broadcast="Repeat")):
+            self.assertEqual(len(reconcile_tv([sky, {**tv, **change}])), 2)

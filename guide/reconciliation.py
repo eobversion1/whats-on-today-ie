@@ -19,6 +19,38 @@ def evidence(row):
             if k in row}
 
 
+def numbered_transmission(sky, tv, slug, numbers):
+    """Match a named episode or an explicitly new Sky One transmission.
+
+    The caller checks both boundaries and the TVmaze episode URL and ID.
+    No season conversions, shortened subjects or inferred premiere flags.
+    """
+    if (not numbers or sky.get("providerNewFlag") is not True or not sky.get("seriesId") or not sky.get("skyEventId")
+            or tv.get("originalDate") != sky["date"] or tv.get("broadcast") != "New"
+            or tv.get("category") != "TV" or sky.get("category") != "TV"
+            or any(type(sky.get(k)) is not int or sky[k] <= 0 or type(tv.get(k)) is not int
+                   or sky[k] != tv[k] for k in ("season", "episodeNumber"))):
+        return False
+    series = key(tv["title"])
+    # TVmaze elides possessive apostrophes in its URL slugs.
+    if not series or key(slug[:numbers.start()]) != key(re.sub("['’]", "", tv["title"])):
+        return False
+    subject = key(slug[numbers.end():])
+    if not subject:
+        return False
+    if sky["market"] == tv["market"]:
+        head, sep, tail = re.sub(r"^New:\s*", "", sky["title"], flags=re.I).partition(":")
+        return bool(sep and key(head) == series and key(tail) == subject and len(subject) >= 5
+                    and not subject.startswith("episode ") and not tail.endswith(("...", "…")))
+    # An IE/GB simulcast corroborates episode identity only. Keep the IE
+    # access, source title and transmission. Never move the earlier airing.
+    return (sky["channel"] == "sky-one" and sky.get("skyServiceId") == "3082"
+            and sky.get("scheduleRegion") == sky["market"] == "IE"
+            and tv["market"] == "GB" and tv["source"] == "tvmaze-gb"
+            and sky.get("providerNewLabel") is True
+            and sky["title"].startswith("New: ") and key(sky["title"][5:]) == series)
+
+
 def same_programme(sky, tv):
     """Only use a TVmaze episode slug to corroborate identity, never to supply copy."""
     theatre = sky.get("channel") == "sky-arts" and tv.get("title") == "National Theatre Live"
@@ -29,7 +61,7 @@ def same_programme(sky, tv):
             or sky["start"] != tv.get("start") or sky["date"] != tv.get("date")
             or sky["market"] != tv["market"] and not (
                 sky["market"] == "IE" and sky.get("scheduleRegion") == "IE" and tv["market"] == "GB"
-                and sky["channel"] in {"channel-4", "bbc-four", "sky-arts"} and (sky.get("episodeNumber") or theatre))
+                and sky["channel"] in {"channel-4", "bbc-four", "sky-arts", "sky-one"} and (sky.get("episodeNumber") or theatre))
             or sky["category"] not in {"TV", "News"} or tv["category"] not in {"TV", "News"}
             or any(sky.get(k) and tv.get(k) and sky[k] != tv[k]
                    for k in ("episodeId", "episodeNumber", "eventId", "releaseYear"))):
@@ -46,6 +78,8 @@ def same_programme(sky, tv):
     title = key(re.sub(r"^New:\s*", "", sky["title"], flags=re.I))
     series = key(tv["title"])
     channel = sky["channel"]
+    if channel == "sky-one" and sky["market"] != tv["market"]:
+        return numbered_transmission(sky, tv, slug, numbers)
     if sky.get("season") and tv.get("season") and sky["season"] != tv["season"]:
         # ITV's series number and TVmaze's calendar year are separate schemes.
         prefix = "tonight-" + sky["date"] + "-"
@@ -67,6 +101,8 @@ def same_programme(sky, tv):
                 and title.removesuffix(" new") == play + " national theatre live")
     if not numbers or not sky.get("episodeNumber") or not sky.get("season") and channel != "bbc-four":
         return False
+    if numbered_transmission(sky, tv, slug, numbers):
+        return True
     # A seasonal episode can have a more specific broadcaster title than
     # the series name. Require both providers' explicit S/E, the exact
     # series slug, a specific Christmas-special slug and the same market.

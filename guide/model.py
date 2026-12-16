@@ -182,6 +182,13 @@ def reconciled(entries):
                         and previous.get("originalDate") == previous["date"]
                         and key(previous.get("broadcast") or "") in {"new", "premiere", "first run", "first airing", "first broadcast"}
                     )
+                    if (verified_original and item["source"] == "sky-epg-authorised"
+                            and previous.get("corroboration") and item.get("id")):
+                        # Keep the original bookmark and the contradictory flag
+                        # as evidence, without applying it to the verified row.
+                        previous["corroboration"][-1].update({
+                            k: item[k] for k in ("id", "verifiedAt", "start", "end", "providerNewFlag",
+                                                "providerNewLabel", "programmeId") if k in item})
                     for field in ("providerNewFlag", "providerNewLabel"):
                         if field not in previous and type(item.get(field)) is bool:
                             if verified_original and item[field] is False:

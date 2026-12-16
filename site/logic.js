@@ -66,11 +66,51 @@ export function normalize(value = "") {
   return result;
 }
 
+function searchableNames(item) {
+  const aliases = item.category === "News" ? (bulletinIdentity(item)?.[1] ?? []) : [];
+  return [item.title, programmeTitle(item), ...aliases, item.competition, ...(item.teams ?? []),
+    ...(item.category === "Sport" ? item.sportAliases ?? [] : [])].map(normalize);
+}
 function findGroup(item, groups) {
   if (!groups.length) return undefined;
-  const aliases = item.category === "News" ? (bulletinIdentity(item)?.[1] ?? []) : [];
-  const searchable = [item.title, programmeTitle(item), ...aliases, item.competition, ...(item.teams ?? []), ...(item.category === "Sport" ? item.sportAliases ?? [] : [])].map(normalize);
+  const searchable = searchableNames(item);
   return groups.find(group => group.some(alias => searchable.includes(normalize(alias))))?.[0];
+}
+
+// Compile once per decoration pass. Preserve group order even when a team,
+// a competition and several aliases all match the same broadcast.
+export function followMatcher(profile, preferences) {
+  function index(groups) {
+    const aliases=new Map();
+    groups.forEach((group, rank)=>{
+      for(const name of group) {
+        const alias=normalize(name);
+        if(!aliases.has(alias)) aliases.set(alias,{rank,name:group[0]});
+      }
+    });
+    return names=>{
+      let first;
+      for(const name of names) {
+        const hit=aliases.get(name);
+        if(hit && (!first || hit.rank<first.rank)) first=hit;
+      }
+      return first?.name;
+    };
+  }
+  const priority=index((preferences.priorityFollows??[]).map(name=>[name]));
+  const extra=index(preferences.extraFollows.map(name=>[name]));
+  const f=profile.follow;
+  const sports=index([f.Teams,f["Competitions and wrestling"]].flatMap(groups=>groups??[]));
+  const other=index([f.Soaps,f.News,f.Comedy,f.TV].flatMap(groups=>groups??[]));
+  return item=>{
+    const names=searchableNames(item);
+    const top=priority(names);
+    if(top && !preferences.unfollowed.includes(top)) return top;
+    const explicit=extra(names);
+    if(explicit && !preferences.unfollowed.includes(explicit)) return explicit;
+    const found=(item.category==="Sport"?sports:other)(names);
+    return preferences.unfollowed.includes(found) ? undefined : found;
+  };
 }
 
 export function followMatch(item, profile, preferences) {
@@ -991,7 +1031,17 @@ export function isStale(item, now) {
 // Both the reader and the service worker check the same snapshot before use.
 // Publication policy and the rolling coverage comparison run upstream.
 const states=new Set(["confirmed","announced","unverified","rescheduled","cancelled"]);
-const timestamp=value=>typeof value==="string" && /T.*(?:Z|[+-]\d\d:\d\d)$/.test(value) && Number.isFinite(Date.parse(value));
+// A schedule repeats the same source check and slot times many times.
+const validTimes=new Set();
+function timestamp(value) {
+  if(validTimes.has(value)) return true;
+  if(typeof value!=="string" || !/T.*(?:Z|[+-]\d\d:\d\d)$/.test(value) || !Number.isFinite(Date.parse(value))) return false;
+  if(value.length<=40) {
+    if(validTimes.size>=16384) validTimes.clear();
+    validTimes.add(value);
+  }
+  return true;
+}
 const textField=value=>typeof value==="string" && value.trim().length>0;
 const lists=["genres","teams","sportAliases","hosts","guests","performers","musicalGuests","irishOptions"];
 const stringList=value=>Array.isArray(value)&&value.every(textField);
@@ -1464,6 +1514,7 @@ const dailyBulletins = [
   ["virgin-19:00", ["virgin media news at 7"], ["vm-one"]],
   ["tg4-nuacht", ["nuacht tg4","nuacht"], ["tg4"]],
   ["channel-four-news", ["channel 4 news"], ["channel-4","channel-4-ni"]],
+  ["five-weekend", ["5 news weekend"], ["5"]],
   ["five-lunchtime", ["5 news at lunchtime"], ["5"]],
   ["five-at-five", ["5 news at 5","5 news at five","5 news with dan walker"], ["5"]],
 ];
@@ -1479,8 +1530,16 @@ export function promotionLabel(item) {
   return displayTitle(item)!==item.title || /^New:\s+/.test(item.sourceTitle) || item.providerNewLabel || item.broadcast==="New" ? "New" : "";
 }
 
+const programmeNames=new Map();
 function programmeTitle(item) {
-  return normalize(item.title).replace(/^(?:(?:new (?!year\b)|live ))+/, "");
+  const title=normalize(item.title);
+  if(programmeNames.has(title)) return programmeNames.get(title);
+  const name=title.replace(/^(?:(?:new (?!year\b)|live ))+/, "");
+  if(title.length<=120) {
+    if(programmeNames.size>=16384) programmeNames.clear();
+    programmeNames.set(title,name);
+  }
+  return name;
 }
 // Require positive first-run evidence for the five late-night favourites.
 const firstRunComedyTitles = new Set([
@@ -1930,7 +1989,7 @@ export function nowAndNext(items,now,preferences) {
 export function currentPersonalChoices(items,now,preferences) {
   const day=irelandDate(now), clock=now.valueOf(), first=shift(day,-1), last=shift(day,1);
   const rows=curatedBroadcasts(items.filter(i=>i.date>=first && i.date<=last &&
-    i.category!=="Streaming" && i.start && editorialEligible(i,i.date,now,preferences) &&
+    i.category!=="Streaming" && i.start && Date.parse(i.start)<=clock+90*60000 && editorialEligible(i,i.date,now,preferences) &&
     personalRelevant(i,preferences) && !completedProgramme(i,now) &&
     (i.category!=="Soaps" || firstRunSoap(i) || regularSoap(i)) &&
     (stateOf(i,now)==="On now" || Date.parse(i.start)>clock && Date.parse(i.start)<=clock+90*60000)),preferences,now)
@@ -2221,12 +2280,13 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   return {lead, sections, upcoming:[], upcomingPremium:[]};
 }
 
-// A weekly WWE broadcast after midnight belongs to the previous viewing
+// A weekly WWE or AEW broadcast after midnight belongs to the previous viewing
 // evening as well as its real civil date. Keep the actual date and time.
 export function overnightWrestling(items,day,now,preferences) {
   const next=shift(day,1);
   const rows=items.filter(i=>i.date===next && i.start && localTime(i.start)<"06:00" &&
-    regularWrestling(i) &&
+    (regularWrestling(i) || i.competition==="AEW" && i.following && i.broadcast==="Live" &&
+      liveSportEligible(i) && /^aew (?:dynamite|collision)(?: |$)/.test(programmeTitle(i))) &&
     !premiumWrestling(i));
   const edition=editorialEdition(rows,next,now,preferences,true);
   return [edition.lead,...edition.sections.flatMap(s=>s.items)].filter(Boolean);
@@ -2239,17 +2299,18 @@ function advanceSpecial(item) {
 }
 
  // Multi-day planning uses the same daily editorial rules, not a second feed.
-export function weeklyEditorial(items, start, days, now, preferences) {
+export function weeklyEditorial(items, start, days, now, preferences, editions=null) {
   const today=irelandDate(now), byDay=new Map();
   for(const item of items){if(!byDay.has(item.date))byDay.set(item.date,[]);byDay.get(item.date).push(item);}
   const filmOptions=[];
   const plan=Array.from({length:days},(_,offset)=>{
     const date=shift(start,offset),daily=byDay.get(date)??[];
-    const edition=editorialEdition(daily.filter(i=>
+    const edition=editions?.get(date) ?? editorialEdition(daily.filter(i=>
       (i.category!=="News" || i.editorial?.exceptionalProgramme || i.editorial?.majorEvent) &&
       (rugbyEditorialScope(i)!=="Champions Cup rugby" || rugbyHighlightPriority(i) ||
         i.teams?.some(team=>normalize(team)===normalize(i.following))) &&
       (date!==today || i.category==="Streaming" || !i.start || Date.parse(i.start)>=now.valueOf() || stateOf(i,now)==="On now")),date,now,preferences);
+    editions?.set(date,edition);
     filmOptions.push(...[edition.lead,...edition.sections.flatMap(s=>s.items)]
       .filter(i=>i?.category==="Films" && (i.editorial?.fit>=4.5 || i.editorial?.filmClassic)));
     const rows=[...(edition.lead?[edition.lead]:[]), ...edition.sections.flatMap(s=>s.items.slice(0,1))];
@@ -2518,8 +2579,8 @@ export function eveningEditorial(items, day, now, preferences, dailyCandidates=i
   };
 }
 
-export function upcomingExceptional(items, day, now, preferences) {
-  const days = weeklyEditorial(items,shift(day,1),7,now,preferences);
+export function upcomingExceptional(items, day, now, preferences, editions=null) {
+  const days = weeklyEditorial(items,shift(day,1),7,now,preferences,editions);
   const rows = days.flatMap(d=>d.picks)
     .filter(i=>premiumWrestling(i)||priorityDarts(i)||i.editorial?.majorEvent||i.editorial?.prioritySNLUK||i.editorial?.newFavourite||i.editorial?.exceptionalProgramme||advanceSpecial(i));
   const announced=days.flatMap(d=>d.announced).filter(i=>Number(i.significance)>=4);

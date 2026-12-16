@@ -1,8 +1,8 @@
 import {
   nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
-  currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatch, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
+  currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatcher, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, priorityDarts, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3690";
+} from "./logic.js?v=3700";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -64,6 +64,7 @@ function escape(value) {
 }
 
 function safeUrl(value) {
+  if(!value) return null;
   try {
     const url = new URL(value);
     return url.protocol === "https:" && !url.username && !url.password ? url.href : null;
@@ -229,16 +230,17 @@ function decorated() {
   function boundary(row) {
     const stamp=Date.parse(row.verifiedAt||row.retrievedAt);
     const cap=row.source==="verified"&&row.status==="announced"&&!row.start?336:48;
-    const expiry=stamp+Math.min(cap,Math.max(1,row.maxAgeHours??36))*3630000;
+    const expiry=stamp+Math.min(cap,Math.max(1,row.maxAgeHours??36))*3600000;
     const credits=Date.parse(row.creditsVerifiedAt);
-    for(const t of [stamp-5000,expiry+1,credits,credits+36*3630000+1])
+    for(const t of [stamp-5000,expiry+1,credits,credits+36*3600000+1])
       if(t>now) until=Math.min(until,t);
   }
+  const matchFollow=followMatcher(state.profile,state.preferences);
   const items=filmBreaks((state.data?.listings ?? []).map(raw => {
     boundary(raw);
     for(const alt of raw.alternatives??[]) boundary(alt);
     const item = canonicalEditorialItem(currentCredits({...raw, stale: isStale(raw, state.now)}, state.now));
-    const following = followMatch(item, state.profile, state.preferences);
+    const following = matchFollow(item);
     const editorial = editorialMatch(item, state.profile, state.preferences, state.editorial);
     if (item.channel && !accessAllowed(item, state.preferences)) {
       const alternative = item.alternatives?.find(offer => accessAllowed(offer, state.preferences));
@@ -415,7 +417,21 @@ function liveTiming(item) {
   return item.category!=="Streaming" && item.status==="confirmed" && item.start ?
     ` data-live-id="${escape(item.id)}"` : "";
 }
+// Full listings can have thousands of closed disclosures. Retain the
+// exact displayed item (including alternatives) until it is opened.
+const pendingDetails=new Map();
+function fillDetails(element) {
+  const item=pendingDetails.get(element.dataset.item);
+  if(!item || !body.contains(element)) return;
+  element.insertAdjacentHTML("beforeend",details(item));
+  pendingDetails.delete(item.id);
+}
+body.addEventListener("toggle",event=>{
+  if(event.target.matches("details[data-item][open]")) fillDetails(event.target);
+},true);
 function row(item) {
+  const defer=state.view==="All Listings" && !state.openItems.has(item.id);
+  if(defer) pendingDetails.set(item.id,item);
   const selected = state.preferences.saved.includes(item.id);
   const status = stateOf(item, state.now);
   const time = item.category === "Streaming" ? (item.date!==selectedDay()?shortDate.format(new Date(item.date+"T12:00:00Z")):item.stale?"Release":"New") : localTime(item.start);
@@ -429,7 +445,7 @@ function row(item) {
         <div class="row-tags">${chips(item)}</div>
         <span class="row-chevron">${icon("down", 16)}</span>
       </summary>
-      ${details(item)}
+      ${defer ? "" : details(item)}
     </details>
     <button type="button" class="save-button${selected ? " saved" : ""}" aria-label="${selected ? "Remove from" : "Save to"} watchlist, ${escape(displayTitle(item))}" aria-pressed="${selected}" data-save="${escape(item.id)}">${icon("bookmark", 18)}</button>
   </article>`;
@@ -532,7 +548,7 @@ let promotionCache;
 function dailyOverview(items) {
   // A date change within one clock tick uses the same weekly competition.
   if(promotionCache?.items!==items || promotionCache.now!==state.now)
-    promotionCache={items,now:state.now,pool:promotionPool(items,state.now,state.preferences)};
+    promotionCache={items,now:state.now,editions:new Map(),pool:promotionPool(items,state.now,state.preferences)};
   const {pool}=promotionCache;
   const picks=eveningEditorial(pool,selectedDay(),state.now,state.preferences,items);
   // Weekly promotion can prefer a later showing. Select each daily edition
@@ -564,7 +580,7 @@ function tonightAtAGlance({viewing,listening,edition}) {
   return `<section class="tonight-overview" aria-label="Daily and overnight picks"><div class="section-caption"><h2>${icon("clock",20)} ${day===currentDay()?"Today at a glance":"Day at a glance"}</h2><span class="secondary">Until 06:00 · ${shortDate.format(new Date(next+"T12:00Z"))}</span></div><div class="tonight-columns">${panel("What to watch",viewing)}${panel("What to listen to",listening)}</div></section>`;
 }
 function upcomingEvents(items,overview) {
-  const rows=upcomingExceptional(items,selectedDay(),state.now,state.preferences).filter(i=>!overview.ids.has(i.id));
+  const rows=upcomingExceptional(items,selectedDay(),state.now,state.preferences,promotionCache.editions).filter(i=>!overview.ids.has(i.id));
   if (!rows.length) return "";
   return `<section class="edition-section"><div class="section-caption"><h2>Coming up this week</h2></div><div class="edition-grid">${rows.map(i=>editorialCard(i,false,true)).join("")}</div></section>`;
 }
@@ -696,7 +712,10 @@ function streaming(items, standalone = false) {
 }
 
 function nowNext(items) {
-  const {now,next}=nowAndNext(items,state.now,state.preferences);
+  const fallback=()=>{
+    const {now,next}=nowAndNext(items,state.now,state.preferences);
+    return content("On now",now)+content("Up next",next);
+  };
   const content = (name, item) => item ? `<button class="now-item" type="button" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}">
       <span class="now-label ${name === "On now" ? "now-live" : ""}"><span></span>${name}</span>
       <strong>${escape(displayTitle(item))}</strong><span class="now-meta"><span>${item.date !== currentDay() ? escape(shortDate.format(new Date(item.start))) + " · " : ""}${localTime(item.start)} · ${escape(viewingOptions(item))}</span>${remainingTime(item,state.now)?`<span class="now-remaining">${escape(remainingTime(item,state.now))}</span>`:""}</span>
@@ -705,9 +724,9 @@ function nowNext(items) {
   if(front) {
     const {watch,listen}=currentPersonalChoices(items,state.now,state.preferences);
     const choice=(label,item)=>item?`<div class="current-choice"><h3>${label}</h3>${content(stateOf(item,state.now)==="On now"?"On now":"Up next",item)}</div>`:"";
-    return `<section class="sidebar-card current-choices" id="now-next" aria-label="Now and next"><h2>${icon("pulse", 19)} Worth catching now</h2>${watch||listen?`<div class="current-choices-grid">${choice("Watch",watch)}${choice("Listen",listen)}</div>`:content("On now",now)+content("Up next",next)}</section>`;
+    return `<section class="sidebar-card current-choices" id="now-next" aria-label="Now and next"><h2>${icon("pulse", 19)} Worth catching now</h2>${watch||listen?`<div class="current-choices-grid">${choice("Watch",watch)}${choice("Listen",listen)}</div>`:fallback()}</section>`;
   }
-  return `<section class="sidebar-card" id="now-next" aria-label="Now and next"><h2>${icon("pulse", 19)} Now & Next</h2>${content("On now", now)}${content("Up next", next)}</section>`;
+  return `<section class="sidebar-card" id="now-next" aria-label="Now and next"><h2>${icon("pulse", 19)} Now & Next</h2>${fallback()}</section>`;
 }
 
 function clashBox(items) {
@@ -760,7 +779,7 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 369 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 370 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
@@ -851,6 +870,7 @@ function renderTMDBCredits() {
   if (!footer.firstChild) footer.innerHTML = `<strong>Credits</strong> <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer"><img src="${tmdbLogo}" alt="TMDB" width="80" style="height:auto;vertical-align:middle"></a> <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>`;
 }
 function render() {
+  pendingDetails.clear();
   const focus=document.activeElement;
   const dateFocus=focus?.closest("#day-controls button");
   const dateKey=dateFocus && Object.keys(dateFocus.dataset)[0];
@@ -952,6 +972,7 @@ function expandItem(id, day) {
     }
   }
   if (!element) return;
+  fillDetails(element.querySelector("details"));
   element.querySelector("details").open = true;
   element.querySelector("summary").focus({preventScroll: true});
   element.scrollIntoView({block: "center", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth"});

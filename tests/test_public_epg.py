@@ -326,6 +326,24 @@ class CoverageBudgetTests(TestCase):
             self.assertTrue(any(j.day == day for j in first), day)
         self.assertEqual(sum(j.day == days[6] for j in due), 0)
 
+    def test_forced_recovery_checks_overdue_days_before_optional_rechecks(self):
+        plan = list(epg.planned_jobs(None, NOW.date(), 7, ('sky', 'bbc', 'film')))
+        previous = {j.name: {"succeededAt": iso(NOW - timedelta(hours=5)), "rows": [{}]}
+                    for j in plan if j.day}
+        tomorrow = [j for j in plan if j.day == "2026-12-12"]
+        for job in tomorrow[:40]:
+            previous[job.name]["succeededAt"] = iso(NOW - timedelta(hours=12))
+        failed = "sky:IE:4022:2026-12-15"
+        previous[failed]["error"] = "ScheduleGapError"
+        before = json.dumps(previous, sort_keys=True)
+        ordered = epg.priority_plan(plan, NOW.date(), previous)
+        recovery = epg.fair_forward_plan(ordered, previous, NOW, NOW.date(), force=True)
+        self.assertCountEqual([j.name for j in recovery], [j.name for j in ordered])
+        self.assertIsNone(recovery[0].day)
+        self.assertCountEqual([j.name for j in recovery[1:42]], [j.name for j in tomorrow[:40]]+[failed])
+        self.assertEqual(recovery[42].day, DAY)
+        self.assertEqual(json.dumps(previous, sort_keys=True), before)
+
     def test_forward_allocation_does_not_make_deferral_a_success(self):
         jobs = list(epg.planned_jobs(None, NOW.date(), 7, ('sky','bbc','film')))
         old = {j.name: {"succeededAt": iso(NOW-timedelta(hours=25)),
