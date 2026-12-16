@@ -1,4 +1,4 @@
-# What's On Today Ireland · V369 Stability & Editorial Consolidation
+# What's On Today Ireland · V370 Source Integrity & Performance
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -159,7 +159,7 @@ python tests/migration_browser.py
 
 See [operations and rollback](deploy/README.md), [design handover](ARCHITECTURE.md), [coverage](COVERAGE.md), [sources and licensing](DATA_SOURCES.md), [security](SECURITY.md) and [release evidence](PHASE2_STATUS.md). TVmaze data carries separate CC BY-SA attribution.
 
-## V370 candidate verification
+## V370 source integrity, performance and consolidation
 
 Keep the V369 editorial floor. Include the named Channel 5 weekend bulletin on its own outlet, with the same opt-out and source preference as other Channel 5 bulletins. Keep conflicting timings in All Listings. Check exact dated soap and wrestling evidence before each release. The evidence expires under the usual rules. Carry verified live overnight AEW Dynamite and Collision into the previous evening’s wrestling section while retaining their actual dates. A scheduled stream alone does not establish a live event.
 
