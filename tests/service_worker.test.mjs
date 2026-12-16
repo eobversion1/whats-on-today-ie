@@ -176,3 +176,35 @@ test("V357 startup requests overlap reader loading and are single use",async()=>
   const builder=await readFile(new URL("../scripts/github_edition.mjs",import.meta.url),"utf8");
   assert.ok(builder.includes("guide-bootstrap"));
 });
+
+
+test("digest memo only skips validation for identical previously accepted bytes, with clock guard",async()=>{
+  const {webcrypto}=await import("node:crypto");
+  const listeners={},scope="https://example.test/guide/";
+  let validations=0,clock=Date.parse("2025-01-02T12:00:00Z");
+  class TestDate extends Date {
+    constructor(...args){super(...(args.length?args:[clock]));}
+    static now(){return clock;}
+  }
+  const sandbox=vm.createContext({
+    acceptableSnapshot:(...args)=>{validations++;return acceptableSnapshot(...args);},
+    self:{registration:{scope},addEventListener:()=>{}},
+    URL,Response,crypto:webcrypto,TextDecoder,Date:TestDate
+  });
+  vm.runInContext(worker,sandbox);
+  const stamp=async data=>{
+    sandbox.input=Response.json(data);
+    return vm.runInContext("snapshotStamp(input)",sandbox);
+  };
+  assert.equal(await stamp(sample),Date.parse(sample.attemptedAt));
+  assert.equal(await stamp(sample),Date.parse(sample.attemptedAt));
+  assert.equal(validations,1);
+  assert.equal(await stamp({...sample,listings:[]}),0);
+  assert.equal(validations,2);
+  clock=Date.parse("2025-01-02T09:00:00Z");
+  assert.equal(await stamp(sample),0);
+  assert.equal(validations,3);
+  clock=Date.parse("2025-01-02T12:00:00Z");
+  assert.equal(await stamp(sample),Date.parse(sample.attemptedAt));
+  assert.equal(validations,3);
+});
