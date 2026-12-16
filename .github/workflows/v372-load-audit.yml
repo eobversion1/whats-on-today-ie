@@ -1,0 +1,63 @@
+name: V372 read-only loading audit
+on:
+  push:
+    branches: [audit-v372-load]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - name: Fetch and verify published reference builds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for run in 49838019124 49842436013; do
+            mkdir -p "$RUNNER_TEMP/$run"
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "github-pages-$run-1" --dir "$RUNNER_TEMP/$run"
+            tar -xf "$RUNNER_TEMP/$run/artifact.tar" -C "$RUNNER_TEMP/$run"
+          done
+          python - <<'PY'
+          import hashlib,json,os,pathlib
+          root=pathlib.Path(os.environ["RUNNER_TEMP"])
+          for run,commit in [("49838019124","6ea26726c4db45b97d4dfb861729671af1a16a23"),("49842436013","e35c7236ef1392094f6b76b7b989b099195a8ea6")]:
+              p=root/run
+              manifest=json.loads((p/"build-provenance.json").read_text())
+              payload=(p/"data/schedule.json").read_bytes()
+              assert manifest["sourceCommit"]==commit and manifest["scheduleSha256"]==hashlib.sha256(payload).hexdigest()
+              print(run,"bytes",len(payload),"listings",len(json.loads(payload)["listings"]))
+          PY
+      - name: Public CDN transfer probe (US runner, not Irish user latency)
+        run: |
+          for i in 1 2 3; do
+            for path in index.html data/schedule.json; do
+              curl --compressed -fsSL --max-time 25 -o /dev/null -w "$path HTTP %{http_code} TTFB %{time_starttransfer} total %{time_total} transferred %{size_download} bytes\n" "https://eobversion1.github.io/whats-on-today-ie/$path" || true
+            done
+          done
+      - name: Paired browser load comparison on identical V371 data
+        env:
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          python -m pip install playwright==1.56.0
+          cp "$RUNNER_TEMP/49838019124/data/schedule.json" "$RUNNER_TEMP/49842436013/data/schedule.json"
+          python - "$RUNNER_TEMP/49838019124" "$RUNNER_TEMP/49842436013" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import sys
+          sys.path.insert(0,"tests")
+          import v370_benchmark as benchmark
+          benchmark.BASE="6ea26726c4db45b97d4dfb861729671af1a16a23"
+          benchmark.main()
+          PY
+          BENCH_SW=1 python - "$RUNNER_TEMP/49838019124" "$RUNNER_TEMP/49842436013" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import sys
+          sys.path.insert(0,"tests")
+          import v370_benchmark as benchmark
+          benchmark.BASE="6ea26726c4db45b97d4dfb861729671af1a16a23"
+          benchmark.main()
+          PY
