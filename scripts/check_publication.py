@@ -12,10 +12,10 @@ from guide.quality import validate
 
 if __package__:
     from .publication_policy import check_public
-    from .source_review import report as source_review
+    from .source_review import report as source_review, dependency_report
 else:
     from publication_policy import check_public
-    from source_review import report as source_review
+    from source_review import report as source_review, dependency_report
 
 
 def check(path):
@@ -33,6 +33,7 @@ def check(path):
     for source in data["sources"]:
         print(f'- {source["name"]} — {source["status"]}, {source["count"]} rows')
     source_review(data, now)
+    dependency_report(data, now)
 
 
 def editorial_gate(path):
