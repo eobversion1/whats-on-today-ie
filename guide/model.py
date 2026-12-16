@@ -238,7 +238,14 @@ def reconciled(entries):
         if episode_id and channel and item["start"] and not suppressed:
             broadcast_key = (item["category"], episode_id, item["date"])
             bucket = alternatives.setdefault(broadcast_key, [])
-            compatible = [row for row in bucket if not _sport_identity_conflict(row, item)]
+            # A fresh confirmed offer must not disappear under an expired
+            # primary when its original outlet fails. Retain the stale row
+            # and its old verification for transparency; do not renew it.
+            # Normal healthy grouping and explicit cancellation precedence
+            # are unchanged. The new primary retains its own stable ID.
+            compatible = [row for row in bucket if not _sport_identity_conflict(row, item)
+                          and not (row.get("status") == item.get("status") == "confirmed"
+                                   and row.get("stale") is True and item.get("stale") is not True)]
             first = compatible[-1] if compatible else None
             if first and first.get("channel") != channel:
                 first.setdefault("alternatives", []).append({
