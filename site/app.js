@@ -1152,6 +1152,7 @@ document.addEventListener("keydown", event => {
   }
 });
 
+let initialScheduleBytes=null;
 async function fetchJSON(name) {
   if (portableData) return portableData[name];
   const filename = name === "profile" ? "public-defaults" : name;
@@ -1161,6 +1162,11 @@ async function fetchJSON(name) {
   if (initial?.size === 0) delete globalThis.__guideInitialRequests;
   const response = await (request ?? fetch(`./data/${filename}.json`, {cache: "no-cache"}));
   if (!response.ok || response.redirected) throw new Error(`Could not load ${name}`);
+  // Preserve the actual response bytes for a first-visit worker seed.
+  // JSON reserialization can differ byte-for-byte from the publisher's file.
+  if(name==="schedule" && typeof navigator!=="undefined" &&
+      "serviceWorker" in navigator && !navigator.serviceWorker.controller)
+    initialScheduleBytes=response.clone().arrayBuffer().catch(()=>null);
   return response.json();
 }
 
@@ -1169,7 +1175,10 @@ const refreshSchedule=singleFlight(async()=>{
   lastRefreshAttempt=Date.now();
   try {
     const firstVisit=!portableData && "serviceWorker" in navigator && !navigator.serviceWorker.controller;
+    initialScheduleBytes=null;
     const data = await fetchJSON("schedule");
+    const seedBytes=initialScheduleBytes;
+    initialScheduleBytes=null;
     if (!acceptableSnapshot(data,state.data,new Date())) throw new Error("Invalid or older snapshot");
     // Identical immutable snapshot: retain decoration cache and data identity.
     if(!state.data||state.data.attemptedAt!==data.attemptedAt) {
@@ -1177,8 +1186,10 @@ const refreshSchedule=singleFlight(async()=>{
       state.data=data;
       // The first request can finish before the worker takes control. Seed
       // its validated cache from this response without a second network read.
-      if(firstVisit) navigator.serviceWorker.ready.then(registration=>{
-        registration.active?.postMessage({type:"initial-schedule",data});
+      if(firstVisit) navigator.serviceWorker.ready.then(async registration=>{
+        const bytes=await seedBytes;
+        if(bytes) registration.active?.postMessage({type:"initial-schedule",bytes},[bytes]);
+        else registration.active?.postMessage({type:"initial-schedule",data});
       }).catch(()=>{});
       if(migrated!==state.preferences) {
         state.preferences=migrated;
