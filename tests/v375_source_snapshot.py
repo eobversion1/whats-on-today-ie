@@ -68,5 +68,52 @@ def main(site):
             for alt in row.get("alternatives", []):
                 print("DARTS ALT", alt.get("channel"), json.dumps(evidence(alt), ensure_ascii=True))
 
+    # A release must demonstrate the narrow correction on the same real data,
+    # not merely make the aggregate warning disappear.
+    from guide.reconciliation import amended_overnight_sport
+    from scripts.publication_policy import check_public
+    import shutil
+    import tempfile
+    import subprocess
+    corrected = amended_overnight_sport(rows, now)
+    before_by_id = {r["id"]: r for r in rows}
+    after_by_id = {r["id"]: r for r in corrected}
+    removed = [r for uid, r in before_by_id.items() if uid not in after_by_id]
+    changed = [r for uid, r in after_by_id.items() if r != before_by_id[uid]]
+    print("REVISION EVIDENCE", json.dumps([{**evidence(r), "verifiedAt": r.get("verifiedAt")}
+          for r in rows if r.get("channel") == "tnt-sports-4" and r.get("skyEventId") in {"Efc8-401", "Efc8-405"}]))
+    assert len(removed) == len(changed) == 1, (removed, changed)
+    assert removed[0]["skyEventId"] == changed[0]["skyEventId"] == "Efc8-401"
+    assert removed[0]["start"] == "2026-12-20T23:15:00Z"
+    assert changed[0]["start"] == "2026-12-20T23:00:00Z" and changed[0]["end"] == "2026-12-21T00:00:00Z"
+    assert changed[0]["corroboration"][0]["id"] == removed[0]["id"]
+    assert changed[0]["verifiedAt"] == before_by_id[changed[0]["id"]]["verifiedAt"]
+    assert not any(r.get("sportKind") != "other" for r in removed + changed)
+    candidate = {**document, "listings": corrected}
+    after = schedule_audit(candidate, now)
+    assert after == {**audit, "overlappingStarts": 0}, (audit, after)
+    candidate["quality"] = {**document["quality"], "audit": after}
+    check_public(candidate)
+    clock = now.isoformat()
+    def projection(path):
+        return json.loads(subprocess.check_output(["node", str(ROOT / "scripts/editorial_gate.mjs"),
+            str(path / "data"), clock, str(ROOT / "guide/editorial_broadcasts.json"),
+            str(ROOT / "guide/launch_announcements.json")], text=True))
+    baseline = projection(site)
+    with tempfile.TemporaryDirectory() as work:
+        preview = Path(work) / "site"
+        shutil.copytree(site, preview)
+        (preview / "data/schedule.json").write_text(json.dumps(candidate))
+        result = projection(preview)
+        assert not result["failures"], result["failures"]
+        for left, right in zip(baseline["days"], result["days"], strict=True):
+            for field in ("required", "overview", "stageKeys", "editionCount", "timelineCount"):
+                assert left[field] == right[field], (left["day"], field)
+        report = Path(work) / "report.json"
+        report.write_text(json.dumps(result))
+        subprocess.run([sys.executable, str(ROOT / "tests/production_editorial_gate.py"),
+                        str(preview), str(report)], check=True)
+    print("PASS: exact V374 snapshot; two overlap signals removed, all other audit values and seven-day editorial projections preserved.")
+
 if __name__ == "__main__":
     main(Path(sys.argv[1]))
