@@ -36,7 +36,7 @@ def check(site, report):
         browser = runtime.chromium.launch(executable_path=os.environ.get("CHROMIUM_BIN", "/usr/bin/google-chrome"),
                                           args=["--no-sandbox"])
         for width in (1280, 390):
-            for mode in ("blocked", "allow"):
+            for mode in ("block", "allow"):
                 context = browser.new_context(viewport={"width": width, "height": 844},
                                               is_mobile=width < 600, has_touch=width < 600,
                                               service_workers=mode)
