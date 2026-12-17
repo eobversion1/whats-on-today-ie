@@ -280,3 +280,17 @@ jobs:
           gh run download 50057471137 --repo "$GITHUB_REPOSITORY" --name github-pages-50057471137-1 --dir "$RUNNER_TEMP/v380-reference"
           tar -xf "$RUNNER_TEMP/v380-reference/artifact.tar" -C "$RUNNER_TEMP/v380-reference"
           python tests/v381_film_snapshot.py "$RUNNER_TEMP/v380-reference" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V382 actual V376 V377 expiry incident and current V381 watchdog replay
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/v382-protected-programme-watchdog') || (github.event_name == 'pull_request' && github.head_ref == 'v382-protected-programme-watchdog' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for run in 50025748215 50038428310 50061581270; do
+            dir="$RUNNER_TEMP/ref-$run"
+            mkdir -p "$dir"
+            gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "github-pages-$run-1" --dir "$dir"
+            tar -xf "$dir/artifact.tar" -C "$dir"
+          done
+          python tests/v382_watch_snapshot.py "$RUNNER_TEMP/ref-50025748215" "$RUNNER_TEMP/ref-50038428310" "$RUNNER_TEMP/ref-50061581270" | tee -a "$GITHUB_STEP_SUMMARY"
