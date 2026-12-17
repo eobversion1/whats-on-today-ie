@@ -244,3 +244,15 @@ jobs:
           tar -xf "$RUNNER_TEMP/v377-reference/artifact.tar" -C "$RUNNER_TEMP/v377-reference"
           gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/guide/editorial_broadcasts.json?ref=c36c4530b1a4d4ddcec5df15ed381b98591496d1" > "$RUNNER_TEMP/v377-catalogue.json"
           python tests/v378_evidence_snapshot.py "$RUNNER_TEMP/v377-reference" "$RUNNER_TEMP/v377-catalogue.json" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V379 actual V378 evidence continuity and Sunday expiry rehearsal
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/v379-automatic-evidence-renewal') || (github.event_name == 'pull_request' && github.head_ref == 'v379-automatic-evidence-renewal' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v378-reference"
+          gh run download 50043470189 --repo "$GITHUB_REPOSITORY" --name github-pages-50043470189-1 --dir "$RUNNER_TEMP/v378-reference"
+          tar -xf "$RUNNER_TEMP/v378-reference/artifact.tar" -C "$RUNNER_TEMP/v378-reference"
+          python tests/v379_evidence_snapshot.py "$RUNNER_TEMP/v378-reference" | tee -a "$GITHUB_STEP_SUMMARY"

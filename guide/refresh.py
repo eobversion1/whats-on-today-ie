@@ -17,7 +17,7 @@ from urllib.request import Request, urlopen
 from urllib.robotparser import RobotFileParser
 
 from .reconciliation import amended_films, amended_overnight_sport, reconcile_tv, reviewed_slots
-from . import sources, radio, licensed_feed, streaming, tmdb, sport, quality, public_epg, liveradio
+from . import sources, radio, licensed_feed, streaming, tmdb, sport, quality, public_epg, liveradio, editorial_renewal
 from xml.etree.ElementTree import ParseError
 from .config import DATA, DUBLIN, ROOT
 from .model import iso, reconciled, source_url, utc
@@ -387,6 +387,10 @@ def published_snapshot(units, now, start, end):
             "competitions": sorted({item["competition"] for item in selected_rows if item.get("competition")}),
         })
 
+    # The publisher alone renews exact verified originals from real current
+    # feed checks. The independent manual catalogue keeps its actual timestamps.
+    bindings = units.get("verified:editorial", {}).get("evidenceBindings", {})
+    rows = editorial_renewal.renew_rows(rows, bindings, now)
     combined = reconciled(public_epg.deduplicate(rows))
     classified = [sources.episode_credits(sport.classify(row), now) for row in combined]
     listings = reviewed_slots(reconcile_tv(sport.reconcile_rugby(amended_overnight_sport(amended_films(classified, now), now))), now)
@@ -434,6 +438,13 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
         results = {futures[future]: future.result() for future in concurrent.futures.as_completed(futures)}
     if public and os.environ.get("GUIDE_AUTHORISED_EPG") == "1":
         results.update(public_epg.units(cache, previous, now, today, horizon, force))
+    editorial_unit = results.get("verified:editorial")
+    if public and editorial_unit and not editorial_unit.get("error"):
+        previous_bindings = previous.get("verified:editorial", {}).get("evidenceBindings", {})
+        editorial_unit["evidenceBindings"] = editorial_renewal.capture_bindings(
+            editorial_renewal.enriched_units(results, now), previous_bindings, now)
+        LOG.info("Bound %s independently verified original transmissions to exact provider identities",
+                 len(editorial_unit["evidenceBindings"]))
     document = published_snapshot(results, now, start, end)
     if public:
         document["distribution"] = "public"

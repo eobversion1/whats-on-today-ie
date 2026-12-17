@@ -29,16 +29,16 @@ export function datedSoapExpectations(rows,now,key=datedSoapKey) {
 // Before an imminent dated original loses its evidence, require a matching
 // fresh first-run listing or an explicit source recheck. Four hours covers
 // the three-hour publication cadence plus a buffer; never extend freshness.
-// Past transmissions and distant dates are not publication blockers.
+// Track all seven days; the publisher distinguishes near-term failures from future review advisories.
 export function datedReviewDeadline(row,now) {
   return new Date(Math.min(Date.parse(row.start), now.valueOf()+4*3600000));
 }
 export function datedProgrammeReviewKeys(rows,now) {
-  const today=irelandDate(now);
+  const today=irelandDate(now), end=shift(today,7);
   return [...new Set(rows.filter(row=>{
     const stamp=Date.parse(row.verifiedAt), start=Date.parse(row.start);
     if(!Number.isFinite(stamp)||stamp>now.valueOf()||!Number.isFinite(start)||start<now.valueOf()||
-       irelandDate(row.start)!==today||row.originalDate!==today||row.broadcast!=="New"||
+       irelandDate(row.start)<today||irelandDate(row.start)>=end||row.originalDate!==irelandDate(row.start)||row.broadcast!=="New"||
        !/^https:\/\//.test(row.url??"")) return false;
     return isStale(row,datedReviewDeadline(row,now));
   }).map(datedProgrammeKey).filter(Boolean))];

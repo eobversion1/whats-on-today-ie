@@ -2899,3 +2899,16 @@ test("V378 expiring dated originals cannot silently leave the current-day accept
   assert.deepEqual(datedProgrammeReviewKeys(rows,new Date("2026-12-18T09:00:00Z")),[]);
   assert.equal(datedReviewDeadline(show,after).toISOString(),"2026-12-17T15:10:10.000Z");
 });
+
+test("V379 future dated originals remain reviewable through the seven-day horizon",()=>{
+  const now=new Date("2026-12-18T23:35:00Z");
+  const row={title:"Fair City",category:"Soaps",channel:"rte-one",start:"2026-12-20T20:00:00Z",
+    broadcast:"New",originalDate:"2026-12-20",verifiedAt:"2026-12-17T11:19:44Z",url:"https://example.test/dated"};
+  const k=datedProgrammeKey(row);
+  assert.deepEqual(datedSoapExpectations([row],now,datedProgrammeKey),[]);
+  assert.deepEqual(datedProgrammeReviewKeys([row],now),[k]);
+  assert.deepEqual(datedSoapKeysForDay(datedProgrammeReviewKeys([row],now),"2026-12-20"),[k]);
+  assert.deepEqual(datedProgrammeReviewKeys([{...row,verifiedAt:"2026-12-18T23:30:00Z"}],now),[]);
+  assert.deepEqual(datedProgrammeReviewKeys([{...row,start:"2026-12-25T20:00:00Z",originalDate:"2026-12-25"}],now),[]);
+  assert.deepEqual(datedProgrammeReviewKeys([{...row,broadcast:"Repeat"}],now),[]);
+});

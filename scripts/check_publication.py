@@ -53,7 +53,9 @@ def editorial_gate(path):
         print("  - Overview: " + ("; ".join(f'{r["at"]} {r["title"]}' for r in day["overview"]) or "no viewing picks"))
         print("  - Other acclaimed prime-time films: " + ("; ".join(f'{r["at"]} {r["title"]}' for r in day["contenders"]) or "none"))
         for label in day["expired"]:
-            print(f"  - Dated evidence expired for {label}. Recheck the source before treating this as an original or live transmission.")
+            print(f"  - Historical dated evidence expired for {label}; current transmission must have independent or continuity evidence.")
+        for label in day.get("renewalGaps", []):
+            print(f"  - DATED EDITORIAL RENEWAL REQUIRED: {label}. No adequate current proof through the next refresh window.")
         for soap in day["soapCoverage"]:
             if not soap["eligible"]:
                 print(f'  - {soap["name"]}: no eligible episode confirmed ({soap["evidence"]} matching source rows); review dated coverage, not assumed cancellation.')
