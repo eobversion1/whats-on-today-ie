@@ -2091,9 +2091,9 @@ export function dailyFilmGroups(items,preferences,now) {
   for(const item of items) {
     if(item.category!=="Films" || !item.start || !personalRelevant(item,preferences) ||
         !editorialEligible(item,item.date,now,preferences,true)) continue;
-    const suffix=/\\s+\\(((?:18|19|20)\\d{2})\\)\\s*$/.exec(item.title);
+    const suffix=/\s+\(((?:18|19|20)\d{2})\)\s*$/.exec(item.title);
     const years=[item.releaseYear,item.tmdb?.year,suffix?.[1],item.editorial?.year]
-      .map(value=>Number(/^(\\d{4})(?:-|$)/.exec(value)?.[1])).filter(Number.isFinite);
+      .map(value=>Number(/^(\d{4})(?:-|$)/.exec(value)?.[1])).filter(Number.isFinite);
     if(years.some(y=>y!==years[0])) continue;
     const title=item.editorial?.sameFilmAs || (suffix?item.title.slice(0,suffix.index):item.title);
     // Title alone is insufficient. Prefer an evidenced work/year, otherwise

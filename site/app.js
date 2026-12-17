@@ -1,8 +1,8 @@
 import {
-  nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
+  nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatcher, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, priorityDarts, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3800";
+} from "./logic.js?v=3810";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -221,6 +221,7 @@ function decorated() {
     if(changes.size || cache.hidden!==JSON.stringify(hidden)) {
       promotionCache=null;
       cache.personal=personalScreenings(cache.items,state.preferences);
+      cache.filmGroups=null; cache.filmProjection=null;
       cache.hidden=JSON.stringify(hidden);
     }
     return displayItems(cache);
@@ -259,7 +260,18 @@ function decorated() {
   return displayItems(decorationCache);
 }
 function displayItems(cache) {
-  if(["For You",plannerView].includes(state.view)) return cache.personal;
+  if(state.view==="For You") {
+    if(!cache.filmGroups) cache.filmGroups=dailyFilmGroups(cache.personal,state.preferences,state.now);
+    if(cache.filmClock!==state.now || !cache.filmProjection) {
+      const removed=suppressedDailyFilms(cache.filmGroups,state.preferences,state.now);
+      const old=cache.filmProjection;
+      if(!old || removed.size!==old.removed.size || [...removed].some(id=>!old.removed.has(id)))
+        cache.filmProjection={removed,items:removed.size?cache.personal.filter(i=>!removed.has(i.id)):cache.personal};
+      cache.filmClock=state.now;
+    }
+    return cache.filmProjection.items;
+  }
+  if(state.view===plannerView) return cache.personal;
   if(state.view==="Watchlist") return cache.items.map(i=>i.filmBreak?.first===i.id ?
     {...i,end:i.filmBreak.finish,combinedFilm:true}:i);
   return cache.items;
@@ -869,6 +881,7 @@ function renderTMDBCredits() {
   if (!used) { footer.replaceChildren(); return; }
   if (!footer.firstChild) footer.innerHTML = `<strong>Credits</strong> <a href="https://www.themoviedb.org" target="_blank" rel="noopener noreferrer"><img src="${tmdbLogo}" alt="TMDB" width="80" style="height:auto;vertical-align:middle"></a> <span>This product uses the TMDB API but is not endorsed or certified by TMDB.</span>`;
 }
+let lastForYouProjection;
 function render() {
   pendingDetails.clear();
   const focus=document.activeElement;
@@ -900,6 +913,7 @@ function render() {
     body.innerHTML = coverageReport();
   } else {
     const all = decorated();
+    if(state.view==="For You") lastForYouProjection=all;
     // The planner groups the complete range itself, without rendering a timeline.
     const searchReady=normalize(state.query).length>=2||!!state.category;
     const windowed = state.view===plannerView ? [] : state.view===searchView ? (searchReady?all:[]) : selectedWindow(all);
@@ -1221,6 +1235,9 @@ async function start() {
 function updateLiveSchedule() {
   if ((!isSchedule() && state.view !== "Watchlist") || !state.data) return;
   const now=state.now.valueOf(), all=decorated();
+  // When the preferred screening changes, update every personal section at
+  // once, including the timeline, preserving the reader's focused control.
+  if(state.view==="For You" && all!==lastForYouProjection) {renderPreservingFocus();return;}
   const byId=new Map(all.map(i=>[i.id,i]));
   for(const el of body.querySelectorAll("[data-live-id]")) {
     const item=byId.get(el.dataset.liveId);
