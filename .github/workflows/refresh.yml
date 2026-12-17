@@ -144,7 +144,7 @@ jobs:
                       if unit["source"] in ALLOWED and key != "verified:extra"}
           write_json(cache / "eligible-units.json", eligible)
           PY
-      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0bc250532a479d7789f # v6
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: editorial-ledger-${{ github.run_id }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/ledger-backup
