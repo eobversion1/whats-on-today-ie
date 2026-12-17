@@ -1058,5 +1058,58 @@
       "providerNewLabel": null,
       "url": "https://www.tvmaze.com/episodes/3861842/the-royal-variety-performance-2026-12-20-the-royal-variety-performance-2026"
     }
+  },
+  {
+    "kind": "overnight-radio-revision",
+    "checked": "2026-12-17T14:14:20Z",
+    "url": "https://ukradiolive.com/talksport/schedule",
+    "primary": {
+      "id": "2f0c18f3581cd521f9f3",
+      "source": "sky-epg-authorised",
+      "title": "The Sports Bar",
+      "channel": "talksport",
+      "category": "Radio",
+      "market": "GB",
+      "start": "2026-12-21T22:30:00Z",
+      "end": "2026-12-22T01:00:00Z",
+      "endConfidence": "confirmed",
+      "season": null,
+      "episodeNumber": null,
+      "episodeId": null,
+      "seriesId": null,
+      "programmeId": null,
+      "skyEventId": "Eb56-8e",
+      "skyServiceId": "2902",
+      "scheduleRegion": "GB-LONDON",
+      "broadcast": null,
+      "originalDate": null,
+      "providerNewFlag": false,
+      "providerNewLabel": false,
+      "url": "https://awk.epgsky.com/hawk/linear/schedule/20261222/2902"
+    },
+    "secondary": {
+      "id": "ff40dbb1bc9a4a62ab78",
+      "source": "sky-epg-authorised",
+      "title": "The Sports Bar",
+      "channel": "talksport",
+      "category": "Radio",
+      "market": "GB",
+      "start": "2026-12-21T22:00:00Z",
+      "end": "2026-12-22T01:00:00Z",
+      "endConfidence": "confirmed",
+      "season": null,
+      "episodeNumber": null,
+      "episodeId": null,
+      "seriesId": null,
+      "programmeId": null,
+      "skyEventId": "Eb56-16a",
+      "skyServiceId": "2902",
+      "scheduleRegion": "GB-LONDON",
+      "broadcast": null,
+      "originalDate": null,
+      "providerNewFlag": false,
+      "providerNewLabel": false,
+      "url": "https://awk.epgsky.com/hawk/linear/schedule/20261221/2902"
+    }
   }
 ]

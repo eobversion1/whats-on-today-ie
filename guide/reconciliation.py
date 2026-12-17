@@ -312,6 +312,44 @@ def reviewed_transmissions(rows, now):
     return [changes.get(r["id"], r) for r in rows if r["id"] not in removed]
 
 
+def reviewed_radio_revision(rows, now):
+    """Retain the newer exact overnight revision when independently corroborated.
+
+    Differing event IDs are not ordinarily sufficient to establish identity.
+    This narrow dated exception cannot apply to another edition or station,
+    a changed pair, a reversed check sequence or a missing current input.
+    """
+    facts = json.loads(Path(__file__).with_name("reconciliation_reviews.json").read_text(encoding="utf-8"))
+    by_id = {r["id"]: r for r in rows}
+    changes, removed = {}, set()
+    for fact in facts:
+        if fact["kind"] != "overnight-radio-revision" or utc(fact["checked"]) > now:
+            continue
+        selected = by_id.get(fact["primary"]["id"])
+        old = by_id.get(fact["secondary"]["id"])
+        if not selected or not old or utc(selected["end"]) <= now:
+            continue
+        if any(r.get("category") != "Radio" or r.get("source") != "sky-epg-authorised"
+               or r.get("status") != "confirmed" or not fresh(r, now)
+               or r.get("alternatives") or r.get("corroboration") or r.get("creditsVerifiedAt")
+               or any(r.get(k) != v for k, v in expected.items())
+               for r, expected in ((selected, fact["primary"]), (old, fact["secondary"]))):
+            continue
+        if (utc(selected["verifiedAt"]) <= utc(old["verifiedAt"]) or selected["end"] != old["end"]
+                or selected["channel"] != old["channel"] or selected["title"] != old["title"]
+                or not timedelta(0) < utc(selected["start"]) - utc(old["start"]) <= timedelta(minutes=30)
+                or any(r.get("channel") == selected["channel"] and r.get("start") and r.get("end")
+                       and r["id"] not in (selected["id"], old["id"])
+                       and r.get("status") == "confirmed" and fresh(r, now)
+                       and utc(r["start"]) < utc(selected["end"]) and utc(r["end"]) > utc(selected["start"])
+                       for r in rows)):
+            continue
+        changes[selected["id"]] = {**selected, "corroboration": [evidence(old)],
+            "originalStart": old["start"], "changeNote": "Independently reviewed overnight schedule revision; later provider check retained."}
+        removed.add(old["id"])
+    return [changes.get(r["id"], r) for r in rows if r["id"] not in removed]
+
+
 def reviewed_slots(rows, now):
     """Apply short-lived, manually checked facts only to unchanged disputed pairs."""
     reviews = json.loads(Path(__file__).with_name("schedule_reviews.json").read_text(encoding="utf-8"))
