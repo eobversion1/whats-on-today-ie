@@ -56,6 +56,13 @@ def editorial_gate(path):
             print(f"  - Historical dated evidence expired for {label}; current transmission must have independent or continuity evidence.")
         for label in day.get("renewalGaps", []):
             print(f"  - DATED EDITORIAL RENEWAL REQUIRED: {label}. No adequate current proof through the next refresh window.")
+        for event in day.get("eventReviews", []):
+            if event["expiresBeforeAiring"] or event["unresolved"]:
+                print(f'  - EVENT EVIDENCE REVIEW REQUIRED: {event["title"]} {event["start"]}; evidence checked {event["verifiedAt"]}; ' +
+                      ("no current proof through the next refresh window." if event["unresolved"] else
+                       "recheck before transmission; current evidence expires before airing."))
+                if os.environ.get("GITHUB_ACTIONS") == "true":
+                    print(f'::warning title=Editorial evidence review::{event["title"]} {event["start"]} needs a dated source recheck before airing.')
         for soap in day["soapCoverage"]:
             if not soap["eligible"]:
                 print(f'  - {soap["name"]}: no eligible episode confirmed ({soap["evidence"]} matching source rows); review dated coverage, not assumed cancellation.')
