@@ -31,14 +31,56 @@ jobs:
           PUBLIC_DATA: https://eobversion1.github.io/whats-on-today-ie/data
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/live-guide"
+          live="$RUNNER_TEMP/live-guide"
+          prior="$RUNNER_TEMP/prior-guide"
+          catalogue="$RUNNER_TEMP/live-catalogue"
+          mkdir -p "$live" "$prior" "$catalogue"
+          fetch_public() {
+            curl -fsSL --retry 2 --retry-delay 3 --max-time 25 -H "Cache-Control: no-cache" "$1?health=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o "$2"
+          }
           for file in schedule public-defaults editorial; do
-            if ! curl -fsSL --retry 2 --retry-delay 3 --max-time 25 -H "Cache-Control: no-cache" "$PUBLIC_DATA/$file.json?health=$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" -o "$RUNNER_TEMP/live-guide/$file.json"; then
-              rm -f "$RUNNER_TEMP/live-guide/$file.json"
+            if ! fetch_public "$PUBLIC_DATA/$file.json" "$live/$file.json"; then
+              rm -f "$live/$file.json"
             fi
           done
-          if python scripts/operational_watch.py --dir "$RUNNER_TEMP/live-guide" | tee -a "$GITHUB_STEP_SUMMARY"; then
+          fetch_public "${PUBLIC_DATA%/data}/build-provenance.json" "$live/build-provenance.json" || rm -f "$live/build-provenance.json"
+          args=(--dir "$live" --manifest "$live/build-provenance.json")
+          if identity=$(python scripts/operational_watch.py "${args[@]}" --identity-only); then
+            read -r deployed_sha deployed_run <<< "$identity"
+            # Verify provenance against the real default-branch refresh, not
+            # arbitrary commit identifiers supplied by an inconsistent CDN.
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$deployed_run" > "$RUNNER_TEMP/deployed.json" &&
+               jq -e --arg sha "$deployed_sha" '.head_sha == $sha and .head_branch == "main" and (.path | startswith(".github/workflows/refresh.yml"))' "$RUNNER_TEMP/deployed.json" >/dev/null; then
+              ok=true
+              for file in editorial_broadcasts launch_announcements; do
+                gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/guide/$file.json?ref=$deployed_sha" > "$catalogue/$file.json" || ok=false
+              done
+              if [ "$ok" = true ]; then args+=(--catalogue "$catalogue"); fi
+              if gh api "repos/$GITHUB_REPOSITORY/actions/workflows/refresh.yml/runs?branch=main&status=success&per_page=20" > "$RUNNER_TEMP/accepted.json"; then
+                prior_run=$(jq -r --argjson live "$deployed_run" '[.workflow_runs[] | select(.id < $live and .conclusion == "success")] | sort_by(.id) | last // {} | if .id then "\(.id) \(.run_attempt)" else "" end' "$RUNNER_TEMP/accepted.json")
+                if [ -n "$prior_run" ]; then
+                  read -r prior_id prior_attempt <<< "$prior_run"
+                  if gh run download "$prior_id" --repo "$GITHUB_REPOSITORY" --name "github-pages-$prior_id-$prior_attempt" --dir "$prior" &&
+                     tar -xf "$prior/artifact.tar" -C "$prior"; then
+                    args+=(--previous "$prior/data" --previous-manifest "$prior/build-provenance.json")
+                  fi
+                fi
+              fi
+            else
+              echo "::error::Public build identity does not match an identifiable main refresh run."
+              rm -f "$live/build-provenance.json"
+            fi
+          fi
+          set +e
+          python scripts/operational_watch.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          status=${PIPESTATUS[0]}
+          set -e
+          if [ "$status" = 0 ]; then
             exit 0
+          fi
+          if [ "$status" = 2 ]; then
+            echo "::error::Protected programme needs independent source verification; no automatic refresh dispatched."
+            exit 1
           fi
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/refresh.yml/runs?branch=main&per_page=30" > "$RUNNER_TEMP/runs.json"
           decision=$(python scripts/operational_watch.py --runs "$RUNNER_TEMP/runs.json")
