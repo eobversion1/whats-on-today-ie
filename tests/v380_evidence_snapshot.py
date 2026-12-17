@@ -60,6 +60,9 @@ def main(site):
     with tempfile.TemporaryDirectory() as work:
         candidate = Path(work) / "site"
         shutil.copytree(site, candidate)
+        # Use the candidate reader assets for the narrowly scoped magazine fix.
+        for name in ("app.js", "logic.js", "index.html", "sw.js"):
+            shutil.copyfile(ROOT / "site" / name, candidate / name)
         (candidate / "data/schedule.json").write_text(json.dumps(data))
         report = gate(candidate, CLOCK)
         assert not report["failures"], report["failures"]

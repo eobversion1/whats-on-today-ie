@@ -680,7 +680,8 @@ export function editorialMatch(item, profile, preferences, editorial) {
   const flagship = flagshipTV(item);
   if (flagship && item.channel === "rte-one" && item.start && localTime(item.start) >= "19:00" &&
       !/\b(?:repeat|replay)\b/.test(normalize(item.broadcast)) && followMatch(item,profile,preferences)) {
-    return {fit:4.7,why:item.theme || (flagship === "late-late" ? "Flagship Irish Friday-night entertainment." : "Annual celebration of Irish sporting achievement.")};
+    return {fit:4.7,regularMagazine:item.source==="verified"&&Number(item.significance)>=4&&item.broadcast==="Live",
+      why:item.theme || (flagship === "late-late" ? "Flagship Irish Friday-night entertainment." : "Annual celebration of Irish sporting achievement.")};
   }
   if (item.category === "Sport") {
     if (!liveSportEligible(item) || rugbyEditorialScope(item) === false) return null;
@@ -2265,7 +2266,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     ["Films", "Major films on main TV channels", item => item.category === "Films" && !item.editorial?.filmClassic && !item.editorial?.daytimeFilm && filmOutletTier(item) === "mainstream" && recommended(item), weekend?8:5],
     ["Films", "Selected Film4, Sky Cinema & specialist films", item => item.category === "Films" && !item.editorial?.filmClassic && !item.editorial?.daytimeFilm && filmOutletTier(item) === "specialist" && recommended(item), weekend?5:3],
     ["Films", weekend?"Weekend daytime movies":"Daytime movies", item => !!item.editorial?.daytimeFilm && recommended(item), weekend?8:4],
-    ["TV", "Television highlights", item => regularOneShow(item), Number.MAX_SAFE_INTEGER],
+    ["TV", "Television highlights", item => regularOneShow(item) || !forOverview&&item.category==="TV"&&item.editorial?.regularMagazine, Number.MAX_SAFE_INTEGER],
     ["TV", "Television highlights", item => item.category === "TV" && !regularOneShow(item) && recommended(item), 3],
     ["Radio", "Your regular favourites", item => item.category === "Radio" && item.editorial?.radioFavourite, Number.MAX_SAFE_INTEGER],
     ["Radio", "Listening highlights", item => item.category === "Radio" && !item.editorial?.radioFavourite && fit(item) >= 3.5, 3],
