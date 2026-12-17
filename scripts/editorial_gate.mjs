@@ -95,7 +95,7 @@ for(let n=0;n<7;n++){
       required.add(k);
       if(!matching.length) failures.push(day+" missing verified special transmission "+k);
     }
-    review.resolved=matching.some(i=>!isStale(i,datedReviewDeadline(i,now)));
+    review.resolved=matching.some(i=>!isStale(i,new Date(Math.max(now.valueOf(),datedReviewDeadline(i,now).valueOf()))));
     // A prior dated expectation is still an explicit near-term obligation;
     // absence of new source evidence must not masquerade as cancellation.
     review.unresolved=review.requiresPersonal&&review.due&&!review.resolved;
