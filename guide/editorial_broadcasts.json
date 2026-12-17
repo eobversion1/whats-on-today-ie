@@ -613,9 +613,9 @@
     "endConfidence": "confirmed",
     "broadcast": "New",
     "originalDate": "2026-12-17",
-    "url": "https://tvradar.uk/the-one-show",
-    "verifiedAt": "2026-12-15T22:08:00Z",
-    "changeNote": "Dated BBC episode guide (BBC mirror) corroborated by TV Radar and the published BBC One schedule; exact slot, not a recurring timetable inference."
+    "url": "https://bbcinsight.pages.dev/programmes/b007tcw7/broadcasts/upcoming",
+    "verifiedAt": "2026-12-17T11:19:44Z",
+    "changeNote": "Rechecked dated BBC episode guide (BBC mirror) and exact UK TV Guide listing on 17 December; 19:00 original BBC One transmission."
   },
   {
     "title": "The One Show",
@@ -626,9 +626,9 @@
     "endConfidence": "confirmed",
     "broadcast": "New",
     "originalDate": "2026-12-18",
-    "url": "https://tvradar.uk/the-one-show",
-    "verifiedAt": "2026-12-15T22:08:00Z",
-    "changeNote": "Dated BBC episode guide (BBC mirror) corroborated by TV Radar and the published BBC One schedule; exact slot, not a recurring timetable inference."
+    "url": "https://bbcinsight.pages.dev/programmes/b007tcw7/broadcasts/upcoming",
+    "verifiedAt": "2026-12-17T11:19:44Z",
+    "changeNote": "Rechecked dated BBC episode guide (BBC mirror) and exact UK TV Guide listing on 17 December; 19:00 original BBC One transmission."
   },
   {
     "title": "Fair City",
@@ -653,8 +653,8 @@
     "broadcast": "New",
     "originalDate": "2026-12-17",
     "url": "https://www.rte.ie/tv/programmes/fair-city/2026/1215/925991-episode-guide/",
-    "verifiedAt": "2026-12-15T22:08:00Z",
-    "changeNote": "RTÉ dated episode guide corroborated by the published RTÉ One schedule and TV Radar; exact slot, not a recurring timetable inference."
+    "verifiedAt": "2026-12-17T11:19:44Z",
+    "changeNote": "Rechecked RTÉ dated episode guide (episodes 172–174) and exact dated independent Irish TV listings on 17 December; original RTÉ One transmission."
   },
   {
     "title": "Fair City",
@@ -666,8 +666,8 @@
     "broadcast": "New",
     "originalDate": "2026-12-18",
     "url": "https://www.rte.ie/tv/programmes/fair-city/2026/1215/925991-episode-guide/",
-    "verifiedAt": "2026-12-15T22:08:00Z",
-    "changeNote": "RTÉ dated episode guide corroborated by the published RTÉ One schedule and TV Radar; exact slot, not a recurring timetable inference."
+    "verifiedAt": "2026-12-17T11:19:44Z",
+    "changeNote": "Rechecked RTÉ dated episode guide (episodes 172–174) and exact dated independent Irish TV listings on 17 December; original RTÉ One transmission."
   },
   {
     "title": "Fair City",
@@ -679,8 +679,8 @@
     "broadcast": "New",
     "originalDate": "2026-12-20",
     "url": "https://www.rte.ie/tv/programmes/fair-city/2026/1215/925991-episode-guide/",
-    "verifiedAt": "2026-12-15T22:08:00Z",
-    "changeNote": "RTÉ dated episode guide corroborated by the published RTÉ One schedule and TV Radar; exact slot, not a recurring timetable inference."
+    "verifiedAt": "2026-12-17T11:19:44Z",
+    "changeNote": "Rechecked RTÉ dated episode guide (episodes 172–174) and exact dated independent Irish TV listings on 17 December; original RTÉ One transmission."
   },
   {
     "title": "Emmerdale",
