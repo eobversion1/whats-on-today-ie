@@ -231,3 +231,16 @@ jobs:
           report.write_text(raw)
           subprocess.run([sys.executable, "tests/production_editorial_gate.py", str(site), str(report)], check=True)
           PY
+
+      - name: V378 actual published V377 evidence-expiry reproduction and repair
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/v378-evidence-continuity') || (github.event_name == 'pull_request' && github.head_ref == 'v378-evidence-continuity' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v377-reference"
+          gh run download 50038428310 --repo "$GITHUB_REPOSITORY" --name github-pages-50038428310-1 --dir "$RUNNER_TEMP/v377-reference"
+          tar -xf "$RUNNER_TEMP/v377-reference/artifact.tar" -C "$RUNNER_TEMP/v377-reference"
+          gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/guide/editorial_broadcasts.json?ref=c36c4530b1a4d4ddcec5df15ed381b98591496d1" > "$RUNNER_TEMP/v377-catalogue.json"
+          python tests/v378_evidence_snapshot.py "$RUNNER_TEMP/v377-reference" "$RUNNER_TEMP/v377-catalogue.json" | tee -a "$GITHUB_STEP_SUMMARY"
