@@ -7,7 +7,7 @@ import {
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
-import {evidenceForDay, wrestlingKey, datedSoapKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, datedProgrammeReviewKeys, datedReviewDeadline, stageKeyMap, missingStageKeys} from "../scripts/editorial_contract.mjs";
+import {evidenceForDay, wrestlingKey, datedSoapKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, datedProgrammeReviewKeys, datedReviewDeadline, specialEvidenceKey, eventEvidenceReview, stageKeyMap, missingStageKeys} from "../scripts/editorial_contract.mjs";
 
 const profile = JSON.parse(await readFile(new URL("../site/data/public-defaults.json", import.meta.url), "utf8"));
 const later = date => new Date(date);
@@ -2911,4 +2911,43 @@ test("V379 future dated originals remain reviewable through the seven-day horizo
   assert.deepEqual(datedProgrammeReviewKeys([{...row,verifiedAt:"2026-12-18T23:30:00Z"}],now),[]);
   assert.deepEqual(datedProgrammeReviewKeys([{...row,start:"2026-12-25T20:00:00Z",originalDate:"2026-12-25"}],now),[]);
   assert.deepEqual(datedProgrammeReviewKeys([{...row,broadcast:"Repeat"}],now),[]);
+});
+
+test("V380 platform-only events remain explicit expiry obligations rather than silent omissions",()=>{
+  const day="2026-12-20";
+  const event={title:"AEW Worlds End",category:"Sport",market:"IE",competition:"AEW",platform:"MyAEW",
+    eventId:"aew:worlds-end-2026",broadcast:"Live",start:day+"T00:00:00Z",
+    verifiedAt:"2026-12-17T12:44:22Z",url:"https://example.test/event",rightsUrl:"https://example.test/rights"};
+  const first=eventEvidenceReview([event],day,new Date("2026-12-17T12:45:00Z"))[0];
+  assert.ok(first.expiresBeforeAiring);
+  assert.equal(first.due,false);
+  assert.equal(first.liveKey,wrestlingKey(event));
+  const expired=eventEvidenceReview([event],day,new Date("2026-12-19T23:00:00Z"))[0];
+  assert.equal(expired.due,true);
+  assert.equal(expired.stale,true);
+  assert.equal(expired.liveKey,first.liveKey);
+  const onAir=eventEvidenceReview([event],day,new Date(day+"T01:00:00Z"))[0];
+  assert.equal(onAir.due,true);
+  assert.deepEqual(eventEvidenceReview([event],day,new Date(day+"T03:01:00Z")),[]);
+  for(const change of [{market:"GB"},{rightsUrl:undefined},{status:"cancelled"},{broadcast:"Repeat"}])
+    assert.equal(specialEvidenceKey({...event,...change}),null);
+  const scheduled={...event,broadcast:"Scheduled coverage"};
+  const review=eventEvidenceReview([scheduled],day,new Date("2026-12-19T23:00:00Z"))[0];
+  assert.equal(review.requiresPersonal,false);
+  assert.equal(review.liveKey,null);
+  assert.equal(review.due,true);
+  assert.notEqual(specialEvidenceKey(scheduled),specialEvidenceKey(event));
+});
+test("V380 dated special evidence retains exact date, outlet and significance",()=>{
+  const day="2026-12-19";
+  const special={title:"RTÉ Sport Awards 2026",category:"TV",channel:"rte-one",significance:4,
+    broadcast:"Live",start:day+"T20:05:00Z",end:day+"T22:00:00Z",
+    verifiedAt:"2026-12-17T12:44:22Z",url:"https://example.test/award"};
+  const review=eventEvidenceReview([special],day,new Date(day+"T19:00:00Z"))[0];
+  assert.equal(review.requiresPersonal,true);
+  assert.equal(review.due,true);
+  assert.equal(review.key,specialEvidenceKey(special));
+  assert.notEqual(specialEvidenceKey({...special,channel:"rte2"}),review.key);
+  assert.equal(specialEvidenceKey({...special,significance:3}),null);
+  assert.deepEqual(eventEvidenceReview([special],day,new Date(day+"T22:00:00Z")),[]);
 });
