@@ -205,3 +205,29 @@ jobs:
           gh run download 49928765007 --repo "$GITHUB_REPOSITORY" --name github-pages-49928765007-1 --dir "$RUNNER_TEMP/v375-source-reference"
           tar -xf "$RUNNER_TEMP/v375-source-reference/artifact.tar" -C "$RUNNER_TEMP/v375-source-reference"
           python tests/v376_resilience_snapshot.py "$RUNNER_TEMP/v375-source-reference" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V377 actual published V376 cold and warm editorial delivery
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/v377-editorial-delivery-assurance') || (github.event_name == 'pull_request' && github.head_ref == 'v377-editorial-delivery-assurance' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v376-reference"
+          gh run download 50025748215 --repo "$GITHUB_REPOSITORY" --name github-pages-50025748215-1 --dir "$RUNNER_TEMP/v376-reference"
+          tar -xf "$RUNNER_TEMP/v376-reference/artifact.tar" -C "$RUNNER_TEMP/v376-reference"
+          python - "$RUNNER_TEMP/v376-reference" <<'PY' | tee -a "$GITHUB_STEP_SUMMARY"
+          import json, sys, subprocess
+          from pathlib import Path
+          site = Path(sys.argv[1])
+          raw = subprocess.check_output(["node", "scripts/editorial_gate.mjs", str(site / "data"),
+              "2026-12-17T09:59:01.978Z", "guide/editorial_broadcasts.json", "guide/launch_announcements.json"], text=True)
+          result = json.loads(raw)
+          assert not result["failures"], result["failures"]
+          required = set(result["days"][0]["required"])
+          assert {"dated-tv:the one show:bbc-one:2026-12-17T19:00:00.000Z",
+                  "dated-soap:fair city:rte-one:2026-12-17T20:00:00.000Z"} <= required, required
+          report = site.parent / "v377-editorial-report.json"
+          report.write_text(raw)
+          subprocess.run([sys.executable, "tests/production_editorial_gate.py", str(site), str(report)], check=True)
+          PY
