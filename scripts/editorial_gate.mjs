@@ -71,6 +71,30 @@ const directDatedKey=i=>{
 };
 const verifiedLiveKey=i=>baseEligible(i)&&i.source==="verified"&&liveSportEligible(i)?wrestlingKey(i):null;
 const verifiedSpecialKey=i=>baseEligible(i)&&i.source==="verified"&&i.category!=="Sport"?specialEvidenceKey(i):null;
+// Watch exact observed transmissions independently of today's changing
+// mandatory-key set. A series-level soap name is insufficient across refreshes.
+const watchIdentity=i=>{
+  if(!i.start||!Number.isFinite(Date.parse(i.start))) return null;
+  const start=new Date(i.start).toISOString();
+  const soap=soapEvidence(i);
+  if(soap==="positive evidence"||soap==="unmarked evening slot")
+    return datedProgrammeKey(i)||JSON.stringify(["soap",soapName(i),i.channel,start]);
+  if(!baseEligible(i)||editorialReplay(i)) return null;
+  if(regularOneShow(i)) return datedProgrammeKey(i);
+  if(priorityDarts(i)) return "darts:"+start;
+  if(verifiedLiveKey(i)) return verifiedLiveKey(i);
+  if(verifiedSpecialKey(i)) return verifiedSpecialKey(i);
+  if(liveSportEligible(i)&&/\bred\s*zone\b/.test(normalize(i.title))) return "redzone:"+start;
+  return null;
+};
+function watchEntry(i,k,stages) {
+  const verifiedAt=i.verifiedAt||i.retrievedAt;
+  const stamp=Date.parse(verifiedAt), hours=Math.min(48,Math.max(1,i.maxAgeHours??36));
+  if(!Number.isFinite(stamp)||!Number.isFinite(hours)) return null;
+  return {key:k,title:i.title,start:i.start,end:i.end??null,source:i.source,channel:i.channel??null,
+    platform:i.platform??null,verifiedAt,expiresAt:new Date(stamp+hours*3600000).toISOString(),stages,
+    manualOnly:!!(verifiedLiveKey(i)||verifiedSpecialKey(i))};
+}
 const cardKeys=i=>[...new Set([key(i),directDatedKey(i),verifiedLiveKey(i),verifiedSpecialKey(i),...(i.alternatives??[]).map(a=>key({...i,...a,date:a.start?irelandDate(a.start):i.date,alternatives:[]}))].filter(Boolean))];
 for(let n=0;n<7;n++){
   const day=shift(today,n), sourceRows=canonical.filter(i=>i.date===day), daily=items.filter(i=>i.date===day);
@@ -120,6 +144,26 @@ for(let n=0;n<7;n++){
   const selected=[edition.lead,...edition.sections.flatMap(s=>s.items)].filter(Boolean);
   const timeline=curatedBroadcasts(daily.filter(i=>!editorialReplay(i)),prefs,now).filter(i=>personalRelevant(i,prefs));
   const stageKeys={magazine:stageKeyMap(selected,cardKeys),timeline:stageKeyMap(timeline,cardKeys)};
+  const exactStages={magazine:stageKeyMap(selected,i=>[watchIdentity(i)].filter(Boolean)),
+    timeline:stageKeyMap(timeline,i=>[watchIdentity(i)].filter(Boolean))};
+  const seenByStage=Object.fromEntries(Object.entries(exactStages).map(([stage,map])=>[stage,new Set(Object.values(map).flat())]));
+  const watchMap=new Map();
+  for(const i of [...sourceRows,...selected,...timeline]){
+    const k=watchIdentity(i);
+    if(!k) continue;
+    const stages=Object.keys(seenByStage).filter(stage=>seenByStage[stage].has(k));
+    // Capture only opportunities actually selected by at least one personal
+    // projection; do not make a new recommendation mandate from source volume.
+    if(!stages.length) continue;
+    const entry=watchEntry(i,k,stages), old=watchMap.get(k);
+    if(entry&&(!old||Date.parse(entry.expiresAt)>Date.parse(old.expiresAt))) watchMap.set(k,entry);
+  }
+  const watchSlots=[...watchMap.values()];
+  const explicitChanges=sourceRows.filter(i=>["cancelled","rescheduled"].includes(i.status)&&
+    !isStale(i,now)&&i.publicationEligible!==false&&i.verifiedAt).map(i=>{
+      const k=watchIdentity({...i,status:"confirmed"});
+      return k?{key:k,status:i.status,source:i.source,verifiedAt:i.verifiedAt}:null;
+    }).filter(Boolean);
   for(const [stage,map] of Object.entries(stageKeys)){
     for(const k of missingStageKeys(required,map)) failures.push(day+" "+stage+" missing "+k);
   }
@@ -150,7 +194,7 @@ for(let n=0;n<7;n++){
     if(!timeline.some(i=>i.id===choice.preferred)) failures.push(day+" preferred film absent from timeline "+choice.title);
     if([...selected,...timeline,...overview].some(i=>choice.suppressed.includes(i.id))) failures.push(day+" duplicate personal film "+choice.title);
   }
-  days.push({day,expired,renewalGaps,eventReviews,filmChoices,coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
+  days.push({day,expired,renewalGaps,eventReviews,filmChoices,watchSlots,explicitChanges,coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
     overview:shown,contenders,editionCount:selected.length,timelineCount:timeline.length});
 }
 console.log(JSON.stringify({clock:now.toISOString(),snapshot:data.attemptedAt,days,failures}));
