@@ -2951,3 +2951,20 @@ test("V380 dated special evidence retains exact date, outlet and significance",(
   assert.equal(specialEvidenceKey({...special,significance:3}),null);
   assert.deepEqual(eventEvidenceReview([special],day,new Date(day+"T22:00:00Z")),[]);
 });
+
+test("V380 significant verified flagship retains magazine visibility outside ordinary TV capacity",()=>{
+  const prefs=makePreferences();
+  const raw=pickRow("awards",{category:"TV",title:"RTÉ Sport Awards 2026",source:"verified",
+    significance:4,broadcast:"Live",editorial:null});
+  const award={...raw,following:followMatch(raw,profile,prefs),editorial:editorialMatch(raw,profile,prefs,{})};
+  assert.ok(award.editorial?.regularMagazine);
+  const competitors=Array.from({length:5},(_,i)=>pickRow("competing-tv-"+i,{category:"TV",
+    editorial:{fit:5,personalFavourite:true},following:"Synthetic favourite"}));
+  const before=flattened(edition(competitors)).map(i=>i.id);
+  const after=flattened(edition([...competitors,award])).map(i=>i.id);
+  assert.ok(after.includes(award.id));
+  assert.deepEqual(after.filter(id=>id!==award.id),before);
+  for(const change of [{source:"sky-epg-authorised"},{significance:3},{broadcast:"Repeat"}])
+    assert.ok(!editorialMatch({...raw,...change},profile,prefs,{})?.regularMagazine);
+  assert.ok(!flattened(edition([...competitors,award],{hidden:[award.id]})).some(i=>i.id===award.id));
+});
