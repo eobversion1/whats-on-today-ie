@@ -268,3 +268,15 @@ jobs:
           gh run download 50050473249 --repo "$GITHUB_REPOSITORY" --name github-pages-50050473249-1 --dir "$RUNNER_TEMP/v379-reference"
           tar -xf "$RUNNER_TEMP/v379-reference/artifact.tar" -C "$RUNNER_TEMP/v379-reference"
           python tests/v380_evidence_snapshot.py "$RUNNER_TEMP/v379-reference" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V381 actual V380 duplicate film and daily projection acceptance
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/v381-editorial-deduplication') || (github.event_name == 'pull_request' && github.head_ref == 'v381-editorial-deduplication' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/v380-reference"
+          gh run download 50057471137 --repo "$GITHUB_REPOSITORY" --name github-pages-50057471137-1 --dir "$RUNNER_TEMP/v380-reference"
+          tar -xf "$RUNNER_TEMP/v380-reference/artifact.tar" -C "$RUNNER_TEMP/v380-reference"
+          python tests/v381_film_snapshot.py "$RUNNER_TEMP/v380-reference" | tee -a "$GITHUB_STEP_SUMMARY"
