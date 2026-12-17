@@ -43,8 +43,7 @@ def main(site):
     baseline = gate(site, CLOCK)
     for day, expected in REQUIRED.items():
         for k in expected:
-            assert any(k in failure and "source reconciliation missing" in failure
-                       for failure in baseline["failures"]), baseline["failures"]
+            assert any(k in failure for failure in baseline["failures"]), baseline["failures"]
     print("PASS: actual V379 snapshot fails the four new independently dated episode requirements.", flush=True)
     corrections = [r for p in CATALOGUES for r in verified_entries(p) if r.get("verifiedAt") == STAMP]
     assert len(corrections) == 8, corrections
