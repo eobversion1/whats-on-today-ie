@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
-  weekdayEditorial, firstRunSoap, regularSoap, irishFootballQualifier, protectedWeekdaySport, dailyEditorialPriority, currentPersonalChoices,
+  filmSurveyRecords, surveyFilmRating, weekdayEditorial, firstRunSoap, regularSoap, irishFootballQualifier, protectedWeekdaySport, dailyEditorialPriority, currentPersonalChoices,
   shift, normalize, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, preferredDailyFilms, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatcher, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
@@ -3004,4 +3004,60 @@ test("V381 distinct or ambiguous film identities are not merged",()=>{
   const duplicate={...a,id:"same",programmeId:"sky:two",imdbId:undefined};
   assert.equal(dailyFilmGroups([a,duplicate],preferences,editionNow).length,1);
   assert.equal(dailyFilmGroups([a,{...duplicate,stale:true}],preferences,editionNow).length,0);
+});
+
+test("V385 exact survey dataset has 360 independently rated work/year pairs",()=>{
+  assert.equal(filmSurveyRecords.length,360);
+  assert.equal(new Set(filmSurveyRecords.map(([title,year])=>normalize(title)+"|"+year)).size,360);
+  const counts=Object.fromEntries(["S","A","B","C","D","U"].map(r=>[r,filmSurveyRecords.filter(x=>x[2]===r).length]));
+  assert.deepEqual(counts,{S:0,A:10,B:103,C:226,D:19,U:2});
+  for(let n=1;n<=12;n++) assert.equal(filmSurveyRecords.filter(x=>x[3]===n).length,30);
+  assert.equal(surveyFilmRating({category:"Films",title:"Batman (1989)"}),"A");
+  assert.equal(surveyFilmRating({category:"Films",title:"Batman",releaseYear:1989}),"A");
+  assert.equal(surveyFilmRating({category:"Films",title:"Batman",releaseYear:1966}),null);
+  assert.equal(surveyFilmRating({category:"Films",title:"Batman"}),null);
+  assert.equal(surveyFilmRating({category:"Films",title:"Batman (1989)",releaseYear:1966}),null);
+  assert.equal(surveyFilmRating({category:"TV",title:"Batman (1989)"}),null);
+  assert.equal(surveyFilmRating({category:"Streaming",title:"Batman (1989)",mediaType:"movie"}),null);
+  assert.equal(surveyFilmRating({category:"Films",title:"Batman (1989)",mediaType:"tv"}),null);
+  assert.equal(surveyFilmRating({category:"Films",title:"Batman (1989)",tmdbId:1,tmdb:{id:2}}),null);
+  assert.equal(surveyFilmRating({category:"Films",title:"Batman (1989)",releaseYear:"invalid"}),null);
+  assert.equal(surveyFilmRating({category:"Films",title:"Die Hard (1988)"}),"B");
+  assert.equal(surveyFilmRating({category:"Films",title:"Die Hard 2 (1990)"}),"D");
+  assert.equal(surveyFilmRating({category:"Films",title:"Ghostbusters (1984)"}),"C");
+  assert.equal(surveyFilmRating({category:"Films",title:"Ghostbusters (2016)"}),"C");
+  assert.equal(surveyFilmRating({category:"Films",title:"True Grit (1969)"}),null);
+  assert.equal(surveyFilmRating({category:"Films",title:"True Grit (2010)"}),"C");
+});
+
+test("V385 preference ranking is local to confirmed linear films; exclusions and conditional headlines",()=>{
+  const mk=(id,title,releaseYear)=>pickRow(id,{title,releaseYear,channel:"film4",market:"GB",access:"provider-dependent",source:"sky-epg-authorised"});
+  const catalogue=Object.fromEntries(["Batman","Spider-Man","Ghostbusters","Die Hard 2","Downton Abbey: The Grand Finale"].map(t=>
+    [normalize(t),{category:"Films",filmTier:"acclaimed",why:"Existing verified film note."}]));
+  const decorate=i=>({...i,editorial:editorialMatch(i,profile,preferences,catalogue)});
+  const a=decorate(mk("a-survey","Batman",1989));
+  const b=decorate(mk("b-survey","Spider-Man",2002));
+  const c=decorate(mk("c-survey","Ghostbusters",1984));
+  const d=decorate(mk("d-survey","Die Hard 2",1990));
+  const u=mk("u-survey","Downton Abbey: The Grand Finale",2025);
+  assert.equal(a.editorial.surveyRating,"A");
+  assert.equal(b.editorial.surveyRating,"B");
+  assert.equal(c.editorial.surveyRating,"C");
+  assert.equal(c.editorial.forYouOnly,true);
+  assert.equal(d.editorial,null);
+  assert.equal(personalRelevant(d,preferences),false);
+  assert.equal(surveyFilmRating(u),"U");
+  assert.equal(decorate(u).editorial.surveyRating,undefined);
+  assert.ok(editorialPriority(a,preferences)>editorialPriority(b,preferences));
+  assert.ok(editorialPriority(b,preferences)>editorialPriority(c,preferences));
+  const output=editorialEdition([c,d],editionDay,editionNow,preferences);
+  assert.equal(output.lead,null);
+  assert.equal(eveningEditorial([c,d],editionDay,editionNow,preferences).viewing.length,0);
+  assert.ok(flattened(output).some(i=>i.id===c.id));
+  assert.ok(!flattened(output).some(i=>i.id===d.id));
+  const uncatalogued=mk("survey-new","The Bridge on the River Kwai",1957);
+  assert.equal(editorialMatch(uncatalogued,profile,preferences,{}).surveyRating,"A");
+  for(const changed of [{stale:true},{publicationEligible:false},{status:"unverified"},{broadcast:"Repeat"},{releaseYear:2000}])
+    assert.equal(editorialMatch({...uncatalogued,...changed},profile,preferences,{}),null);
+  assert.equal(editorialMatch(mk("conditional-new","The Card Counter",2021),profile,preferences,{}),null);
 });
