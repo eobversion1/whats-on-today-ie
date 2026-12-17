@@ -267,6 +267,51 @@ def reconcile_tv(rows):
     return [merged.get(row["id"], row) for row in rows if row["id"] not in removed]
 
 
+def reviewed_transmissions(rows, now):
+    """Corroborate only exact independently checked pairs of current inputs.
+
+    This is dated identity evidence, not a timetable override or a new source
+    freshness claim. Keep the primary broadcast's provenance and classification.
+    Provider changes, missing inputs, new contenders, conflicting fresh facts
+    or explicit repeats leave the source records untouched.
+    """
+    facts = json.loads(Path(__file__).with_name("reconciliation_reviews.json").read_text(encoding="utf-8"))
+    slots = defaultdict(list)
+    for row in rows:
+        if row.get("channel") and row.get("start"):
+            slots[(row["channel"], row["start"])].append(row)
+    changes, removed = {}, set()
+    for fact in facts:
+        primary, secondary = fact["primary"], fact["secondary"]
+        if (fact["kind"] != "same-transmission" or utc(fact["checked"]) > now
+                or utc(primary["end"]) <= now or not fact["url"].startswith("https://")):
+            continue
+        group = slots[(primary["channel"], primary["start"])]
+        if len(group) != 2 or any(
+                r.get("status") != "confirmed" or not fresh(r, now)
+                or r.get("alternatives") or r.get("corroboration")
+                or r.get("creditsVerifiedAt")
+                or key(r.get("broadcast") or "") in {"repeat", "replay", "rerun"}
+                for r in group):
+            continue
+        sky, tv = sorted(group, key=lambda r: r["source"] != "sky-epg-authorised")
+        if (sky["source"] != "sky-epg-authorised" or tv["source"] not in {"tvmaze-ie", "tvmaze-gb"}
+                or any(r.get(k) != v for r, expected in ((sky, primary), (tv, secondary))
+                       for k, v in expected.items())
+                or sky["endConfidence"] != "confirmed" or sky["end"] != tv["end"]
+                or tv["episodeId"] is None):
+            continue
+        # Both sources remain visible through corroboration, without replacing
+        # market, schedule, episode numbering, new/repeat flags or access.
+        item = {**sky, "corroboration": [evidence(tv)],
+                "changeNote": "Independently reviewed exact transmission identity; provider metadata retained."}
+        if sky["market"] == tv["market"]:
+            item["episodeId"] = tv["episodeId"]
+        changes[sky["id"]] = item
+        removed.add(tv["id"])
+    return [changes.get(r["id"], r) for r in rows if r["id"] not in removed]
+
+
 def reviewed_slots(rows, now):
     """Apply short-lived, manually checked facts only to unchanged disputed pairs."""
     reviews = json.loads(Path(__file__).with_name("schedule_reviews.json").read_text(encoding="utf-8"))
