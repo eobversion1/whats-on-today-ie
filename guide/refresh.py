@@ -441,6 +441,17 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
     editorial_unit = results.get("verified:editorial")
     if public and editorial_unit and not editorial_unit.get("error"):
         previous_bindings = previous.get("verified:editorial", {}).get("evidenceBindings", {})
+        # Restore only independently captured identities from the accepted
+        # durable ledger. The publisher still demands exact fresh provider proof.
+        ledger_path = cache_dir / "restored-editorial-ledger.json"
+        if ledger_path.is_file():
+            from scripts.editorial_ledger import validated
+            restored = validated(json.loads(ledger_path.read_text()), now)
+            if utc(restored["snapshot"]) > now:
+                raise ValueError("restored ledger newer than refresh clock")
+            previous_bindings = {**previous_bindings, **restored["bindings"]}
+            LOG.info("Restored %s durable editorial identities independently of cache",
+                     len(restored["bindings"]))
         editorial_unit["evidenceBindings"] = editorial_renewal.capture_bindings(
             editorial_renewal.enriched_units(results, now), previous_bindings, now)
         LOG.info("Bound %s independently verified original transmissions to exact provider identities",

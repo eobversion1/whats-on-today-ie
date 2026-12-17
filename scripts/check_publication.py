@@ -81,6 +81,9 @@ def editorial_gate(path):
             out.write_text(raw)
             subprocess.run([sys.executable, str(root / "tests/production_editorial_gate.py"),
                             str(path.resolve().parent.parent), str(out)], check=True)
+    report_path = os.environ.get("GUIDE_ACCEPTED_EDITORIAL_REPORT")
+    if report_path:
+        Path(report_path).write_text(raw)
     print("PASS: protected editorial selections and headline rules across seven refreshed dates.")
 
 

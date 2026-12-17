@@ -51,6 +51,10 @@ jobs:
             # arbitrary commit identifiers supplied by an inconsistent CDN.
             if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$deployed_run" > "$RUNNER_TEMP/deployed.json" &&
                jq -e --arg sha "$deployed_sha" '.head_sha == $sha and .head_branch == "main" and (.path | startswith(".github/workflows/refresh.yml"))' "$RUNNER_TEMP/deployed.json" >/dev/null; then
+              if jq -e '.editorialLedgerSha256|type=="string"' "$live/build-provenance.json" >/dev/null &&
+                 fetch_public "${PUBLIC_DATA%/data}/editorial-ledger.json" "$live/editorial-ledger.json"; then
+                args+=(--ledger "$live/editorial-ledger.json")
+              fi
               ok=true
               for file in editorial_broadcasts launch_announcements; do
                 gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/guide/$file.json?ref=$deployed_sha" > "$catalogue/$file.json" || ok=false

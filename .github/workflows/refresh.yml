@@ -8,6 +8,7 @@ on:
     branches: [main]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: independent-guide
   cancel-in-progress: false
@@ -20,6 +21,7 @@ jobs:
       pages_artifact: ${{ steps.identity.outputs.pages }}
       edition_artifact: ${{ steps.identity.outputs.edition }}
       schedule_sha: ${{ steps.identity.outputs.schedule_sha }}
+      ledger_sha: ${{ steps.identity.outputs.ledger_sha }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -66,6 +68,37 @@ jobs:
         run: |
           python tests/preferences_browser_smoke.py
           python tests/editorial_browser_smoke.py
+      - name: Restore accepted durable editorial state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PUBLIC_SITE: https://eobversion1.github.io/whats-on-today-ie
+        run: |
+          set -euo pipefail
+          mkdir -p .cache/public "$RUNNER_TEMP/ledger-restore"
+          dir="$RUNNER_TEMP/ledger-restore"
+          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/refresh.yml/runs?branch=main&status=success&per_page=20" > "$dir/runs.json"
+          read -r prior_run prior_attempt prior_sha < <(jq -r --argjson run "$GITHUB_RUN_ID" '[.workflow_runs[] | select(.id < $run and .conclusion == "success")] | sort_by(.id) | last | "\(.id) \(.run_attempt) \(.head_sha)"' "$dir/runs.json")
+          [[ "$prior_run" =~ ^[0-9]+$ && "$prior_attempt" =~ ^[0-9]+$ && "$prior_sha" =~ ^[a-f0-9]{40}$ ]]
+          # The live accepted copy is primary. A separate 30-day artifact is
+          # retained even if the ordinary Pages artifact or caches disappear.
+          if curl -fsSL --max-time 25 -H 'Cache-Control: no-cache' "$PUBLIC_SITE/build-provenance.json?ledger=$GITHUB_RUN_ID" -o "$dir/live-manifest.json" &&
+             jq -e --arg sha "$prior_sha" --arg run "$prior_run" --arg attempt "$prior_attempt" '.sourceCommit==$sha and .workflowRunId==$run and .workflowRunAttempt==$attempt and (.editorialLedgerSha256|type=="string")' "$dir/live-manifest.json" >/dev/null &&
+             curl -fsSL --max-time 25 -H 'Cache-Control: no-cache' "$PUBLIC_SITE/editorial-ledger.json?ledger=$GITHUB_RUN_ID" -o "$dir/live-ledger.json" &&
+             python scripts/editorial_ledger.py restore "$dir/live-ledger.json" "$dir/live-manifest.json" .cache/public/restored-editorial-ledger.json; then
+            echo "Restored ledger from live accepted publication."
+          elif gh run download "$prior_run" --repo "$GITHUB_REPOSITORY" --name "editorial-ledger-$prior_run-$prior_attempt" --dir "$dir" &&
+             jq -e --arg sha "$prior_sha" --arg run "$prior_run" --arg attempt "$prior_attempt" '.sourceCommit==$sha and .workflowRunId==$run and .workflowRunAttempt==$attempt' "$dir/build-provenance.json" >/dev/null &&
+             python scripts/editorial_ledger.py restore "$dir/editorial-ledger.json" "$dir/build-provenance.json" .cache/public/restored-editorial-ledger.json; then
+            echo "Restored ledger from retained accepted recovery copy."
+          elif [ "$prior_sha" = fc6c4ab0d08e28b56a756245e0a950199fdcc44c ]; then
+            mkdir -p "$dir/bootstrap"
+            gh run download "$prior_run" --repo "$GITHUB_REPOSITORY" --name "github-pages-$prior_run-$prior_attempt" --dir "$dir/bootstrap"
+            tar -xf "$dir/bootstrap/artifact.tar" -C "$dir/bootstrap"
+            python scripts/editorial_ledger.py seed "$dir/bootstrap" .cache/public/restored-editorial-ledger.json
+          else
+            echo "::error::Accepted editorial ledger unavailable; refusing to reset verified obligations."
+            exit 1
+          fi
       - name: Refresh public data
         env:
           TMDB_READ_ACCESS_TOKEN: ${{ secrets.TMDB_READ_ACCESS_TOKEN }}
@@ -81,18 +114,24 @@ jobs:
           fi
           python -m guide.refresh --public --cache .cache/public "${args[@]}"
       - name: Validate and build public assets
+        env:
+          GUIDE_ACCEPTED_EDITORIAL_REPORT: ${{ runner.temp }}/accepted-editorial.json
         run: |
           set -euo pipefail
           gate_args=(--editorial-source-contract --editorial-browser)
           python -u scripts/check_publication.py site/data/schedule.json "${gate_args[@]}" 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
           python scripts/build.py --public
           node scripts/github_edition.mjs dist edition "ireland-guide-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}.html" "$GITHUB_REPOSITORY"
+          python scripts/editorial_ledger.py build dist/data/schedule.json "$GUIDE_ACCEPTED_EDITORIAL_REPORT" .cache/public/units.json .cache/public/restored-editorial-ledger.json dist
+          mkdir -p "$RUNNER_TEMP/ledger-backup"
+          cp dist/editorial-ledger.json dist/build-provenance.json "$RUNNER_TEMP/ledger-backup/"
       - name: Identify this validated build
         id: identity
         run: |
           echo "pages=github-pages-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
           echo "edition=public-edition-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
           echo "schedule_sha=$(sha256sum dist/data/schedule.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "ledger_sha=$(sha256sum dist/editorial-ledger.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Cache only redistributable listing units
         run: |
           python - <<'PY'
@@ -105,6 +144,12 @@ jobs:
                       if unit["source"] in ALLOWED and key != "verified:extra"}
           write_json(cache / "eligible-units.json", eligible)
           PY
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0bc250532a479d7789f # v6
+        with:
+          name: editorial-ledger-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ledger-backup
+          if-no-files-found: error
+          retention-days: 30
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5
         with:
           name: ${{ steps.identity.outputs.pages }}
@@ -138,14 +183,17 @@ jobs:
         env:
           PAGE_URL: ${{ steps.rollout.outputs.page_url }}
           EXPECTED_SHA: ${{ needs.refresh.outputs.schedule_sha }}
+          EXPECTED_LEDGER: ${{ needs.refresh.outputs.ledger_sha }}
         run: |
           set -euo pipefail
           test -n "$EXPECTED_SHA"
           for attempt in 1 2 3 4 5 6; do
             if curl -fsSL --max-time 25 -H "Cache-Control: no-cache" "${PAGE_URL%/}/data/schedule.json?verify=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${attempt}" -o "$RUNNER_TEMP/live-schedule.json"; then
               actual=$(sha256sum "$RUNNER_TEMP/live-schedule.json" | cut -d' ' -f1)
-              if [ "$actual" = "$EXPECTED_SHA" ]; then
-                echo "Public schedule matches the validated artifact." | tee -a "$GITHUB_STEP_SUMMARY"
+              if [ "$actual" = "$EXPECTED_SHA" ] &&
+                 curl -fsSL --max-time 25 -H "Cache-Control: no-cache" "${PAGE_URL%/}/editorial-ledger.json?verify=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${attempt}" -o "$RUNNER_TEMP/live-ledger.json" &&
+                 [ "$(sha256sum "$RUNNER_TEMP/live-ledger.json" | cut -d' ' -f1)" = "$EXPECTED_LEDGER" ]; then
+                echo "Public schedule and durable ledger match the validated artifact." | tee -a "$GITHUB_STEP_SUMMARY"
                 exit 0
               fi
             fi
