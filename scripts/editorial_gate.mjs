@@ -148,7 +148,7 @@ for(let n=0;n<7;n++){
     timeline:stageKeyMap(timeline,i=>[watchIdentity(i)].filter(Boolean))};
   const seenByStage=Object.fromEntries(Object.entries(exactStages).map(([stage,map])=>[stage,new Set(Object.values(map).flat())]));
   const watchMap=new Map();
-  for(const i of [...sourceRows,...selected,...timeline]){
+  for(const i of [...selected,...timeline]){
     const k=watchIdentity(i);
     if(!k) continue;
     const stages=Object.keys(seenByStage).filter(stage=>seenByStage[stage].has(k));
@@ -156,7 +156,7 @@ for(let n=0;n<7;n++){
     // projection; do not make a new recommendation mandate from source volume.
     if(!stages.length) continue;
     const entry=watchEntry(i,k,stages), old=watchMap.get(k);
-    if(entry&&(!old||Date.parse(entry.expiresAt)>Date.parse(old.expiresAt))) watchMap.set(k,entry);
+    if(entry&&(!old||Date.parse(entry.expiresAt)<Date.parse(old.expiresAt))) watchMap.set(k,entry);
   }
   const watchSlots=[...watchMap.values()];
   const explicitChanges=sourceRows.filter(i=>["cancelled","rescheduled"].includes(i.status)&&
