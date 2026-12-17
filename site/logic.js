@@ -2054,9 +2054,7 @@ function imminentClassic(item,now) {
   return headlineSeasonalClassic(item) && !elapsedLabel(item,now) &&
     (stateOf(item,now)==="On now" || wait>=0 && wait<=6*3600000);
 }
-function bestShowings(rows,now,preferences,weekly=false) {
-  const best=new Map();
-  const rank=i=>{
+function showingRank(i,now,preferences,weekly=false) {
     const time=localTime(i.start);
     const finished=!!elapsedLabel(i,now);
     const underway=Date.parse(i.start)<now.valueOf();
@@ -2066,7 +2064,10 @@ function bestShowings(rows,now,preferences,weekly=false) {
       Number(!underway),Number(i.broadcast==="Premiere" || i.providerNewFlag===true),
       Number(!!i.editorial?.personalFavourite),Number(i.editorial?.fit)||0,Number(weekly && !!festiveDate(i.date) && !!i.editorial?.seasonal),
       Number(time>="17:00"&&time<"23:30"),Number(time>="08:00"),Number(i.market==="IE"),-Date.parse(i.start)];
-  };
+}
+function bestShowings(rows,now,preferences,weekly=false) {
+  const best=new Map();
+  const rank=i=>showingRank(i,now,preferences,weekly);
   for(const item of rows) {
     const key=selectionKey(item,weekly);
     if(!key) continue;
@@ -2080,6 +2081,61 @@ function bestShowings(rows,now,preferences,weekly=false) {
     const key=selectionKey(item,weekly);
     return !key || best.get(key)===item || preferences.saved.includes(item.id) && !completedProgramme(item,now);
   });
+}
+
+// One preferred screening of a proven film work per Irish civil day.
+// Build the small set of competing groups once per decorated snapshot and
+// preference change. Re-evaluate the winners as the reader's clock moves.
+export function dailyFilmGroups(items,preferences,now) {
+  const groups=new Map();
+  for(const item of items) {
+    if(item.category!=="Films" || !item.start || !personalRelevant(item,preferences) ||
+        !editorialEligible(item,item.date,now,preferences,true)) continue;
+    const suffix=/\s+\(((?:18|19|20)\d{2})\)\s*$/.exec(item.title);
+    const years=[item.releaseYear,item.tmdb?.year,suffix?.[1],item.editorial?.year]
+      .map(value=>Number(/^(\d{4})(?:-|$)/.exec(value)?.[1])).filter(Number.isFinite);
+    if(years.some(y=>y!==years[0])) continue;
+    const title=item.editorial?.sameFilmAs || (suffix?item.title.slice(0,suffix.index):item.title);
+    // Title alone is insufficient. Prefer an evidenced work/year, otherwise
+    // use a provider or external content ID, never a shared series ID.
+    const identity=years.length ? ["work",filmTitle({title,channel:item.channel}),years[0]] :
+      item.tmdb?.id ? ["tmdb",String(item.tmdb.id)] :
+      item.imdbId || item.tmdb?.imdbId ? ["imdb",item.imdbId||item.tmdb.imdbId] :
+      item.programmeId ? ["provider",item.programmeId] : null;
+    if(!identity) continue;
+    const k=JSON.stringify([item.date,...identity]);
+    if(!groups.has(k)) groups.set(k,[]);
+    groups.get(k).push(item);
+  }
+  return [...groups.values()].filter(rows=>{
+    if(rows.length<2) return false;
+    // A genuine identity disagreement defeats title/year grouping. Do not
+    // let a third row without IDs bridge two different films.
+    for(const ids of [rows.map(i=>i.tmdb?.id??i.tmdbId),rows.map(i=>i.imdbId??i.tmdb?.imdbId)]) {
+      if(new Set(ids.filter(Boolean).map(String)).size>1) return false;
+    }
+    const directors=rows.map(i=>i.tmdb?.director).filter(Boolean).map(normalize);
+    return new Set(directors).size<=1;
+  });
+}
+export function suppressedDailyFilms(groups,preferences,now) {
+  const suppressed=new Set();
+  for(const group of groups) {
+    let best=null, bestRank=null;
+    for(const item of group) {
+      const rank=showingRank(item,now,preferences);
+      const diff=bestRank?rank.findIndex((v,i)=>v!==bestRank[i]):-1;
+      if(!best||diff>=0&&rank[diff]>bestRank[diff]||diff<0&&item.id<best.id) {
+        best=item;bestRank=rank;
+      }
+    }
+    for(const item of group) if(item!==best) suppressed.add(item.id);
+  }
+  return suppressed;
+}
+export function preferredDailyFilms(items,preferences,now) {
+  const suppressed=suppressedDailyFilms(dailyFilmGroups(items,preferences,now),preferences,now);
+  return suppressed.size?items.filter(i=>!suppressed.has(i.id)):items;
 }
 
 // Only choose between actual eligible highlights. Recompute as screenings

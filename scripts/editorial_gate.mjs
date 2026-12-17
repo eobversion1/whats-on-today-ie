@@ -5,7 +5,7 @@ import path from "node:path";
 import {acceptableSnapshot, canonicalEditorialItem, currentCredits, editorialMatch, followMatch,
   isStale, makePreferences, normalize, irelandDate, localTime, shift, validDate, editorialReplay,
   accessAllowed, priorityDarts, liveSportEligible, editorialEdition, eveningEditorial, promotionPool,
-  personalRelevant, curatedBroadcasts, filmBreaks, personalScreenings, dayCoverage, regularOneShow, oneShowTitle} from "../site/logic.js";
+  personalRelevant, curatedBroadcasts, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, dayCoverage, regularOneShow, oneShowTitle} from "../site/logic.js";
 
 import {evidenceForDay, wrestlingKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, datedProgrammeReviewKeys, datedReviewDeadline, specialEvidenceKey, eventEvidenceReview, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
 const dir=process.argv[2], now=new Date(process.argv[3]);
@@ -50,10 +50,13 @@ const raw=data.listings.flatMap(i=>[i,...(i.alternatives??[]).map(a=>({...i,...a
 const canonical=raw.map(canonicalEditorialItem);
 // An alternate outlet with a later join time is not a separate sporting session.
 const primaryIds=new Set(data.listings.map(i=>i.id));
-const items=personalScreenings(filmBreaks(data.listings.map(raw=>{
+const unprojected=personalScreenings(filmBreaks(data.listings.map(raw=>{
   const i=canonicalEditorialItem(currentCredits({...raw,stale:isStale(raw,now)},now));
   return {...i,following:followMatch(i,profile,prefs),editorial:editorialMatch(i,profile,prefs,catalogue)};
 })),prefs);
+const filmGroups=dailyFilmGroups(unprojected,prefs,now);
+const filmSuppressed=suppressedDailyFilms(filmGroups,prefs,now);
+const items=unprojected.filter(i=>!filmSuppressed.has(i.id));
 const pool=promotionPool(items,now,prefs);
 const today=irelandDate(now), days=[], failures=[];
 const key=i=>soapName(i)?"soap:"+soapName(i):regularOneShow(i)?"one-show:"+i.start:priorityDarts(i)?"darts:"+i.start:
@@ -138,7 +141,16 @@ for(let n=0;n<7;n++){
   const contenders=daily.filter(i=>i.category==="Films"&&i.editorial?.filmTier==="acclaimed"&&baseEligible(i)&&
     localTime(i.start)>="19:00"&&localTime(i.start)<"23:00"&&!overview.some(x=>x.id===i.id))
     .map(i=>({title:i.title,channel:i.channel,at:localTime(i.start)})).slice(0,12);
-  days.push({day,expired,renewalGaps,eventReviews,coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
+  const filmChoices=filmGroups.filter(g=>g[0].date===day).map(g=>({
+    preferred:g.find(i=>!filmSuppressed.has(i.id)).id,
+    suppressed:g.filter(i=>filmSuppressed.has(i.id)).map(i=>i.id),
+    title:g[0].title
+  }));
+  for(const choice of filmChoices){
+    if(!timeline.some(i=>i.id===choice.preferred)) failures.push(day+" preferred film absent from timeline "+choice.title);
+    if([...selected,...timeline,...overview].some(i=>choice.suppressed.includes(i.id))) failures.push(day+" duplicate personal film "+choice.title);
+  }
+  days.push({day,expired,renewalGaps,eventReviews,filmChoices,coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
     overview:shown,contenders,editionCount:selected.length,timelineCount:timeline.length});
 }
 console.log(JSON.stringify({clock:now.toISOString(),snapshot:data.attemptedAt,days,failures}));
