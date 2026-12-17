@@ -161,9 +161,9 @@ def expiry_findings(report, now):
     return recover, operator, notes
 
 
-def assess(directory, now, catalogue=None, previous=None, manifest=None, previous_manifest=None):
+def assess(directory, now, catalogue=None, previous=None, manifest=None, previous_manifest=None, ledger_path=None):
     if manifest:
-        _, data = snapshot_identity(directory, manifest)
+        identity, data = snapshot_identity(directory, manifest)
     else:
         data = json.loads((directory / "schedule.json").read_text())
     recover = age_reasons(data, now)
@@ -201,6 +201,16 @@ def assess(directory, now, catalogue=None, previous=None, manifest=None, previou
             notes.append(f"cross-release comparison unavailable: {error}")
     else:
         notes.append("cross-release comparison unavailable: no retained previous verified artifact")
+    if manifest and identity.get("editorialLedgerSha256"):
+        if not ledger_path:
+            operator.append("accepted durable editorial ledger unavailable")
+        else:
+            from scripts.editorial_ledger import read_ledger, baseline as ledger_baseline, missing_event_notes
+            ledger = read_ledger(ledger_path, manifest, now)
+            for target, values in zip((recover, operator, notes),
+                                      exact_findings(ledger_baseline(ledger, now), current, now, "durable evidence ledger")):
+                target.extend(values)
+            notes.extend(missing_event_notes(ledger, current, now))
     if catalogue is None:
         notes.append("independent deployed evidence catalogue unavailable")
     return tuple(list(dict.fromkeys(items)) for items in (recover, operator, notes))
@@ -215,6 +225,7 @@ def main():
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--previous-manifest", type=Path)
     parser.add_argument("--identity-only", action="store_true")
+    parser.add_argument("--ledger", type=Path)
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
     if args.runs:
@@ -230,7 +241,7 @@ def main():
         return 0
     try:
         recover, operator, notes = assess(args.dir, now, args.catalogue, args.previous,
-                                          args.manifest, args.previous_manifest)
+                                          args.manifest, args.previous_manifest, args.ledger)
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
         recover, operator, notes = [f"public health check could not validate the schedule: {error}"], [], []
     for note in notes:
