@@ -161,11 +161,14 @@ def renew_rows(rows, bindings, now):
         if not original(row) or not within_week(row, now) or fresh(row, deadline(row, now)):
             result.append(row)
             continue
-        available = [r for r in candidates.get(slot(row), [])
+        current_rows = candidates.get(slot(row), [])
+        available = [r for r in current_rows
                      if exact_end(r, row) and fresh(r, deadline(row, now))]
         # A fresh independent dated episode outranks a secondary repeat flag.
         independent = [r for r in available if r["source"] in EPISODES and positive(r)]
-        sky = same_sky(available, row)
+        sky = same_sky(current_rows, row)
+        if sky and not fresh(sky, deadline(row, now)):
+            sky = None
         proof = None
         method = None
         if independent and len({r["episodeId"] for r in independent}) == 1:
