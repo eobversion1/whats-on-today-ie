@@ -222,8 +222,8 @@
     "status": "confirmed",
     "competition": "AEW",
     "timeKind": "Coverage starts",
-    "verifiedAt": "2026-12-17T12:44:22Z",
-    "changeNote": "Rechecked MyAEW 17 December: December 20 00:00 UTC listed under Worlds End; official AEW PPV page corroborates event and international MyAEW rights.",
+    "verifiedAt": "2026-12-17T14:14:20Z",
+    "changeNote": "Rechecked MyAEW 17 December 14:14 UTC: upcoming live PPV explicitly lists Sunday 20 December 00:00 UTC; AEW 16 December results confirm 19:00 ET live coverage.",
     "significance": 5,
     "start": "2026-12-20T00:00:00Z",
     "platform": "MyAEW",
@@ -628,7 +628,7 @@
     "broadcast": "Live",
     "theme": "Annual Irish sporting awards ceremony (not a live match).",
     "watchUrl": "https://www.rte.ie/player/",
-    "verifiedAt": "2026-12-17T12:44:22Z",
+    "verifiedAt": "2026-12-17T14:14:20Z",
     "sourceTimezone": "Europe/Dublin",
     "significance": 4,
     "hosts": [
@@ -638,7 +638,7 @@
     ],
     "end": "2026-12-19T22:00:00Z",
     "endConfidence": "confirmed",
-    "changeNote": "Rechecked RTÉ announcement and dated RTÉ One schedule on 17 December: awards at 20:05, news follows at 22:00."
+    "changeNote": "Rechecked RTÉ announcement and dated RTÉ One schedule on 17 December 14:14 UTC: awards 20:05, news follows 22:00."
   },
   {
     "category": "Sport",
@@ -997,7 +997,7 @@
     "broadcast": "Live",
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
-    "verifiedAt": "2026-12-17T12:44:22Z",
+    "verifiedAt": "2026-12-17T14:14:20Z",
     "significance": 3,
     "title": "WWE SmackDown",
     "url": "https://www.wheresthematch.com/live-wwe-on-tv/",
@@ -1005,7 +1005,7 @@
     "eventId": "wwe:smackdown-2026-12-18",
     "rightsUrl": "https://www.netflix.com/ie/title/81788930",
     "watchUrl": "https://www.netflix.com/ie/title/81788930",
-    "changeNote": "Rechecked 17 December: Where’s The Match lists Netflix at 01:00 Irish time; What’s on Netflix lists 20:00 EST on 18 December. Netflix Ireland programme page confirms availability."
+    "changeNote": "Rechecked 17 December 14:14 UTC: dated Netflix event listing and WWE international schedule guide retain 20:00 EST (01:00 Irish time); Netflix Ireland confirms programme availability."
   },
   {
     "title": "WWE Worlds Collide: Doomsday",
@@ -1036,7 +1036,7 @@
     "broadcast": "Live",
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
-    "verifiedAt": "2026-12-17T12:44:22Z",
+    "verifiedAt": "2026-12-17T14:14:20Z",
     "significance": 3,
     "title": "WWE Raw",
     "url": "https://www.sescoops.com/article/wwe-raw-december-21-special-7-pm-et-start-time-washington-dc",
@@ -1044,7 +1044,7 @@
     "eventId": "wwe:raw-2026-12-21",
     "rightsUrl": "https://www.netflix.com/ie/title/81788927",
     "watchUrl": "https://www.netflix.com/ie/title/81788927",
-    "changeNote": "Rechecked 17 December: reported WWE announcement of 19:00 ET early start corroborated by Khel Now and USAGameTime; midnight Irish time on 22 December. Where’s The Match still lists 01:00. Irish Netflix programme page confirms availability."
+    "changeNote": "Rechecked 17 December 14:14 UTC: SEScoops and Khel Now report announced special 19:00 ET start (midnight Irish time); Netflix Ireland confirms programme availability; conflicting generic schedule remains noted."
   },
   {
     "title": "AEW Collision",

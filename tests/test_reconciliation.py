@@ -247,3 +247,48 @@ class SeasonalEpisodeEvidenceTests(TestCase):
         for change in (dict(url=tv["url"].replace("houdini", "other")), dict(episodeId="tvmaze:9"),
                        dict(originalDate="2026-12-19"), dict(broadcast="Repeat")):
             self.assertEqual(len(reconcile_tv([sky, {**tv, **change}])), 2)
+
+
+class DatedTransmissionReviewTests(TestCase):
+    def setUp(self):
+        import json
+        from pathlib import Path
+        from guide import reconciliation
+        self.facts = json.loads(Path(reconciliation.__file__).with_name("reconciliation_reviews.json").read_text())
+        self.now = utc("2026-12-17T14:14:20Z")
+
+    def row(self, fingerprint, checked):
+        return {**fingerprint, "status": "confirmed", "verifiedAt": checked, "maxAgeHours": 24,
+                "date": fingerprint["start"][:10]}
+
+    def test_exact_dated_review_preserves_check_and_declines_changed_inputs(self):
+        from guide.reconciliation import reviewed_transmissions
+        for fact in (f for f in self.facts if f["kind"] == "same-transmission"):
+            a = self.row(fact["primary"], "2026-12-17T13:00:00Z")
+            b = self.row(fact["secondary"], "2026-12-17T13:05:00Z")
+            single, = reviewed_transmissions([b, a], self.now)
+            self.assertEqual(single["id"], a["id"])
+            self.assertEqual(single["verifiedAt"], a["verifiedAt"])
+            self.assertEqual(single["market"], a["market"])
+            self.assertEqual(single["corroboration"][0]["id"], b["id"])
+            for change in (dict(stale=True), dict(status="cancelled"), dict(publicationEligible=False),
+                           dict(creditsVerifiedAt="2026-12-17T13:05:00Z"), dict(broadcast="Replay"),
+                           dict(episodeNumber=987654), dict(title="Different episode")):
+                self.assertEqual(len(reviewed_transmissions([a, {**b, **change}], self.now)), 2)
+            self.assertEqual(len(reviewed_transmissions([a, b, {**b, "id":"different"}], self.now)), 3)
+            self.assertEqual(reviewed_transmissions([a], self.now), [a])
+
+    def test_reviewed_radio_revision_requires_current_later_check_and_clear_slot(self):
+        from guide.reconciliation import reviewed_radio_revision
+        fact = next(f for f in self.facts if f["kind"] == "overnight-radio-revision")
+        a = self.row(fact["primary"], "2026-12-17T13:05:00Z")
+        b = self.row(fact["secondary"], "2026-12-17T13:00:00Z")
+        single, = reviewed_radio_revision([b, a], self.now)
+        self.assertEqual(single["id"], a["id"])
+        self.assertEqual(single["start"], "2026-12-21T22:30:00Z")
+        self.assertEqual(single["verifiedAt"], a["verifiedAt"])
+        self.assertEqual(single["corroboration"][0]["id"], b["id"])
+        for change in (dict(verifiedAt=b["verifiedAt"]), dict(stale=True), dict(skyEventId="different"),
+                       dict(end="2026-12-22T01:15:00Z"), dict(status="cancelled")):
+            self.assertEqual(len(reviewed_radio_revision([{**a, **change}, b], self.now)), 2)
+        self.assertEqual(len(reviewed_radio_revision([a,b,{**a,"id":"competing","title":"Other programme"}], self.now)), 3)
