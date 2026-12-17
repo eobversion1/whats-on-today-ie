@@ -5,7 +5,7 @@ import path from "node:path";
 import {acceptableSnapshot, canonicalEditorialItem, currentCredits, editorialMatch, followMatch,
   isStale, makePreferences, normalize, irelandDate, localTime, shift, validDate, editorialReplay,
   accessAllowed, priorityDarts, liveSportEligible, editorialEdition, eveningEditorial, promotionPool,
-  personalRelevant, curatedBroadcasts, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, dayCoverage, regularOneShow, oneShowTitle} from "../site/logic.js";
+  personalRelevant, curatedBroadcasts, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, dayCoverage, channelCheckState, regularOneShow, oneShowTitle} from "../site/logic.js";
 
 import {evidenceForDay, wrestlingKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, datedProgrammeReviewKeys, datedReviewDeadline, specialEvidenceKey, eventEvidenceReview, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
 const dir=process.argv[2], now=new Date(process.argv[3]);
@@ -194,7 +194,7 @@ for(let n=0;n<7;n++){
     if(!timeline.some(i=>i.id===choice.preferred)) failures.push(day+" preferred film absent from timeline "+choice.title);
     if([...selected,...timeline,...overview].some(i=>choice.suppressed.includes(i.id))) failures.push(day+" duplicate personal film "+choice.title);
   }
-  days.push({day,expired,renewalGaps,eventReviews,filmChoices,watchSlots,explicitChanges,coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
+  days.push({day,expired,renewalGaps,eventReviews,filmChoices,watchSlots,explicitChanges,watchSourceChecks:Object.fromEntries(Object.entries(data.channelChecks?.[day]??{}).map(([channel,check])=>[channel,channelCheckState(check,now)])),coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
     overview:shown,contenders,editionCount:selected.length,timelineCount:timeline.length});
 }
 console.log(JSON.stringify({clock:now.toISOString(),snapshot:data.attemptedAt,days,failures}));

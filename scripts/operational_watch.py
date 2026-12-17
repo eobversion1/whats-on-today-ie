@@ -128,7 +128,9 @@ def exact_findings(before, after, now, label):
             if explained:
                 notes.append(f"{label}: {text} explicitly {explained['status']}; source review recorded")
                 continue
-            message = f"{label}: protected transmission missing from {', '.join(sorted(missing))}: {text}"
+            state = current.get("watchSourceChecks", {}).get(old.get("channel"), "unverified")
+            detail = "platform evidence" if old.get("platform") else f"channel check {state}"
+            message = f"{label}: protected transmission missing from {', '.join(sorted(missing))}: {text}; {detail}"
             (operator if old.get("manualOnly") else recover).append(message)
     return recover, operator, notes
 
