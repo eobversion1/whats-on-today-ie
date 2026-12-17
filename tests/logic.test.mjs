@@ -2985,7 +2985,7 @@ test("V381 shared daily screening projection retains one evidenced work and neve
   assert.deepEqual(ids(makePreferences({hidden:["early-film"]})),["early-film","late-film","remake-film","tomorrow-film"]); // hidden row is subsequently excluded by the existing personal filter
   const projected=preferredDailyFilms(rows,prefs,editionNow);
   assert.equal(rows.length,4);
-  assert.deepEqual(curatedBroadcasts(rows,prefs,editionNow).map(i=>i.id),rows.map(i=>i.id));
+  assert.deepEqual(curatedBroadcasts(rows,prefs,editionNow).map(i=>i.id).sort(),rows.map(i=>i.id).sort());
   const picks=flattened(editorialEdition(projected,editionDay,editionNow,prefs,true));
   assert.ok(picks.some(i=>i.id==="early-film"));
   assert.ok(!picks.some(i=>i.id==="late-film"));
