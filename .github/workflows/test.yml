@@ -294,3 +294,15 @@ jobs:
             tar -xf "$dir/artifact.tar" -C "$dir"
           done
           python tests/v382_watch_snapshot.py "$RUNNER_TEMP/ref-50025748215" "$RUNNER_TEMP/ref-50038428310" "$RUNNER_TEMP/ref-50061581270" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V383 durable ledger recovery against actual V382 publication
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/v383-durable-evidence-ledger') || (github.event_name == 'pull_request' && github.head_ref == 'v383-durable-evidence-ledger' && github.event.pull_request.head.repo.full_name == github.repository)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/ref-50065724614"
+          mkdir -p "$dir"
+          gh run download 50065724614 --repo "$GITHUB_REPOSITORY" --name github-pages-50065724614-1 --dir "$dir"
+          tar -xf "$dir/artifact.tar" -C "$dir"
+          python tests/v383_ledger_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
