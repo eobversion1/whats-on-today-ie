@@ -24,6 +24,13 @@ def check_day(page, day, width, phase, failures):
     panel = page.locator("#tonight-slot .tonight-panel").filter(
         has=page.get_by_role("heading", name="What to watch", exact=True))
     actual = panel.locator(".tonight-item").evaluate_all("els=>els.map(e=>e.dataset.open)")
+    for choice in day.get("filmChoices", []):
+        timeline = page.locator("#timeline .listing details[data-item]:visible").evaluate_all("els=>els.map(e=>e.dataset.item)")
+        if timeline.count(choice["preferred"]) != 1:
+            failures.append(f"{width}px {phase} {date} preferred film missing or repeated: {choice['title']}")
+        rendered = page.locator("#timeline details[data-item]:visible, .magazine [data-open]:visible, #cover-slot [data-open]:visible, #tonight-slot [data-open]:visible").evaluate_all("els=>els.map(e=>e.dataset.item||e.dataset.open)")
+        if set(choice["suppressed"]) & set(rendered):
+            failures.append(f"{width}px {phase} {date} duplicate personal film: {choice['title']}")
     expected = [i["id"] for i in day["overview"]]
     if actual != expected:
         failures.append(f"{width}px {phase} {date} headline projection differs: {actual} vs {expected}")

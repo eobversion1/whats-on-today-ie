@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   weekdayEditorial, firstRunSoap, regularSoap, irishFootballQualifier, protectedWeekdaySport, dailyEditorialPriority, currentPersonalChoices,
-  shift, normalize, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatcher, followMatch, groupStreamingReleases, irelandDate, localTime,
+  shift, normalize, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, newIrishRelease, migrateBroadcasts, editorialPriority, sportingPriority, elapsedLabel, timeLabel, observedLive, nowAndNext, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, preferredDailyFilms, festiveDate, favouriteGaps, currentCredits, accessAllowed, accessLabel, compactAccessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, clashes, curatedBroadcasts, curatedRadioPicks, isStale, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, lateNightFirstRunAllowed, followMatcher, followMatch, groupStreamingReleases, irelandDate, localTime,
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
@@ -2967,4 +2967,41 @@ test("V380 significant verified flagship retains magazine visibility outside ord
   for(const change of [{source:"sky-epg-authorised"},{significance:3},{broadcast:"Repeat"}])
     assert.ok(!editorialMatch({...raw,...change},profile,prefs,{})?.regularMagazine);
   assert.ok(!flattened(edition([...competitors,award],{hidden:[award.id]})).some(i=>i.id===award.id));
+});
+
+test("V381 shared daily screening projection retains one evidenced work and never changes raw listings",()=>{
+  const base=pickRow("early-film",{title:"Example Film (2006)",source:"sky-epg-authorised",programmeId:"sky:one",
+    releaseYear:2006,start:editionDay+"T20:00:00Z",end:editionDay+"T22:00:00Z",editorial:{fit:4.7,filmTier:"acclaimed",year:2006}});
+  const laterFilm={...base,id:"late-film",title:"Example Film",programmeId:"sky:two",channel:"film4",
+    start:editionDay+"T22:40:00Z",end:shift(editionDay,1)+"T00:40:00Z"};
+  const remake={...base,id:"remake-film",title:"Example Film (2020)",releaseYear:2020,programmeId:"sky:three",
+    editorial:{fit:4.7,filmTier:"acclaimed",year:2020}};
+  const tomorrow={...laterFilm,id:"tomorrow-film",date:shift(editionDay,1),start:shift(editionDay,1)+"T20:00:00Z",end:shift(editionDay,1)+"T22:00:00Z"};
+  const rows=[laterFilm,base,remake,tomorrow];
+  const prefs=makePreferences();
+  const ids=p=>preferredDailyFilms(rows,p,editionNow).map(i=>i.id).sort();
+  assert.deepEqual(ids(prefs),["early-film","remake-film","tomorrow-film"]);
+  assert.deepEqual(ids(makePreferences({saved:["late-film"]})),["late-film","remake-film","tomorrow-film"]);
+  assert.deepEqual(ids(makePreferences({hidden:["early-film"]})),["early-film","late-film","remake-film","tomorrow-film"]); // hidden row is subsequently excluded by the existing personal filter
+  const projected=preferredDailyFilms(rows,prefs,editionNow);
+  assert.equal(rows.length,4);
+  assert.deepEqual(curatedBroadcasts(rows,prefs,editionNow).map(i=>i.id),rows.map(i=>i.id));
+  const picks=flattened(editorialEdition(projected,editionDay,editionNow,prefs,true));
+  assert.ok(picks.some(i=>i.id==="early-film"));
+  assert.ok(!picks.some(i=>i.id==="late-film"));
+  assert.ok(!eveningEditorial(promotionPool(projected,editionNow,prefs),editionDay,editionNow,prefs,projected).viewing.some(i=>i.id==="late-film"));
+  const groups=dailyFilmGroups(rows,prefs,editionNow);
+  assert.deepEqual([...suppressedDailyFilms(groups,prefs,later(editionDay+"T22:10:00Z"))],["early-film"]);
+  assert.deepEqual(preferredDailyFilms([...rows].reverse(),prefs,editionNow).map(i=>i.id).sort(),ids(prefs));
+});
+test("V381 distinct or ambiguous film identities are not merged",()=>{
+  const a=pickRow("a",{title:"Same title",programmeId:"sky:one",releaseYear:2006,imdbId:"tt0000001",editorial:{fit:4.5,year:2006}});
+  const b={...a,id:"b",programmeId:"sky:two",imdbId:"tt0000002"};
+  const ambiguous={...a,id:"ambiguous",imdbId:undefined};
+  assert.equal(dailyFilmGroups([a,b,ambiguous],preferences,editionNow).length,0);
+  const unknown={...a,releaseYear:undefined,editorial:{fit:4.5},imdbId:undefined};
+  assert.equal(dailyFilmGroups([unknown,{...unknown,id:"other",programmeId:"sky:two"}],preferences,editionNow).length,0);
+  const duplicate={...a,id:"same",programmeId:"sky:two",imdbId:undefined};
+  assert.equal(dailyFilmGroups([a,duplicate],preferences,editionNow).length,1);
+  assert.equal(dailyFilmGroups([a,{...duplicate,stale:true}],preferences,editionNow).length,0);
 });
