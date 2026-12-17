@@ -15,6 +15,7 @@ import sys
 from zoneinfo import ZoneInfo
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
 DUBLIN = ZoneInfo("Europe/Dublin")
 MAX_SNAPSHOT_AGE = timedelta(hours=5)
 RECOVERY_COOLDOWN = timedelta(hours=2)
