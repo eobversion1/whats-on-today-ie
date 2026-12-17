@@ -7,7 +7,7 @@ import {acceptableSnapshot, canonicalEditorialItem, currentCredits, editorialMat
   accessAllowed, priorityDarts, liveSportEligible, editorialEdition, eveningEditorial, promotionPool,
   personalRelevant, curatedBroadcasts, filmBreaks, personalScreenings, dayCoverage, regularOneShow, oneShowTitle} from "../site/logic.js";
 
-import {evidenceForDay, wrestlingKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, datedProgrammeReviewKeys, datedReviewDeadline, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
+import {evidenceForDay, wrestlingKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, datedProgrammeReviewKeys, datedReviewDeadline, specialEvidenceKey, eventEvidenceReview, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
 const dir=process.argv[2], now=new Date(process.argv[3]);
 // Only the real refresh supplies the independent evidence catalogue. Fixtures
 // must not inherit production expectations from another date or snapshot.
@@ -67,7 +67,8 @@ const directDatedKey=i=>{
   return k;
 };
 const verifiedLiveKey=i=>baseEligible(i)&&i.source==="verified"&&liveSportEligible(i)?wrestlingKey(i):null;
-const cardKeys=i=>[...new Set([key(i),directDatedKey(i),verifiedLiveKey(i),...(i.alternatives??[]).map(a=>key({...i,...a,date:a.start?irelandDate(a.start):i.date,alternatives:[]}))].filter(Boolean))];
+const verifiedSpecialKey=i=>baseEligible(i)&&i.source==="verified"&&i.category!=="Sport"?specialEvidenceKey(i):null;
+const cardKeys=i=>[...new Set([key(i),directDatedKey(i),verifiedLiveKey(i),verifiedSpecialKey(i),...(i.alternatives??[]).map(a=>key({...i,...a,date:a.start?irelandDate(a.start):i.date,alternatives:[]}))].filter(Boolean))];
 for(let n=0;n<7;n++){
   const day=shift(today,n), sourceRows=canonical.filter(i=>i.date===day), daily=items.filter(i=>i.date===day);
   const soapSource=sourceRows.filter(i=>soapName(i)).map(i=>({title:i.title,channel:i.channel,start:i.start,reason:soapEvidence(i)}));
@@ -84,6 +85,21 @@ for(let n=0;n<7;n++){
   for(const k of live) {
     if(!sourceRows.some(i=>verifiedLiveKey(i)===k)) failures.push(day+" missing verified live transmission "+k);
     required.add(k);
+  }
+  const eventReviews=eventEvidenceReview(records,day,now);
+  for(const review of eventReviews){
+    const k=review.liveKey||review.key;
+    const matching=sourceRows.filter(i=>review.liveKey?verifiedLiveKey(i)===k:verifiedSpecialKey(i)===k);
+    // Scheduled wrestling coverage is a review item, not permission to promote it as live.
+    if(review.requiresPersonal && (!review.stale||matching.length)){
+      required.add(k);
+      if(!matching.length) failures.push(day+" missing verified special transmission "+k);
+    }
+    review.resolved=matching.some(i=>!isStale(i,datedReviewDeadline(i,now)));
+    // A prior dated expectation is still an explicit near-term obligation;
+    // absence of new source evidence must not masquerade as cancellation.
+    review.unresolved=review.requiresPersonal&&review.due&&!review.resolved;
+    if(review.unresolved && day===today) failures.push(day+" verified event needs source recheck: "+k);
   }
   const dated=datedSoapKeysForDay(datedExpectations,day), renewalGaps=[];
   for(const k of dated){
@@ -122,7 +138,7 @@ for(let n=0;n<7;n++){
   const contenders=daily.filter(i=>i.category==="Films"&&i.editorial?.filmTier==="acclaimed"&&baseEligible(i)&&
     localTime(i.start)>="19:00"&&localTime(i.start)<"23:00"&&!overview.some(x=>x.id===i.id))
     .map(i=>({title:i.title,channel:i.channel,at:localTime(i.start)})).slice(0,12);
-  days.push({day,expired,renewalGaps,coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
+  days.push({day,expired,renewalGaps,eventReviews,coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
     overview:shown,contenders,editionCount:selected.length,timelineCount:timeline.length});
 }
 console.log(JSON.stringify({clock:now.toISOString(),snapshot:data.attemptedAt,days,failures}));
