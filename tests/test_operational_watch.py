@@ -1,7 +1,11 @@
 """Regression coverage for the December 15 operational incident."""
 import unittest
+import hashlib
+import json
+from pathlib import Path
+import tempfile
 from datetime import datetime, timezone, timedelta
-from scripts.operational_watch import age_reasons, projection_reasons, recovery_blocker
+from scripts.operational_watch import age_reasons, projection_reasons, recovery_blocker, exact_findings, expiry_findings, snapshot_identity
 
 UTC = timezone.utc
 DAY = "2026-12-15"
@@ -53,3 +57,91 @@ class TestOperationalWatch(unittest.TestCase):
         self.assertTrue(recovery_blocker([run("completed", "workflow_dispatch", 1)], BUILD))
         self.assertIsNone(recovery_blocker([run("completed", "workflow_dispatch", 2)], BUILD))
         self.assertIsNone(recovery_blocker([run("completed", "schedule", 1)], BUILD))
+
+
+def slot(key="dated-soap:fair city:rte-one:2026-12-15T20:00:00.000Z", **changes):
+    return {"key":key, "title":"Fair City", "start":"2026-12-15T20:00:00Z",
+            "end":"2026-12-15T20:30:00Z", "source":"verified",
+            "verifiedAt":"2026-12-15T01:00:00Z", "expiresAt":"2026-12-16T13:00:00Z",
+            "stages":["magazine","timeline"], "manualOnly":False, **changes}
+
+
+def exact_report(rows=(), changes=(), events=(), day=DAY, count=53):
+    return {"days":[{"day":day,"timelineCount":count,"watchSlots":list(rows),
+                     "explicitChanges":list(changes),"eventReviews":list(events)}], "failures":[]}
+
+
+class TestExactWatch(unittest.TestCase):
+    def test_two_missing_picks_are_detected_below_old_count_threshold(self):
+        old = [slot(),slot("dated-tv:the one show:bbc-one:2026-12-15T19:00:00.000Z",
+                           title="The One Show",start="2026-12-15T19:00:00Z")]
+        before, after = exact_report(old), exact_report(count=51)
+        self.assertFalse(projection_reasons(before,after,BUILD))
+        recover, operator, notes = exact_findings(before,after,BUILD,"since publication")
+        self.assertEqual(len(recover),2)
+        self.assertFalse(operator or notes)
+        self.assertTrue(any("Fair City" in r for r in recover))
+        self.assertTrue(any("The One Show" in r for r in recover))
+
+    def test_exact_key_and_stage_not_merely_series_or_count(self):
+        old = slot()
+        replacement = slot(old["key"]+":different",start="2026-12-15T21:00:00Z")
+        partial = slot(stages=["timeline"])
+        self.assertEqual(len(exact_findings(exact_report([old]),exact_report([replacement]),BUILD,"prior")[0]),1)
+        self.assertIn("magazine",exact_findings(exact_report([old]),exact_report([partial]),BUILD,"prior")[0][0])
+        self.assertFalse(any(exact_findings(exact_report([old]),exact_report([old]),BUILD,"prior")))
+
+    def test_cancellation_requires_exact_identity_and_current_source(self):
+        old = slot()
+        change = {"key":old["key"],"status":"cancelled","source":"verified","verifiedAt":"2026-12-15T01:15:00Z"}
+        recover, operator, notes = exact_findings(exact_report([old]),exact_report(changes=[change]),BUILD,"prior")
+        self.assertFalse(recover or operator)
+        self.assertIn("explicitly cancelled",notes[0])
+        for bad in [{"key":"other"},{"source":"unrelated"},{"verifiedAt":"2026-12-14T01:00:00Z"}]:
+            self.assertTrue(exact_findings(exact_report([old]),exact_report(changes=[{**change,**bad}]),BUILD,"prior")[0])
+
+    def test_ongoing_retained_but_elapsed_and_outside_overlap_not_required(self):
+        old = slot()
+        self.assertTrue(exact_findings(exact_report([old]),exact_report(),stamp_for_test("2026-12-15T20:10:00Z"),"prior")[0])
+        self.assertFalse(any(exact_findings(exact_report([old]),exact_report(),stamp_for_test("2026-12-15T20:31:00Z"),"prior")))
+        self.assertFalse(any(exact_findings(exact_report([old]),exact_report(day="2026-12-16"),BUILD,"prior")))
+
+    def test_manual_platform_loss_is_not_automatic_refresh(self):
+        old = slot("wwe-event",title="WWE Raw",manualOnly=True)
+        recover, operator, notes = exact_findings(exact_report([old]),exact_report(),BUILD,"prior")
+        self.assertFalse(recover or notes)
+        self.assertIn("WWE Raw",operator[0])
+
+    def test_imminent_expiry_within_viewing_window(self):
+        now=stamp_for_test("2026-12-15T19:00:00Z")
+        old=slot(expiresAt="2026-12-15T20:10:00Z")
+        self.assertTrue(expiry_findings(exact_report([old]),now)[0])
+        self.assertFalse(expiry_findings(exact_report([slot(expiresAt="2026-12-15T21:00:00Z")]),now)[0])
+        self.assertTrue(expiry_findings(exact_report([{**old,"manualOnly":True}]),now)[1])
+        self.assertFalse(expiry_findings(exact_report([old]),BUILD)[0])
+
+    def test_manual_event_review_early_and_near_airing(self):
+        event={"title":"WWE Raw","start":"2026-12-15T20:00:00Z","verifiedAt":"2026-12-14T01:00:00Z",
+               "expiresBeforeAiring":True,"unresolved":True,"due":True,"requiresPersonal":True}
+        self.assertTrue(expiry_findings(exact_report(events=[event]),BUILD)[2])
+        self.assertTrue(expiry_findings(exact_report(events=[event]),stamp_for_test("2026-12-15T19:00:00Z"))[1])
+        self.assertFalse(expiry_findings(exact_report(events=[{**event,"requiresPersonal":False}]),stamp_for_test("2026-12-15T19:00:00Z"))[1])
+
+    def test_manifest_binds_actual_schedule_bytes_and_timestamp(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder=Path(work)
+            data={"attemptedAt":BUILD.isoformat()}
+            payload=json.dumps(data).encode()
+            (folder/"schedule.json").write_bytes(payload)
+            manifest=folder/"build-provenance.json"
+            doc={"sourceCommit":"a"*40,"workflowRunId":"123","sourceCheckedAt":BUILD.isoformat(),
+                 "scheduleSha256":hashlib.sha256(payload).hexdigest()}
+            manifest.write_text(json.dumps(doc))
+            self.assertEqual(snapshot_identity(folder,manifest),(doc,data))
+            (folder/"schedule.json").write_bytes(payload+b" ")
+            with self.assertRaises(ValueError):
+                snapshot_identity(folder,manifest)
+
+
+def stamp_for_test(value):
+    return datetime.fromisoformat(value.replace("Z","+00:00"))
