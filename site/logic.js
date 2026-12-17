@@ -572,7 +572,405 @@ function qualifiedSelection(item) {
   return Number(item.editorial?.fit)>=3.5 && item.editorial.recommendationEligible!==false;
 }
 
+// Owner film editorial survey, rounds 1–12, 17 December 2026.
+// Explicit ratings are recommendation preferences, not schedule/source evidence.
+// Retain title, release year and round for auditability and safe future updates.
+// Keep inline so the portable edition and reader use the same local dataset.
+export const filmSurveyRecords = Object.freeze([
+  Object.freeze(["One Battle After Another",2025,"B",1]),
+  Object.freeze(["Sinners",2025,"B",1]),
+  Object.freeze(["No Country for Old Men",2007,"B",1]),
+  Object.freeze(["The Bourne Ultimatum",2007,"B",1]),
+  Object.freeze(["Terminator 2: Judgment Day",1991,"B",1]),
+  Object.freeze(["Indiana Jones and the Last Crusade",1989,"B",1]),
+  Object.freeze(["Mad Max",1979,"B",1]),
+  Object.freeze(["Mission: Impossible – Ghost Protocol",2011,"B",1]),
+  Object.freeze(["Spider-Man 2",2004,"B",1]),
+  Object.freeze(["Sleepless in Seattle",1993,"B",1]),
+  Object.freeze(["Ghostbusters",1984,"C",1]),
+  Object.freeze(["Rocketman",2019,"C",1]),
+  Object.freeze(["The Phoenician Scheme",2025,"C",1]),
+  Object.freeze(["Almost Famous",2000,"C",1]),
+  Object.freeze(["District 9",2009,"C",1]),
+  Object.freeze(["Superbad",2007,"C",1]),
+  Object.freeze(["Mickey 17",2025,"C",1]),
+  Object.freeze(["The Accountant",2016,"C",1]),
+  Object.freeze(["Stillwater",2021,"C",1]),
+  Object.freeze(["Coach Carter",2005,"C",1]),
+  Object.freeze(["I Saw the TV Glow",2024,"C",1]),
+  Object.freeze(["The Mummy",1999,"C",1]),
+  Object.freeze(["Air",2023,"C",1]),
+  Object.freeze(["Polite Society",2023,"C",1]),
+  Object.freeze(["Meet the Parents",2000,"C",1]),
+  Object.freeze(["Deep Impact",1998,"C",1]),
+  Object.freeze(["Terms of Endearment",1983,"C",1]),
+  Object.freeze(["Arthur Christmas",2011,"D",1]),
+  Object.freeze(["Black Bag",2025,"D",1]),
+  Object.freeze(["Free Guy",2021,"D",1]),
+  Object.freeze(["The Bridge on the River Kwai",1957,"A",2]),
+  Object.freeze(["Die Hard",1988,"B",2]),
+  Object.freeze(["Home Alone",1990,"B",2]),
+  Object.freeze(["Dog Day Afternoon",1975,"B",2]),
+  Object.freeze(["The Bourne Supremacy",2004,"B",2]),
+  Object.freeze(["Snatch",2000,"B",2]),
+  Object.freeze(["Spider-Man",2002,"B",2]),
+  Object.freeze(["Mission: Impossible – Rogue Nation",2015,"B",2]),
+  Object.freeze(["Indiana Jones and the Temple of Doom",1984,"B",2]),
+  Object.freeze(["A Foreign Affair",1948,"B",2]),
+  Object.freeze(["Along Came a Spider",2001,"B",2]),
+  Object.freeze(["Hellboy II: The Golden Army",2008,"B",2]),
+  Object.freeze(["American Gangster",2007,"C",2]),
+  Object.freeze(["Harvey",1950,"C",2]),
+  Object.freeze(["The Da Vinci Code",2006,"C",2]),
+  Object.freeze(["Mrs Doubtfire",1993,"C",2]),
+  Object.freeze(["The Girl on the Train",2016,"C",2]),
+  Object.freeze(["Drive-Away Dolls",2024,"C",2]),
+  Object.freeze(["Home Alone 2: Lost in New York",1992,"C",2]),
+  Object.freeze(["Youth",2015,"C",2]),
+  Object.freeze(["Fast & Furious 6",2013,"C",2]),
+  Object.freeze(["Aquaman",2018,"C",2]),
+  Object.freeze(["Violent Night",2022,"C",2]),
+  Object.freeze(["Stagecoach",1966,"C",2]),
+  Object.freeze(["Knight and Day",2010,"C",2]),
+  Object.freeze(["The Invitation",2022,"C",2]),
+  Object.freeze(["Lurker",2025,"C",2]),
+  Object.freeze(["The Grinch",2018,"C",2]),
+  Object.freeze(["RocknRolla",2008,"D",2]),
+  Object.freeze(["Angels & Demons",2009,"D",2]),
+  Object.freeze(["A Clockwork Orange",1971,"A",3]),
+  Object.freeze(["Heat",1995,"B",3]),
+  Object.freeze(["Arrival",2016,"B",3]),
+  Object.freeze(["The Untouchables",1987,"B",3]),
+  Object.freeze(["Titanic",1997,"B",3]),
+  Object.freeze(["Men in Black",1997,"B",3]),
+  Object.freeze(["Mission: Impossible – Fallout",2018,"B",3]),
+  Object.freeze(["Chicago",2002,"B",3]),
+  Object.freeze(["Legends of the Fall",1994,"B",3]),
+  Object.freeze(["Mad Max Beyond Thunderdome",1985,"B",3]),
+  Object.freeze(["Trance",2013,"B",3]),
+  Object.freeze(["The Mark of Zorro",1940,"B",3]),
+  Object.freeze(["Batman Forever",1995,"B",3]),
+  Object.freeze(["Winchester '73",1950,"C",3]),
+  Object.freeze(["Bohemian Rhapsody",2018,"C",3]),
+  Object.freeze(["Escape to Victory",1981,"C",3]),
+  Object.freeze(["Safe House",2012,"C",3]),
+  Object.freeze(["21 Jump Street",2012,"C",3]),
+  Object.freeze(["22 Jump Street",2014,"C",3]),
+  Object.freeze(["Babe",1995,"C",3]),
+  Object.freeze(["Lee",2023,"C",3]),
+  Object.freeze(["Glass",2019,"C",3]),
+  Object.freeze(["Crash Dive",1943,"C",3]),
+  Object.freeze(["Happiest Season",2020,"C",3]),
+  Object.freeze(["How to Have Sex",2023,"C",3]),
+  Object.freeze(["Ron's Gone Wrong",2021,"C",3]),
+  Object.freeze(["Venom",2018,"C",3]),
+  Object.freeze(["xXx",2002,"C",3]),
+  Object.freeze(["The Addams Family",1991,"C",3]),
+  Object.freeze(["Revolver",2005,"C",3]),
+  Object.freeze(["Raiders of the Lost Ark",1981,"A",4]),
+  Object.freeze(["Batman",1989,"A",4]),
+  Object.freeze(["Batman Returns",1992,"A",4]),
+  Object.freeze(["Jaws",1975,"B",4]),
+  Object.freeze(["The Green Mile",1999,"B",4]),
+  Object.freeze(["Django Unchained",2012,"B",4]),
+  Object.freeze(["Cool Hand Luke",1967,"B",4]),
+  Object.freeze(["Scarface",1983,"B",4]),
+  Object.freeze(["The Bourne Identity",2002,"B",4]),
+  Object.freeze(["Cast Away",2000,"B",4]),
+  Object.freeze(["The Caine Mutiny",1954,"B",4]),
+  Object.freeze(["First Blood",1982,"B",4]),
+  Object.freeze(["Enter the Dragon",1973,"B",4]),
+  Object.freeze(["The Bodyguard",1992,"B",4]),
+  Object.freeze(["Robin Hood: Prince of Thieves",1991,"B",4]),
+  Object.freeze(["For Whom the Bell Tolls",1943,"B",4]),
+  Object.freeze(["Detroit",2017,"B",4]),
+  Object.freeze(["Rambo: First Blood Part II",1985,"B",4]),
+  Object.freeze(["A Room with a View",1985,"B",4]),
+  Object.freeze(["Robin and Marian",1976,"B",4]),
+  Object.freeze(["Red Dragon",2002,"C",4]),
+  Object.freeze(["Sherlock Holmes",2009,"C",4]),
+  Object.freeze(["Weapons",2025,"C",4]),
+  Object.freeze(["The Equalizer",2014,"C",4]),
+  Object.freeze(["Heretic",2024,"C",4]),
+  Object.freeze(["Better Man",2024,"C",4]),
+  Object.freeze(["Mr. & Mrs. Smith",2005,"C",4]),
+  Object.freeze(["Jackie",2016,"C",4]),
+  Object.freeze(["Prey",2022,"C",4]),
+  Object.freeze(["Pearl",2022,"C",4]),
+  Object.freeze(["Blade Runner 2049",2017,"A",5]),
+  Object.freeze(["Total Recall",1990,"A",5]),
+  Object.freeze(["Braveheart",1995,"A",5]),
+  Object.freeze(["Predator",1987,"B",5]),
+  Object.freeze(["Tombstone",1993,"B",5]),
+  Object.freeze(["Public Enemies",2009,"B",5]),
+  Object.freeze(["The Mission",1986,"B",5]),
+  Object.freeze(["Three Billboards Outside Ebbing, Missouri",2017,"B",5]),
+  Object.freeze(["Leave Her to Heaven",1945,"B",5]),
+  Object.freeze(["Dawn of the Planet of the Apes",2014,"B",5]),
+  Object.freeze(["War for the Planet of the Apes",2017,"B",5]),
+  Object.freeze(["Attack the Block",2011,"B",5]),
+  Object.freeze(["Bone Tomahawk",2015,"B",5]),
+  Object.freeze(["The Creator",2023,"B",5]),
+  Object.freeze(["Slow West",2015,"B",5]),
+  Object.freeze(["A Quiet Place Part II",2020,"B",5]),
+  Object.freeze(["Bugonia",2025,"B",5]),
+  Object.freeze(["Wicked: For Good",2025,"B",5]),
+  Object.freeze(["Pig",2021,"C",5]),
+  Object.freeze(["Talk to Me",2022,"C",5]),
+  Object.freeze(["Venom: Let There Be Carnage",2021,"C",5]),
+  Object.freeze(["Calm with Horses",2019,"C",5]),
+  Object.freeze(["Anna",2019,"C",5]),
+  Object.freeze(["Cocaine Bear",2023,"C",5]),
+  Object.freeze(["I.S.S.",2023,"C",5]),
+  Object.freeze(["Beast",2022,"C",5]),
+  Object.freeze(["Inferno",2016,"C",5]),
+  Object.freeze(["Sherlock Holmes: A Game of Shadows",2011,"C",5]),
+  Object.freeze(["Ghostbusters II",1989,"C",5]),
+  Object.freeze(["Star Trek Generations",1994,"C",5]),
+  Object.freeze(["Goodfellas",1990,"B",6]),
+  Object.freeze(["Catch Me If You Can",2002,"B",6]),
+  Object.freeze(["Philadelphia",1993,"B",6]),
+  Object.freeze(["True Grit",2010,"C",6]),
+  Object.freeze(["The Hunt for Red October",1990,"C",6]),
+  Object.freeze(["The Quiet Girl",2022,"C",6]),
+  Object.freeze(["The Perfect Storm",2000,"C",6]),
+  Object.freeze(["The Florida Project",2017,"C",6]),
+  Object.freeze(["Clear and Present Danger",1994,"C",6]),
+  Object.freeze(["Molly's Game",2017,"C",6]),
+  Object.freeze(["Dreamgirls",2006,"C",6]),
+  Object.freeze(["Entrapment",1999,"C",6]),
+  Object.freeze(["Shaft",2000,"C",6]),
+  Object.freeze(["Murder by Numbers",2002,"C",6]),
+  Object.freeze(["The Bank Job",2008,"C",6]),
+  Object.freeze(["Kingsman: The Golden Circle",2017,"C",6]),
+  Object.freeze(["The Incredible Shrinking Man",1957,"C",6]),
+  Object.freeze(["Gunman's Walk",1958,"C",6]),
+  Object.freeze(["The Virginian",1946,"C",6]),
+  Object.freeze(["Missing",2023,"C",6]),
+  Object.freeze(["Drop",2025,"C",6]),
+  Object.freeze(["Blitz",2011,"C",6]),
+  Object.freeze(["Caught Stealing",2025,"C",6]),
+  Object.freeze(["Materialists",2025,"C",6]),
+  Object.freeze(["I Swear",2025,"C",6]),
+  Object.freeze(["A Big Bold Beautiful Journey",2025,"C",6]),
+  Object.freeze(["How to Make a Killing",2026,"C",6]),
+  Object.freeze(["King Ivory",2024,"C",6]),
+  Object.freeze(["Barron's Cove",2024,"C",6]),
+  Object.freeze(["Downton Abbey: The Grand Finale",2025,"U",6]),
+  Object.freeze(["Knives Out",2019,"B",7]),
+  Object.freeze(["The Holdovers",2023,"B",7]),
+  Object.freeze(["Rise of the Planet of the Apes",2011,"B",7]),
+  Object.freeze(["Shaun of the Dead",2004,"B",7]),
+  Object.freeze(["Anora",2024,"B",7]),
+  Object.freeze(["T2 Trainspotting",2017,"B",7]),
+  Object.freeze(["The Last Duel",2021,"C",7]),
+  Object.freeze(["Big Trouble in Little China",1986,"C",7]),
+  Object.freeze(["Hamnet",2025,"C",7]),
+  Object.freeze(["Nobody",2021,"C",7]),
+  Object.freeze(["Everything Everywhere All at Once",2022,"C",7]),
+  Object.freeze(["Alita: Battle Angel",2019,"C",7]),
+  Object.freeze(["The Menu",2022,"C",7]),
+  Object.freeze(["May December",2023,"C",7]),
+  Object.freeze(["Wrath of Man",2021,"C",7]),
+  Object.freeze(["The Fury",1978,"C",7]),
+  Object.freeze(["Nope",2022,"C",7]),
+  Object.freeze(["Gran Turismo",2023,"C",7]),
+  Object.freeze(["The King's Man",2021,"C",7]),
+  Object.freeze(["Mrs Harris Goes to Paris",2022,"C",7]),
+  Object.freeze(["All of Us Strangers",2023,"C",7]),
+  Object.freeze(["Plane",2023,"C",7]),
+  Object.freeze(["The First Omen",2024,"C",7]),
+  Object.freeze(["Valentine's Day",2010,"C",7]),
+  Object.freeze(["Black Dog",2024,"C",7]),
+  Object.freeze(["American Star",2024,"C",7]),
+  Object.freeze(["The Cut",2024,"C",7]),
+  Object.freeze(["All We Imagine as Light",2024,"C",7]),
+  Object.freeze(["Die Hard 2",1990,"D",7]),
+  Object.freeze(["Boyz n the Hood",1991,"U",7]),
+  Object.freeze(["Singin' in the Rain",1952,"A",8]),
+  Object.freeze(["Stand by Me",1986,"B",8]),
+  Object.freeze(["The Lost Boys",1987,"B",8]),
+  Object.freeze(["Basic Instinct",1992,"B",8]),
+  Object.freeze(["Kindergarten Cop",1990,"B",8]),
+  Object.freeze(["My Girl",1991,"B",8]),
+  Object.freeze(["See No Evil, Hear No Evil",1989,"B",8]),
+  Object.freeze(["Notting Hill",1999,"C",8]),
+  Object.freeze(["The Wedding Singer",1998,"C",8]),
+  Object.freeze(["Indiana Jones and the Kingdom of the Crystal Skull",2008,"C",8]),
+  Object.freeze(["Sixteen Candles",1984,"C",8]),
+  Object.freeze(["All That Heaven Allows",1955,"C",8]),
+  Object.freeze(["Escape from Pretoria",2020,"C",8]),
+  Object.freeze(["The First Wives Club",1996,"C",8]),
+  Object.freeze(["Weird Science",1985,"C",8]),
+  Object.freeze(["Kingpin",1996,"C",8]),
+  Object.freeze(["Roxanne",1987,"C",8]),
+  Object.freeze(["Look Who's Talking",1989,"C",8]),
+  Object.freeze(["The Brady Bunch Movie",1995,"C",8]),
+  Object.freeze(["Shazam!",2019,"C",8]),
+  Object.freeze(["Evil Dead",2013,"C",8]),
+  Object.freeze(["A Christmas Carol",1984,"C",8]),
+  Object.freeze(["The Warrior",2001,"C",8]),
+  Object.freeze(["The Last Tree",2019,"C",8]),
+  Object.freeze(["Love Me",2024,"C",8]),
+  Object.freeze(["The Choral",2025,"C",8]),
+  Object.freeze(["They Will Kill You",2026,"C",8]),
+  Object.freeze(["New Life",2023,"C",8]),
+  Object.freeze(["The Amazing Spider-Man",2012,"D",8]),
+  Object.freeze(["The Amazing Spider-Man 2",2014,"D",8]),
+  Object.freeze(["The Shining",1980,"B",9]),
+  Object.freeze(["Dirty Harry",1971,"B",9]),
+  Object.freeze(["The Hunger Games",2012,"B",9]),
+  Object.freeze(["The Hunger Games: Catching Fire",2013,"B",9]),
+  Object.freeze(["28 Years Later",2025,"B",9]),
+  Object.freeze(["Zoolander",2001,"B",9]),
+  Object.freeze(["28 Years Later: The Bone Temple",2026,"C",9]),
+  Object.freeze(["The Holiday",2006,"C",9]),
+  Object.freeze(["Meet the Fockers",2004,"C",9]),
+  Object.freeze(["The Personal History of David Copperfield",2019,"C",9]),
+  Object.freeze(["Magnificent Obsession",1954,"C",9]),
+  Object.freeze(["Monkey Business",1952,"C",9]),
+  Object.freeze(["The Golden Compass",2007,"C",9]),
+  Object.freeze(["Uncharted",2022,"C",9]),
+  Object.freeze(["Daredevil",2003,"C",9]),
+  Object.freeze(["Ghostbusters",2016,"C",9]),
+  Object.freeze(["Fast & Furious 7",2015,"C",9]),
+  Object.freeze(["We're the Millers",2013,"C",9]),
+  Object.freeze(["Last Christmas",2019,"C",9]),
+  Object.freeze(["Lake Placid",1999,"C",9]),
+  Object.freeze(["Johnny Mnemonic",1995,"C",9]),
+  Object.freeze(["Critters",1986,"C",9]),
+  Object.freeze(["Black Phone 2",2025,"C",9]),
+  Object.freeze(["The Major and the Minor",1942,"C",9]),
+  Object.freeze(["The Missionary",1982,"C",9]),
+  Object.freeze(["The Story of Robin Hood and His Merrie Men",1952,"C",9]),
+  Object.freeze(["Rosaline",2022,"C",9]),
+  Object.freeze(["Olympus Has Fallen",2013,"D",9]),
+  Object.freeze(["Twelve O'Clock High",1949,"D",9]),
+  Object.freeze(["The Gunfighter",1950,"D",9]),
+  Object.freeze(["Smokey and the Bandit",1977,"C",10]),
+  Object.freeze(["Scrooged",1988,"C",10]),
+  Object.freeze(["Kong: Skull Island",2017,"C",10]),
+  Object.freeze(["The Scorpion King",2002,"C",10]),
+  Object.freeze(["White House Down",2013,"C",10]),
+  Object.freeze(["Shenandoah",1965,"C",10]),
+  Object.freeze(["The Spoilers",1942,"C",10]),
+  Object.freeze(["The Last Wagon",1956,"C",10]),
+  Object.freeze(["The Card Counter",2021,"C",10]),
+  Object.freeze(["It Should Happen to You",1954,"C",10]),
+  Object.freeze(["Voyage to the Bottom of the Sea",1961,"C",10]),
+  Object.freeze(["Earth vs. the Flying Saucers",1956,"C",10]),
+  Object.freeze(["How the Grinch Stole Christmas",2000,"C",10]),
+  Object.freeze(["Borat Subsequent Moviefilm",2020,"C",10]),
+  Object.freeze(["Little Fockers",2010,"C",10]),
+  Object.freeze(["Next Goal Wins",2023,"C",10]),
+  Object.freeze(["The Actors",2003,"C",10]),
+  Object.freeze(["The Art of Racing in the Rain",2019,"C",10]),
+  Object.freeze(["Butcher's Crossing",2022,"C",10]),
+  Object.freeze(["Catch Me Daddy",2014,"C",10]),
+  Object.freeze(["Fisherman's Friends: One and All",2022,"C",10]),
+  Object.freeze(["Legion",2010,"C",10]),
+  Object.freeze(["Black Christmas",2019,"C",10]),
+  Object.freeze(["Almost Christmas",2016,"C",10]),
+  Object.freeze(["Genie",2023,"C",10]),
+  Object.freeze(["California Schemin'",2025,"C",10]),
+  Object.freeze(["Zoolander 2",2016,"D",10]),
+  Object.freeze(["Transformers: Dark of the Moon",2011,"D",10]),
+  Object.freeze(["Transformers: Age of Extinction",2014,"D",10]),
+  Object.freeze(["Transporter 3",2008,"D",10]),
+  Object.freeze(["Lethal Weapon",1987,"B",11]),
+  Object.freeze(["Lethal Weapon 2",1989,"B",11]),
+  Object.freeze(["Demolition Man",1993,"B",11]),
+  Object.freeze(["Days of Thunder",1990,"B",11]),
+  Object.freeze(["Bad Boys",1995,"B",11]),
+  Object.freeze(["Gremlins 2: The New Batch",1990,"B",11]),
+  Object.freeze(["Jurassic Park III",2001,"B",11]),
+  Object.freeze(["Anastasia",1997,"B",11]),
+  Object.freeze(["First Knight",1995,"C",11]),
+  Object.freeze(["High Plains Drifter",1973,"C",11]),
+  Object.freeze(["About Last Night",1986,"C",11]),
+  Object.freeze(["The Wiz",1978,"C",11]),
+  Object.freeze(["Paulie",1998,"C",11]),
+  Object.freeze(["Jack Frost",1998,"C",11]),
+  Object.freeze(["The Mummy: Tomb of the Dragon Emperor",2008,"C",11]),
+  Object.freeze(["It Came from Outer Space",1953,"C",11]),
+  Object.freeze(["The Lost World",1960,"C",11]),
+  Object.freeze(["They Rode West",1954,"C",11]),
+  Object.freeze(["Battleship",2012,"C",11]),
+  Object.freeze(["Taxi",2004,"C",11]),
+  Object.freeze(["Paul",2011,"C",11]),
+  Object.freeze(["Dad's Army",1971,"C",11]),
+  Object.freeze(["She's Out of My League",2010,"C",11]),
+  Object.freeze(["Instant Family",2018,"C",11]),
+  Object.freeze(["Coming 2 America",2021,"C",11]),
+  Object.freeze(["Boxing Day",2021,"C",11]),
+  Object.freeze(["Mother's Pride",2026,"C",11]),
+  Object.freeze(["Practical Magic 2",2026,"C",11]),
+  Object.freeze(["Transformers: Revenge of the Fallen",2009,"D",11]),
+  Object.freeze(["Bride Wars",2009,"D",11]),
+  Object.freeze(["12 Years a Slave",2013,"A",12]),
+  Object.freeze(["Speed",1994,"B",12]),
+  Object.freeze(["The Martian",2015,"B",12]),
+  Object.freeze(["Ad Astra",2019,"B",12]),
+  Object.freeze(["Last Night in Soho",2021,"B",12]),
+  Object.freeze(["Fury",2014,"B",12]),
+  Object.freeze(["Withnail and I",1987,"B",12]),
+  Object.freeze(["Under the Skin",2013,"B",12]),
+  Object.freeze(["Love Actually",2003,"B",12]),
+  Object.freeze(["Talladega Nights: The Ballad of Ricky Bobby",2006,"B",12]),
+  Object.freeze(["Sexy Beast",2000,"C",12]),
+  Object.freeze(["The Mechanic",2011,"C",12]),
+  Object.freeze(["Peppermint",2018,"C",12]),
+  Object.freeze(["Can You Ever Forgive Me?",2018,"C",12]),
+  Object.freeze(["My Stepmother Is an Alien",1988,"C",12]),
+  Object.freeze(["How to Talk to Girls at Parties",2017,"C",12]),
+  Object.freeze(["Midway",2019,"C",12]),
+  Object.freeze(["Hustlers",2019,"C",12]),
+  Object.freeze(["Queenpins",2021,"C",12]),
+  Object.freeze(["The Beast",2023,"C",12]),
+  Object.freeze(["We're All Going to the World's Fair",2021,"C",12]),
+  Object.freeze(["The Second Act",2024,"C",12]),
+  Object.freeze(["Deerskin",2019,"C",12]),
+  Object.freeze(["Death to Smoochy",2002,"C",12]),
+  Object.freeze(["Addams Family Values",1993,"C",12]),
+  Object.freeze(["Paddington",2014,"C",12]),
+  Object.freeze(["Paddington 2",2017,"C",12]),
+  Object.freeze(["Casper",1995,"C",12]),
+  Object.freeze(["Bumblebee",2018,"D",12]),
+  Object.freeze(["Transformers: The Last Knight",2017,"D",12]),
+]);
+const filmSurveyIndex = new Map(filmSurveyRecords.map(([title,year,rating])=>[normalize(title)+"|"+year,rating]));
+export function surveyFilmRating(item) {
+  if(item.category!=="Films" || (item.mediaType??item.tmdb?.mediaType??"movie")!=="movie" ||
+      item.tmdb?.mediaType && item.tmdb.mediaType!=="movie" || /(?:\.{3}|…)/.test(item.title??"") ||
+      item.tmdbId && item.tmdb?.id && String(item.tmdbId)!==String(item.tmdb.id) ||
+      item.imdbId && item.tmdb?.imdbId && item.imdbId!==item.tmdb.imdbId) return null;
+  const suffix=/\s+\(((?:18|19|20)\d{2})\)\s*$/.exec(item.title??"");
+  const years=[item.releaseYear,item.tmdb?.year,suffix?.[1]].filter(v=>v!=null&&v!=="")
+    .map(v=>Number(/^(\d{4})(?:-|$)/.exec(String(v))?.[1]));
+  if(!years.length || years.some(y=>!Number.isInteger(y)||y!==years[0])) return null;
+  const title=filmTitle(suffix?{...item,title:item.title.slice(0,suffix.index)}:item);
+  return filmSurveyIndex.get(title+"|"+years[0])??null;
+}
+
 export function editorialMatch(item, profile, preferences, editorial) {
+  const survey=surveyFilmRating(item);
+  // A D rating is a default editorial exclusion, not removal from the schedule.
+  if(survey==="D") return null;
+  const result=baseEditorialMatch(item,profile,preferences,editorial,survey);
+  if(!result || !survey || survey==="U") return result;
+  if(survey==="C") {
+    // Existing eligible cinema remains available for context; do not create
+    // eligibility from a C, and do not promote it to a default headline.
+    if(preferences.saved.includes(item.id)) return {...result,surveyRating:survey};
+    return {...result,surveyRating:survey,fit:Math.min(Number(result.fit),3.6),
+      filmClassic:false,modernClassic:false,personalCinema:false,personalFavourite:false,
+      seasonal:false,overviewPriority:false,discovery:false,exceptionalProgramme:undefined,
+      forYouOnly:true};
+  }
+  return {...result,surveyRating:survey,fit:Math.max(Number(result.fit),survey==="A"?5:4.3)};
+}
+
+function baseEditorialMatch(item, profile, preferences, editorial, survey=null) {
   if (["cancelled", "rescheduled"].includes(item.status) || editorialReplay(item) || !lateNightFirstRunAllowed(item)) return null;
   if(item.publicationEligible===false || item.stale || !oneShowAllowed(item,preferences)) return null;
   if(regularOneShow(item)) return {fit:4.1,regularMagazine:true,
@@ -790,6 +1188,11 @@ export function editorialMatch(item, profile, preferences, editorial) {
   const actor = (Array.isArray(known?.cast) ? known.cast : []).find(actor => (preferences.actors ?? []).some(name => normalize(name) === normalize(actor)));
   if (mediaType==="movie") {
     const outlet = filmOutletTier(item), tier = curated?.filmTier;
+    const surveyFallback = (survey==="A" || survey==="B") && actualYear &&
+      item.status==="confirmed" && item.start
+      ? {...known,year:actualYear,fit:survey==="A"?5:4.3,filmOutlet:outlet,
+        why:curated?.why??(survey==="A"?"Highly rated in your film preference survey.":"Positively rated in your film preference survey.")}
+      : null;
     // Explicit owner feedback: an occasional seasonal film remains a
     // detailed mainstream-channel option, not a daily pay-TV repetition.
     // The full schedule, explicit favourites and saves are unaffected.
@@ -800,10 +1203,10 @@ export function editorialMatch(item, profile, preferences, editorial) {
     // New films may have a dated Irish editorial verification before votes accumulate.
     const verifiedRelease = newIrishRelease(item) && item.source==="verified" && Number(item.significance)>=4 && matches.length;
     if (verifiedRelease) return {...known,fit:4.7,why:"A new Irish release in a genre you follow."};
-    if (!tier && !curated?.modernClassic && !identified) return null;
+    if (!tier && !curated?.modernClassic && !identified) return surveyFallback;
     if (tier==="vintage") return matches.length && curated.why
       ? {...known,fit:4.35,discovery:true,filmOutlet:outlet,why:curated.why} : null;
-    if (!tier && !relevance) return null;
+    if (!tier && !relevance) return surveyFallback;
     if (!item.channel && !tier) {
       if (!audienceQuality) return null;
       return {...known,fit:director ? 4.1 : actor ? 3.8 : 4.4,why:director ? "A favourite director, "+known.director+"." :
@@ -839,7 +1242,7 @@ export function editorialMatch(item, profile, preferences, editorial) {
     if (daytime && (outlet==="mainstream"?sufficient:specialistSufficient)) return {...known,
       fit:weekend?3.9:3.6,filmOutlet:outlet,daytimeFilm:true,
       why:weekend?"A worthwhile weekend daytime film.":"A worthwhile daytime film."};
-    return null;
+    return surveyFallback;
   }
   // New Irish streaming releases with explicit editorial significance can
   // qualify before audience ratings accumulate. Never infer significance.
@@ -2193,7 +2596,10 @@ export function editorialPriority(item,preferences) {
   const live=liveSportEligible(item);
   const explicit=item.following && [...preferences.priorityFollows,...preferences.extraFollows].includes(item.following);
   const bonus=live ? (e.rivalry?3:item.sportKind==="live-event"?1.5:0) : 0;
-  const filmQuality=item.category==="Films"?(e.filmClassic?8:e.filmTier==="acclaimed"?4:e.modernClassic?1:0):0;
+  const filmQuality=item.category==="Films"?(e.surveyRating==="A"?12:
+    e.surveyRating==="B"?Math.max(5,e.filmClassic?8:0):
+    e.surveyRating==="C"&&!preferences.saved.includes(item.id)?0:
+    e.filmClassic?8:e.filmTier==="acclaimed"?4:e.modernClassic?1:0):0;
   return fit + special + filmQuality + bonus + (preferences.saved.includes(item.id)?10:0) +
     (explicit ? (live ? 8 : 5) : 0) + (item.broadcast==="Premiere" ? .25 : 0);
 }
@@ -2444,6 +2850,7 @@ function overviewFilmAllowed(item,preferences) {
   if(item.category!=="Films" || preferences.saved.includes(item.id)) return true;
   const title=filmTitle(item).replace(/ (?:19|20)\d{2}$/,"");
   const e=item.editorial??{};
+  if(e.surveyRating==="C" || e.surveyRating==="D") return false;
   if(e.seasonal && !headlineSeasonalClassic(item) && !e.personalFavourite && !e.personalCinema &&
      !e.overviewPriority && e.filmTier!=="acclaimed") return false;
   return !["arthur christmas","chicken run","ghostbusters"].includes(title);
