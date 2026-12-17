@@ -1,11 +1,13 @@
-"""V365 public-snapshot health and bounded recovery policy.
+"""V382 exact protected-programme health and bounded recovery policy.
 
 Compare the default editorial projection at its own publication clock and at
 the current clock, for the same Irish civil date. No programme is fabricated,
 made fresh, or selected by this monitor. Only public schedule assets are read.
 """
 import argparse
+import hashlib
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import subprocess
@@ -65,31 +67,152 @@ def recovery_blocker(runs, now):
     return None
 
 
-def gate(directory, clock):
-    # Reuse the production editorial acceptance engine rather than inventing
-    # new ranking logic. Omit dated external contracts here: the live snapshot
-    # may predate the current repository's evidence catalogue.
-    raw = subprocess.check_output(
-        ["node", str(ROOT / "scripts/editorial_gate.mjs"), str(directory),
-         clock.isoformat()], text=True, timeout=60)
-    return json.loads(raw)
+def gate(directory, clock, catalogue=None):
+    command = ["node", str(ROOT / "scripts/editorial_gate.mjs"), str(directory), clock.isoformat()]
+    if catalogue:
+        command.extend(str(catalogue / name) for name in
+                       ("editorial_broadcasts.json", "launch_announcements.json"))
+    return json.loads(subprocess.check_output(command, text=True, timeout=60))
 
 
-def assess(directory, now):
-    data = json.loads((directory / "schedule.json").read_text())
-    reasons = age_reasons(data, now)
+def snapshot_identity(directory, manifest):
+    """Reject mixed or unauthenticated build identity before comparing rows."""
+    doc = json.loads(manifest.read_text())
+    payload = (directory / "schedule.json").read_bytes()
+    if not re.fullmatch(r"[a-f0-9]{40}", doc.get("sourceCommit") or ""):
+        raise ValueError("invalid deployed source commit")
+    if not re.fullmatch(r"[0-9]+", str(doc.get("workflowRunId") or "")):
+        raise ValueError("invalid deployed run identity")
+    if hashlib.sha256(payload).hexdigest() != doc.get("scheduleSha256"):
+        raise ValueError("public schedule hash does not match deployed provenance")
+    data = json.loads(payload)
+    if stamp(doc["sourceCheckedAt"]) != stamp(data["attemptedAt"]):
+        raise ValueError("public schedule time does not match deployed provenance")
+    return doc, data
+
+
+def active(slot, now):
+    start = stamp(slot["start"])
+    end = stamp(slot["end"]) if slot.get("end") else start + timedelta(hours=3)
+    return end > now
+
+
+def near(slot, now):
+    return active(slot, now) and stamp(slot["start"]) <= now + timedelta(hours=4)
+
+
+def exact_findings(before, after, now, label):
+    """Compare actual exact transmission keys and each personal stage.
+
+    An absent, expired, repeat-classified or moved row is not cancellation.
+    Only fresh explicit change evidence for the same key can explain loss.
+    """
+    recover, operator, notes = [], [], []
+    days = {d["day"]: d for d in after["days"]}
+    for day in before["days"]:
+        current = days.get(day["day"])
+        if current is None:
+            continue  # never compare a date outside the common rolling horizon
+        visible = {r["key"]: r for r in current.get("watchSlots", [])}
+        for old in day.get("watchSlots", []):
+            if not active(old, now):
+                continue
+            new = visible.get(old["key"])
+            missing = set(old["stages"]) - set(new["stages"] if new else [])
+            if not missing:
+                continue
+            explained = next((r for r in current.get("explicitChanges", [])
+                              if r["key"] == old["key"] and r["source"] in (old["source"], "verified")
+                              and stamp(r["verifiedAt"]) >= stamp(old["verifiedAt"])), None)
+            text = f'{old["title"]} {old["start"]} [{old["key"]}]'
+            if explained:
+                notes.append(f"{label}: {text} explicitly {explained['status']}; source review recorded")
+                continue
+            message = f"{label}: protected transmission missing from {', '.join(sorted(missing))}: {text}"
+            (operator if old.get("manualOnly") else recover).append(message)
+    return recover, operator, notes
+
+
+def expiry_findings(report, now):
+    recover, operator, notes = [], [], []
+    for day in report["days"]:
+        for row in day.get("watchSlots", []):
+            if not near(row, now):
+                continue
+            end = stamp(row["end"]) if row.get("end") else stamp(row["start"]) + timedelta(hours=3)
+            expiry = stamp(row["expiresAt"])
+            if expiry <= min(end, now + timedelta(minutes=75)):
+                message = f'protected evidence expires imminently: {row["title"]} {row["start"]} at {row["expiresAt"]}'
+                (operator if row.get("manualOnly") else recover).append(message)
+        for key in day.get("renewalGaps", []):
+            notes.append(f'{day["day"]}: dated original source renewal required: {key}')
+        for event in day.get("eventReviews", []):
+            if not (event["expiresBeforeAiring"] or event.get("unresolved")):
+                continue
+            message = f'event source recheck required: {event["title"]} {event["start"]}; last independent evidence {event["verifiedAt"]}'
+            # A platform-exclusive listing cannot be made fresh by forcing
+            # the ordinary approved EPG jobs. Warn early, escalate near airing.
+            if event["requiresPersonal"] and event["due"] and event.get("unresolved") and stamp(event["start"]) <= now + timedelta(hours=4):
+                operator.append(message)
+            else:
+                notes.append(message)
+    return recover, operator, notes
+
+
+def assess(directory, now, catalogue=None, previous=None, manifest=None, previous_manifest=None):
+    if manifest:
+        _, data = snapshot_identity(directory, manifest)
+    else:
+        data = json.loads((directory / "schedule.json").read_text())
+    recover = age_reasons(data, now)
+    operator, notes = [], []
     published = stamp(data["attemptedAt"])
     if published > now + timedelta(minutes=5):
-        return reasons
+        return recover, operator, notes
     baseline = gate(directory, published)
-    current = gate(directory, now)
-    return reasons + projection_reasons(baseline, current, now)
+    current = gate(directory, now, catalogue)
+    # The former broad count alarm is retained. Classify exact gate failures
+    # rather than forcing a network refresh for manual-only platform evidence.
+    recover.extend(projection_reasons(baseline, {**current, "failures": []}, now))
+    manual_keys = [e["liveKey"] or e["key"] for d in current["days"]
+                   for e in d.get("eventReviews", []) if e["requiresPersonal"]]
+    for failure in current.get("failures", []):
+        target = operator if any(k in failure for k in manual_keys) else recover
+        target.append("editorial acceptance: " + failure)
+    for result in (exact_findings(baseline, current, now, "since publication"), expiry_findings(current, now)):
+        for target, values in zip((recover, operator, notes), result):
+            target.extend(values)
+    if previous:
+        try:
+            if previous_manifest:
+                _, old_data = snapshot_identity(previous, previous_manifest)
+            else:
+                old_data = json.loads((previous / "schedule.json").read_text())
+            old_clock = stamp(old_data["attemptedAt"])
+            if old_clock >= published:
+                raise ValueError("comparison build is not older than live snapshot")
+            prior = gate(previous, old_clock)
+            for target, values in zip((recover, operator, notes),
+                                      exact_findings(prior, current, now, "since previous verified release")):
+                target.extend(values)
+        except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
+            notes.append(f"cross-release comparison unavailable: {error}")
+    else:
+        notes.append("cross-release comparison unavailable: no retained previous verified artifact")
+    if catalogue is None:
+        notes.append("independent deployed evidence catalogue unavailable")
+    return tuple(list(dict.fromkeys(items)) for items in (recover, operator, notes))
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--dir", type=Path)
     parser.add_argument("--runs", type=Path)
+    parser.add_argument("--catalogue", type=Path)
+    parser.add_argument("--manifest", type=Path)
+    parser.add_argument("--previous", type=Path)
+    parser.add_argument("--previous-manifest", type=Path)
+    parser.add_argument("--identity-only", action="store_true")
     args = parser.parse_args()
     now = datetime.now(timezone.utc)
     if args.runs:
@@ -99,15 +222,25 @@ def main():
         return 0
     if not args.dir:
         parser.error("--dir or --runs is required")
+    if args.identity_only:
+        identity, _ = snapshot_identity(args.dir, args.manifest)
+        print(identity["sourceCommit"], identity["workflowRunId"])
+        return 0
     try:
-        reasons = assess(args.dir, now)
+        recover, operator, notes = assess(args.dir, now, args.catalogue, args.previous,
+                                          args.manifest, args.previous_manifest)
     except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
-        reasons = [f"public health check could not validate the schedule: {error}"]
-    for reason in reasons:
+        recover, operator, notes = [f"public health check could not validate the schedule: {error}"], [], []
+    for note in notes:
+        print("REVIEW: " + note, flush=True)
+    for reason in operator:
+        print("OPERATOR REQUIRED: " + reason, flush=True)
+    for reason in recover:
         print("DEGRADED: " + reason, flush=True)
-    if not reasons:
-        print("HEALTHY: current public schedule and editorial eligibility", flush=True)
-    return int(bool(reasons))
+    if not recover and not operator:
+        print("HEALTHY: current protected programme projections" +
+              ("; review advisories remain" if notes else ""), flush=True)
+    return 1 if recover else 2 if operator else 0
 
 
 if __name__ == "__main__":
