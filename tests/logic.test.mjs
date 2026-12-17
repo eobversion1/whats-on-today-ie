@@ -7,7 +7,7 @@ import {
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
-import {evidenceForDay, wrestlingKey, datedSoapKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, stageKeyMap, missingStageKeys} from "../scripts/editorial_contract.mjs";
+import {evidenceForDay, wrestlingKey, datedSoapKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, datedProgrammeReviewKeys, datedReviewDeadline, stageKeyMap, missingStageKeys} from "../scripts/editorial_contract.mjs";
 
 const profile = JSON.parse(await readFile(new URL("../site/data/public-defaults.json", import.meta.url), "utf8"));
 const later = date => new Date(date);
@@ -2881,4 +2881,21 @@ test("V370 live contract survives missing inputs, rejects substitutes and report
   const old=evidenceForDay([raw],day,new Date("2026-12-18T12:00Z"));
   assert.equal(old.live.size,0);
   assert.equal(old.expired.length,1);
+});
+
+test("V378 expiring dated originals cannot silently leave the current-day acceptance contract",()=>{
+  const base={broadcast:"New",originalDate:"2026-12-17",verifiedAt:"2026-12-15T22:08:00Z",url:"https://example.test/dated"};
+  const show={...base,title:"The One Show",category:"TV",channel:"bbc-one",start:"2026-12-17T19:00:00Z"};
+  const soap={...base,title:"Fair City",category:"Soaps",channel:"rte-one",start:"2026-12-17T20:00:00Z"};
+  const rows=[show,soap], keys=rows.map(datedProgrammeKey);
+  const before=new Date("2026-12-17T09:59:01Z"), after=new Date("2026-12-17T11:10:10Z");
+  assert.deepEqual(datedSoapExpectations(rows,before,datedProgrammeKey),keys);
+  assert.deepEqual(datedSoapExpectations(rows,after,datedProgrammeKey),[]);
+  assert.deepEqual(datedProgrammeReviewKeys(rows,before),keys);
+  assert.deepEqual(datedProgrammeReviewKeys(rows,after),keys);
+  assert.deepEqual(datedProgrammeReviewKeys(rows.map(r=>({...r,verifiedAt:"2026-12-17T11:09:00Z"})),after),[]);
+  assert.deepEqual(datedProgrammeReviewKeys(rows.map(r=>({...r,providerNewFlag:false})),after),[]);
+  assert.deepEqual(datedProgrammeReviewKeys(rows,new Date("2026-12-17T21:00:00Z")),[]);
+  assert.deepEqual(datedProgrammeReviewKeys(rows,new Date("2026-12-18T09:00:00Z")),[]);
+  assert.equal(datedReviewDeadline(show,after).toISOString(),"2026-12-17T15:10:10.000Z");
 });
