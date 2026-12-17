@@ -785,5 +785,57 @@
     "url": "https://www.itv.com/watch/tv-guide/2026-12-22",
     "verifiedAt": "2026-12-16T12:24:00Z",
     "changeNote": "ITV episode 1/0694/12008. TV Radar’s dated episode listing corroborates this original transmission."
+  },
+  {
+    "title": "Fair City",
+    "category": "Soaps",
+    "channel": "rte-one",
+    "start": "2026-12-22T20:00:00Z",
+    "end": "2026-12-22T20:30:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-22",
+    "url": "https://whatsontvnow.ie/rte-one/2026-12-22",
+    "verifiedAt": "2026-12-17T12:44:22Z",
+    "changeNote": "Dated RTÉ One schedule with episode-specific story, corroborated by Entertainment.ie dated episode listing."
+  },
+  {
+    "title": "EastEnders",
+    "category": "Soaps",
+    "channel": "bbc-one",
+    "start": "2026-12-23T19:30:00Z",
+    "end": "2026-12-23T20:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-23",
+    "url": "https://www.digitalspy.com/soaps/eastenders/a74578474/eastenders-two-christmas-episodes-2026/",
+    "verifiedAt": "2026-12-17T12:44:22Z",
+    "changeNote": "BBC festive episode schedule reported by Digital Spy and Back to the Bay, exact date and original outlet."
+  },
+  {
+    "title": "Emmerdale",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2026-12-23T19:30:00Z",
+    "end": "2026-12-23T20:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-23",
+    "url": "https://www.digitalspy.com/soaps/coronation-street/a74576198/coronation-street-emmerdale-christmas-day-2026-timeslots/",
+    "verifiedAt": "2026-12-17T12:44:22Z",
+    "changeNote": "ITV festive schedule reported by Digital Spy and Back to the Bay, explicit 30-minute episode."
+  },
+  {
+    "title": "Coronation Street",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2026-12-23T20:00:00Z",
+    "end": "2026-12-23T20:30:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-23",
+    "url": "https://www.digitalspy.com/soaps/coronation-street/a74576198/coronation-street-emmerdale-christmas-day-2026-timeslots/",
+    "verifiedAt": "2026-12-17T12:44:22Z",
+    "changeNote": "ITV festive schedule reported by Digital Spy and Back to the Bay, explicit 30-minute episode."
   }
 ]

@@ -90,3 +90,43 @@ export function evidenceForDay(records,day,now) {
   }
   return {live,expired};
 }
+
+// A dated platform-exclusive event or significant original special must not
+// disappear from the review contract just because its evidence has aged.
+// Scheduled/delayed coverage can require review, but cannot prove a live event.
+export function specialEvidenceKey(row) {
+  const instant=Date.parse(row.start);
+  if(!Number.isFinite(instant)||row.status&&row.status!=="confirmed"||
+     !/^https:\/\//.test(row.url??"")||editorialReplay(row)) return null;
+  if(row.category==="Sport"&&row.market==="IE"&&["WWE","AEW"].includes(row.competition)&&
+     row.eventId&&row.platform&&/^https:\/\//.test(row.rightsUrl??"")&&
+     ["Live","Scheduled coverage"].includes(row.broadcast))
+    return JSON.stringify(["platform-event",row.eventId,row.competition,row.platform,new Date(instant).toISOString(),row.broadcast]);
+  if(["TV","Radio"].includes(row.category)&&row.channel&&Number(row.significance)>=4&&
+     ["Live","New","Premiere"].includes(row.broadcast))
+    return JSON.stringify(["special",row.category,normalize(row.title),row.channel,new Date(instant).toISOString()]);
+  return null;
+}
+export function eventEvidenceReview(records,day,now) {
+  const review=new Map();
+  for(const row of records){
+    const stamp=Date.parse(row.verifiedAt),start=Date.parse(row.start),key=specialEvidenceKey(row);
+    if(!key||!Number.isFinite(stamp)||stamp>now.valueOf()||irelandDate(row.start)!==day) continue;
+    const end=Date.parse(row.end);
+    // Unknown ends are not inferred programme facts. This is only the bounded
+    // operational review window, consistent with the guide's elapsed fallback.
+    const reviewEnd=Number.isFinite(end)?end:start+3*3600000;
+    if(reviewEnd<=now.valueOf()) continue;
+    const last=review.get(key);
+    if(last&&Date.parse(last.verifiedAt)>=stamp) continue;
+    review.set(key,row);
+  }
+  return [...review].map(([key,row])=>{
+    const start=Date.parse(row.start);
+    const deadline=new Date(Math.max(now.valueOf(),Math.min(start,now.valueOf()+4*3600000)));
+    return {key,title:row.title,start:row.start,verifiedAt:row.verifiedAt,
+      liveKey:wrestlingKey(row),requiresPersonal:!!wrestlingKey(row)||row.category!=="Sport",
+      stale:isStale(row,now),due:isStale(row,deadline),
+      expiresBeforeAiring:isStale(row,new Date(Math.max(start,now.valueOf())))};
+  });
+}
