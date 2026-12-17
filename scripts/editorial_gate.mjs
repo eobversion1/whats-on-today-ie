@@ -15,7 +15,8 @@ const sourceContract=process.argv[4] ? JSON.parse(await readFile(process.argv[4]
 const events=process.argv[5] ? JSON.parse(await readFile(process.argv[5],"utf8")) : [];
 const records=[...sourceContract,...events];
 const datedReview=new Set(datedProgrammeReviewKeys(sourceContract,now));
-const datedExpectations=new Set([...datedSoapExpectations(sourceContract,now,datedProgrammeKey),...datedReview]);
+const datedFresh=new Set(datedSoapExpectations(sourceContract,now,datedProgrammeKey));
+const datedExpectations=new Set([...datedFresh,...datedReview]);
 const read=async name=>JSON.parse(await readFile(path.join(dir,name+".json"),"utf8"));
 const [data,profile,rawCatalogue]=await Promise.all(["schedule","public-defaults","editorial"].map(read));
 if(!acceptableSnapshot(data,null,now)) throw Error("Editorial gate: invalid refreshed snapshot");
@@ -62,8 +63,7 @@ const key=i=>soapName(i)?"soap:"+soapName(i):regularOneShow(i)?"one-show:"+i.sta
 const directDatedKey=i=>{
   const k=datedProgrammeKey(i);
   if(!baseEligible(i)||!datedExpectations.has(k)) return null;
-  if(datedReview.has(k) && (isStale(i,datedReviewDeadline(i,now)) ||
-    !(regularOneShow(i)||soapEvidence(i)==="positive evidence"))) return null;
+  if(datedReview.has(k) && !(regularOneShow(i)||soapEvidence(i)==="positive evidence")) return null;
   return k;
 };
 const verifiedLiveKey=i=>baseEligible(i)&&i.source==="verified"&&liveSportEligible(i)?wrestlingKey(i):null;
@@ -85,10 +85,17 @@ for(let n=0;n<7;n++){
     if(!sourceRows.some(i=>verifiedLiveKey(i)===k)) failures.push(day+" missing verified live transmission "+k);
     required.add(k);
   }
-  const dated=datedSoapKeysForDay(datedExpectations,day);
+  const dated=datedSoapKeysForDay(datedExpectations,day), renewalGaps=[];
   for(const k of dated){
-    if(!sourceRows.some(i=>directDatedKey(i)===k)) failures.push(day+(datedReview.has(k)?" dated original needs source recheck before expiry: ":" source reconciliation missing ")+k);
-    required.add(k);
+    const matching=sourceRows.filter(i=>directDatedKey(i)===k);
+    const renewalNeeded=datedReview.has(k)&&!matching.some(i=>!isStale(i,datedReviewDeadline(i,now)));
+    if(renewalNeeded) renewalGaps.push(k);
+    // Keep every currently confirmed opportunity mandatory. An expired future
+    // source gap stays visible to operators without freezing routine refreshes.
+    if(datedFresh.has(k)||day===today||matching.length){
+      required.add(k);
+      if(!matching.length||day===today&&renewalNeeded) failures.push(day+(datedReview.has(k)?" dated original needs source recheck before expiry: ":" source reconciliation missing ")+k);
+    }
   }
   const edition=editorialEdition(daily.filter(i=>i.category!=="Streaming"),day,now,prefs,true);
   const selected=[edition.lead,...edition.sections.flatMap(s=>s.items)].filter(Boolean);
@@ -115,7 +122,7 @@ for(let n=0;n<7;n++){
   const contenders=daily.filter(i=>i.category==="Films"&&i.editorial?.filmTier==="acclaimed"&&baseEligible(i)&&
     localTime(i.start)>="19:00"&&localTime(i.start)<"23:00"&&!overview.some(x=>x.id===i.id))
     .map(i=>({title:i.title,channel:i.channel,at:localTime(i.start)})).slice(0,12);
-  days.push({day,expired,coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
+  days.push({day,expired,renewalGaps,coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
     overview:shown,contenders,editionCount:selected.length,timelineCount:timeline.length});
 }
 console.log(JSON.stringify({clock:now.toISOString(),snapshot:data.attemptedAt,days,failures}));
