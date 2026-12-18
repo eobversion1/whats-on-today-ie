@@ -144,6 +144,9 @@ def schedule_row(row):
     if (source == SKY and row.get("skyServiceId") == "4015" and row.get("scheduleRegion") == "IE"
             and row["channel"] == "sky-cinema-greats" and row.get("outlet") == "Sky Cinema Favourites HD · 307"):
         fields["outlet"] = "Sky Cinema Favourites HD · 307"
+    if (source == SKY and row.get("skyServiceId") == "4062" and row.get("scheduleRegion") == "IE"
+            and row["channel"] == "sky-cinema-thriller" and row.get("outlet") == "Sky Bourne HD · 309"):
+        fields["outlet"] = "Sky Bourne HD · 309"
     if source == SKY and row.get("category") == "TV" and isinstance(row.get("synopsis"), str):
         for form, pattern in FORMS:
             if re.search(pattern, row["synopsis"][:1500], re.I):
@@ -386,6 +389,16 @@ def priority_plan(plan, today, previous=None):
     # and later dates retain their original order after these rechecks.
     share = {name: position / len(names) for names in groups.values()
              for position, name in enumerate(names, 1)}
+    # Rollover interleaving can push the entire second day's sport behind
+    # every cached recheck tomorrow. Protect the single Darts unit when it
+    # already carries live championship sessions. Never promote cached rows.
+    second = (date.fromisoformat(today) + timedelta(days=2)).isoformat()
+    darts = f"sky:IE:3835:{second}"
+    if any(row.get("date") == second and row.get("status") == "confirmed"
+           and row.get("sportKind") == "live-labelled-event"
+           and row.get("competition") == "World Darts Championship"
+           for row in previous.get(darts, {}).get("rows", [])):
+        share[darts] = 0  # stable sort retains all of today's jobs first
     return sorted(ordered, key=lambda job: 0 if job.day in (None, today) else share.get(job.name, 2))
 
 

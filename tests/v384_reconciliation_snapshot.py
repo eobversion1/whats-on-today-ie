@@ -57,6 +57,9 @@ def report(site):
     new_ids={r["id"] for r in candidate}
     removed=old_ids-new_ids
     facts=json.loads((ROOT/"guide/reconciliation_reviews.json").read_text())
+    # Later independent reviews cannot be projected back onto V383.
+    facts=[f for f in facts if stamp(f["checked"])<=now]
+    assert len(facts)==21
     assert removed=={f["secondary"]["id"] for f in facts}, removed
     for fact in facts:
         primary=next(r for r in original if r["id"]==fact["primary"]["id"])

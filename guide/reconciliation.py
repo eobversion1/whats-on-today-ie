@@ -287,6 +287,17 @@ def reviewed_transmissions(rows, now):
                 or utc(primary["end"]) <= now or not fact["url"].startswith("https://")):
             continue
         group = slots[(primary["channel"], primary["start"])]
+        if primary["start"] != secondary["start"]:
+            # The BBC revised the final after the episode feed was issued.
+            # Require both reviewed boundaries, the identical numbered
+            # episode and a single observation at each exact start.
+            other = slots[(secondary["channel"], secondary["start"])]
+            if (len(group) != 1 or len(other) != 1 or primary["channel"] != secondary["channel"]
+                    or primary["market"] != secondary["market"] or secondary["endConfidence"] != "estimated"
+                    or fact.get("confirmedStart") != primary["start"] or fact.get("confirmedEnd") != primary["end"]
+                    or any(not primary.get(k) or primary[k] != secondary[k] for k in ("season", "episodeNumber"))):
+                continue
+            group = group + other
         if len(group) != 2 or any(
                 r.get("status") != "confirmed" or not fresh(r, now)
                 or r.get("alternatives") or r.get("corroboration")
@@ -298,8 +309,14 @@ def reviewed_transmissions(rows, now):
         if (sky["source"] != "sky-epg-authorised" or tv["source"] not in {"tvmaze-ie", "tvmaze-gb"}
                 or any(r.get(k) != v for r, expected in ((sky, primary), (tv, secondary))
                        for k, v in expected.items())
-                or sky["endConfidence"] != "confirmed" or sky["end"] != tv["end"]
-                or tv["episodeId"] is None):
+                or sky["endConfidence"] != "confirmed" or tv["episodeId"] is None):
+            continue
+        # A reviewed broadcast can outlast (or end before) an estimated
+        # runtime. Both exact fingerprints must match, and the dated review
+        # must independently confirm the provider finish. Retain the estimate.
+        if sky["end"] != tv["end"] and not (
+                tv.get("endConfidence") == "estimated" and tv.get("end")
+                and fact.get("confirmedEnd") == sky["end"]):
             continue
         # Both sources remain visible through corroboration, without replacing
         # market, schedule, episode numbering, new/repeat flags or access.

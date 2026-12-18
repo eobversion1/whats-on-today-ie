@@ -62,6 +62,12 @@ def services(payload, *, region):
                 and raw.get("sg") == raw.get("xsg") == 6 and raw.get("sf") == fmt == "HD"):
             found[sid] = Service(sid, channel, region, raw["t"], fmt)
             continue
+        # 18 Dec 2026 ROI directory and the dated Thriller schedule agree.
+        if (region == "IE" and sid == "4062" and channel == "sky-cinema-thriller"
+                and raw.get("t") == "Sky Bourne HD" and raw.get("c") == "309"
+                and raw.get("sg") == raw.get("xsg") == 6 and raw.get("sf") == fmt == "HD"):
+            found[sid] = Service(sid, channel, region, raw["t"], fmt)
+            continue
         if raw.get("t") != name or raw.get("sf") != fmt:
             continue  # Do not silently remap a renamed or reassigned service.
         if channel not in CHANNELS:
@@ -111,7 +117,8 @@ def parse_schedule(payload, *, service, requested_day):
     seed = SEEDS.get(service.region, {}).get(service.sid)
     branded = service == Service("4018", "sky-cinema-family", "IE", "SkyJumanjiHD", "HD")
     favourites = service == Service("4015", "sky-cinema-greats", "IE", "Favourites HD", "HD")
-    if not seed or (not branded and not favourites and list(seed) != [service.channel, service.name, service.format]):
+    bourne = service == Service("4062", "sky-cinema-thriller", "IE", "Sky Bourne HD", "HD")
+    if not seed or (not branded and not favourites and not bourne and list(seed) != [service.channel, service.name, service.format]):
         raise ValueError("Service identity has not been validated")
     if not isinstance(payload, dict) or payload.get("date") != requested_day:
         raise ValueError("Wrong schedule date")
@@ -150,6 +157,8 @@ def parse_schedule(payload, *, service, requested_day):
             details["outlet"] = "Sky Jumanji HD · 304"
         if favourites:
             details["outlet"] = "Sky Cinema Favourites HD · 307"
+        if bourne:
+            details["outlet"] = "Sky Bourne HD · 309"
         if isinstance(event.get("new"), bool):
             details["providerNewFlag"] = event["new"]
         if isinstance(event.get("hd"), bool):

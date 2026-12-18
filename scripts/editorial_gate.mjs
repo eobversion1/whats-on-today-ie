@@ -159,6 +159,22 @@ for(let n=0;n<7;n++){
     if(entry&&(!old||Date.parse(entry.expiresAt)<Date.parse(old.expiresAt))) watchMap.set(k,entry);
   }
   const watchSlots=[...watchMap.values()];
+  // A late join can be the only fresh outlet during a source outage.
+  // When the primary returns, record only actual grouped offers per stage.
+  // These satisfy prior observations without creating new ledger obligations.
+  const dartsJoins=[];
+  for(const [stage,cards] of Object.entries({magazine:selected,timeline})){
+    for(const card of cards){
+      if(!priorityDarts(card)||!card.programmeId||card.endConfidence!=="confirmed") continue;
+      for(const offer of card.alternatives??[]){
+        if(!offer.simulcast||!baseEligible(offer)||!priorityDarts(offer)||editorialReplay(offer)||
+           offer.programmeId!==card.programmeId||offer.channel===card.channel||
+           offer.endConfidence!=="confirmed"||!offer.end||offer.end!==card.end||
+           Date.parse(offer.start)<=Date.parse(card.start)) continue;
+        dartsJoins.push({key:watchIdentity(offer),channel:offer.channel,source:offer.source,end:offer.end,stage});
+      }
+    }
+  }
   const explicitChanges=sourceRows.filter(i=>["cancelled","rescheduled"].includes(i.status)&&
     !isStale(i,now)&&i.publicationEligible!==false&&i.verifiedAt).map(i=>{
       const k=watchIdentity({...i,status:"confirmed"});
@@ -194,7 +210,7 @@ for(let n=0;n<7;n++){
     if(!timeline.some(i=>i.id===choice.preferred)) failures.push(day+" preferred film absent from timeline "+choice.title);
     if([...selected,...timeline,...overview].some(i=>choice.suppressed.includes(i.id))) failures.push(day+" duplicate personal film "+choice.title);
   }
-  days.push({day,expired,renewalGaps,eventReviews,filmChoices,watchSlots,explicitChanges,watchSourceChecks:Object.fromEntries(Object.entries(data.channelChecks?.[day]??{}).map(([channel,check])=>[channel,channelCheckState(check,now)])),coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
+  days.push({day,expired,renewalGaps,eventReviews,filmChoices,watchSlots,dartsJoins,explicitChanges,watchSourceChecks:Object.fromEntries(Object.entries(data.channelChecks?.[day]??{}).map(([channel,check])=>[channel,channelCheckState(check,now)])),coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
     overview:shown,contenders,editionCount:selected.length,timelineCount:timeline.length});
 }
 console.log(JSON.stringify({clock:now.toISOString(),snapshot:data.attemptedAt,days,failures}));

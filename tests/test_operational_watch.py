@@ -1,5 +1,7 @@
 """Regression coverage for the December 15 operational incident."""
 import unittest
+import shutil
+from scripts.operational_watch import gate
 import hashlib
 import json
 from pathlib import Path
@@ -72,6 +74,38 @@ def exact_report(rows=(), changes=(), events=(), day=DAY, count=53):
 
 
 class TestExactWatch(unittest.TestCase):
+    def test_restored_darts_primary_still_carries_exact_late_join(self):
+        # V384 recovery: Main Event alone was selected while Darts was deferred.
+        def transmission(channel, start):
+            return dict(id=channel, channel=channel, title="Live World Darts Championship", date=DAY,
+                        start=DAY+"T"+start+":00Z", end=DAY+"T23:00:00Z", endConfidence="confirmed",
+                        market="IE", status="confirmed", category="Sport", source="sky-epg-authorised",
+                        sportKind="live-labelled-event", competition="World Darts Championship",
+                        programmeId="sky:one-session", verifiedAt=DAY+"T01:00:00Z", maxAgeHours=24)
+        main = transmission("sky-sports-darts", "19:00")
+        join = transmission("sky-sports-main-event", "19:30")
+        with tempfile.TemporaryDirectory() as tmp:
+            directory = Path(tmp)
+            for name in ("public-defaults.json", "editorial.json"):
+                shutil.copy(Path(__file__).resolve().parents[1]/"site"/"data"/name, directory)
+            def project(rows):
+                data = dict(schemaVersion=1, market="IE", timezone="Europe/Dublin", range=[DAY,DAY],
+                            attemptedAt=BUILD.isoformat(), listings=rows,
+                            sources=[dict(id=main["source"], status="ok", count=len(rows))])
+                (directory/"schedule.json").write_text(json.dumps(data))
+                return gate(directory, BUILD)
+            prior = project([join])
+            restored = project([main, join])
+            self.assertEqual(prior["days"][0]["watchSlots"][0]["start"], join["start"])
+            self.assertEqual([s["start"] for s in restored["days"][0]["watchSlots"]], [main["start"]])
+            def losses(current):
+                return exact_findings(prior, current, BUILD, "ledger")[0]
+            self.assertFalse(losses(restored))
+            self.assertTrue(losses(project([main])))
+            self.assertTrue(losses(project([main, {**join, "stale": True}])))
+            self.assertTrue(losses(project([main, {**join, "start": DAY+"T19:35:00Z"}])))
+            self.assertTrue(losses(project([main, {**join, "channel": "sky-sports-mix", "id": "mix"}])))
+
     def test_two_missing_picks_are_detected_below_old_count_threshold(self):
         old = [slot(),slot("dated-tv:the one show:bbc-one:2026-12-15T19:00:00.000Z",
                            title="The One Show",start="2026-12-15T19:00:00Z")]

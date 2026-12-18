@@ -222,8 +222,8 @@
     "status": "confirmed",
     "competition": "AEW",
     "timeKind": "Coverage starts",
-    "verifiedAt": "2026-12-17T14:14:20Z",
-    "changeNote": "Rechecked MyAEW 17 December 14:14 UTC: upcoming live PPV explicitly lists Sunday 20 December 00:00 UTC; AEW 16 December results confirm 19:00 ET live coverage.",
+    "verifiedAt": "2026-12-18T12:03:11Z",
+    "changeNote": "MyAEW opens the stream with the Buy In at 23:30 on Saturday 19 December. AEW confirms the main show at 19:00 ET, midnight on Sunday in Ireland.",
     "significance": 5,
     "start": "2026-12-20T00:00:00Z",
     "platform": "MyAEW",
@@ -234,7 +234,8 @@
     "eventId": "aew:worlds-end-2026",
     "broadcast": "Live",
     "sourceTimezone": "America/New_York",
-    "releaseFormat": "Pay-per-view"
+    "releaseFormat": "Pay-per-view",
+    "preliminaryStart": "2026-12-19T23:30:00Z"
   },
   {
     "title": "20th Century Gold",
@@ -622,13 +623,13 @@
   {
     "title": "RTÉ Sport Awards 2026",
     "category": "TV",
-    "url": "https://about.rte.ie/2026/12/08/the-rte-sport-sportsperson-of-the-year-nominees-2026-revealed/",
+    "url": "https://whatsontvnow.ie/rte-one/2026-12-19",
     "start": "2026-12-19T20:05:00Z",
     "channel": "rte-one",
     "broadcast": "Live",
     "theme": "Annual Irish sporting awards ceremony (not a live match).",
     "watchUrl": "https://www.rte.ie/player/",
-    "verifiedAt": "2026-12-17T14:14:20Z",
+    "verifiedAt": "2026-12-18T12:03:11Z",
     "sourceTimezone": "Europe/Dublin",
     "significance": 4,
     "hosts": [
@@ -638,7 +639,7 @@
     ],
     "end": "2026-12-19T22:00:00Z",
     "endConfidence": "confirmed",
-    "changeNote": "Rechecked RTÉ announcement and dated RTÉ One schedule on 17 December 14:14 UTC: awards 20:05, news follows 22:00."
+    "changeNote": "The dated RTÉ One schedule lists the live awards from 20:05 to 22:00 and confirms all three presenters."
   },
   {
     "category": "Sport",
@@ -997,7 +998,7 @@
     "broadcast": "Live",
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
-    "verifiedAt": "2026-12-17T14:14:20Z",
+    "verifiedAt": "2026-12-18T12:03:11Z",
     "significance": 3,
     "title": "WWE SmackDown",
     "url": "https://www.wheresthematch.com/live-wwe-on-tv/",
@@ -1005,7 +1006,7 @@
     "eventId": "wwe:smackdown-2026-12-18",
     "rightsUrl": "https://www.netflix.com/ie/title/81788930",
     "watchUrl": "https://www.netflix.com/ie/title/81788930",
-    "changeNote": "Rechecked 17 December 14:14 UTC: dated Netflix event listing and WWE international schedule guide retain 20:00 EST (01:00 Irish time); Netflix Ireland confirms programme availability."
+    "changeNote": "Where’s The Match lists Netflix at 01:00 on Saturday 19 December. Netflix Ireland confirms the programme."
   },
   {
     "title": "WWE Worlds Collide: Doomsday",
@@ -1036,7 +1037,7 @@
     "broadcast": "Live",
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
-    "verifiedAt": "2026-12-17T14:14:20Z",
+    "verifiedAt": "2026-12-18T12:03:11Z",
     "significance": 3,
     "title": "WWE Raw",
     "url": "https://www.sescoops.com/article/wwe-raw-december-21-special-7-pm-et-start-time-washington-dc",
@@ -1044,7 +1045,7 @@
     "eventId": "wwe:raw-2026-12-21",
     "rightsUrl": "https://www.netflix.com/ie/title/81788927",
     "watchUrl": "https://www.netflix.com/ie/title/81788927",
-    "changeNote": "Rechecked 17 December 14:14 UTC: SEScoops and Khel Now report announced special 19:00 ET start (midnight Irish time); Netflix Ireland confirms programme availability; conflicting generic schedule remains noted."
+    "changeNote": "SEScoops reports a special live start at 19:00 ET on 21 December (midnight in Ireland). Netflix Ireland lists Raw. The generic 01:00 guide entry still differs."
   },
   {
     "title": "AEW Collision",
@@ -1061,8 +1062,8 @@
     "broadcast": "Scheduled coverage",
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
-    "verifiedAt": "2026-12-16T12:25:58Z",
+    "verifiedAt": "2026-12-18T12:03:11Z",
     "significance": 3,
-    "changeNote": "MyAEW lists the Collision stream at 22:00 GMT, separately from Worlds End at midnight."
+    "changeNote": "MyAEW lists a Best of Collision retrospective at 22:00 on Saturday 19 December. This is archive coverage."
   }
 ]

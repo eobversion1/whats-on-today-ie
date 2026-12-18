@@ -120,6 +120,10 @@ def exact_findings(before, after, now, label):
                 continue
             new = visible.get(old["key"])
             missing = set(old["stages"]) - set(new["stages"] if new else [])
+            if missing and old["key"].startswith("darts:"):
+                missing.difference_update(
+                    join["stage"] for join in current.get("dartsJoins", [])
+                    if all(join[field] == old.get(field) for field in ("key", "channel", "source", "end")))
             if not missing:
                 continue
             explained = next((r for r in current.get("explicitChanges", [])

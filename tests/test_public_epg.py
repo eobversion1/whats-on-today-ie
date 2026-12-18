@@ -37,6 +37,26 @@ class PublicEPGTests(TestCase):
             self.assertEqual(public['channel'], 'sky-cinema-family')
             check_public({'distribution':'public','listings':[public],'sources':[]})
 
+    def test_bourne_requires_exact_irish_thriller_identity_and_complete_day(self):
+        raw = directory(sid='4062')
+        raw['services'][0].update(t='Sky Bourne HD', c='309', sg=6, xsg=6)
+        for change in (dict(t='Bourne HD'), dict(c='307'), dict(sg=7), dict(xsg=1),
+                       dict(sf='SD'), dict(adult=True), dict(avail=['OTT']), dict(sid='4019')):
+            self.assertFalse(sky_epg.services({'services': [{**raw['services'][0], **change}]}, region='IE'))
+        self.assertFalse(sky_epg.services(raw, region='NI'))
+        for data, label in ((raw, 'Sky Bourne HD · 309'), (directory(sid='4062'), 'Sky Cinema Thriller')):
+            service = sky_epg.services(data, region='IE')['4062']
+            def rows(duration):
+                return sky_epg.parse_schedule(schedule(event(eg=6, duration=duration), sid='4062'),
+                                              service=service, requested_day='20261211')
+            with self.assertRaises(epg.ScheduleGapError):
+                epg.checked_sky_day(rows(86000), DAY, NOW)
+            public, = epg.checked_sky_day(rows(86400), DAY, NOW)
+            self.assertEqual(public['outlet'], label)
+            self.assertEqual(public['channel'], 'sky-cinema-thriller')
+            self.assertEqual(public['access'], 'additional subscription')
+            check_public({'distribution':'public','listings':[public],'sources':[]})
+
     def test_split_urc_title_recovers_only_a_literal_pairing(self):
         service = sky_epg.services(directory(sid='1633'), region='IE')['1633']
         def parse(synopsis):
@@ -229,6 +249,25 @@ class PublicEPGTests(TestCase):
 
 
 class CoverageBudgetTests(TestCase):
+    def test_rollover_protects_already_observed_day_two_live_darts(self):
+        plan = list(epg.planned_jobs(None, NOW.date(), 7, ('sky', 'bbc', 'film')))
+        name = 'sky:IE:3835:2026-12-13'
+        previous = {j.name: {'succeededAt': iso(NOW - timedelta(hours=25)), 'rows': [{}]}
+                    for j in plan if j.day}
+        live = dict(competition='World Darts Championship', sportKind='live-labelled-event',
+                    date='2026-12-13', status='confirmed')
+        def order(row):
+            previous[name]['rows'] = [row]
+            ordered = epg.priority_plan(plan, NOW.date(), previous)
+            return epg.fair_forward_plan(ordered, previous, NOW, NOW.date())
+        normal = order({**live, 'sportKind': 'replay'})
+        protected = order(live)
+        self.assertIn(name, [j.name for j in protected[:97]])  # reserve three directories
+        self.assertNotIn(name, [j.name for j in normal[:97]])
+        self.assertEqual([j for j in normal if j.name != name], [j for j in protected if j.name != name])
+        self.assertTrue(all(j.day in (None, DAY) for j in protected[:69]))
+        self.assertEqual(order({**live, 'date': '2026-12-12'}), normal)
+
     def test_rollover_rechecks_cover_tomorrow_without_displacing_today(self):
         plan = list(epg.planned_jobs(None, NOW.date(), 7, ('sky', 'bbc', 'film')))
         tomorrow = '2026-12-12'

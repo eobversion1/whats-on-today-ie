@@ -264,19 +264,35 @@ class DatedTransmissionReviewTests(TestCase):
     def test_exact_dated_review_preserves_check_and_declines_changed_inputs(self):
         from guide.reconciliation import reviewed_transmissions
         for fact in (f for f in self.facts if f["kind"] == "same-transmission"):
-            a = self.row(fact["primary"], "2026-12-17T13:00:00Z")
-            b = self.row(fact["secondary"], "2026-12-17T13:05:00Z")
-            single, = reviewed_transmissions([b, a], self.now)
+            now = utc(fact["checked"])
+            a = self.row(fact["primary"], (now - timedelta(minutes=10)).isoformat())
+            b = self.row(fact["secondary"], (now - timedelta(minutes=5)).isoformat())
+            self.assertEqual(len(reviewed_transmissions([a, b], now - timedelta(seconds=1))), 2)
+            single, = reviewed_transmissions([b, a], now)
             self.assertEqual(single["id"], a["id"])
             self.assertEqual(single["verifiedAt"], a["verifiedAt"])
             self.assertEqual(single["market"], a["market"])
             self.assertEqual(single["corroboration"][0]["id"], b["id"])
+            self.assertEqual(single["corroboration"][0]["verifiedAt"], b["verifiedAt"])
+            self.assertEqual(single["corroboration"][0]["end"], b["end"])
+            if a["start"] != b["start"]:
+                self.assertEqual(fact["confirmedStart"], a["start"])
+                self.assertEqual(single["corroboration"][0]["start"], b["start"])
+                self.assertEqual(len(reviewed_transmissions([a, b, {**a, "id":"third"}], now)), 3)
+                self.assertEqual(len(reviewed_transmissions([a, {**b, "start":a["start"]}], now)), 2)
+            if a["end"] != b["end"]:
+                self.assertEqual(a["end"], fact["confirmedEnd"])
+                self.assertEqual(b["endConfidence"], "estimated")
+                for change in (dict(endConfidence="confirmed"), dict(end=None), dict(end=a["end"])):
+                    self.assertEqual(len(reviewed_transmissions([a, {**b, **change}], now)), 2)
+            for field in ("start", "end", "season", "episodeNumber", "providerNewFlag"):
+                self.assertEqual(single[field], a[field])
             for change in (dict(stale=True), dict(status="cancelled"), dict(publicationEligible=False),
                            dict(creditsVerifiedAt="2026-12-17T13:05:00Z"), dict(broadcast="Replay"),
                            dict(episodeNumber=987654), dict(title="Different episode")):
-                self.assertEqual(len(reviewed_transmissions([a, {**b, **change}], self.now)), 2)
-            self.assertEqual(len(reviewed_transmissions([a, b, {**b, "id":"different"}], self.now)), 3)
-            self.assertEqual(reviewed_transmissions([a], self.now), [a])
+                self.assertEqual(len(reviewed_transmissions([a, {**b, **change}], now)), 2)
+            self.assertEqual(len(reviewed_transmissions([a, b, {**b, "id":"different"}], now)), 3)
+            self.assertEqual(reviewed_transmissions([a], now), [a])
 
     def test_reviewed_radio_revision_requires_current_later_check_and_clear_slot(self):
         from guide.reconciliation import reviewed_radio_revision

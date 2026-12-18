@@ -12,6 +12,19 @@ class SportTests(TestCase):
                 'status': 'unverified', 'publicationEligible': False,
                 'market': 'unverified', 'access': 'unverified', **fields}
 
+    def test_worlds_end_and_collision_remain_distinct_across_irish_midnight(self):
+        from pathlib import Path
+        from guide.sources import verified_entries
+        path = Path(__file__).resolve().parents[1] / "guide" / "launch_announcements.json"
+        events = {r["eventId"]: classify(r) for r in verified_entries(path) if r.get("eventId")}
+        main = events["aew:worlds-end-2026"]
+        self.assertEqual(main["preliminaryStart"], "2026-12-19T23:30:00Z")
+        self.assertEqual(main["start"], "2026-12-20T00:00:00Z")
+        self.assertEqual(main["sportKind"], "live-event")
+        retrospective = events["aew:collision-2026-12-19"]
+        self.assertEqual(retrospective["start"], "2026-12-19T22:00:00Z")
+        self.assertNotIn(retrospective["sportKind"], ("live-event", "live-labelled-event"))
+
     def test_nfl_abbreviated_pair(self):
         row = classify(self.row('Live NFL Eagles @ Steelers'))
         self.assertEqual(row['teams'], ['Philadelphia Eagles', 'Pittsburgh Steelers'])
