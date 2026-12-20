@@ -3025,5 +3025,58 @@
       "providerNewLabel": null,
       "url": "https://www.tvmaze.com/episodes/3866766/reuben-life-in-the-dales-s04-special-christmas-in-the-dales-2026"
     }
+  },
+  {
+    "kind": "same-transmission",
+    "checked": "2026-12-20T11:22:05Z",
+    "url": "https://whatsontvnow.ie/programme/what-we-were-watching-christmas-1986",
+    "primary": {
+      "id": "03f89a34607b0af2991d",
+      "source": "sky-epg-authorised",
+      "title": "What We Were Watching: Christmas 1986",
+      "channel": "bbc-four",
+      "category": "TV",
+      "market": "IE",
+      "start": "2026-12-26T19:00:00Z",
+      "end": "2026-12-26T20:00:00Z",
+      "endConfidence": "confirmed",
+      "season": null,
+      "episodeNumber": 3,
+      "episodeId": null,
+      "seriesId": "sky:b79d747f-736b-4a2e-891c-64cbdba86cb6",
+      "programmeId": "sky:18173979-0ebd-4c79-a545-dda990bf2492",
+      "skyEventId": "E82b-1598",
+      "skyServiceId": "2091",
+      "scheduleRegion": "IE",
+      "broadcast": null,
+      "originalDate": null,
+      "providerNewFlag": false,
+      "providerNewLabel": false,
+      "url": "https://awk.epgsky.com/hawk/linear/schedule/20261226/2091"
+    },
+    "secondary": {
+      "id": "6c76f02a81ee6582373b",
+      "source": "tvmaze-gb",
+      "title": "What We Were Watching",
+      "channel": "bbc-four",
+      "category": "TV",
+      "market": "GB",
+      "start": "2026-12-26T19:00:00Z",
+      "end": "2026-12-26T20:00:00Z",
+      "endConfidence": "estimated",
+      "season": 1,
+      "episodeNumber": 9,
+      "episodeId": "tvmaze:3867715",
+      "seriesId": null,
+      "programmeId": null,
+      "skyEventId": null,
+      "skyServiceId": null,
+      "scheduleRegion": null,
+      "broadcast": "New",
+      "originalDate": "2026-12-26",
+      "providerNewFlag": null,
+      "providerNewLabel": null,
+      "url": "https://www.tvmaze.com/episodes/3867715/what-we-were-watching-1x09-christmas-1986"
+    }
   }
 ]
