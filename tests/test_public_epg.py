@@ -57,6 +57,28 @@ class PublicEPGTests(TestCase):
             self.assertEqual(public['access'], 'additional subscription')
             check_public({'distribution':'public','listings':[public],'sources':[]})
 
+    def test_december_cinema_renames_preserve_only_exact_irish_services(self):
+        for sid, name, number, channel, label in (
+                ('4018', 'Spider-Man HD', '304', 'sky-cinema-family', 'Spider-Man HD · 304'),
+                ('4016', 'SkyHallmark+HD', '310', 'sky-cinema-drama', 'Sky Hallmark+ HD · 310'),
+                ('4017', 'MockingjayHD', '311', 'sky-cinema-sci-fi-horror', 'Mockingjay HD · 311')):
+            with self.subTest(sid=sid):
+                raw = directory(sid=sid)
+                entry = raw['services'][0]
+                entry.update(t=name, c=number, sg=6, xsg=6)
+                for change in (dict(t=name+'1'), dict(c='309'), dict(sg=7), dict(xsg=1),
+                               dict(sf='SD'), dict(adult=True), dict(avail=['OTT']), dict(sid='4019')):
+                    self.assertFalse(sky_epg.services({'services': [{**entry, **change}]}, region='IE'))
+                self.assertFalse(sky_epg.services(raw, region='NI'))
+                service = sky_epg.services(raw, region='IE')[sid]
+                rows = sky_epg.parse_schedule(schedule(event(eg=6, duration=86400), sid=sid),
+                                              service=service, requested_day='20261211')
+                public, = epg.checked_sky_day(rows, DAY, NOW)
+                self.assertEqual((public['channel'], public['outlet']), (channel, label))
+                self.assertEqual(public['access'], 'additional subscription')
+                check_public({'distribution':'public','listings':[public],'sources':[]})
+                self.assertNotEqual(epg.schedule_row({**rows[0], 'skyServiceId':'4019'})['outlet'], label)
+
     def test_split_urc_title_recovers_only_a_literal_pairing(self):
         service = sky_epg.services(directory(sid='1633'), region='IE')['1633']
         def parse(synopsis):

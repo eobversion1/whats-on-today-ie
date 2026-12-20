@@ -24,6 +24,21 @@ class Service:
     format: str
 
 
+# Exact Irish cinema rebrands. Keep the saved channel ID and require the
+# observed EPG number, both cinema groups and HD broadcast in the directory.
+CINEMA_BRANDS = {
+    Service("4018", "sky-cinema-family", "IE", "SkyJumanjiHD", "HD"): ("304", "Sky Jumanji HD"),
+    Service("4015", "sky-cinema-greats", "IE", "Favourites HD", "HD"): ("307", "Sky Cinema Favourites HD"),
+    Service("4062", "sky-cinema-thriller", "IE", "Sky Bourne HD", "HD"): ("309", "Sky Bourne HD"),
+    Service("4018", "sky-cinema-family", "IE", "Spider-Man HD", "HD"): ("304", "Spider-Man HD"),
+    Service("4016", "sky-cinema-drama", "IE", "SkyHallmark+HD", "HD"): ("310", "Sky Hallmark+ HD"),
+    Service("4017", "sky-cinema-sci-fi-horror", "IE", "MockingjayHD", "HD"): ("311", "Mockingjay HD"),
+}
+CINEMA_OUTLETS = {
+    service: f"{label} · {number}" for service, (number, label) in CINEMA_BRANDS.items()
+}
+
+
 def services(payload, *, region):
     """Select only observed priority identities from an explicitly named region.
 
@@ -47,27 +62,13 @@ def services(payload, *, region):
                 or "BROADCAST" not in raw["avail"]):
             continue
         channel, name, fmt = seed
-        # Observed Irish cinema rebrand. Retain the canonical service for
-        # saved access settings, but never accept a rename by SID alone.
-        if (region == "IE" and sid == "4018" and channel == "sky-cinema-family"
-                and raw.get("t") == "SkyJumanjiHD" and raw.get("c") == "304"
-                and raw.get("sg") == raw.get("xsg") == 6 and raw.get("sf") == fmt == "HD"):
-            found[sid] = Service(sid, channel, region, raw["t"], fmt)
-            continue
-        # Sky's November 2026 lineup notice identifies Favourites HD as a
-        # temporary rename of Greats on 307. Accept only the exact candidate
-        # identity, HD broadcast format and cinema group; do not infer a new SID.
-        if (region == "IE" and sid == "4015" and channel == "sky-cinema-greats"
-                and raw.get("t") == "Favourites HD" and raw.get("c") == "307"
-                and raw.get("sg") == raw.get("xsg") == 6 and raw.get("sf") == fmt == "HD"):
-            found[sid] = Service(sid, channel, region, raw["t"], fmt)
-            continue
-        # 18 Dec 2026 ROI directory and the dated Thriller schedule agree.
-        if (region == "IE" and sid == "4062" and channel == "sky-cinema-thriller"
-                and raw.get("t") == "Sky Bourne HD" and raw.get("c") == "309"
-                and raw.get("sg") == raw.get("xsg") == 6 and raw.get("sf") == fmt == "HD"):
-            found[sid] = Service(sid, channel, region, raw["t"], fmt)
-            continue
+        if isinstance(raw.get("t"), str):
+            candidate = Service(sid, channel, region, raw["t"], fmt)
+            brand = CINEMA_BRANDS.get(candidate)
+            if (brand and raw.get("c") == brand[0] and raw.get("sg") == raw.get("xsg") == 6
+                    and raw.get("sf") == fmt == "HD"):
+                found[sid] = candidate
+                continue
         if raw.get("t") != name or raw.get("sf") != fmt:
             continue  # Do not silently remap a renamed or reassigned service.
         if channel not in CHANNELS:
@@ -115,10 +116,8 @@ def parse_schedule(payload, *, service, requested_day):
     """
     day = _day(requested_day)
     seed = SEEDS.get(service.region, {}).get(service.sid)
-    branded = service == Service("4018", "sky-cinema-family", "IE", "SkyJumanjiHD", "HD")
-    favourites = service == Service("4015", "sky-cinema-greats", "IE", "Favourites HD", "HD")
-    bourne = service == Service("4062", "sky-cinema-thriller", "IE", "Sky Bourne HD", "HD")
-    if not seed or (not branded and not favourites and not bourne and list(seed) != [service.channel, service.name, service.format]):
+    outlet = CINEMA_OUTLETS.get(service)
+    if not seed or (not outlet and list(seed) != [service.channel, service.name, service.format]):
         raise ValueError("Service identity has not been validated")
     if not isinstance(payload, dict) or payload.get("date") != requested_day:
         raise ValueError("Wrong schedule date")
@@ -153,12 +152,8 @@ def parse_schedule(payload, *, service, requested_day):
                        market="unverified", access="unverified", providerFormat=service.format,
                        providerLiveLabel=key(title).startswith("live "),
                        providerNewLabel=key(title).startswith("new "))
-        if branded:
-            details["outlet"] = "Sky Jumanji HD · 304"
-        if favourites:
-            details["outlet"] = "Sky Cinema Favourites HD · 307"
-        if bourne:
-            details["outlet"] = "Sky Bourne HD · 309"
+        if outlet:
+            details["outlet"] = outlet
         if isinstance(event.get("new"), bool):
             details["providerNewFlag"] = event["new"]
         if isinstance(event.get("hd"), bool):

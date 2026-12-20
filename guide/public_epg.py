@@ -138,15 +138,12 @@ def schedule_row(row):
               'bbcServiceId', 'bbcBroadcastId', 'programmeId', 'seriesId',
               'season', 'episodeNumber', 'teams', 'competition',
               'sportAliases', 'coverageType') if k in row}
-    if (source == SKY and row.get("skyServiceId") == "4018" and row.get("scheduleRegion") == "IE"
-            and row["channel"] == "sky-cinema-family" and row.get("outlet") == "Sky Jumanji HD · 304"):
-        fields["outlet"] = "Sky Jumanji HD · 304"
-    if (source == SKY and row.get("skyServiceId") == "4015" and row.get("scheduleRegion") == "IE"
-            and row["channel"] == "sky-cinema-greats" and row.get("outlet") == "Sky Cinema Favourites HD · 307"):
-        fields["outlet"] = "Sky Cinema Favourites HD · 307"
-    if (source == SKY and row.get("skyServiceId") == "4062" and row.get("scheduleRegion") == "IE"
-            and row["channel"] == "sky-cinema-thriller" and row.get("outlet") == "Sky Bourne HD · 309"):
-        fields["outlet"] = "Sky Bourne HD · 309"
+    if source == SKY and row.get("outlet"):
+        for service, outlet in sky_epg.CINEMA_OUTLETS.items():
+            if (row.get("skyServiceId") == service.sid and row.get("scheduleRegion") == service.region
+                    and row["channel"] == service.channel and row["outlet"] == outlet):
+                fields["outlet"] = outlet
+                break
     if source == SKY and row.get("category") == "TV" and isinstance(row.get("synopsis"), str):
         for form, pattern in FORMS:
             if re.search(pattern, row["synopsis"][:1500], re.I):
