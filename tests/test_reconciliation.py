@@ -261,6 +261,19 @@ class DatedTransmissionReviewTests(TestCase):
         return {**fingerprint, "status": "confirmed", "verifiedAt": checked, "maxAgeHours": 24,
                 "date": fingerprint["start"][:10]}
 
+    def test_disputed_tg4_slot_preserves_only_the_independently_confirmed_transmission(self):
+        from guide.reconciliation import reviewed_transmissions
+        fact = next(f for f in self.facts if f["kind"] == "disputed-tg4-slot")
+        now = utc(fact["checked"])
+        a, b = [self.row(fact[k], fact["checked"]) for k in ("primary", "secondary")]
+        result, = reviewed_transmissions([b, a], now)
+        self.assertIn("Saorview", result.pop("changeNote"))
+        self.assertEqual(result, a)
+        for group in ([a], [b], [a, b, {**a, "id":"third"}], [a, {**b, "stale":True}],
+                      [{**a, "programmeId":"new"}, b], [a, {**b, "episodeId":"changed"}],
+                      [{**a, "stale":True}, b], [a, {**b, "broadcast":"Repeat"}]):
+            self.assertEqual(reviewed_transmissions(group, now), group)
+
     def test_exact_dated_review_preserves_check_and_declines_changed_inputs(self):
         from guide.reconciliation import reviewed_transmissions
         for fact in (f for f in self.facts if f["kind"] == "same-transmission"):

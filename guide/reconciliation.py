@@ -302,7 +302,7 @@ def reviewed_transmissions(rows, now):
     changes, removed = {}, set()
     for fact in facts:
         primary, secondary = fact["primary"], fact["secondary"]
-        if (fact["kind"] != "same-transmission" or utc(fact["checked"]) > now
+        if (fact["kind"] not in {"same-transmission", "disputed-tg4-slot"} or utc(fact["checked"]) > now
                 or utc(primary["end"]) <= now or not fact["url"].startswith("https://")):
             continue
         group = slots[(primary["channel"], primary["start"])]
@@ -336,6 +336,21 @@ def reviewed_transmissions(rows, now):
         if sky["end"] != tv["end"] and not (
                 tv.get("endConfidence") == "estimated" and tv.get("end")
                 and fact.get("confirmedEnd") == sky["end"]):
+            continue
+        if fact["kind"] == "disputed-tg4-slot":
+            # These are different shows. The dated Saorview listing and
+            # Irish guide independently agree with the exact Sky slot.
+            # Keep the rejected observation in the review, never as an alias.
+            if (sky["channel"] == tv["channel"] == "tg4" and sky["market"] == tv["market"] == "IE"
+                    and sky["title"] == "Comhrá" and tv["title"] == "7 Lá"
+                    and sky["start"] == tv["start"] == "2026-12-22T20:00:00Z"
+                    and sky["end"] == tv["end"] == "2026-12-22T20:30:00Z"
+                    and tv["source"] == "tvmaze-ie" and tv["endConfidence"] == "estimated"
+                    and fact["url"] == "https://saorview.ie/en/television/201/"
+                    and fact.get("secondUrl") == "https://whatsontvnow.ie/tg4/2026-12-22"):
+                changes[sky["id"]] = {**sky, "changeNote":
+                    "Saorview and the Irish TV guide list Comhrá at 20:00. TVmaze lists 7 Lá in this slot."}
+                removed.add(tv["id"])
             continue
         # Both sources remain visible through corroboration, without replacing
         # market, schedule, episode numbering, new/repeat flags or access.
