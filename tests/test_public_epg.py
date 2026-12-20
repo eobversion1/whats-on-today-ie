@@ -639,3 +639,46 @@ class GreatsPartialCoverageTests(TestCase):
                 with self.assertRaises((epg.ScheduleGapError,epg.ScheduleOverlapError)):
                     epg.checked_sky_day(self.raw(intervals,sid),DAY,clock)
         self.assertNotIsInstance(epg.checked_sky_day(self.raw([("00:00",86400)]),DAY,NOW),epg.PartialDay)
+
+
+class ChristmasBudgetTests(TestCase):
+    def test_holiday_queue_preserves_protected_dates_and_improves_film_coverage(self):
+        from collections import Counter
+        now = datetime(2026, 12, 20, 11, tzinfo=UTC)
+        plan = list(epg.planned_jobs(None, now.date(), 7, ('sky', 'bbc', 'film')))
+        original = epg.priority_plan(plan, now.date(), {})
+        ranked = epg.fair_forward_plan(original, {}, now, now.date())
+        self.assertCountEqual([j.name for j in original], [j.name for j in ranked])
+        for before, after in zip(original, ranked):
+            service = tuple(before.name.split(':')[1:3])
+            if (not before.day or before.day <= '2026-12-21' or service in epg.PRIORITY_SOAP_JOBS
+                    or before.day == '2026-12-22' and service in epg.PRIORITY_SKY_JOBS):
+                self.assertEqual(before, after)
+        forward = [j for j in ranked if j.day and j.day >= '2026-12-22'
+                   and tuple(j.name.split(':')[1:3]) not in epg.PRIORITY_SOAP_JOBS
+                   and not (j.day == '2026-12-22' and tuple(j.name.split(':')[1:3]) in epg.PRIORITY_SKY_JOBS)]
+        self.assertEqual(set(Counter(j.day for j in forward[:110]).values()), {22})
+        counts = Counter(j.day for j in forward[:180])
+        self.assertGreater(counts['2026-12-25'], counts['2026-12-23'])
+        self.assertLessEqual(max(counts.values()) - min(counts.values()), 6)
+        for day in epg.CHRISTMAS_DAYS:
+            names = [j.name for j in forward if j.day == day]
+            self.assertLess(names.index('sky:IE:2816:'+day), names.index('sky:IE:4020:'+day))
+            self.assertLess(names.index('sky:IE:4020:'+day), names.index('sky:IE:3082:'+day))
+            self.assertLess(names.index('sky:GB-LONDON:4058:'+day), names.index('sky:IE:3082:'+day))
+
+    def test_identity_retry_needs_current_matching_service_and_never_renews_a_slot(self):
+        now = datetime(2026, 12, 20, 11, tzinfo=UTC)
+        plan = list(epg.planned_jobs(None, now.date(), 7, ('sky', 'bbc', 'film')))
+        target = 'sky:IE:4016:2026-12-23'
+        earlier = 'sky:IE:4016:2026-12-20'
+        def order(age, sid=earlier):
+            old = {target: {'error':'ScheduleIdentityError', 'attemptedAt':iso(now)},
+                   sid: {'succeededAt':iso(now-timedelta(hours=age)), 'rows':[{}]}}
+            before = json.dumps(old)
+            ordered = epg.priority_plan(plan, now.date(), old)
+            result = epg.fair_forward_plan(ordered, old, now, now.date())
+            self.assertEqual(before, json.dumps(old))
+            return [j.name for j in result if j.day == '2026-12-23']
+        self.assertLess(order(1).index(target), order(6).index(target))
+        self.assertEqual(order(6), order(1, earlier.replace('4016','4018')))

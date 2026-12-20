@@ -399,6 +399,36 @@ def priority_plan(plan, today, previous=None):
     return sorted(ordered, key=lambda job: 0 if job.day in (None, today) else share.get(job.name, 2))
 
 
+# Christmas week coverage, limited to the approved seven-day window.
+CHRISTMAS_DAYS = frozenset({"2026-12-24", "2026-12-25", "2026-12-26"})
+
+
+def _forward_order(job, previous, recovered):
+    parts = job.name.split(":")
+    service = tuple(parts[1:3])
+    if parts[0] == "bbc" or service in PRIORITY_WEEKLY_JOBS:
+        return 0
+    if (previous.get(job.name, {}).get("error") == "ScheduleIdentityError"
+            and service in recovered):
+        return 1
+    if job.day in CHRISTMAS_DAYS and parts[0] == "sky":
+        channel = sky_epg.SEEDS[parts[1]][parts[2]][0]
+        if channel in {"5", "sky-arts", "sky-cinema-christmas", "sky-cinema-greats",
+                       "sky-cinema-premiere", "sky-sports-mix", "sky-sports-plus"}:
+            return 2
+        if channel.startswith("sky-cinema-") or service in SECONDARY_WEEKLY_JOBS:
+            return 3
+    return 4
+
+
+def _forward_weight(day, count):
+    # First fill the same 22-check floor everywhere. Then give Christmas
+    # dates a bounded lead of up to six checks, without changing any TTL.
+    if day in CHRISTMAS_DAYS:
+        return count - min(6, max(0, count - 22) / 3)
+    return count
+
+
 def fair_forward_plan(ordered, previous, now, today, force=False):
     """Distribute due forward checks by coverage, not just age of the last check.
 
@@ -426,6 +456,11 @@ def fair_forward_plan(ordered, previous, now, today, force=False):
     if force:
         ordered = sorted(ordered, key=lambda job: job.day is not None and current_check(job))
 
+    # A new successful directory match on a nearer date permits a priority
+    # retry, never reuse of another day's schedule or verification time.
+    recovered = {tuple(j.name.split(":")[1:3]) for j in ordered
+                 if j.source == SKY and j.day in (today.isoformat(), (today + timedelta(days=1)).isoformat())
+                 and current_check(j)}
     for job in ordered:
         if job.day is None or date.fromisoformat(job.day) < first_forward:
             continue
@@ -441,19 +476,23 @@ def fair_forward_plan(ordered, previous, now, today, force=False):
         queues[job.day].append(job)
         movable.add(job.name)
 
-    # Greedy equalisation of projected checks. Nearest date wins ties.
+    # Rank only due, movable jobs within each date. Nearest date wins ties.
     # This prevents a freshly added day at the end of the horizon from
     # consuming the remaining budget while an intermediate date goes empty.
     heap = []
     for day, jobs in queues.items():
         if jobs:
-            heappush(heap, (current[day], day))
+            if day in CHRISTMAS_DAYS or any(
+                    previous.get(j.name, {}).get("error") == "ScheduleIdentityError"
+                    and tuple(j.name.split(":")[1:3]) in recovered for j in jobs):
+                queues[day] = deque(sorted(jobs, key=lambda j: _forward_order(j, previous, recovered)))
+            heappush(heap, (_forward_weight(day, current[day]), day, current[day]))
     balanced = deque()
     while heap:
-        count, day = heappop(heap)
+        _, day, count = heappop(heap)
         balanced.append(queues[day].popleft())
         if queues[day]:
-            heappush(heap, (count + 1, day))
+            heappush(heap, (_forward_weight(day, count + 1), day, count + 1))
     return [balanced.popleft() if job.name in movable else job for job in ordered]
 
 

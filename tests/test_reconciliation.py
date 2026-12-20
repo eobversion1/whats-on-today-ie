@@ -308,3 +308,21 @@ class DatedTransmissionReviewTests(TestCase):
                        dict(end="2026-12-22T01:15:00Z"), dict(status="cancelled")):
             self.assertEqual(len(reviewed_radio_revision([{**a, **change}, b], self.now)), 2)
         self.assertEqual(len(reviewed_radio_revision([a,b,{**a,"id":"competing","title":"Other programme"}], self.now)), 3)
+
+
+class IPlayerExclusivesTests(TestCase):
+    def test_new_year_extras_never_suppress_linear_or_changed_episodes(self):
+        from guide.reconciliation import misassigned_iplayer_extra
+        for episode, slug in (('3859503', 'traitor-or-faithful-claudia-decides'),
+                              ('3859504', 'the-traitors-the-recruitment-tapes')):
+            row = dict(source='tvmaze-gb', market='GB', channel='bbc-one', category='TV',
+                       start='2027-01-01T21:05:00Z', title='The Traitors', season=5,
+                       status='confirmed', endConfidence='estimated', episodeId='tvmaze:'+episode,
+                       url=f'https://www.tvmaze.com/episodes/{episode}/the-traitors-s05-special-{slug}')
+            self.assertTrue(misassigned_iplayer_extra(row))
+            for change in (dict(title='The Traitors: Uncloaked'), dict(episodeId='tvmaze:3838771'),
+                           dict(episodeId='tvmaze:3838770'), dict(url='https://example.org'),
+                           dict(start='2027-01-01T20:00:00Z'), dict(channel='bbc-one-ni'),
+                           dict(source='sky-epg-authorised'), dict(endConfidence='confirmed'),
+                           dict(category='Streaming'), dict(status='cancelled')):
+                self.assertFalse(misassigned_iplayer_extra({**row, **change}))

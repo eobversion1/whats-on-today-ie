@@ -267,6 +267,25 @@ def reconcile_tv(rows):
     return [merged.get(row["id"], row) for row in rows if row["id"] not in removed]
 
 
+# Banijay identifies these two 1 January extras as iPlayer exclusives.
+# Match before title grouping, including rows restored from provider caches.
+# BBC One's 21:05 transmission is Uncloaked, not either special.
+_IPLAYER_EXTRAS = {
+    "tvmaze:3859503": "https://www.tvmaze.com/episodes/3859503/the-traitors-s05-special-traitor-or-faithful-claudia-decides",
+    "tvmaze:3859504": "https://www.tvmaze.com/episodes/3859504/the-traitors-s05-special-the-traitors-the-recruitment-tapes",
+}
+
+
+def misassigned_iplayer_extra(row):
+    return (row.get("source") == "tvmaze-gb" and row.get("market") == "GB"
+            and row.get("channel") == "bbc-one" and row.get("category") == "TV"
+            and row.get("start") == "2027-01-01T21:05:00Z"
+            and row.get("title") == "The Traitors" and row.get("season") == 5
+            and row.get("status") == "confirmed" and row.get("endConfidence") == "estimated"
+            and row.get("episodeId") in _IPLAYER_EXTRAS
+            and row.get("url") == _IPLAYER_EXTRAS[row["episodeId"]])
+
+
 def reviewed_transmissions(rows, now):
     """Corroborate only exact independently checked pairs of current inputs.
 
