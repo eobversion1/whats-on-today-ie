@@ -19,6 +19,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from guide.model import listing
+from guide.sources import verified_entries
 from quiet_weekday import check_weekday
 from guide.refresh import published_snapshot
 from scripts import build as builder
@@ -122,6 +123,76 @@ def check_seasonal(browser, url, dist, data, expect):
     })""")
     ctx.close()
     print("PASS: following a seasonal film retains the daily pick after reload at 320px.")
+
+
+def check_christmas_soaps(browser, url, dist):
+    """V388 run 50842312095 had Sky rows with both new flags false and no dated originals."""
+    now = datetime(2026, 12, 21, 19, tzinfo=UTC)
+    originals = [
+        (24, "19:30", "20:00", "bbc-one", "EastEnders", 205),
+        (24, "20:30", "21:00", "itv1", "Emmerdale", 250),
+        (24, "21:00", "21:35", "itv1", "Coronation Street", 248),
+        (24, "21:00", "21:30", "rte-one", "Fair City", 176),
+        (25, "19:10", "19:40", "itv1", "Emmerdale", 251),
+        (25, "19:40", "20:10", "itv1", "Coronation Street", 249),
+        (25, "19:40", "20:10", "bbc-one", "EastEnders", 206),
+        (25, "20:35", "21:30", "rte-one", "Fair City", 177),
+        (25, "22:10", "22:50", "bbc-one", "EastEnders", 207),
+    ]
+    other = [
+        (24, "20:30", "21:00", "utv", "Emmerdale", 250),
+        (25, "07:00", "07:25", "rte-one", "Fair City", 176),
+        (25, "16:00", "16:30", "vm-one", "Coronation Street", 248),
+        (25, "20:05", "20:35", "rte-one", "EastEnders", 206),
+    ]
+    sky = "sky-epg-authorised"
+    services = {"bbc-one": 3000, "itv1": 6504, "rte-one": 2816, "utv": 6510, "vm-one": 3881}
+    rows = [listing(title, "Soaps", sky,
+                    f"https://awk.epgsky.com/hawk/linear/schedule/202612{day}/{services[channel]}",
+                    channel=channel, start=f"2026-12-{day}T{start}:00Z", end=f"2026-12-{day}T{end}:00Z",
+                    season=2026, episodeNumber=episode, providerNewFlag=False, providerNewLabel=False,
+                    endConfidence="confirmed", publicationEligible=True)
+            for day, start, end, channel, title, episode in originals + other]
+    slots = {(r["channel"], r["start"]) for r in rows}
+    evidence = [r for r in verified_entries(ROOT / "guide/editorial_broadcasts.json")
+                if r["category"] == "Soaps" and (r["channel"], r["start"]) in slots]
+    units = {source: dict(source=source, day=None, attemptedAt=now.isoformat(),
+                          succeededAt=now.isoformat(), rows=items)
+             for source, items in [(sky, rows), ("verified", evidence)]}
+    data = published_snapshot(units, now, now.date(), now.date() + timedelta(days=6))
+    data["distribution"] = "public"
+    published = {(r["channel"], r["start"]): r for r in data["listings"]}
+    assert published.keys() == slots and len(data["listings"]) == len(rows)
+    expected = {"2026-12-24": [], "2026-12-25": []}
+    for index, row in enumerate(rows):
+        item = published[row["channel"], row["start"]]
+        assert all(item[k] == row[k] for k in ("title", "end", "episodeNumber")), item
+        if index >= len(originals):
+            assert item["id"] == row["id"] and item["providerNewFlag"] is False
+            continue
+        assert item.get("broadcast") == "New" and item["originalDate"] == item["date"], item
+        assert any(c.get("id") == row["id"] and c["providerNewFlag"] is False for c in item["corroboration"])
+        expected[item["date"]].append(item["id"])
+    (dist / "data/schedule.json").write_text(json.dumps(data))
+    for width in (1280, 390):
+        ctx = browser.new_context(viewport={"width": width, "height": 844}, is_mobile=width < 600,
+                                  has_touch=width < 600, service_workers="block", timezone_id="Europe/Dublin")
+        page = ctx.new_page()
+        page.clock.set_fixed_time(now)
+        page.goto(url)
+        for day, ids in expected.items():
+            page.locator(f'.date-cell[data-date="{day}"]').click()
+            for selector in (".magazine .edition-card[data-open]:visible", "#timeline details[data-item]:visible"):
+                actual = page.locator(selector).evaluate_all("els=>els.map(e=>e.dataset.open||e.dataset.item)")
+                assert sorted(actual) == sorted(ids), (width, day, selector, actual, ids)
+        page.locator('#primary [data-view="All Listings"]').click()
+        for day in expected:
+            page.locator(f'.date-cell[data-date="{day}"]').click()
+            items = page.locator("#guide-body details[data-item]:visible")
+            actual = items.evaluate_all("els=>els.map(e=>e.dataset.item)")
+            assert sorted(actual) == sorted(r["id"] for r in published.values() if r["date"] == day)
+        ctx.close()
+        print(f"PASS: {width}px Christmas originals in both For You views, all transmissions in All Listings.")
 
 
 def main():
@@ -447,6 +518,7 @@ def main():
                 check_recovery(browser,local,dist,data,expect)
                 check_seasonal(browser,local,dist,data,expect)
                 check_weekday(browser,local,dist)
+                check_christmas_soaps(browser,local,dist)
             browser.close()
 
 
