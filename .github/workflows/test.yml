@@ -326,8 +326,10 @@ jobs:
           CHROMIUM_BIN: /usr/bin/google-chrome
         run: |
           set -euo pipefail
-          dir="$RUNNER_TEMP/ref-50782551370"
-          mkdir -p "$dir"
-          gh run download 50782551370 --repo "$GITHUB_REPOSITORY" --name github-pages-50782551370-1 --dir "$dir"
-          tar -xf "$dir/artifact.tar" -C "$dir"
-          python tests/v388_refresh_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
+          for id in 50782551370 50839296384; do
+            dir="$RUNNER_TEMP/ref-$id"
+            mkdir -p "$dir"
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "github-pages-$id-1" --dir "$dir"
+            tar -xf "$dir/artifact.tar" -C "$dir"
+            python tests/v388_refresh_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
+          done

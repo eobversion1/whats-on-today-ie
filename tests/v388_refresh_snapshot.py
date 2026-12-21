@@ -29,7 +29,7 @@ def listings(browser, site, width, now):
         page.locator("#timeline").wait_for()
         page.locator('#primary [data-view="All Listings"]').click()
         result = {}
-        for day in ("2026-12-21", "2026-12-25", "2026-12-27"):
+        for day in ("2026-12-21", "2026-12-24", "2026-12-25", "2026-12-27"):
             page.locator(f'.date-cell[data-date="{day}"]').click()
             items = page.locator("#guide-body details[data-item]")
             items.first.wait_for()
@@ -40,22 +40,28 @@ def listings(browser, site, width, now):
 
 def replay(site, out):
     manifest, data = snapshot_identity(site / "data", site / "build-provenance.json")
-    assert str(manifest["workflowRunId"]) == "50782551370"
-    now = stamp("2026-12-21T15:46:46Z")
+    run = str(manifest["workflowRunId"])
+    if run == "50782551370":
+        now = stamp("2026-12-21T15:46:46Z")
+        expected = {"d2f200dc8ef3e7088b05", "9ca9c219db86c955815c", "12163840a151123b14c2",
+                    "fe9a294ef8e0d58fd82e", "c7477d5301a467da1d10"}
+    else:
+        assert run == "50839296384"
+        now = stamp("2026-12-21T15:58:12Z")
+        expected = {"04c5c967d81de9ec47c1"}
     original = data["listings"]
     rows = reviewed_transmissions(original, now)
     candidate = {**data, "listings": rows}
     before, after = [schedule_audit(d, now) for d in (data, candidate)]
-    print("V387", before, "V388", after, flush=True)
-    assert before["startConflicts"] == 5 and after["startConflicts"] == 0
+    print(run, before, "after review", after, flush=True)
+    assert before["startConflicts"] == len(expected) and after["startConflicts"] == 0
     assert after["overlappingStarts"] == 0
     ids = {r["id"] for r in rows}
     removed = {r["id"] for r in original} - ids
-    assert removed == {"d2f200dc8ef3e7088b05", "9ca9c219db86c955815c", "12163840a151123b14c2",
-                       "fe9a294ef8e0d58fd82e", "c7477d5301a467da1d10"}
-    assert len(rows) == len(original) - 5
+    assert removed == expected
+    assert len(rows) == len(original) - len(expected)
     retained = {r["id"] for r in rows if any(c.get("id") in removed for c in r.get("corroboration", []))}
-    assert len(retained) == 5
+    assert len(retained) == len(expected)
     check_public(candidate)
     shutil.copytree(site, out)
     (out / "data/schedule.json").write_text(json.dumps(candidate))
