@@ -1,7 +1,7 @@
 name: Guide production health
 on:
   schedule:
-    - cron: "47 * * * *"
+    - cron: "7,37 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
@@ -76,7 +76,7 @@ jobs:
             fi
           fi
           set +e
-          python scripts/operational_watch.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          python scripts/operational_watch.py "${args[@]}" --preventive | tee -a "$GITHUB_STEP_SUMMARY"
           status=${PIPESTATUS[0]}
           set -e
           if [ "$status" = 0 ]; then
@@ -88,6 +88,14 @@ jobs:
           fi
           gh api "repos/$GITHUB_REPOSITORY/actions/workflows/refresh.yml/runs?branch=main&per_page=30" > "$RUNNER_TEMP/runs.json"
           decision=$(python scripts/operational_watch.py --runs "$RUNNER_TEMP/runs.json")
+          if [ "$status" = 3 ]; then
+            if [ "$decision" = dispatch ]; then
+              gh workflow run refresh.yml --repo "$GITHUB_REPOSITORY" --ref main -f preventive=true
+              decision="preventive refresh requested"
+            fi
+            echo "Before the five-hour limit: $decision." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           if [ "$decision" = dispatch ]; then
             gh workflow run refresh.yml --repo "$GITHUB_REPOSITORY" --ref main
             echo "Degraded public guide: fresh recovery workflow dispatched." | tee -a "$GITHUB_STEP_SUMMARY"

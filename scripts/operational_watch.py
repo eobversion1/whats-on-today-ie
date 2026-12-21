@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 DUBLIN = ZoneInfo("Europe/Dublin")
 MAX_SNAPSHOT_AGE = timedelta(hours=5)
+PREVENTIVE_AGE = timedelta(hours=3)
 RECOVERY_COOLDOWN = timedelta(hours=2)
 ACTIVE = {"queued", "in_progress", "requested", "waiting", "pending"}
 
@@ -36,6 +37,11 @@ def age_reasons(snapshot, now):
     if age >= MAX_SNAPSHOT_AGE:
         return [f"public snapshot is {age.total_seconds()/3600:.1f} hours old (limit 5h)"]
     return []
+
+
+def preventive_due(snapshot, now):
+    """Allow two hours for a delayed refresh, without moving the health limit."""
+    return PREVENTIVE_AGE <= now - stamp(snapshot["attemptedAt"]) < MAX_SNAPSHOT_AGE
 
 
 def projection_reasons(baseline, current, now):
@@ -229,6 +235,8 @@ def main():
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--previous", type=Path)
     parser.add_argument("--previous-manifest", type=Path)
+    parser.add_argument("--preventive", action="store_true",
+                        help="Return 3 for a healthy snapshot due for preventive refresh")
     parser.add_argument("--identity-only", action="store_true")
     parser.add_argument("--ledger", type=Path)
     args = parser.parse_args()
@@ -256,6 +264,9 @@ def main():
     for reason in recover:
         print("DEGRADED: " + reason, flush=True)
     if not recover and not operator:
+        if args.preventive and preventive_due(json.loads((args.dir / "schedule.json").read_text()), now):
+            print("HEALTHY: preventive refresh due before the five-hour limit", flush=True)
+            return 3
         print("HEALTHY: current protected programme projections" +
               ("; review advisories remain" if notes else ""), flush=True)
     return 1 if recover else 2 if operator else 0

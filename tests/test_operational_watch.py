@@ -179,3 +179,15 @@ class TestExactWatch(unittest.TestCase):
 
 def stamp_for_test(value):
     return datetime.fromisoformat(value.replace("Z","+00:00"))
+
+class RefreshTimingTests(unittest.TestCase):
+    def test_december_21_delayed_schedule(self):
+        from scripts.operational_watch import preventive_due
+        data = {"attemptedAt": "2026-12-21T10:41:00Z"}
+        start = datetime.fromisoformat(data["attemptedAt"].replace("Z", "+00:00"))
+        for minutes, early, expired in [(179, False, False), (180, True, False),
+                                        (299, True, False), (300, False, True),
+                                        (450, False, True)]:
+            now = start + timedelta(minutes=minutes)
+            self.assertEqual(preventive_due(data, now), early)
+            self.assertEqual(bool(age_reasons(data, now)), expired)
