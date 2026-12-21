@@ -318,3 +318,16 @@ jobs:
           gh run download 50071216667 --repo "$GITHUB_REPOSITORY" --name github-pages-50071216667-1 --dir "$dir"
           tar -xf "$dir/artifact.tar" -C "$dir"
           python tests/v384_reconciliation_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V388 verify the 21 December conflicts and rendered listings
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v388-refresh-reliability'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/ref-50782551370"
+          mkdir -p "$dir"
+          gh run download 50782551370 --repo "$GITHUB_REPOSITORY" --name github-pages-50782551370-1 --dir "$dir"
+          tar -xf "$dir/artifact.tar" -C "$dir"
+          python tests/v388_refresh_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"

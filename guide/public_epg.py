@@ -493,6 +493,23 @@ def fair_forward_plan(ordered, previous, now, today, force=False):
         balanced.append(queues[day].popleft())
         if queues[day]:
             heappush(heap, (_forward_weight(day, count + 1), day, count + 1))
+    # A newly added date can still be ten checks behind Christmas Eve.
+    # Counting every missing service equally previously let low-priority
+    # channels on that date displace deferred Irish and regional networks.
+    # Recover up to six deferred core checks per holiday, round-robin.
+    # Leave the initial 22-check floor, protected slots and retries intact.
+    catch_up = defaultdict(list)
+    for job in balanced:
+        if (job.day in CHRISTMAS_DAYS and current[job.day] >= 22
+                and previous.get(job.name, {}).get("error") == "DeferredError"
+                and _forward_order(job, previous, recovered) == 0
+                and len(catch_up[job.day]) < 6):
+            catch_up[job.day].append(job)
+    if catch_up and min(current[day] for day in queues) >= 22:
+        first = [jobs[i] for i in range(6) for day, jobs in sorted(catch_up.items())
+                 if i < len(jobs)]
+        selected = {job.name for job in first}
+        balanced = deque(first + [job for job in balanced if job.name not in selected])
     return [balanced.popleft() if job.name in movable else job for job in ordered]
 
 

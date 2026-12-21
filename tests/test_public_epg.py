@@ -682,3 +682,27 @@ class ChristmasBudgetTests(TestCase):
             return [j.name for j in result if j.day == '2026-12-23']
         self.assertLess(order(1).index(target), order(6).index(target))
         self.assertEqual(order(6), order(1, earlier.replace('4016','4018')))
+
+    def test_december_21_deferred_core_services_before_secondary_backfill(self):
+        now = datetime(2026, 12, 21, 11, tzinfo=UTC)
+        plan = list(epg.planned_jobs(None, now.date(), 7, ('sky', 'bbc', 'film')))
+        missing = {24: ['2816','1270','3881','4034','1098','1135'],
+                   25: ['1120','3627','1633','1635','1261'],
+                   26: ['1633','1635','1261']}
+        core = {f'sky:IE:{sid}:2026-12-{day}' for day, ids in missing.items() for sid in ids}
+        old = {j.name: {'succeededAt':iso(now), 'rows':[{}]} for j in plan if j.day}
+        for name in core:
+            self.assertIn(name, old)
+            old[name] = {'error':'DeferredError', 'succeededAt':iso(now-timedelta(hours=25))}
+        for j in [j for j in plan if j.day == '2026-12-27' and j.source == epg.SKY
+                  and tuple(j.name.split(':')[1:3]) not in epg.PRIORITY_WEEKLY_JOBS][:18]:
+            old[j.name] = {'error':'DeferredError'}
+        before = json.dumps(old)
+        ordered = epg.priority_plan(plan, now.date(), old)
+        for force in (False, True):
+            result = epg.fair_forward_plan(ordered, old, now, now.date(), force)
+            due = [j for j in result if old.get(j.name, {}).get('error')]
+            self.assertEqual({j.name for j in due[:14]}, core)
+            self.assertEqual({j.day for j in due[:3]}, epg.CHRISTMAS_DAYS)
+            self.assertCountEqual([j.name for j in plan], [j.name for j in result])
+        self.assertEqual(before, json.dumps(old))
