@@ -1037,7 +1037,7 @@
     "broadcast": "Live",
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
-    "verifiedAt": "2026-12-20T10:34:55Z",
+    "verifiedAt": "2026-12-21T16:08:30Z",
     "significance": 3,
     "title": "WWE Raw",
     "url": "https://www.sescoops.com/article/wwe-raw-december-21-special-7-pm-et-start-time-washington-dc",
@@ -1045,7 +1045,7 @@
     "eventId": "wwe:raw-2026-12-21",
     "rightsUrl": "https://www.netflix.com/ie/title/81788927",
     "watchUrl": "https://www.netflix.com/ie/title/81788927",
-    "changeNote": "Special early start on Netflix. SEScoops and Ringside News both report 19:00 ET on Monday 21 December, midnight in Ireland at the start of Tuesday. Netflix Ireland lists Raw."
+    "changeNote": "Rechecked on 21 December. Current dated previews confirm the special 19:00 ET start on Netflix, midnight in Ireland at the start of Tuesday. Netflix Ireland continues to list Raw."
   },
   {
     "title": "AEW Collision",
@@ -1081,8 +1081,8 @@
     "broadcast": "Live",
     "timeKind": "Coverage starts",
     "sourceTimezone": "America/New_York",
-    "verifiedAt": "2026-12-20T10:34:55Z",
+    "verifiedAt": "2026-12-21T16:08:30Z",
     "significance": 3,
-    "changeNote": "Holiday Bash from Chicago. MyAEW lists the Dynamite stream for 01:00 Irish time on Christmas Eve."
+    "changeNote": "Rechecked on 21 December. MyAEW schedule entry dynamite-122326 remains active and live-upcoming at 01:00 Irish time on Christmas Eve. AEW continues to list Holiday Bash live on 23 December and Dynamite internationally on MyAEW."
   }
 ]
