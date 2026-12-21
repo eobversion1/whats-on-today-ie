@@ -191,3 +191,28 @@ class RefreshTimingTests(unittest.TestCase):
             now = start + timedelta(minutes=minutes)
             self.assertEqual(preventive_due(data, now), early)
             self.assertEqual(bool(age_reasons(data, now)), expired)
+
+    def test_december_21_budget_backlog_is_distinct_from_provider_failure(self):
+        from scripts.operational_watch import coverage_backlog
+        start = datetime(2026, 12, 21, 15, 50, 9, tzinfo=UTC)
+        now = start + timedelta(minutes=15)
+        def services(n):
+            return {str(i): {"status": "deferred" if i < n else "complete"} for i in range(68)}
+        checks = {f"2026-12-{day}": services(n)
+                  for day, n in enumerate((0, 0, 25, 53, 51, 49, 16), 21)}
+        sky = {"id":"sky-epg-authorised", "errors":["DeferredError", "ScheduleGapError"]}
+        data = {"attemptedAt":start.isoformat(), "channelChecks":checks,
+                "sources":[sky, {"id":"bbc-rms-authorised", "errors":[]}]}
+        self.assertTrue(coverage_backlog(data, now))
+        self.assertFalse(coverage_backlog(data, now - timedelta(seconds=1)))
+        for error in ("HTTP 429", "HTTP 403", "HTTP 503", "URLError", "TimeoutError"):
+            sky["errors"] = ["DeferredError", error]
+            self.assertFalse(coverage_backlog(data, now))
+        sky["errors"] = ["DeferredError"]
+        checks.update({f"2026-12-{d}": services(0) for d in range(21, 28)})
+        checks["2026-12-20"] = services(68)
+        checks["2026-12-24"] = services(67)
+        checks["2026-12-24"]["67"] = {"status":"failed"}
+        self.assertFalse(coverage_backlog(data, now))
+        checks["2026-12-24"]["67"] = {"status":"deferred"}
+        self.assertTrue(coverage_backlog(data, now))

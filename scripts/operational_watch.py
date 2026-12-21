@@ -44,6 +44,29 @@ def preventive_due(snapshot, now):
     return PREVENTIVE_AGE <= now - stamp(snapshot["attemptedAt"]) < MAX_SNAPSHOT_AGE
 
 
+def coverage_backlog(snapshot, now):
+    """Only request catch-up for a full service-day of deferred checks.
+
+    A rate limit, access denial or transport failure is not budget pressure.
+    Ignore yesterday's retained diagnostics and never retry on failures alone.
+    """
+    age = now - stamp(snapshot["attemptedAt"])
+    if not timedelta(minutes=15) <= age < PREVENTIVE_AGE:
+        return False
+    epg = {"sky-epg-authorised", "bbc-rms-authorised"}
+    safe = {"DeferredError", "ScheduleGapError", "ScheduleOverlapError", "ScheduleIdentityError"}
+    feeds = {f["id"]: f for f in snapshot.get("sources", []) if f.get("id") in epg}
+    if set(feeds) != epg or any(set(f.get("errors", [])) - safe for f in feeds.values()):
+        return False
+    today = now.astimezone(DUBLIN).date()
+    checks = snapshot.get("channelChecks", {})
+    week = [checks.get((today + timedelta(days=n)).isoformat(), {}) for n in range(7)]
+    if not all(week):
+        return False
+    deferred = sum(unit.get("status") == "deferred" for day in week for unit in day.values())
+    return deferred >= max(map(len, week))
+
+
 def projection_reasons(baseline, current, now):
     day = now.astimezone(DUBLIN).date().isoformat()
     before = next((d for d in baseline["days"] if d["day"] == day), None)
@@ -264,9 +287,14 @@ def main():
     for reason in recover:
         print("DEGRADED: " + reason, flush=True)
     if not recover and not operator:
-        if args.preventive and preventive_due(json.loads((args.dir / "schedule.json").read_text()), now):
-            print("HEALTHY: preventive refresh due before the five-hour limit", flush=True)
-            return 3
+        if args.preventive:
+            snapshot = json.loads((args.dir / "schedule.json").read_text())
+            if coverage_backlog(snapshot, now):
+                print("REVIEW: at least one service-day of deferred checks, catch-up due", flush=True)
+                return 3
+            if preventive_due(snapshot, now):
+                print("HEALTHY: preventive refresh due before the five-hour limit", flush=True)
+                return 3
         print("HEALTHY: current protected programme projections" +
               ("; review advisories remain" if notes else ""), flush=True)
     return 1 if recover else 2 if operator else 0
