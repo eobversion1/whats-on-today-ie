@@ -706,3 +706,16 @@ class ChristmasBudgetTests(TestCase):
             self.assertEqual({j.day for j in due[:3]}, epg.CHRISTMAS_DAYS)
             self.assertCountEqual([j.name for j in plan], [j.name for j in result])
         self.assertEqual(before, json.dumps(old))
+
+    def test_deferred_core_leads_its_own_day_before_the_floor(self):
+        now = datetime(2026, 12, 21, 15, tzinfo=UTC)
+        plan = list(epg.planned_jobs(None, now.date(), 7, ('sky', 'bbc', 'film')))
+        name = 'sky:IE:2816:2026-12-24'
+        old = {name: {'error':'DeferredError', 'succeededAt':iso(now-timedelta(hours=25))}}
+        ordered = epg.priority_plan(plan, now.date(), old)
+        result = epg.fair_forward_plan(ordered, old, now, now.date())
+        free = [j for j in result if j.day and j.day >= '2026-12-23'
+                and tuple(j.name.split(':')[1:3]) not in epg.PRIORITY_SOAP_JOBS
+                and not (j.day == '2026-12-23' and tuple(j.name.split(':')[1:3]) in epg.PRIORITY_SKY_JOBS)]
+        self.assertEqual(len({j.day for j in free[:5]}), 5)
+        self.assertEqual(next(j.name for j in free if j.day == '2026-12-24'), name)

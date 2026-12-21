@@ -407,6 +407,10 @@ def _forward_order(job, previous, recovered):
     parts = job.name.split(":")
     service = tuple(parts[1:3])
     if parts[0] == "bbc" or service in PRIORITY_WEEKLY_JOBS:
+        # Even below the cross-day floor, serve a previously missed core
+        # channel before a routine core recheck on the same holiday.
+        if job.day in CHRISTMAS_DAYS and previous.get(job.name, {}).get("error") == "DeferredError":
+            return -1
         return 0
     if (previous.get(job.name, {}).get("error") == "ScheduleIdentityError"
             and service in recovered):
@@ -500,9 +504,7 @@ def fair_forward_plan(ordered, previous, now, today, force=False):
     # Leave the initial 22-check floor, protected slots and retries intact.
     catch_up = defaultdict(list)
     for job in balanced:
-        if (job.day in CHRISTMAS_DAYS and current[job.day] >= 22
-                and previous.get(job.name, {}).get("error") == "DeferredError"
-                and _forward_order(job, previous, recovered) == 0
+        if (_forward_order(job, previous, recovered) == -1
                 and len(catch_up[job.day]) < 6):
             catch_up[job.day].append(job)
     if catch_up and min(current[day] for day in queues) >= 22:

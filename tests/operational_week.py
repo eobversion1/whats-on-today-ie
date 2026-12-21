@@ -1,6 +1,6 @@
 """Offline release rehearsal. Run with python tests/operational_week.py.
 
-Two warm-up days then all eight Irish slots on 14–20 December. Exercise the
+Two warm-up days then all scheduled Irish slots on 14–20 December. Exercise the
 production job planner, cache, source parsing, quality gate and public policy.
 No real provider requests or production state are used.
 """
@@ -51,16 +51,16 @@ class FixtureFeed(epg.EPGFetcher):
         return json.dumps(schedule(item, sid=sid, day=day))
 
 
-def rehearse():
+def rehearse(interval=3):
     previous, reference = {}, None
     cache = Mock()
     cache.request.side_effect = AssertionError('unexpected network fallback')
     completed = 0
     for offset in range(9):
         today = date(2026, 12, 12) + timedelta(days=offset)
-        for hour in (0, 3, 6, 9, 12, 15, 18, 21):
+        for hour in range(0, 24, interval):
             now = datetime.combine(today, datetime.min.time(), DUBLIN).replace(
-                hour=hour, minute=7).astimezone(UTC)
+                hour=hour, minute=17).astimezone(UTC)
             feed = FixtureFeed(now)
             units = epg.units(cache, previous, now, today, 14, fetch=feed)
             doc = refresh.published_snapshot(units, now, today-timedelta(days=1), today+timedelta(days=13))
@@ -83,7 +83,7 @@ def rehearse():
                 if hour < 15:
                     old = previous['sky:IE:2816:2026-12-16']
                     assert row['verifiedAt'] == old['succeededAt']
-                elif hour == 15:
+                elif 15 <= hour < 15 + interval:
                     assert row['verifiedAt'] == doc['attemptedAt']
             if hour == 6 and offset >= 2:
                 # The earlier successful check expires even when the device
@@ -95,9 +95,10 @@ def rehearse():
             if offset >= 2:
                 completed += 1
             previous, reference = units, quality.reference(doc, now)
-    assert completed == 56
-    print('56 scheduled refresh simulations passed including failure, recovery and date rollover.')
+    assert completed == 7 * (24 // interval)
+    print(f'{completed} scheduled refresh simulations passed including failure, recovery and date rollover.')
 
 
 if __name__ == '__main__':
-    rehearse()
+    rehearse(3)
+    rehearse(2)

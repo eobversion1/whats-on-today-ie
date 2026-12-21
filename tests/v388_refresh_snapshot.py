@@ -54,7 +54,7 @@ def replay(site, out):
     assert removed == {"d2f200dc8ef3e7088b05", "9ca9c219db86c955815c", "12163840a151123b14c2",
                        "fe9a294ef8e0d58fd82e", "c7477d5301a467da1d10"}
     assert len(rows) == len(original) - 5
-    retained = {r["id"] for r in rows if any(c["id"] in removed for c in r.get("corroboration", []))}
+    retained = {r["id"] for r in rows if any(c.get("id") in removed for c in r.get("corroboration", []))}
     assert len(retained) == 5
     check_public(candidate)
     shutil.copytree(site, out)
