@@ -1227,7 +1227,7 @@ test("a verified completed broadcast is dimmable without an invented end time",(
   assert.ok(flattened(editorialEdition([smackdown],day,now,makePreferences(),true)).some(i=>i.id==="smackdown"));
   for(const changed of [{completionVerifiedAt:day+"T14:00:00Z"},{completionVerifiedAt:day+"T00:00:00Z"},{completionUrl:null},{source:"sky-epg-authorised"},{status:"announced"}])
     assert.equal(completedProgramme({...smackdown,...changed},now),false);
-  assert.equal(stateOf({...smackdown,completionVerifiedAt:undefined,completionUrl:undefined},now),"3h passed · end unknown");
+  assert.equal(stateOf({...smackdown,completionVerifiedAt:undefined,completionUrl:undefined},now),"Start passed · end unknown");
 });
 
 test("named listening additions remain station-specific and respect radio opt-out",()=>{
@@ -1553,7 +1553,7 @@ test("unknown ends dim at three elapsed hours in Dublin across midnight, DST and
     for(const category of ["Films","TV","Sport","Radio","News","Soaps"]) {
       const row=Object.freeze(pickRow("open",{category,start:stamp,verifiedAt:stamp,end:null,endConfidence:null}));
       assert.equal(elapsedLabel(row,new Date(boundary-1)),"");
-      assert.equal(timeLabel(row,new Date(boundary)),"3h passed · end unknown");
+      assert.equal(timeLabel(row,new Date(boundary)),"Start passed · end unknown");
       assert.equal(completedProgramme(row,new Date(boundary+1)),false);
       assert.equal(row.end,null);
       assert.equal(clashes([row,{...row,id:"two"}],new Date(boundary-1)).length,0);
@@ -1573,7 +1573,7 @@ test("lifecycle respects evidence and never promotes presentation expiry to comp
   assert.equal(timeLabel({...live,end:"2026-12-11T17:00Z",endConfidence:"estimated"},editionNow),"On now");
   assert.equal(timeLabel({...live,end:"2026-12-11T17:00Z",endConfidence:"confirmed"},editionNow),"Finished");
   assert.equal(nowAndNext([live],editionNow,preferences).now.id,"open");
-  assert.equal(timeLabel(live,new Date("2026-12-11T18:05Z")),"3h passed · end unknown");
+  assert.equal(timeLabel(live,new Date("2026-12-11T18:05Z")),"Start passed · end unknown");
   assert.equal(timeLabel({...live,completionVerifiedAt:"2026-12-11T17:58Z",completionUrl:"https://example.test/done"},editionNow),"Finished");
   for(const change of [{ongoingUrl:null},{source:"tvmaze-gb"},{ongoingVerifiedAt:"2026-12-11T18:01Z"},{stale:true}])
     assert.equal(observedLive({...live,...change},editionNow),false);
@@ -3004,4 +3004,35 @@ test("V381 distinct or ambiguous film identities are not merged",()=>{
   const duplicate={...a,id:"same",programmeId:"sky:two",imdbId:undefined};
   assert.equal(dailyFilmGroups([a,duplicate],preferences,editionNow).length,1);
   assert.equal(dailyFilmGroups([a,{...duplicate,stale:true}],preferences,editionNow).length,0);
+});
+
+test("V389 midnight Raw stays elapsed at 11:22 without a fabricated duration or live state",()=>{
+  const now=new Date("2026-12-22T11:22Z");
+  const raw=Object.freeze(pickRow("raw",{title:"WWE Raw",competition:"WWE",category:"Sport",
+    source:"verified",start:"2026-12-22T00:00Z",verifiedAt:"2026-12-21T16:08:30Z",
+    date:"2026-12-22",end:null,endConfidence:null,sportKind:"live-event",broadcast:"Live"}));
+  assert.equal(timeLabel(raw,now),"Start passed · end unknown");
+  assert.equal(completedProgramme(raw,now),false);
+  assert.equal(remainingTime(raw,now),"");
+  assert.equal(liveSportRemaining(raw,now),false);
+});
+
+test("V389 a distant overnight seasonal cover yields only to a comparable eligible classic",()=>{
+  const date="2026-12-25", now=new Date("2026-12-22T11:22Z");
+  const film=(id,title,time,seasonal=true)=>pickRow(id,{date,title,start:date+"T"+time+"Z",
+    end:null,verifiedAt:now.toISOString(),editorial:{filmClassic:true,seasonal,fit:4.9}});
+  const early=film("early","It's A Wonderful Life","01:50");
+  const later=film("later","White Christmas","13:00");
+  const other=film("other","Some Like It Hot","13:30",false);
+  const projected=(rows,prefs={},clock=now)=>editorialEdition(rows,date,clock,makePreferences(prefs),true);
+  const result=projected([early,other,later]);
+  assert.equal(result.lead.id,"later");
+  assert.ok(flattened(result).some(i=>i.id==="early"));
+  assert.equal(projected([early,other]).lead.id,"other");
+  assert.equal(projected([early,{...later,stale:true}]).lead.id,"early");
+  assert.equal(projected([early,later],{saved:["early"]}).lead.id,"early");
+  assert.equal(projected([early,later],{hidden:["later"]}).lead.id,"early");
+  assert.equal(projected([early,{...later,editorial:{...later.editorial,fit:4.5}}]).lead.id,"early");
+  const near=new Date("2026-12-24T23:00Z");
+  assert.equal(projected([early,later].map(i=>({...i,verifiedAt:near.toISOString()})),{},near).lead.id,"early");
 });

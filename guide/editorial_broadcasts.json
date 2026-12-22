@@ -954,5 +954,83 @@
     "url": "https://bbcinsight.pages.dev/programmes/m0035zrc",
     "verifiedAt": "2026-12-21T18:57:59Z",
     "changeNote": "BBC One Christmas Day, part 2. The episode page confirms the release date and linear start. The BBC One schedule supplies the slot end."
+  },
+  {
+    "title": "EastEnders",
+    "category": "Soaps",
+    "channel": "bbc-one",
+    "start": "2026-12-26T19:30:00Z",
+    "end": "2026-12-26T20:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-26",
+    "url": "https://www.bbc.co.uk/programmes/m0035zvp",
+    "verifiedAt": "2026-12-22T11:30:33Z",
+    "changeNote": "BBC One lists the Boxing Day episode between the second Christmas Day episode and 30 December. The BBC schedule confirms the half-hour slot."
+  },
+  {
+    "title": "Fair City",
+    "category": "Soaps",
+    "channel": "rte-one",
+    "start": "2026-12-27T20:30:00Z",
+    "end": "2026-12-27T21:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-27",
+    "url": "https://saorview.ie/en/television/1/#27-12-2026",
+    "verifiedAt": "2026-12-22T11:30:33Z",
+    "changeNote": "Saorview lists the episode about Nikki and Danny’s argument. Monday’s afternoon repeat has the same synopsis and RTÉ One episode number 179."
+  },
+  {
+    "title": "Emmerdale",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2026-12-27T20:00:00Z",
+    "end": "2026-12-27T20:30:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-27",
+    "url": "https://www.itv.com/watch/tv-guide/2026-12-27",
+    "verifiedAt": "2026-12-22T11:30:33Z",
+    "changeNote": "ITV1 lists a distinct 30-minute episode (r9qcvrs). Digital Spy’s dated festive schedule confirms the original airing."
+  },
+  {
+    "title": "Coronation Street",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2026-12-27T20:30:00Z",
+    "end": "2026-12-27T21:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-27",
+    "url": "https://www.itv.com/watch/tv-guide/2026-12-27",
+    "verifiedAt": "2026-12-22T11:30:33Z",
+    "changeNote": "ITV1 lists a distinct 30-minute episode (24tj71r). Digital Spy’s dated festive schedule confirms the original airing."
+  },
+  {
+    "title": "Emmerdale",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2026-12-28T20:00:00Z",
+    "end": "2026-12-28T20:30:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-28",
+    "url": "https://www.itv.com/watch/tv-guide/2026-12-28",
+    "verifiedAt": "2026-12-22T11:30:33Z",
+    "changeNote": "ITV1 lists a distinct 30-minute episode (rtz1zn7). Digital Spy’s dated festive schedule confirms the original airing."
+  },
+  {
+    "title": "Coronation Street",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2026-12-28T20:30:00Z",
+    "end": "2026-12-28T21:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-28",
+    "url": "https://www.itv.com/watch/tv-guide/2026-12-28",
+    "verifiedAt": "2026-12-22T11:30:33Z",
+    "changeNote": "ITV1 lists a distinct 30-minute episode (p55ljvn). Digital Spy’s dated festive schedule confirms the original airing."
   }
 ]

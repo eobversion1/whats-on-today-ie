@@ -127,7 +127,7 @@ def check_seasonal(browser, url, dist, data, expect):
 
 def check_christmas_soaps(browser, url, dist):
     """V388 run 50842312095 had Sky rows with both new flags false and no dated originals."""
-    now = datetime(2026, 12, 21, 19, tzinfo=UTC)
+    now = datetime(2026, 12, 22, 12, tzinfo=UTC)
     originals = [
         (24, "19:30", "20:00", "bbc-one", "EastEnders", 205),
         (24, "20:30", "21:00", "itv1", "Emmerdale", 250),
@@ -138,12 +138,20 @@ def check_christmas_soaps(browser, url, dist):
         (25, "19:40", "20:10", "bbc-one", "EastEnders", 206),
         (25, "20:35", "21:30", "rte-one", "Fair City", 177),
         (25, "22:10", "22:50", "bbc-one", "EastEnders", 207),
+        (26, "19:30", "20:00", "bbc-one", "EastEnders", 208),
+        (27, "20:00", "20:30", "itv1", "Emmerdale", 252),
+        (27, "20:30", "21:00", "itv1", "Coronation Street", 250),
+        (27, "20:30", "21:00", "rte-one", "Fair City", 179),
+        (28, "20:00", "20:30", "itv1", "Emmerdale", 253),
+        (28, "20:30", "21:00", "itv1", "Coronation Street", 251),
     ]
     other = [
         (24, "20:30", "21:00", "utv", "Emmerdale", 250),
         (25, "07:00", "07:25", "rte-one", "Fair City", 176),
         (25, "16:00", "16:30", "vm-one", "Coronation Street", 248),
         (25, "20:05", "20:35", "rte-one", "EastEnders", 206),
+        (28, "14:40", "15:10", "rte-one", "Fair City", 179),
+        (28, "15:10", "15:45", "rte-one", "EastEnders", 208),
     ]
     sky = "sky-epg-authorised"
     services = {"bbc-one": 3000, "itv1": 6504, "rte-one": 2816, "utv": 6510, "vm-one": 3881}
@@ -163,7 +171,7 @@ def check_christmas_soaps(browser, url, dist):
     data["distribution"] = "public"
     published = {(r["channel"], r["start"]): r for r in data["listings"]}
     assert published.keys() == slots and len(data["listings"]) == len(rows)
-    expected = {"2026-12-24": [], "2026-12-25": []}
+    expected = {f"2026-12-{day}": [] for day in range(24, 29)}
     for index, row in enumerate(rows):
         item = published[row["channel"], row["start"]]
         assert all(item[k] == row[k] for k in ("title", "end", "episodeNumber")), item
@@ -392,11 +400,11 @@ def main():
                 watch_row.locator("summary").focus()
                 page.clock.fast_forward(60000)
                 expect(watch_row).to_have_class(re.compile("elapsed-pick"))
-                expect(watch_row).to_contain_text("3h passed")
+                expect(watch_row).to_contain_text("Start passed")
                 expect(watch_row.locator("summary")).to_be_focused()
                 page.get_by_role("button",name="For You",exact=True).click()
                 expect(open_row).to_have_class(re.compile("elapsed-pick"))
-                expect(open_row).to_contain_text("3h passed")
+                expect(open_row).to_contain_text("Start passed")
                 expect(open_row).not_to_contain_text("Finished")
                 expect(page.locator(".schedule-now")).to_contain_text("18:01")
                 expect(completed).to_contain_text("Finished")

@@ -33,6 +33,16 @@ class TestOperationalWatch(unittest.TestCase):
         self.assertTrue(projection_reasons(report(40), report(30), BUILD))
         self.assertFalse(projection_reasons(report(40), report(37), BUILD))
 
+    def test_visible_timeline_and_pre_curation_losses_are_independent(self):
+        before, after = report(35), report(35)
+        before["days"][0]["eligibleCount"] = 45
+        after["days"][0]["eligibleCount"] = 45
+        self.assertFalse(projection_reasons(before, after, BUILD))
+        after["days"][0]["eligibleCount"] = 33
+        self.assertIn("eligibility", projection_reasons(before, after, BUILD)[0])
+        after["days"][0].update(eligibleCount=45, timelineCount=25)
+        self.assertIn("timeline", projection_reasons(before, after, BUILD)[0])
+
     def test_quiet_day_is_not_a_failure(self):
         self.assertFalse(projection_reasons(report(3), report(3), BUILD))
         self.assertFalse(projection_reasons(report(0), report(0), BUILD))
@@ -216,3 +226,21 @@ class RefreshTimingTests(unittest.TestCase):
         self.assertFalse(coverage_backlog(data, now))
         checks["2026-12-24"]["67"] = {"status":"deferred"}
         self.assertTrue(coverage_backlog(data, now))
+
+    def test_december_22_staggered_checks_do_not_force_or_duplicate_refreshes(self):
+        from scripts.operational_watch import preventive_due
+        workflows = Path(__file__).resolve().parents[1] / ".github/workflows"
+        health = (workflows / "health.yml").read_text()
+        self.assertIn('cron: "7,22,37,52 * * * *"', health)
+        self.assertIn('--ref main -f preventive=true', health)
+        self.assertIn("github.event_name == 'workflow_dispatch' && !inputs.preventive",
+                      (workflows / "refresh.yml").read_text())
+        data = {"attemptedAt": "2026-12-22T06:50:25Z"}
+        for time in ("09:52:00", "10:22:00", "11:27:28"):
+            now = stamp_for_test(f"2026-12-22T{time}Z")
+            self.assertTrue(preventive_due(data, now))
+            self.assertFalse(age_reasons(data, now))
+            self.assertIsNone(recovery_blocker([], now))
+            self.assertTrue(recovery_blocker([{"status": "in_progress"}], now))
+        run = dict(status="completed", event="workflow_dispatch", created_at="2026-12-22T11:27:29Z")
+        self.assertTrue(recovery_blocker([run], stamp_for_test("2026-12-22T11:37:00Z")))

@@ -74,16 +74,19 @@ def projection_reasons(baseline, current, now):
     if before is None or after is None:
         return ["current Irish day not covered by both editorial projections"]
     reasons = []
-    # The timeline deliberately retains elapsed eligible broadcasts. Compare
-    # like-for-like counts, not a declining count of upcoming-only programmes.
-    old, new = before["timelineCount"], after["timelineCount"]
-    if old >= 8 and old - new >= 5 and new <= old * 0.75:
-        reasons.append(f"For You eligibility fell from {old} to {new} on {day}")
-    elif old >= 3 and new == 0:
-        reasons.append(f"For You lost all {old} eligible listings on {day}")
+    # Keep the pre-curation loss alarm even when radio selection masks a
+    # feed outage. Also compare the actual default timeline, including elapsed rows.
+    for field, label in (("eligibleCount", "eligibility"), ("timelineCount", "timeline")):
+        if field == "eligibleCount" and (field not in before or field not in after):
+            continue  # Historical reports only had timelineCount.
+        old, new = before[field], after[field]
+        print(f"{day} For You {label}: publication projection {old}; current projection {new}", flush=True)
+        if old >= 8 and old - new >= 5 and new <= old * 0.75:
+            reasons.append(f"For You {label} fell from {old} to {new} on {day}")
+        elif old >= 3 and new == 0:
+            reasons.append(f"For You {label} lost all {old} listings on {day}")
     if current.get("failures"):
         reasons.append("current editorial acceptance has " + str(len(current["failures"])) + " failure(s)")
-    print(f"{day}: publication projection {old}; current projection {new}", flush=True)
     return reasons
 
 

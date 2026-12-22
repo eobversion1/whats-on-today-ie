@@ -48,7 +48,7 @@ def editorial_gate(path):
     print("\n### Seven-day production editorial acceptance")
     print(f'Commit: {os.environ.get("GITHUB_SHA", "local")}; snapshot: {report["snapshot"]}; evaluation clock: {report["clock"]}.', flush=True)
     for day in report["days"]:
-        print(f'\n- {day["day"]}: {day["coverage"]} {day["editionCount"]} editorial cards; {day["timelineCount"]} personal listings.')
+        print(f'\n- {day["day"]}: {day["coverage"]} {day["editionCount"]} editorial cards; {day["timelineCount"]} personal timeline listings ({day["eligibleCount"]} before curation).')
         print("  - Protected opportunities: " + (", ".join(day["required"]) or "none identified in source rows"))
         print("  - Overview: " + ("; ".join(f'{r["at"]} {r["title"]}' for r in day["overview"]) or "no viewing picks"))
         print("  - Other acclaimed prime-time films: " + ("; ".join(f'{r["at"]} {r["title"]}' for r in day["contenders"]) or "none"))

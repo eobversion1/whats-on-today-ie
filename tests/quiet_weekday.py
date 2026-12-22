@@ -173,7 +173,11 @@ def check_weekday(browser, url, dist):
                 if name in {"raw", "aew", "afternoon", "one", "radio"}:
                     for element in (card.first, row):
                         assert "elapsed-pick" in element.get_attribute("class"), f"elapsed rendering: {name}"
-                    assert ("3h passed" if name == "raw" else "Finished") in card.first.inner_text()
+                    assert ("Start passed" if name == "raw" else "Finished") in card.first.inner_text()
+                    if name == "raw":
+                        assert "Scheduled live" in row.locator(".row-outlet").inner_text()
+                        assert "Start passed · end unknown" in row.inner_text()
+                        assert "On now" not in row.inner_text()
         assert not page.get_by_role("heading", name="Soaps you follow", exact=True).count()
         for name in ("arthur", "chicken", "ghost"):
             assert page.locator('#timeline #item-' + rows[name]["id"]).is_visible(), f"detailed film: {name}"

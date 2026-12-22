@@ -17,6 +17,8 @@ def check_day(page, day, width, phase, failures):
          "data-open", "magazine"),
     ]:
         ids = page.locator(selector).evaluate_all("(els,attr)=>els.map(e=>e.getAttribute(attr))", attr)
+        if stage == "timeline" and "timelineIds" in day and sorted(ids) != sorted(day["timelineIds"]):
+            failures.append(f"{width}px {phase} {date} visible timeline differs from projected listings")
         keys = day["stageKeys"][stage]
         seen = {key for uid in ids for key in keys.get(uid, [])}
         for missing in sorted(set(day["required"]) - seen):

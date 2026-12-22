@@ -1243,7 +1243,7 @@ export function elapsedLabel(item,now) {
     !checkedCompletion(item,now) ? "Estimated end passed" : "Finished";
   if(item.category==="Streaming" || item.status!=="confirmed" || item.end || !item.start ||
      observedLive(item,now)) return "";
-  return now.valueOf()-Date.parse(item.start)>=3*3600000 ? "3h passed · end unknown" : "";
+  return now.valueOf()-Date.parse(item.start)>=3*3600000 ? "Start passed · end unknown" : "";
 }
 export function timeLabel(item,now) {
   const elapsed=elapsedLabel(item,now);
@@ -2293,12 +2293,25 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
   const recommended = item => irishFootballQualifier(item) || footballFinalsTournament(item) || protectedNFL(item) && nflOverviewRank(item)>0 || protectedDarts(item) || fit(item) >= 3.5 && (item.category !== "Sport" || live(item) || item.editorial?.priorityTeam || item.editorial?.decider || !!item.editorial?.majorEvent);
   const stillUseful = item => item.category==="Streaming" || !elapsedLabel(item,now) &&
     (Date.parse(item.start)>=clock || stateOf(item,now)==="On now");
-  const lead = pick(today.filter(item => stillUseful(item) && recommended(item) &&
+  const leads = today.filter(item => stillUseful(item) && recommended(item) &&
     overviewFilmAllowed(item,preferences) &&
     (!item.editorial?.forYouOnly || preferences.saved.includes(item.id)) &&
     (!protectedNFL(item) || headlineNFL(item,preferences)) &&
     (!weekdayEditorial(day,localTime(item.start)) || item.category!=="Sport" || protectedWeekdaySport(item,preferences)) &&
-    !(rugbyEditorialScope(item)==="Champions Cup rugby" && !rugbyHighlightPriority(item)) && !["News", "Soaps", "Radio"].includes(item.category)), 1)[0] ??
+    !(rugbyEditorialScope(item)==="Champions Cup rugby" && !rugbyHighlightPriority(item)) && !["News", "Soaps", "Radio"].includes(item.category));
+  // A distant overnight classic can win on seasonal bonus or earliest
+  // start alone. For the cover only, prefer an equally strong later classic.
+  const first=leads[0];
+  let cover=first;
+  if(!forOverview && first?.editorial?.filmClassic && headlineSeasonalClassic(first) &&
+     localTime(first.start)<"06:00" && !imminentClassic(first,now) &&
+     !preferences.saved.includes(first.id) && !first.editorial.personalFavourite &&
+     !first.editorial.personalCinema && !first.following) {
+    const alternative=leads.find(i=>i.category==="Films" && i.editorial?.filmClassic &&
+      fit(i)>=fit(first) && localTime(i.start)>="08:00" && localTime(i.start)<"23:30");
+    if(alternative) cover=alternative;
+  }
+  const lead = cover ? pick([cover],1)[0] :
     pick(today.filter(item => stillUseful(item) && item.category === "Radio" && recommended(item)),1)[0] ?? null;
   const weekend=[0,6].includes(new Date(day+"T12:00:00Z").getUTCDay());
   const definitions = [

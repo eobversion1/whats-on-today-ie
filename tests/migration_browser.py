@@ -21,21 +21,40 @@ with live_preview() as url, sync_playwright() as pw:
                 continue
             sample = next((r for r in rows if r.get("fixtureStart") or r.get("alternatives")), rows[0])
             page.goto(f"{url.rstrip('/')}/?view={category.lower()}&date={sample['date']}")
-            # A source transmission can intentionally be outside the curated
-            # soap tab. Check the preferred showing there and the original
-            # source record in the complete schedule, including its link.
-            if category == "Soaps" and sample["title"] == "Coronation Street" and sample["channel"] != "itv1":
+            # V388 run 51045727780 starts with a 12:45 TVmaze estimate.
+            # The News tab prefers the confirmed 13:30 Channel 5 bulletin.
+            # Check the preferred source link and the raw row in All Listings.
+            original = {"Coronation Street": "itv1", "EastEnders": "bbc-one", "Fair City": "rte-one"}
+            outlet = original.get(sample["title"]) if category == "Soaps" else None
+            alternate = outlet and sample["channel"] != outlet
+            estimate = (category == "News" and sample["title"] == "5 News at Lunchtime"
+                        and sample["channel"] == "5" and sample["source"] == "tvmaze-gb")
+            if alternate or estimate:
                 preferred = next((r for r in rows if r["date"] == sample["date"] and
-                                  r["title"] == sample["title"] and r["channel"] == "itv1" and not r.get("stale")), None)
-                expect(page.locator("#guide-body")).to_have_attribute("aria-busy", "false")
-                expect(page.locator("#item-" + sample["id"])).to_have_count(0)
-                if preferred:
-                    expect(page.locator("#item-" + preferred["id"])).to_contain_text("ITV1")
-                page.get_by_role("button", name="All Listings", exact=True).click()
+                                  r["title"] == sample["title"] and r["channel"] == (outlet or "5")
+                                  and not r.get("stale") and (alternate or
+                                      r["source"] == "sky-epg-authorised" and r.get("endConfidence") == "confirmed")), None)
+                if alternate or preferred:
+                    expect(page.locator("#guide-body")).to_have_attribute("aria-busy", "false")
+                    expect(page.locator("#item-" + sample["id"])).to_have_count(0)
+                    if preferred:
+                        chosen = page.locator("#item-" + preferred["id"])
+                        expect(chosen).to_contain_text(preferred["outlet"])
+                        start = datetime.fromisoformat(preferred["start"]).astimezone(zone)
+                        expect(chosen.locator("summary")).to_contain_text(start.strftime("%H:%M"))
+                        if estimate:
+                            chosen.locator("summary").click()
+                            expect(chosen.locator(".details-actions a").first).to_have_attribute("href", preferred["url"])
+                    page.get_by_role("button", name="All Listings", exact=True).click()
             row = page.locator("#item-" + sample["id"]).first
             expect(row.locator("summary")).to_contain_text(sample["title"])
             row.locator("summary").click()
-            expect(row.locator("a").first).to_have_attribute("href", sample["url"])
+            if sample["source"].startswith("tvmaze-"):
+                # The reader deliberately excludes outbound TVmaze links.
+                expect(row.locator(".row-detail")).to_be_visible()
+                expect(row.locator('a[href*="tvmaze.com"]')).to_have_count(0)
+            else:
+                expect(row.locator(".details-actions a").first).to_have_attribute("href", sample["url"])
             for label in [sample.get("outlet"), *sample.get("irishOptions", []),
                           *(a["outlet"] for a in sample.get("alternatives", []))]:
                 if label:

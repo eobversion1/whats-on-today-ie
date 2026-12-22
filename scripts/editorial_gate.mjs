@@ -5,7 +5,7 @@ import path from "node:path";
 import {acceptableSnapshot, canonicalEditorialItem, currentCredits, editorialMatch, followMatch,
   isStale, makePreferences, normalize, irelandDate, localTime, shift, validDate, editorialReplay,
   accessAllowed, priorityDarts, liveSportEligible, editorialEdition, eveningEditorial, promotionPool,
-  personalRelevant, curatedBroadcasts, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, dayCoverage, channelCheckState, regularOneShow, oneShowTitle} from "../site/logic.js";
+  personalRelevant, personalArchivePicks, curatedRadioPicks, curatedBroadcasts, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, dayCoverage, channelCheckState, regularOneShow, oneShowTitle} from "../site/logic.js";
 
 import {evidenceForDay, wrestlingKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, datedProgrammeReviewKeys, datedReviewDeadline, specialEvidenceKey, eventEvidenceReview, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
 const dir=process.argv[2], now=new Date(process.argv[3]);
@@ -142,7 +142,12 @@ for(let n=0;n<7;n++){
   }
   const edition=editorialEdition(daily.filter(i=>i.category!=="Streaming"),day,now,prefs,true);
   const selected=[edition.lead,...edition.sections.flatMap(s=>s.items)].filter(Boolean);
-  const timeline=curatedBroadcasts(daily.filter(i=>!editorialReplay(i)),prefs,now).filter(i=>personalRelevant(i,prefs));
+  // Mirror the unfiltered For You schedule, including elapsed selections.
+  // Streaming has its own panel. Radio curation runs after relevance.
+  const broadcasts=curatedBroadcasts(daily.filter(i=>!editorialReplay(i)),prefs,now);
+  const eligibleCount=broadcasts.filter(i=>personalRelevant(i,prefs)).length;
+  const relevant=personalArchivePicks(broadcasts,prefs,now).filter(i=>personalRelevant(i,prefs) && accessAllowed(i,prefs));
+  const timeline=curatedRadioPicks(relevant,prefs,now,true).filter(i=>i.category!=="Streaming");
   const stageKeys={magazine:stageKeyMap(selected,cardKeys),timeline:stageKeyMap(timeline,cardKeys)};
   const exactStages={magazine:stageKeyMap(selected,i=>[watchIdentity(i)].filter(Boolean)),
     timeline:stageKeyMap(timeline,i=>[watchIdentity(i)].filter(Boolean))};
@@ -211,6 +216,6 @@ for(let n=0;n<7;n++){
     if([...selected,...timeline,...overview].some(i=>choice.suppressed.includes(i.id))) failures.push(day+" duplicate personal film "+choice.title);
   }
   days.push({day,expired,renewalGaps,eventReviews,filmChoices,watchSlots,dartsJoins,explicitChanges,watchSourceChecks:Object.fromEntries(Object.entries(data.channelChecks?.[day]??{}).map(([channel,check])=>[channel,channelCheckState(check,now)])),coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
-    overview:shown,contenders,editionCount:selected.length,timelineCount:timeline.length});
+    overview:shown,contenders,editionCount:selected.length,eligibleCount,timelineCount:timeline.length,timelineIds:timeline.map(i=>i.id)});
 }
 console.log(JSON.stringify({clock:now.toISOString(),snapshot:data.attemptedAt,days,failures}));

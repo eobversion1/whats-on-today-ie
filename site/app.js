@@ -2,7 +2,7 @@ import {
   nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatcher, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, priorityDarts, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3810";
+} from "./logic.js?v=3890";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -332,11 +332,14 @@ function viewingOptions(item) {
 function programmeContext(item) {
   const sports={"live-event":"Live","live-labelled-event":"Live",fixture:"Fixture time",replay:"Replay",
     highlights:"Highlights",preview:"Preview",studio:"Studio",documentary:"Documentary"};
+  // This text persists across clock ticks. Describe the format, never
+  // an ongoing observation, when a live listing has no confirmed finish.
   const kind=sports[item.sportKind];
   const promotion=promotionLabel(item);
   return [viewingOptions(item), promotion && promotion!==stateOf(item,state.now) && promotion, episodeLabel(item),
     item.category==="Films" && (item.tmdb?.year??item.editorial?.year),
-    item.category==="Sport" && kind && !normalize(item.title).includes(normalize(kind)) && kind,
+    item.category==="Sport" && kind && !normalize(item.title).includes(normalize(kind)) &&
+      (kind==="Live" && !item.end ? "Scheduled live" : kind),
     eventTime(item)].filter(Boolean).join(" · ");
 }
 function featuredPeople(item) {
@@ -393,7 +396,7 @@ function details(item) {
     "Preliminary card": item.preliminaryStart && localTime(item.preliminaryStart),
     "Main card": item.mainCardStart && localTime(item.mainCardStart),
     "Estimated ring walk": item.ringWalkEstimate && localTime(item.ringWalkEstimate),
-    "Release format": item.releaseFormat, "Episodes": item.releaseEpisodes?.map(e => e.season != null && e.number != null ? `S${e.season} E${e.number}` : e.number != null ? `Episode ${e.number}` : "Episode number unconfirmed").join(" · "), "Programme status": item.broadcast ??
+    "Release format": item.releaseFormat, "Episodes": item.releaseEpisodes?.map(e => e.season != null && e.number != null ? `S${e.season} E${e.number}` : e.number != null ? `Episode ${e.number}` : "Episode number unconfirmed").join(" · "), "Programme status": item.category==="Sport" && item.broadcast==="Live" && !item.end ? "Scheduled live" : item.broadcast ??
       (item.category === "Soaps" || item.following ? "New or repeat status unverified" : null),
     Year: movie?.year, Director: movie?.director, Cast: movie?.cast?.join(", "),
     "Film runtime": movie?.runtime && `${movie.runtime} min`,
@@ -791,7 +794,7 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 373 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 389 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>

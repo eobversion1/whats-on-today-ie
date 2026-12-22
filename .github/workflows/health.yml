@@ -1,7 +1,9 @@
 name: Guide production health
 on:
   schedule:
-    - cron: "7,37 * * * *"
+    # Extra watchdog opportunities only. Refresh remains due-only with
+    # the existing active-run guard and two-hour dispatch cooldown.
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 permissions:
   contents: read
