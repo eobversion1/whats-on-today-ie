@@ -1194,9 +1194,11 @@ export function dayCoverage(data, day, now) {
 }
 
 // Operational counts belong in Source health, not the editorial reading flow.
-// A quiet note is reserved for dates without any current dated channel checks.
+// Keep isolated failures quiet. Flag a sizeable gap without suggesting
+// that missing service checks imply a particular programme is cancelled.
 export function editorialCoverageNote(coverage) {
-  return coverage.current === 0 ? "Limited schedule information for this date." : "";
+  if (!coverage.current) return "Limited schedule information for this date.";
+  return coverage.planned - coverage.current >= 5 ? "Listings still updating" : "";
 }
 
 // Count fresh confirmed transmissions, including their alternative outlets.
@@ -1391,8 +1393,57 @@ export function clashes(items, now) {
   return pairs;
 }
 
-export function clashAdvice(first,second,now,preferences=makePreferences()) {
-  const score=i=>editorialPriority(i,preferences);
+// Only rank genuine overlaps from the existing personal timeline. Keep
+// the underlying list chronological for other consumers of clashes().
+export function viewingClashes(items, now, preferences=makePreferences()) {
+  const important=items.filter(i=>i.category!=="Radio" && i.category!=="Streaming" &&
+    (i.following || i.editorial?.fit>=4 || regularSoap(i) || preferences.saved.includes(i.id)) &&
+    i.publicationEligible!==false && !preferences.hidden.includes(i.id) &&
+    accessAllowed(i,preferences) && !editorialReplay(i) &&
+    (i.category!=="Sport" || liveSportEligible(i)));
+  const priorities=new Map();
+  function priority(i) {
+    if (!priorities.has(i)) priorities.set(i,editorialPriority(i,preferences));
+    return priorities.get(i);
+  }
+  const scores=new Map();
+  function score(i) {
+    if (!scores.has(i)) {
+      const firstRun=regularSoap(i) || firstRunSoap(i) || i.broadcast==="New" || i.broadcast==="Premiere";
+      const bonus=preferences.saved.includes(i.id) ? 20 : 0;
+      const base=regularSoap(i) && weekdayEditorial(i.date,localTime(i.start)) ? Math.max(23,priority(i)) : priority(i);
+      scores.set(i,base+bonus+(liveSportEligible(i)?8:firstRun?6:0));
+    }
+    return scores.get(i);
+  }
+  const ranked=clashes(important,now).map(pair=>{
+    const {first,second,estimated}=pair;
+    const a=score(first), b=score(second);
+    const advice=clashAdvice(first,second,now,preferences,priority);
+    const minutes=(Math.min(Date.parse(first.end),Date.parse(second.end))-
+      Math.max(now.valueOf(),Date.parse(second.start)))/60000;
+    // A hard choice needs two strong options. A short overlap or a
+    // verified alternative makes it easier to resolve.
+    const weight=(Math.min(a,b)+Math.max(a,b)/4) * Math.min(1,minutes/30) *
+      (estimated ? .9 : 1) * (advice?.laterBroadcast || advice?.catchup ? .65 : 1);
+    return {...pair,advice,weight};
+  });
+  const result=[], used=new Set();
+  // Prefer a different decision over another pair around the same game.
+  // Stable ties retain the original chronological order.
+  const value=p=>p.weight * (used.has(p.first.id) ? .45 : 1) * (used.has(p.second.id) ? .45 : 1);
+  while (ranked.length && result.length<3) {
+    let best=0;
+    for(let i=1;i<ranked.length;i++) if(value(ranked[i])>value(ranked[best])) best=i;
+    const [pair]=ranked.splice(best,1);
+    used.add(pair.first.id);
+    used.add(pair.second.id);
+    result.push(pair);
+  }
+  return result;
+}
+
+export function clashAdvice(first,second,now,preferences=makePreferences(),score=i=>editorialPriority(i,preferences)) {
   const a=score(first), b=score(second);
   if (a===b) return null;
   const preferred=a>b?first:second, other=a>b?second:first;

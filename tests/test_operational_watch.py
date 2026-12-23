@@ -227,6 +227,31 @@ class RefreshTimingTests(unittest.TestCase):
         checks["2026-12-24"]["67"] = {"status":"deferred"}
         self.assertTrue(coverage_backlog(data, now))
 
+    def test_december_23_distributed_backlog_after_missed_hour(self):
+        from scripts.operational_watch import coverage_backlog
+        start = stamp_for_test("2026-12-23T13:16:48Z")
+        now = start + timedelta(minutes=75)
+        def services(n):
+            return {str(i): {"status": "deferred" if i < n else "complete"} for i in range(68)}
+        checks = {f"2026-12-{day}": services(n)
+                  for day, n in enumerate((0, 0, 0, 0, 6, 5, 7), 23)}
+        sky = {"id": "sky-epg-authorised", "errors": ["DeferredError", "ScheduleGapError"]}
+        data = {"attemptedAt": start.isoformat(), "channelChecks": checks,
+                "sources": [sky, {"id": "bbc-rms-authorised", "errors": []}]}
+        self.assertTrue(coverage_backlog(data, now))
+        self.assertFalse(coverage_backlog(data, now - timedelta(seconds=1)))
+        for error in ("HTTP 429", "HTTP 403", "TimeoutError"):
+            sky["errors"] = [error]
+            self.assertFalse(coverage_backlog(data, now))
+        sky["errors"] = ["DeferredError"]
+        checks["2026-12-29"] = services(5)
+        self.assertFalse(coverage_backlog(data, now))
+        checks["2026-12-29"] = services(18)
+        checks["2026-12-27"] = checks["2026-12-28"] = services(0)
+        self.assertFalse(coverage_backlog(data, now))
+        checks["2026-12-28"] = {str(i): {"status": "failed"} for i in range(68)}
+        self.assertFalse(coverage_backlog(data, now))
+
     def test_december_22_staggered_checks_do_not_force_or_duplicate_refreshes(self):
         from scripts.operational_watch import preventive_due
         workflows = Path(__file__).resolve().parents[1] / ".github/workflows"

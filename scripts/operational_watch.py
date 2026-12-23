@@ -45,7 +45,7 @@ def preventive_due(snapshot, now):
 
 
 def coverage_backlog(snapshot, now):
-    """Only request catch-up for a full service-day of deferred checks.
+    """Recover large backlogs promptly and smaller multi-day gaps after a missed hourly slot.
 
     A rate limit, access denial or transport failure is not budget pressure.
     Ignore yesterday's retained diagnostics and never retry on failures alone.
@@ -63,8 +63,15 @@ def coverage_backlog(snapshot, now):
     week = [checks.get((today + timedelta(days=n)).isoformat(), {}) for n in range(7)]
     if not all(week):
         return False
-    deferred = sum(unit.get("status") == "deferred" for day in week for unit in day.values())
-    return deferred >= max(map(len, week))
+    counts = [sum(unit.get("status") == "deferred" for unit in day.values()) for day in week]
+    size = max(map(len, week))
+    if sum(counts) >= size:
+        return True
+    # Give the normal hourly run a 15-minute grace period. A quarter
+    # service-day across multiple dates merits one due-only catch-up.
+    # The existing active-run guard and two-hour cooldown still apply.
+    return (age >= timedelta(minutes=75) and sum(counts) * 4 >= size
+            and sum(n >= 5 for n in counts) >= 2)
 
 
 def projection_reasons(baseline, current, now):
@@ -293,7 +300,7 @@ def main():
         if args.preventive:
             snapshot = json.loads((args.dir / "schedule.json").read_text())
             if coverage_backlog(snapshot, now):
-                print("REVIEW: at least one service-day of deferred checks, catch-up due", flush=True)
+                print("REVIEW: deferred channel checks meet catch-up threshold", flush=True)
                 return 3
             if preventive_due(snapshot, now):
                 print("HEALTHY: preventive refresh due before the five-hour limit", flush=True)

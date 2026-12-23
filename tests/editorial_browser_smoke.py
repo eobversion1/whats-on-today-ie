@@ -43,6 +43,8 @@ def check_recovery(browser, url, dist, data, expect):
         modified = 1700000000 + revision
         os.utime(path, (modified, modified))
 
+    first["channelChecks"]["2020-12-11"].update({
+        f"waiting-{i}": {"status": "deferred", "rows": 0} for i in range(4)})
     publish(first, 1)
     ctx = browser.new_context(viewport={"width":390,"height":844},is_mobile=True,has_touch=True)
     page = ctx.new_page()
@@ -54,6 +56,10 @@ def check_recovery(browser, url, dist, data, expect):
     page.goto(url)
     page.wait_for_function("""async()=>!!navigator.serviceWorker.controller &&
         !!(await caches.match(new URL('./data/schedule.json',location.href)))""",timeout=12000)
+    expect(page.locator(".date-coverage")).to_contain_text("Listings still updating")
+    page.locator('[data-coverage-day="2020-12-11"]').click()
+    expect(page.locator("#dated-channels[open]")).to_contain_text("2 of 7 known service checks current")
+    expect(page.locator("#dated-channels summary")).to_be_focused()
     page.get_by_role("button",name="All Listings",exact=True).click()
     row = page.locator(".listing").filter(has_text=title)
     expect(row).to_be_visible()

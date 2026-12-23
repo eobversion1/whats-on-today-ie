@@ -1,8 +1,8 @@
 import {
   nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
-  currentCredits, accessAllowed, accessLabel, playerLinks, clashAdvice, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, clashes, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatcher, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
+  currentCredits, accessAllowed, accessLabel, playerLinks, viewingClashes, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatcher, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, priorityDarts, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3890";
+} from "./logic.js?v=3910";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -536,7 +536,10 @@ const planningCoverage=day=>dayCoverage(state.data,day,state.now);
 function editorialCoverageNotice(day) {
   const coverage=planningCoverage(day);
   const note=editorialCoverageNote(coverage);
-  return note ? `<p class="secondary date-coverage" data-coverage-state="${coverage.state}">${escape(note)}</p>` : "";
+  if (!note) return "";
+  const detail=coverage.current ? ` <button type="button" class="text-button" data-coverage-day="${day}" aria-label="Check channels for ${escape(displayDate(day))}">Check channels ${icon("chevron",14)}</button>` : "";
+  const label=coverage.current && (portableData || !navigator.onLine || state.error) ? "Some listings are missing" : note;
+  return `<p class="secondary date-coverage" data-coverage-state="${coverage.state}">${escape(label)}${detail}</p>`;
 }
 const byTime=(a,b)=>(a.start??"~").localeCompare(b.start??"~");
 function weekPlanner(items,days=state.range,start=selectedDay()) {
@@ -745,11 +748,10 @@ function nowNext(items) {
 }
 
 function clashBox(items) {
-  const important = items.filter(item => item.category!=="Radio" && (item.following || item.editorial?.fit >= 4));
-  const pairs = clashes(important, state.now).slice(0, 3);
+  const pairs = viewingClashes(items, state.now, state.preferences);
   if (!pairs.length) return "";
   return `<section class="sidebar-card collision"><h2>${icon("clock", 18)} Viewing clashes</h2>
-    ${pairs.map(({first, second, estimated}) => {const advice=clashAdvice(first,second,state.now,state.preferences);return `<p><strong>${estimated ? "Possible overlap" : localTime(second.start)}</strong><br>${escape(displayTitle(first))} and ${escape(displayTitle(second))}${advice?`<br><small>${escape(advice.reason)} ${escape(displayTitle(advice.preferred))}${advice.laterBroadcast?` · Alternative broadcast: ${escape(localTime(advice.laterBroadcast.start))} on ${escape(advice.laterBroadcast.outlet)}`:""}${advice.catchup?` · ${link(advice.catchup.url,"Irish catch-up")} (until ${escape(shortDate.format(new Date(advice.catchup.until)))} ${escape(localTime(advice.catchup.until))})`:""}</small>`:""}</p>`;}).join("")}</section>`;
+    ${pairs.map(({first, second, estimated, advice}) => {return `<p><strong>${estimated ? "Possible overlap" : localTime(second.start)}</strong><br>${escape(displayTitle(first))} and ${escape(displayTitle(second))}${advice?`<br><small>${escape(advice.reason)} ${escape(displayTitle(advice.preferred))}${advice.laterBroadcast?` · Alternative broadcast: ${escape(localTime(advice.laterBroadcast.start))} on ${escape(advice.laterBroadcast.outlet)}`:""}${advice.catchup?` · ${link(advice.catchup.url,"Irish catch-up")} (until ${escape(shortDate.format(new Date(advice.catchup.until)))} ${escape(localTime(advice.catchup.until))})`:""}</small>`:""}</p>`;}).join("")}</section>`;
 }
 
 // Render externally supplied counts only as bounded integers or an absent value.
@@ -764,7 +766,7 @@ function channelCoverage() {
   const missing = channels.filter(([id]) => !counts.has(id)).map(([, info]) => info[0]);
   const checkRows = Object.entries(checks).sort(([a],[b]) => (state.channels[a]?.[0] ?? a).localeCompare(state.channels[b]?.[0] ?? b))
     .map(([id,c]) => `<div><dt>${escape(state.channels[id]?.[0] ?? id)}</dt><dd>${escape(checkStatus(c))}${c.failureKind?" · "+escape(c.failureKind):""} · ${countText(c.rows)} programme records</dd></div>`).join("");
-  return `<details class="health-row"><summary><span><strong>Channels on this date</strong>
+  return `<details id="dated-channels" class="health-row"><summary><span><strong>Channels on this date</strong>
     <small>${escape(displayDate(selectedDay()))} · ${counts.size} channels with fresh listings</small></span>${icon("down", 16)}</summary>
     <div class="row-detail"><p>${escape(coverage.message)} ${coverage.empty?escape(coverage.empty+" current checks returned no rows. "):""}A listing count is not proof of full-day coverage.</p><dl>${checkRows}</dl><h3>Fresh confirmed broadcasts by channel</h3><dl>${rows}</dl>${missing.length ? `<p>Registered channels without verified rows on this date: ${escape(missing.join(", "))}.</p>` : ""}</div></details>`;
 }
@@ -794,7 +796,7 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 389 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 391 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>
@@ -1011,6 +1013,12 @@ document.addEventListener("click", event => {
   } else if (target.id === "search-shortcut") {
     if(state.view!==searchView) navigate({view:searchView,query:state.query,category:"",upcoming:false,range:14});
     $("#query")?.focus();
+  } else if (data.coverageDay) {
+    navigate({date:data.coverageDay, view:"Source health", category:"", query:"", upcoming:false, range:1});
+    const channels=$("#dated-channels");
+    channels.open=true;
+    channels.querySelector("summary").focus({preventScroll:true});
+    channels.scrollIntoView({block:"start"});
   } else if (data.view) {
     navigate({view: data.view, category: "", query: "", upcoming: false, range: 1});
     if (target.closest("footer, #guide-body")) {$("#page-title").focus({preventScroll:true});$("#page-title").scrollIntoView();}

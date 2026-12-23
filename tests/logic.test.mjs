@@ -3036,3 +3036,50 @@ test("V389 a distant overnight seasonal cover yields only to a comparable eligib
   const near=new Date("2026-12-24T23:00Z");
   assert.equal(projected([early,later].map(i=>({...i,verifiedAt:near.toISOString()})),{},near).lead.id,"early");
 });
+
+test("the Sunday rugby and darts clash survives three earlier overlaps",async()=>{
+  const {viewingClashes}=await import("../site/logic.js");
+  const early=Array.from({length:3},(_,n)=>pickRow("early"+n,{channel:"early"+n,
+    start:editionDay+"T18:00:00Z",end:editionDay+"T19:00:00Z"}));
+  const sport={category:"Sport",sportKind:"live-event",source:"verified"};
+  const match=pickRow("match",{...sport,title:"Munster v Leinster",teams:["Munster","Leinster"],
+    competition:"United Rugby Championship",channel:"premier-sports-1",start:editionDay+"T19:40:00Z"});
+  const darts=pickRow("darts",{...sport,title:"Live World Darts Championship",
+    channel:"sky-sports-darts",start:editionDay+"T19:00:00Z",end:editionDay+"T23:00:00Z"});
+  const rows=[...early,darts,match];
+  assert.equal(clashes(rows,editionNow).length,4);
+  const picks=viewingClashes(rows,editionNow);
+  assert.equal(picks.length,3);
+  assert.deepEqual([picks[0].first.id,picks[0].second.id,picks[0].advice.preferred.id],["darts","match","match"]);
+  for(const flags of [{broadcast:"Replay"},{stale:true},{publicationEligible:false},{status:"announced"}])
+    assert.equal(viewingClashes([match,{...darts,...flags}],editionNow).length,0);
+  for(const prefs of [{hidden:["match"]},{accessOnly:true,excludedChannels:["sky-sports-darts"]}])
+    assert.equal(viewingClashes([match,darts],editionNow,makePreferences(prefs)).length,0);
+});
+
+test("viewing clashes respect favourites, first runs and verified ways to watch later",async()=>{
+  const {viewingClashes}=await import("../site/logic.js");
+  const a=pickRow("a",{channel:"a",editorial:{fit:5}});
+  const b=pickRow("b",{channel:"b"});
+  const c=pickRow("c",{channel:"c"});
+  const top=(item,prefs)=>viewingClashes([a,b,item],editionNow,makePreferences(prefs))[0].second.id;
+  assert.equal(top(c),"b");
+  assert.equal(top(c,{saved:["c"]}),"c");
+  assert.equal(top({...c,editorial:{fit:4,personalCinema:true}}),"c");
+  assert.equal(top({...c,category:"Soaps",providerNewFlag:true}),"c");
+  const alternative={start:editionDay+"T22:30:00Z",outlet:"Film4"};
+  for(const option of [{alternatives:[alternative]},
+    {source:"verified",catchupUrl:"https://example.test/film",catchupUntil:"2026-12-13T23:00:00Z"}]){
+    const pairs=viewingClashes([a,{...b,...option},c],editionNow);
+    assert.equal(pairs[0].second.id,"c");
+  }
+  assert.equal(top({...c,channel:"a"}),"b");
+});
+
+test("the 29 December eight-check gap is flagged, small gaps stay quiet",async()=>{
+  const {editorialCoverageNote}=await import("../site/logic.js");
+  for(const current of [60,61,62,63])
+    assert.equal(editorialCoverageNote({planned:68,current}),"Listings still updating");
+  for(const current of [64,66,67,68])
+    assert.equal(editorialCoverageNote({planned:68,current}),"");
+});

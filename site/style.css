@@ -389,6 +389,9 @@ button.now-item:hover strong { color: var(--accent); }
 .edition-columns .edition-card {min-height:116px;padding:11px 12px;box-shadow:none;}
 .edition-columns .edition-card > strong {font-size:1.04rem;}
 
+.date-coverage:has([data-coverage-day]) {display:flex;align-items:center;gap:0 .65rem;flex-wrap:wrap;margin:0;}
+.date-coverage [data-coverage-day] {min-height:36px;font-size:inherit;}
+#dated-channels {scroll-margin-top:6rem;}
 .date-coverage {font-size:.82rem;color:var(--muted);white-space:normal;overflow-wrap:anywhere;line-height:1.45;}
 @media (max-width:780px) {.edition-columns{grid-template-columns:minmax(0,1fr);gap:12px;}.edition-mast {align-items:flex-start;flex-wrap:wrap;}}
 @media (max-width:480px) {.edition-columns .edition-grid{grid-template-columns:minmax(0,1fr)}.date-coverage{font-size:.82rem}.edition-columns .edition-section{padding:9px}}

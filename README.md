@@ -1,4 +1,4 @@
-# What's On Today Ireland · V373 Loading Efficiency & Cache Reliability
+# What's On Today Ireland · V391 Viewing clashes and schedule coverage
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -271,3 +271,14 @@ On 23 December the 02:33 snapshot reached 8.4 hours before the next health check
 The 11:37 schedule from run 51322573776 deferred RTÉ One for Christmas Day. Its 20:35 Fair City fell out of both personal views. The [dated schedule](https://whatsontvnow.ie/rte-one/2026-12-25) confirms a distinct episode through 21:30. Give due checks for exact dated original outlets in the current seven days priority after today's checks, alongside previously observed live championship days on Sky Sports Darts. The same deferral affected the 19:00 session on 27 December. A reservation supplies no first-run evidence. Retain the normal expiry, failure and deferral rules.
 
 The same snapshot contained eight matching broadcast pairs and one incompatible TG4 pair. [TG4](https://www.tg4.ie/en/sport-schedule) and the [Irish schedule](https://whatsontvnow.ie/programme/cluichi-na-bliana-2026) confirm Cluichí na Bliana at 16:25 on 29 December. Preserve the disputed Lí Ban record in the review only. Changed inputs require fresh review. Replay the extracted Pages artifact with CHROMIUM_BIN set and `python tests/v390_snapshot.py PAGES_DIR`. The reader, ranking and cache version stay at V389. Rollback reference is 3d850586b47b08579b52e1bab858a9388677c8c4.
+
+
+## V391 Viewing clashes and schedule coverage
+
+The 23 December 2026 Pages edition (run 51341506527) had 84 eligible overlaps on Sunday 27 December. The first three by time missed Munster v Leinster against the evening darts. Rank up to three decisions from the existing personal schedule using both programmes’ editorial priorities, live and first-run evidence, saved choices, remaining overlap and verified viewing alternatives. Give less space to repeated choices. This leaves the programme selections and the chronological schedule intact.
+
+For You and the planner show “Listings still updating” from five outstanding service checks on a date with some current checks. Check channels opens that date in Source health. Offline and downloaded copies describe the gap without promising updates. Dates with no current checks retain the limited schedule message. Full operational counts stay in Source health.
+
+The same publication had 6, 5 and 7 deferred checks on 27–29 December. Give normal hourly refreshes 75 minutes before a due-only catch-up for a quarter of a service day spread across at least two dates with five or more deferrals each. Keep the existing faster response for a full service day, provider error guards, active-run exclusion, two-hour dispatch cooldown and five-hour health limit. A failed check never counts as a deferral. No scheduling service can guarantee an hourly execution.
+
+For release verification replay the published schedule at 2026-12-23T15:00:00Z in the editorial gate and desktop/mobile reader. Check the first Sunday clash, all nine Christmas soap airings, both Sunday darts sessions, RedZone, ordinary news exclusions, All Listings and date-specific channel details. Compare the next publication against its own source evidence and the accepted ledger.
