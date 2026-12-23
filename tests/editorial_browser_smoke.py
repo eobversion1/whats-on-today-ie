@@ -164,6 +164,14 @@ def check_christmas_soaps(browser, url, dist):
     slots = {(r["channel"], r["start"]) for r in rows}
     evidence = [r for r in verified_entries(ROOT / "guide/editorial_broadcasts.json")
                 if r["category"] == "Soaps" and (r["channel"], r["start"]) in slots]
+    # Replay the original Saorview evidence at the V389 fixture clock.
+    # The 23 December recheck did not yet exist. Exercise that separately
+    # against the real deferred service in v390_snapshot.py.
+    fair, = [r for r in evidence if r["channel"] == "rte-one" and r["start"] == "2026-12-25T20:35:00Z"]
+    assert fair["end"] == "2026-12-25T21:30:00Z" and fair["title"] == "Fair City"
+    fair.update(url="https://saorview.ie/en/television/1/#25-12-2026",
+                verifiedAt="2026-12-21T18:57:59Z",
+                changeNote="Saorview lists a distinct Christmas Day episode at 20:35, matching episode 177 in the RTÉ One schedule.")
     units = {source: dict(source=source, day=None, attemptedAt=now.isoformat(),
                           succeededAt=now.isoformat(), rows=items)
              for source, items in [(sky, rows), ("verified", evidence)]}

@@ -312,6 +312,15 @@ SECONDARY_WEEKLY_JOBS = {
 }
 
 
+def _observed_darts(previous, day):
+    # A previous live label reserves a check only. Publication still needs
+    # a current, independently eligible transmission on the same day.
+    return any(row.get("date") == day and row.get("status") == "confirmed"
+               and row.get("sportKind") == "live-labelled-event"
+               and row.get("competition") == "World Darts Championship"
+               for row in previous.get(f"sky:IE:3835:{day}", {}).get("rows", []))
+
+
 def priority_plan(plan, today, previous=None):
     today = today.isoformat()
     previous = previous or {}
@@ -391,10 +400,7 @@ def priority_plan(plan, today, previous=None):
     # already carries live championship sessions. Never promote cached rows.
     second = (date.fromisoformat(today) + timedelta(days=2)).isoformat()
     darts = f"sky:IE:3835:{second}"
-    if any(row.get("date") == second and row.get("status") == "confirmed"
-           and row.get("sportKind") == "live-labelled-event"
-           and row.get("competition") == "World Darts Championship"
-           for row in previous.get(darts, {}).get("rows", [])):
+    if _observed_darts(previous, second):
         share[darts] = 0  # stable sort retains all of today's jobs first
     return sorted(ordered, key=lambda job: 0 if job.day in (None, today) else share.get(job.name, 2))
 
@@ -437,7 +443,7 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
     """Distribute due forward checks by coverage, not just age of the last check.
 
     Balance the forward slots before reserving due dated originals and
-    day-two darts. Without dated originals only move due day+2..day+6 slots.
+    known live darts. Other forward slots keep their relative order.
     A cached, failed or deferred row never acquires a new success timestamp.
     """
     from collections import defaultdict, deque
@@ -513,22 +519,19 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
         selected = {job.name for job in first}
         balanced = deque(first + [job for job in balanced if job.name not in selected])
     plan = [balanced.popleft() if job.name in movable else job for job in ordered]
-    if not originals:
-        return plan
 
     # A full rollover can leave as few as 29 requests after today's checks
-    # and directories. Reserve only due, dated original outlets, including
-    # RTÉ One. Keep today's checks first and the existing day-two live darts reservation.
+    # and directories. Keep today first. Reserve only due dated original
+    # outlets and previously observed championship days on Sky Sports Darts.
     def reserve(job):
         if force and job.day and current_check(job):
             return 3
         if not job.day or job.day <= today.isoformat():
             return 0
-        if job.source == SKY:
+        if job.source == SKY and not current_check(job):
             _, region, sid, day = job.name.split(":")
-            if day == first_forward.isoformat() and (region, sid) == ("IE", "3835"):
-                return 1
-            if (sky_epg.SEEDS[region][sid][0], day) in originals and not current_check(job):
+            if ((region, sid) == ("IE", "3835") and _observed_darts(previous, day)
+                    or (sky_epg.SEEDS[region][sid][0], day) in originals):
                 return 1
         return 2
 

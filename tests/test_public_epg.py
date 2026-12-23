@@ -731,18 +731,24 @@ class ChristmasBudgetTests(TestCase):
         previous = {j.name: {"source": j.source, "day": j.day, "succeededAt": "2026-12-22T11:27:49Z", "rows": [{}]}
                     for j in jobs if j.day}
         target = "sky:IE:2816:2026-12-25"
+        darts = "sky:IE:3835:2026-12-27"
+        previous[darts]["rows"] = [dict(date="2026-12-27", status="confirmed",
+                                        competition="World Darts Championship", sportKind="live-labelled-event")]
         ordered = epg.priority_plan(jobs, now.date(), previous)
         baseline = epg.fair_forward_plan(ordered, previous, now, now.date())
         self.assertNotIn(target, [j.name for j in baseline[:100]])
         for force in (False, True):
             plan = epg.fair_forward_plan(ordered, previous, now, now.date(), force, originals=originals)
             self.assertCountEqual([j.name for j in jobs], [j.name for j in plan])
-            # Allow for two directory lookups within the 100-request ceiling.
-            first = {j.name for j in plan[:98]}
+            # Reserve three directory requests within the 100-request ceiling.
+            first = {j.name for j in plan[:97]}
             self.assertTrue(all(j.name in first for j in jobs if j.day == "2026-12-23"))
-            self.assertIn("sky:IE:3835:2026-12-25", first)
+            self.assertIn(darts, first)
             self.assertIn(target, first)
             self.assertNotIn("sky:IE:2816:2026-12-29", first)
+        previous[darts]["rows"][0]["sportKind"] = "replay"
+        ordinary = epg.fair_forward_plan(ordered, previous, now, now.date(), originals=originals)
+        self.assertNotIn(darts, {j.name for j in ordinary[:97]})
         job = next(j for j in jobs if j.name == target)
         missed = refresh.defer_job(job, previous[target], now)
         self.assertEqual(missed["error"], "DeferredError")
