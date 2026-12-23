@@ -333,3 +333,16 @@ jobs:
             tar -xf "$dir/artifact.tar" -C "$dir"
             python tests/v388_refresh_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
           done
+
+      - name: V390 replay Christmas coverage and the nine disputed slots
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v390-christmas-maintenance'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/ref-51322573776"
+          mkdir -p "$dir"
+          gh run download 51322573776 --repo "$GITHUB_REPOSITORY" --name github-pages-51322573776-1 --dir "$dir"
+          tar -xf "$dir/artifact.tar" -C "$dir"
+          python tests/v390_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"

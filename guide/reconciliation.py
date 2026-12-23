@@ -351,6 +351,16 @@ def reviewed_transmissions(rows, now):
                 changes[sky["id"]] = {**sky, "changeNote":
                     "Saorview and the Irish TV guide list Comhrá at 20:00. TVmaze lists 7 Lá in this slot."}
                 removed.add(tv["id"])
+            elif (sky["channel"] == tv["channel"] == "tg4" and sky["market"] == tv["market"] == "IE"
+                    and sky["title"] == "Cluichí na Bliana 2026" and tv["title"] == "Lí Ban"
+                    and sky["start"] == tv["start"] == "2026-12-29T16:25:00Z"
+                    and sky["end"] == "2026-12-29T17:22:00Z" and tv["end"] == "2026-12-29T16:36:00Z"
+                    and sky.get("sportKind") == "other" and tv["source"] == "tvmaze-ie"
+                    and fact["url"] == "https://www.tg4.ie/en/sport-schedule"
+                    and fact.get("secondUrl") == "https://whatsontvnow.ie/programme/cluichi-na-bliana-2026"):
+                changes[sky["id"]] = {**sky, "changeNote":
+                    "TG4 and the Irish guide list Cluichí na Bliana at 16:25. TVmaze lists Lí Ban."}
+                removed.add(tv["id"])
             continue
         # Both sources remain visible through corroboration, without replacing
         # market, schedule, episode numbering, new/repeat flags or access.

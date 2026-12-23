@@ -437,9 +437,14 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         futures = {pool.submit(run_job, job, previous.get(job.name, {}), now, force): job.name for job in plan}
         results = {futures[future]: future.result() for future in concurrent.futures.as_completed(futures)}
-    if public and os.environ.get("GUIDE_AUTHORISED_EPG") == "1":
-        results.update(public_epg.units(cache, previous, now, today, horizon, force))
     editorial_unit = results.get("verified:editorial")
+    if public and os.environ.get("GUIDE_AUTHORISED_EPG") == "1":
+        # A dated original can reserve a provider check, never prove its result.
+        originals = {(r["channel"], r["date"]) for r in (editorial_unit or {}).get("rows", [])
+                     if not editorial_unit.get("error") and editorial_renewal.original(r)
+                     and editorial_renewal.within_week(r, now)}
+        results.update(public_epg.units(cache, previous, now, today, horizon, force,
+                                        originals=originals))
     if public and editorial_unit and not editorial_unit.get("error"):
         previous_bindings = previous.get("verified:editorial", {}).get("evidenceBindings", {})
         # Restore only independently captured identities from the accepted

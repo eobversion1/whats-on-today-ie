@@ -433,11 +433,11 @@ def _forward_weight(day, count):
     return count
 
 
-def fair_forward_plan(ordered, previous, now, today, force=False):
+def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=()):
     """Distribute due forward checks by coverage, not just age of the last check.
 
-    Keep the existing near-term ordering, two-day priority sports and original
-    soap-outlet protection. Only reallocate other due day+2..day+6 slots.
+    Balance the forward slots before reserving due dated originals and
+    day-two darts. Without dated originals only move due day+2..day+6 slots.
     A cached, failed or deferred row never acquires a new success timestamp.
     """
     from collections import defaultdict, deque
@@ -512,7 +512,27 @@ def fair_forward_plan(ordered, previous, now, today, force=False):
                  if i < len(jobs)]
         selected = {job.name for job in first}
         balanced = deque(first + [job for job in balanced if job.name not in selected])
-    return [balanced.popleft() if job.name in movable else job for job in ordered]
+    plan = [balanced.popleft() if job.name in movable else job for job in ordered]
+    if not originals:
+        return plan
+
+    # A full rollover can leave as few as 29 requests after today's checks
+    # and directories. Reserve only due, dated original outlets, including
+    # RTÉ One. Keep today's checks first and the existing day-two live darts reservation.
+    def reserve(job):
+        if force and job.day and current_check(job):
+            return 3
+        if not job.day or job.day <= today.isoformat():
+            return 0
+        if job.source == SKY:
+            _, region, sid, day = job.name.split(":")
+            if day == first_forward.isoformat() and (region, sid) == ("IE", "3835"):
+                return 1
+            if (sky_epg.SEEDS[region][sid][0], day) in originals and not current_check(job):
+                return 1
+        return 2
+
+    return sorted(plan, key=reserve)
 
 
 def valid_cached_epg_unit(name, unit):
@@ -600,7 +620,7 @@ def publication_units(units, now):
     return selected
 
 
-def units(cache, previous, now, today, horizon, force=False, fetch=None):
+def units(cache, previous, now, today, horizon, force=False, fetch=None, *, originals=()):
     """Fair, bounded daily checks; keep accepted historical units, not raw bodies."""
     from . import refresh, sources
     from urllib.robotparser import RobotFileParser
@@ -613,7 +633,7 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None):
                       name.startswith(('sky:', 'bbc:', 'virgin-authorised:')))
                  or valid_cached_epg_unit(name, unit))}
     plan = priority_plan(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film'), now), today, previous)
-    plan = fair_forward_plan(plan, previous, now, today, force)
+    plan = fair_forward_plan(plan, previous, now, today, force, originals=originals)
     results = {name: unit for name, unit in previous.items()
                if unit.get('source') in LISTING_SOURCES and unit.get('day') == (today-timedelta(days=1)).isoformat()}
     for job in plan:

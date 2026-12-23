@@ -719,3 +719,31 @@ class ChristmasBudgetTests(TestCase):
                 and not (j.day == '2026-12-23' and tuple(j.name.split(':')[1:3]) in epg.PRIORITY_SKY_JOBS)]
         self.assertEqual(len({j.day for j in free[:5]}), 5)
         self.assertEqual(next(j.name for j in free if j.day == '2026-12-24'), name)
+
+    def test_december_23_dated_originals_survive_rollover_and_forward_balancing(self):
+        from guide import sources, editorial_renewal
+        now = datetime(2026, 12, 23, 13, 10, tzinfo=UTC)
+        catalogue = Path(epg.__file__).with_name("editorial_broadcasts.json")
+        originals = {(r["channel"], r["date"]) for r in sources.verified_entries(catalogue)
+                     if editorial_renewal.original(r) and editorial_renewal.within_week(r, now)}
+        self.assertIn(("rte-one", "2026-12-25"), originals)
+        jobs = list(epg.planned_jobs(None, now.date(), 7, ("sky", "bbc", "film")))
+        previous = {j.name: {"source": j.source, "day": j.day, "succeededAt": "2026-12-22T11:27:49Z", "rows": [{}]}
+                    for j in jobs if j.day}
+        target = "sky:IE:2816:2026-12-25"
+        ordered = epg.priority_plan(jobs, now.date(), previous)
+        baseline = epg.fair_forward_plan(ordered, previous, now, now.date())
+        self.assertNotIn(target, [j.name for j in baseline[:100]])
+        for force in (False, True):
+            plan = epg.fair_forward_plan(ordered, previous, now, now.date(), force, originals=originals)
+            self.assertCountEqual([j.name for j in jobs], [j.name for j in plan])
+            # Allow for two directory lookups within the 100-request ceiling.
+            first = {j.name for j in plan[:98]}
+            self.assertTrue(all(j.name in first for j in jobs if j.day == "2026-12-23"))
+            self.assertIn("sky:IE:3835:2026-12-25", first)
+            self.assertIn(target, first)
+            self.assertNotIn("sky:IE:2816:2026-12-29", first)
+        job = next(j for j in jobs if j.name == target)
+        missed = refresh.defer_job(job, previous[target], now)
+        self.assertEqual(missed["error"], "DeferredError")
+        self.assertEqual(missed["succeededAt"], "2026-12-22T11:27:49Z")

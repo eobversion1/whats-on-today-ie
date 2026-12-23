@@ -1,7 +1,9 @@
 name: Refresh and deploy Irish guide
 on:
   schedule:
-    - cron: "17 */2 * * *"
+    # More chances to run when Actions drops a slot. Scheduled runs only
+    # fetch due units and share the same serial publication queue.
+    - cron: "17 * * * *"
       timezone: Europe/Dublin
   workflow_dispatch:
     inputs:

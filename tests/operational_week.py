@@ -102,3 +102,4 @@ def rehearse(interval=3):
 if __name__ == '__main__':
     rehearse(3)
     rehearse(2)
+    rehearse(1)

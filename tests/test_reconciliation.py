@@ -339,3 +339,23 @@ class IPlayerExclusivesTests(TestCase):
                            dict(source='sky-epg-authorised'), dict(endConfidence='confirmed'),
                            dict(category='Streaming'), dict(status='cancelled')):
                 self.assertFalse(misassigned_iplayer_extra({**row, **change}))
+
+
+class ChristmasTG4Tests(TestCase):
+    def test_december_29_sport_is_not_an_alias_or_live_promotion(self):
+        import json
+        from pathlib import Path
+        from guide import reconciliation
+        reviews = json.loads(Path(reconciliation.__file__).with_name("reconciliation_reviews.json").read_text())
+        fact, = [f for f in reviews if f["kind"] == "disputed-tg4-slot"
+                 and f["primary"]["start"] == "2026-12-29T16:25:00Z"]
+        now = utc(fact["checked"])
+        a, b = [{**fact[k], "status":"confirmed", "verifiedAt":fact["checked"], "maxAgeHours":24,
+                 "date":"2026-12-29"} for k in ("primary", "secondary")]
+        result, = reconciliation.reviewed_transmissions([b, a], now)
+        self.assertIn("TG4", result.pop("changeNote"))
+        self.assertEqual(result, a)
+        for group in ([a], [b], [a, b, {**a, "id":"third"}], [a, {**b, "stale":True}],
+                      [{**a, "sportKind":"live-labelled-event"}, b], [a, {**b, "episodeId":"changed"}],
+                      [{**a, "stale":True}, b], [a, {**b, "broadcast":"Repeat"}]):
+            self.assertEqual(reconciliation.reviewed_transmissions(group, now), group)
