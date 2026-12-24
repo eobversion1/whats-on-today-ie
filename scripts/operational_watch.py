@@ -44,6 +44,32 @@ def preventive_due(snapshot, now):
     return PREVENTIVE_AGE <= now - stamp(snapshot["attemptedAt"]) < MAX_SNAPSHOT_AGE
 
 
+def safe_epg_checks(snapshot):
+    epg = {"sky-epg-authorised", "bbc-rms-authorised"}
+    safe = {"DeferredError", "ScheduleGapError", "ScheduleOverlapError", "ScheduleIdentityError"}
+    feeds = {f["id"]: f for f in snapshot.get("sources", []) if f.get("id") in epg}
+    return set(feeds) == epg and all(set(f.get("errors", [])) <= safe for f in feeds.values())
+
+
+def original_check_due(snapshot, now):
+    """Catch a missed hourly slot before the four-hour editorial gate trips."""
+    from guide.editorial_renewal import deadline, fresh, original
+    age = now - stamp(snapshot["attemptedAt"])
+    if not timedelta(minutes=75) <= age < PREVENTIVE_AGE or not safe_epg_checks(snapshot):
+        return False
+    today = now.astimezone(DUBLIN).date().isoformat()
+    checks = snapshot.get("channelChecks", {}).get(today, {})
+    for row in snapshot.get("listings", []):
+        if row.get("date") != today or not original(row):
+            continue
+        check = checks.get(row["channel"], {})
+        if (check.get("status") == "complete" and check.get("checkedAt")
+                and now - stamp(check["checkedAt"]) >= timedelta(hours=4)
+                and fresh(row, deadline(row, now)) and not fresh(row, deadline(row, now, 6))):
+            return True
+    return False
+
+
 def coverage_backlog(snapshot, now):
     """Recover large backlogs promptly and smaller multi-day gaps after a missed hourly slot.
 
@@ -53,10 +79,7 @@ def coverage_backlog(snapshot, now):
     age = now - stamp(snapshot["attemptedAt"])
     if not timedelta(minutes=15) <= age < PREVENTIVE_AGE:
         return False
-    epg = {"sky-epg-authorised", "bbc-rms-authorised"}
-    safe = {"DeferredError", "ScheduleGapError", "ScheduleOverlapError", "ScheduleIdentityError"}
-    feeds = {f["id"]: f for f in snapshot.get("sources", []) if f.get("id") in epg}
-    if set(feeds) != epg or any(set(f.get("errors", [])) - safe for f in feeds.values()):
+    if not safe_epg_checks(snapshot):
         return False
     today = now.astimezone(DUBLIN).date()
     checks = snapshot.get("channelChecks", {})
@@ -299,6 +322,9 @@ def main():
     if not recover and not operator:
         if args.preventive:
             snapshot = json.loads((args.dir / "schedule.json").read_text())
+            if original_check_due(snapshot, now):
+                print("REVIEW: dated original due for preventive schedule check", flush=True)
+                return 3
             if coverage_backlog(snapshot, now):
                 print("REVIEW: deferred channel checks meet catch-up threshold", flush=True)
                 return 3

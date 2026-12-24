@@ -439,11 +439,11 @@ def _forward_weight(day, count):
     return count
 
 
-def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=()):
+def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(), protected=()):
     """Distribute due forward checks by coverage, not just age of the last check.
 
     Balance the forward slots before reserving due dated originals and
-    known live darts. Other forward slots keep their relative order.
+    known live darts, including protected alternative outlets.
     A cached, failed or deferred row never acquires a new success timestamp.
     """
     from collections import defaultdict, deque
@@ -479,9 +479,9 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
             continue
         parts = job.name.split(":")
         sky_key = tuple(parts[1:3]) if len(parts) == 4 and parts[0] == "sky" else None
-        protected = (sky_key in PRIORITY_SOAP_JOBS or
+        fixed_priority = (sky_key in PRIORITY_SOAP_JOBS or
                      job.day == first_forward.isoformat() and sky_key in PRIORITY_SKY_JOBS)
-        if protected:
+        if fixed_priority:
             continue
         queues[job.day].append(job)
         movable.add(job.name)
@@ -522,7 +522,9 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
 
     # A full rollover can leave as few as 29 requests after today's checks
     # and directories. Keep today first. Reserve only due dated original
-    # outlets and previously observed championship days on Sky Sports Darts.
+    # outlets, protected sport outlets and previously observed Darts days.
+    reserved = set(originals) | set(protected)
+
     def reserve(job):
         if force and job.day and current_check(job):
             return 3
@@ -531,7 +533,7 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
         if job.source == SKY and not current_check(job):
             _, region, sid, day = job.name.split(":")
             if ((region, sid) == ("IE", "3835") and _observed_darts(previous, day)
-                    or (sky_epg.SEEDS[region][sid][0], day) in originals):
+                    or (sky_epg.SEEDS[region][sid][0], day) in reserved):
                 return 1
         return 2
 
@@ -623,7 +625,22 @@ def publication_units(units, now):
     return selected
 
 
-def units(cache, previous, now, today, horizon, force=False, fetch=None, *, originals=()):
+def early_original_check(job, old, now, today, originals):
+    """Leave four hours for a delayed run before the four-hour review gate.
+
+    Today's evidence lasts 12 hours. A refresh just inside the usual six-hour
+    cache interval can otherwise leave only two hours before that gate.
+    Keep the usual expiry and deferral policy even for an early attempt.
+    """
+    if (job.source != SKY or job.day != today.isoformat() or old.get("error")
+            or not old.get("succeededAt")):
+        return False
+    _, region, sid, day = job.name.split(":")
+    return ((sky_epg.SEEDS[region][sid][0], day) in originals
+            and timedelta(hours=4) <= now - utc(old["succeededAt"]) < timedelta(hours=job.ttl))
+
+
+def units(cache, previous, now, today, horizon, force=False, fetch=None, *, originals=(), protected=()):
     """Fair, bounded daily checks; keep accepted historical units, not raw bodies."""
     from . import refresh, sources
     from urllib.robotparser import RobotFileParser
@@ -636,7 +653,7 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None, *, orig
                       name.startswith(('sky:', 'bbc:', 'virgin-authorised:')))
                  or valid_cached_epg_unit(name, unit))}
     plan = priority_plan(planned_jobs(fetch, today, min(horizon, 7), ('sky','bbc','film'), now), today, previous)
-    plan = fair_forward_plan(plan, previous, now, today, force, originals=originals)
+    plan = fair_forward_plan(plan, previous, now, today, force, originals=originals, protected=protected)
     results = {name: unit for name, unit in previous.items()
                if unit.get('source') in LISTING_SOURCES and unit.get('day') == (today-timedelta(days=1)).isoformat()}
     for job in plan:
@@ -646,7 +663,10 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None, *, orig
         if isinstance(fetch, EPGFetcher) and fetch.requests >= fetch.budget:
             results[job.name] = refresh.defer_job(job, old, now)
             continue
-        results[job.name] = refresh.run_job(job, old, now, force)
+        early = not force and early_original_check(job, old, now, today, originals)
+        if early:
+            refresh.LOG.info("Early dated original check: %s", job.name)
+        results[job.name] = refresh.run_job(job, old, now, force or early)
 
     # The Sky Irish lineup includes the four Virgin Media services. Only use
     # the separately authorised Virgin adapter as a fallback if coverage is missing.

@@ -438,23 +438,27 @@ def refresh(output, cache_dir, now, horizon, force, public=False):
         futures = {pool.submit(run_job, job, previous.get(job.name, {}), now, force): job.name for job in plan}
         results = {futures[future]: future.result() for future in concurrent.futures.as_completed(futures)}
     editorial_unit = results.get("verified:editorial")
+    restored = None
+    ledger_path = cache_dir / "restored-editorial-ledger.json"
+    if public and ledger_path.is_file():
+        from scripts.editorial_ledger import validated
+        restored = validated(json.loads(ledger_path.read_text()), now)
+        if utc(restored["snapshot"]) > now:
+            raise ValueError("restored ledger newer than refresh clock")
     if public and os.environ.get("GUIDE_AUTHORISED_EPG") == "1":
-        # A dated original can reserve a provider check, never prove its result.
+        # A reservation supplies no rows, no credentials and no proof of airing.
         originals = {(r["channel"], r["date"]) for r in (editorial_unit or {}).get("rows", [])
                      if not editorial_unit.get("error") and editorial_renewal.original(r)
                      and editorial_renewal.within_week(r, now)}
+        protected = set()
+        if restored:
+            from scripts.editorial_ledger import protected_channels
+            protected = protected_channels(restored, now)
         results.update(public_epg.units(cache, previous, now, today, horizon, force,
-                                        originals=originals))
+                                        originals=originals, protected=protected))
     if public and editorial_unit and not editorial_unit.get("error"):
         previous_bindings = previous.get("verified:editorial", {}).get("evidenceBindings", {})
-        # Restore only independently captured identities from the accepted
-        # durable ledger. The publisher still demands exact fresh provider proof.
-        ledger_path = cache_dir / "restored-editorial-ledger.json"
-        if ledger_path.is_file():
-            from scripts.editorial_ledger import validated
-            restored = validated(json.loads(ledger_path.read_text()), now)
-            if utc(restored["snapshot"]) > now:
-                raise ValueError("restored ledger newer than refresh clock")
+        if restored:
             previous_bindings = {**previous_bindings, **restored["bindings"]}
             LOG.info("Restored %s durable editorial identities independently of cache",
                      len(restored["bindings"]))

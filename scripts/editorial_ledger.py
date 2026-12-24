@@ -158,6 +158,14 @@ def baseline(ledger,now):
     return {"days":list(days.values())}
 
 
+def protected_channels(ledger, now):
+    """Reserve due checks even if an earlier late join has left the cache."""
+    return {(r["channel"], day["day"])
+            for day in baseline(ledger, now)["days"] for r in day["watchSlots"]
+            if r["source"] == renewal.SKY and r["channel"] and not r["manualOnly"]
+            and r["key"].startswith(("darts:", "redzone:"))}
+
+
 def missing_event_notes(ledger,report,now):
     current={e["key"] for d in report["days"] for e in d.get("eventReviews",[])}
     notes=[]

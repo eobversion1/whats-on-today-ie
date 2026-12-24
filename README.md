@@ -1,4 +1,4 @@
-# What's On Today Ireland · V391 Viewing clashes and schedule coverage
+# What's On Today Ireland · V392 Preventive refresh and protected outlets
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -282,3 +282,13 @@ For You and the planner show “Listings still updating” from five outstanding
 The same publication had 6, 5 and 7 deferred checks on 27–29 December. Give normal hourly refreshes 75 minutes before a due-only catch-up for a quarter of a service day spread across at least two dates with five or more deferrals each. Keep the existing faster response for a full service day, provider error guards, active-run exclusion, two-hour dispatch cooldown and five-hour health limit. A failed check never counts as a deferral. No scheduling service can guarantee an hourly execution.
 
 For release verification replay the published schedule at 2026-12-23T15:00:00Z in the editorial gate and desktop/mobile reader. Check the first Sunday clash, all nine Christmas soap airings, both Sunday darts sessions, RedZone, ordinary news exclusions, All Listings and date-specific channel details. Compare the next publication against its own source evidence and the accepted ledger.
+
+## V392 preventive refresh and protected outlets
+
+The 24 December 06:10 refresh reused the 00:16 checks for BBC One, ITV1 and RTÉ One. At 10:10 all four dated originals needed review before the next four hours elapsed. On the day of a dated original, recheck its authorised schedule from four hours of age. Other channels keep their usual interval. Use newer exact evidence up to eight hours ahead when it covers the full window. If that optional check cannot improve the evidence, keep the normal four-hour review requirement. Neither check extends any source lifetime.
+
+After 75 minutes without a new edition, a healthy guide can request a due-only refresh when a dated original will lose evidence within six hours and before it airs. The outlet must have a successful check at least four hours old. Provider access or transport errors suppress this extra trigger. Existing failure alarms, active-run exclusion, two-hour cooldown and the five-hour snapshot limit stay in place.
+
+On 23 December the 19:37 edition deferred Sky Sports Main Event for 27 December. The 21:00 join was still protected even though the 19:00 Sky Sports Darts transmission was present. Reserve due channel checks for active championship and RedZone outlets in the accepted ledger, including after cache loss. Explicitly changed and finished transmissions release their reservations. All checks share the existing 100-request budget and pacing. The ledger cannot create a listing or renew a check.
+
+Regression cases are in tests/test_refresh_guard.py. Replay Pages runs 51420749148 and 51524090976 at the incident clocks above, then verify the recovered edition from run 51562866813. The reader and its cache version are unchanged. Roll back by reverting the V392 commit on current main and refreshing through the normal workflow.

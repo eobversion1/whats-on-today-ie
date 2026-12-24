@@ -55,8 +55,8 @@ def within_week(row, now):
     return today.isoformat() <= row.get("date", "") < (today + timedelta(days=7)).isoformat()
 
 
-def deadline(row, now):
-    return max(now, min(utc(row["start"]), now + timedelta(hours=4)))
+def deadline(row, now, hours=4):
+    return max(now, min(utc(row["start"]), now + timedelta(hours=hours)))
 
 
 def proof_signature(row):
@@ -158,16 +158,21 @@ def renew_rows(rows, bindings, now):
     result = []
     renewed = 0
     for row in rows:
-        if not original(row) or not within_week(row, now) or fresh(row, deadline(row, now)):
+        if not original(row) or not within_week(row, now) or fresh(row, deadline(row, now, 8)):
             result.append(row)
             continue
+        # Use a better exact check while there is still time to retry. An
+        # optional renewal must cover the entire lookahead. Otherwise keep
+        # the still-valid original and the usual four-hour hard requirement.
+        optional = fresh(row, deadline(row, now))
+        target = deadline(row, now, 8 if optional else 4)
         current_rows = candidates.get(slot(row), [])
         available = [r for r in current_rows
-                     if exact_end(r, row) and fresh(r, deadline(row, now))]
+                     if exact_end(r, row) and fresh(r, target)]
         # A fresh independent dated episode outranks a secondary repeat flag.
         independent = [r for r in available if r["source"] in EPISODES and positive(r)]
         sky = same_sky(current_rows, row)
-        if sky and not fresh(sky, deadline(row, now)):
+        if sky and not fresh(sky, target):
             sky = None
         proof = None
         method = None
@@ -191,7 +196,8 @@ def renew_rows(rows, bindings, now):
                     pass
         if not proof or utc(proof["verifiedAt"]) <= utc(row["verifiedAt"]):
             result.append(row)
-            LOG.warning("Editorial evidence needs recheck: %s %s", row["title"], row["start"])
+            if not optional:
+                LOG.warning("Editorial evidence needs recheck: %s %s", row["title"], row["start"])
             continue
         # The independent original-episode fact and current schedule check
         # have separate provenance. No source timestamp is set to the runner
