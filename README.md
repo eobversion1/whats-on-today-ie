@@ -1,4 +1,4 @@
-# What's On Today Ireland · V392 Preventive refresh and protected outlets
+# What's On Today Ireland · V393 Dated editorial picks
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -292,3 +292,13 @@ After 75 minutes without a new edition, a healthy guide can request a due-only r
 On 23 December the 19:37 edition deferred Sky Sports Main Event for 27 December. The 21:00 join was still protected even though the 19:00 Sky Sports Darts transmission was present. Reserve due channel checks for active championship and RedZone outlets in the accepted ledger, including after cache loss. Explicitly changed and finished transmissions release their reservations. All checks share the existing 100-request budget and pacing. The ledger cannot create a listing or renew a check.
 
 Regression cases are in tests/test_refresh_guard.py. Replay Pages runs 51420749148 and 51524090976 at the incident clocks above, then verify the recovered edition from run 51562866813. The reader and its cache version are unchanged. Roll back by reverting the V392 commit on current main and refreshing through the normal workflow.
+
+## V393 dated editorial picks
+
+Compare a proposed pick with the same Irish day's For You cards, timeline and viewing shortlist. Review the actual competition before giving a highlight extra weight. A listing in All Listings alone does not count as a personal recommendation.
+
+The optional `reviewedSlot` in the editorial catalogue applies only to a confirmed, matching title, category, authorised channel and start time on the correct Irish date. It cannot create a listing, mark an episode as new, renew verification or carry a review to a repeat. Followed live fixtures also require the reviewed competition and teams. Detailed recommendations can stay in For You only. The compact shortlist gives a bounded bonus to eligible reviewed prime-time picks using the same comparison for admission and film substitution. A stronger field can still keep them out.
+
+The Christmas check uses [the published V392 schedule](https://github.com/eobversion1/whats-on-today-ie/actions/runs/51657133351), [RTÉ’s Christmas highlights](https://www.rte.ie/entertainment/2026/1219/1602809-the-best-tv-from-christmas-eve-to-st-stephens-day/) and the live-labelled Sky Sports schedule. At 21:30 Irish time on 24 December, expect three additional For You transmissions on 24 December and four on 25 December. Only the Christmas Day viewing shortlist changes in the seven-day comparison. Heat at Celtics already has a personal listing. It competes for a headline alongside Gladiator II. Existing occasional seasonal film rules still apply. Recheck each release against its own current evidence.
+
+Run the V393 cases in tests/logic.test.mjs and the production browser gate at desktop and mobile widths. Reader and offline cache version 3930 travel together. To roll back, revert V393 on current main and use the normal refresh workflow with current listings.

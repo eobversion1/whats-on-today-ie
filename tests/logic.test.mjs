@@ -3083,3 +3083,64 @@ test("the 29 December eight-check gap is flagged, small gaps stay quiet",async()
   for(const current of [64,66,67,68])
     assert.equal(editorialCoverageNote({planned:68,current}),"");
 });
+
+test("V393 reviewed specials and films require the actual channel, date and transmission",()=>{
+  const now=new Date("2026-12-24T21:30:00Z");
+  const rows=[
+    ["Carúil na Nollag","rte-one",24,"18:20","19:20"],
+    ["Mortimer & Whitehouse: Gone Christmas Fishing","bbc-two-ni",24,"21:00","22:00"],
+    ["A Ghost Story for Christmas: The Bride's Chamber","bbc-two-ni",24,"22:00","22:35"],
+    ["The Princess Bride","vm-one",25,"16:30","18:30",1987],
+    ["Daniel Saves Christmas","rte-one",25,"21:30","22:00"],
+    ["Geantraí na Nollag 2026","tg4",25,"22:00","22:58"],
+    ["Gladiator II","rte-one",25,"22:00","23:59",2024],
+  ].map(([title,channel,n,start,end,year])=>{
+    const date="2026-12-"+n;
+    const raw=pickRow(title,{title,channel,date,category:year?"Films":"TV",source:"sky-epg-authorised",
+      start:date+"T"+start+":00Z",end:date+"T"+end+":00Z",verifiedAt:"2026-12-24T17:23:10Z",
+      providerNewFlag:false,providerNewLabel:false,editorial:null});
+    const match=(change,p=preferences)=>editorialMatch({...raw,...change},profile,p,catalogue300);
+    const editorial=match({});
+    assert.ok(editorial?.reviewedSlot,title);
+    assert.ok(!editorial.newFavourite && !editorial.broadcast);
+    for(const delta of [{channel:"other"},{source:"unverified"},{broadcast:"Repeat"},{publicationEligible:false},
+      {status:"cancelled"},{date:shift(date,1)},{start:date+"T02:30:00Z"},{stale:true},
+      {date:shift(date,1),start:shift(date,1)+"T"+start+":00Z"}])
+      assert.ok(!match(delta)?.reviewedSlot,title);
+    if(year) assert.equal(match({releaseYear:year+1}),null);
+    else assert.equal(match({},makePreferences({genres:[]})),null);
+    const row={...raw,editorial};
+    assert.ok(personalRelevant(row,preferences));
+    assert.ok(!personalRelevant(row,makePreferences({hidden:[title]})));
+    assert.ok(!personalRelevant(row,makePreferences({accessOnly:true,excludedChannels:[channel]})));
+    return row;
+  });
+  for(const date of ["2026-12-24","2026-12-25"]){
+    const cards=flattened(editorialEdition(rows,date,now,preferences,true));
+    assert.deepEqual(cards.map(i=>i.id).sort(),rows.filter(i=>i.date===date).map(i=>i.id).sort());
+    assert.deepEqual(editorialDiscoveries(cards,now),[]);
+    assert.deepEqual(eveningEditorial(rows,date,now,preferences).viewing.map(i=>i.id),
+      date==="2026-12-25"?["Gladiator II"]:[]);
+  }
+});
+
+test("V393 a reviewed live matchup competes once and can lose to stronger picks",()=>{
+  const date="2026-12-25", now=new Date("2026-12-24T21:30:00Z");
+  const raw=pickRow("heat",{date,category:"Sport",title:"Live NBA: Heat @ Celtics",competition:"NBA",
+    teams:["Miami Heat","Boston Celtics"],source:"sky-epg-authorised",channel:"sky-sports-main-event",
+    sportKind:"live-labelled-event",verifiedAt:"2026-12-24T17:23:10Z",start:date+"T19:30:00Z",end:date+"T22:00:00Z"});
+  const match=(change,p=preferences)=>editorialMatch({...raw,...change},profile,p,catalogue300);
+  const game={...raw,following:followMatch(raw,profile,preferences),editorial:match({})};
+  assert.ok(game.editorial.reviewedSlot);
+  assert.equal(match({broadcast:"Replay"}),null);
+  for(const delta of [{teams:["Miami Heat","Other"]},{start:date+"T20:30:00Z"},{channel:"other"}])
+    assert.ok(!match(delta)?.reviewedSlot);
+  assert.ok(!match({},makePreferences({unfollowed:["Boston Celtics"]}))?.reviewedSlot);
+  const rivals=Array.from({length:5},(_,n)=>pickRow("film"+n,{date,verifiedAt:raw.verifiedAt,
+    start:date+"T"+(12+n)+":00:00Z",end:date+"T"+(14+n)+":00:00Z",
+    editorial:{filmClassic:true,fit:4.9}}));
+  const picks=rows=>eveningEditorial([game,...rows],date,now,preferences).viewing;
+  assert.equal(picks(rivals).filter(i=>i.id===game.id).length,1);
+  assert.equal(picks(rivals.map(i=>({...i,editorial:{...i.editorial,seasonal:true}}))).some(i=>i.id===game.id),false);
+  assert.equal(eveningEditorial([game],date,new Date(date+"T22:01:00Z"),preferences).viewing.length,0);
+});

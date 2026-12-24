@@ -2882,5 +2882,137 @@
       "Action"
     ],
     "why": "Watch the editing in the Waterloo Station sequence. A phone call and a crowded concourse become a breathless game of pursuit."
+  },
+  "Carúil na Nollag": {
+    "category": "TV",
+    "regularMagazine": true,
+    "reviewedSlot": {
+      "start": "2026-12-24T18:20:00Z",
+      "channels": [
+        "rte-one"
+      ]
+    },
+    "genres": [
+      "Classical music"
+    ],
+    "strandChannel": "rte-one",
+    "forYouOnly": true,
+    "why": "Lisa Hannigan and the RTÉ Concert Orchestra bring a different sound to Christmas Eve in Kilkenny Castle."
+  },
+  "Mortimer & Whitehouse: Gone Christmas Fishing": {
+    "category": "TV",
+    "regularMagazine": true,
+    "reviewedSlot": {
+      "start": "2026-12-24T21:00:00Z",
+      "channels": [
+        "bbc-two-ni"
+      ]
+    },
+    "genres": [
+      "Comedy"
+    ],
+    "strandChannel": "bbc-two-ni",
+    "forYouOnly": true,
+    "why": "The pleasure of a trip with Bob and Paul is how far the conversation can wander while they wait for a bite."
+  },
+  "A Ghost Story for Christmas: The Bride's Chamber": {
+    "category": "TV",
+    "regularMagazine": true,
+    "reviewedSlot": {
+      "start": "2026-12-24T22:00:00Z",
+      "channels": [
+        "bbc-two-ni"
+      ]
+    },
+    "genres": [
+      "Drama"
+    ],
+    "strandChannel": "bbc-two-ni",
+    "forYouOnly": true,
+    "why": "A short, unsettling alternative to the Christmas Eve films, with just over half an hour to work its spell."
+  },
+  "The Princess Bride": {
+    "category": "Films",
+    "reviewedSlot": {
+      "start": "2026-12-25T16:30:00Z",
+      "channels": [
+        "vm-one"
+      ]
+    },
+    "year": 1987,
+    "filmTier": "acclaimed",
+    "modernClassic": true,
+    "genres": [
+      "Comedy",
+      "Adventure"
+    ],
+    "forYouOnly": true,
+    "why": "A grandfather reads a fairy tale to a sceptical grandson. The sword fights win him over before the kissing does."
+  },
+  "NBA: Heat @ Celtics": {
+    "category": "Sport",
+    "reviewedSlot": {
+      "start": "2026-12-25T19:30:00Z",
+      "channels": [
+        "sky-sports-main-event",
+        "sky-sports-mix",
+        "sky-sports-plus"
+      ]
+    },
+    "competition": "NBA",
+    "teams": [
+      "Miami Heat",
+      "Boston Celtics"
+    ],
+    "why": "Miami visit Boston in a Christmas Day game that starts at 7.30pm Irish time."
+  },
+  "Daniel Saves Christmas": {
+    "category": "TV",
+    "regularMagazine": true,
+    "reviewedSlot": {
+      "start": "2026-12-25T21:30:00Z",
+      "channels": [
+        "rte-one"
+      ]
+    },
+    "genres": [
+      "Comedy"
+    ],
+    "strandChannel": "rte-one",
+    "forYouOnly": true,
+    "why": "Daniel O’Donnell plays with his own wholesome image in a half-hour comedy from Donegal."
+  },
+  "Geantraí na Nollag 2026": {
+    "category": "TV",
+    "regularMagazine": true,
+    "reviewedSlot": {
+      "start": "2026-12-25T22:00:00Z",
+      "channels": [
+        "tg4"
+      ]
+    },
+    "genres": [
+      "Classical music"
+    ],
+    "strandChannel": "tg4",
+    "forYouOnly": true,
+    "why": "Irish traditional music meets the Brussels Philharmonic in a Christmas concert featuring a tribute to Dolores Keane."
+  },
+  "Gladiator II": {
+    "category": "Films",
+    "reviewedSlot": {
+      "start": "2026-12-25T22:00:00Z",
+      "channels": [
+        "rte-one"
+      ]
+    },
+    "year": 2024,
+    "filmTier": "major",
+    "reviewedMainstream": true,
+    "genres": [
+      "Action",
+      "Drama"
+    ],
+    "why": "Paul Mescal steps into the arena, but watch Denzel Washington working the corridors of power in Ridley Scott’s sequel."
   }
 }

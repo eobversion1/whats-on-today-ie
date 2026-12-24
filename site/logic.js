@@ -595,7 +595,13 @@ export function editorialMatch(item, profile, preferences, editorial) {
       .map(value=>Number(/^(\d{4})(?:-|$)/.exec(value)?.[1])).filter(Number.isFinite) : [];
   const actualYear = years[0];
   const conflictingYears = years.some(y=>y!==actualYear);
-  const catalogueEntry = conflictingYears ? null : (actualYear && editorial[normalize(title+" "+actualYear)] || editorial[title]);
+  // A review is an annotation on a confirmed transmission. Never carry it
+  // to a repeat, another region, a reschedule or an untimed announcement.
+  const entry = conflictingYears ? null : (actualYear && editorial[normalize(title+" "+actualYear)] || editorial[title]);
+  const slot = entry?.reviewedSlot;
+  const catalogueEntry = !slot || (entry.category===item.category && item.status==="confirmed" &&
+    item.source==="sky-epg-authorised" && item.start===slot.start && item.date===irelandDate(slot.start) &&
+    slot.channels.includes(item.channel) && !preferences.unfollowed.some(n=>programmeTitle({title:n})===title)) ? entry : null;
   const compatible = !catalogueEntry?.category ||
     (mediaType==="movie" ? catalogueEntry.category==="Films" : mediaType==="tv" ? catalogueEntry.category==="TV" : catalogueEntry.category===item.category);
   const curated = compatible && catalogueEntry && (!catalogueEntry.strandChannel || catalogueEntry.strandChannel===item.channel) && (!catalogueEntry.year || years.every(y=>Number(catalogueEntry.year)===y)) ? catalogueEntry : null;
@@ -705,8 +711,11 @@ export function editorialMatch(item, profile, preferences, editorial) {
       const rivalry=[["boston celtics","los angeles lakers"],["green bay packers","chicago bears"],
         ["philadelphia eagles","dallas cowboys"],["pittsburgh steelers","baltimore ravens"],
         ["san francisco 49ers","seattle seahawks"]].some(pair=>pair.every(n=>item.teams.map(normalize).includes(n)));
+      const reviewed = curated?.reviewedSlot && curated.competition===item.competition && curated.teams?.length===2 &&
+        curated.teams.every(team=>item.teams.includes(team) && !preferences.unfollowed.includes(team));
       return {fit:priorityTeam?5:decider?4.9:rivalry?4.5:4,priorityTeam,decider,rivalry,
-        why:priorityTeam?`You follow ${followed}.`:decider?"A decisive game in a competition you follow.":rivalry?"A rivalry game in a competition you follow.":`You follow ${followed}.`};
+        ...(reviewed ? {reviewedSlot:curated.reviewedSlot} : {}),
+        why:priorityTeam?`You follow ${followed}.`:reviewed?curated.why:decider?"A decisive game in a competition you follow.":rivalry?"A rivalry game in a competition you follow.":`You follow ${followed}.`};
     }
     if (item.sportKind === "live-labelled-event" && followed) {
       const primary = !!findGroup(item, (preferences.priorityFollows ?? []).map(name => [name]));
@@ -1320,6 +1329,8 @@ export function editorialDiscoveries(items, now, excluded=new Set(), limit=3) {
   if(limit<=0) return [];
   const candidates=items.filter(item=>{
     const e=item.editorial??{};
+    // Reviewed secondary slots already have a dedicated magazine card.
+    if(e.reviewedSlot && e.forYouOnly) return false;
     return !excluded.has(item.id)&&item.publicationEligible!==false&&item.status==="confirmed"&&
       !isStale(item,now)&&!elapsedLabel(item,now)&&!editorialReplay(item)&&!item.following&&
       !e.personalFavourite&&!e.secondaryRecommendation&&Number(e.fit)>=4.35&&typeof e.why==="string"&&!!e.why.trim()&&
@@ -2559,7 +2570,12 @@ export function eveningEditorial(items, day, now, preferences, dailyCandidates=i
   // slot; keep the bonus bounded and do not change the independent cover pick.
   const primeCinema=i=>i.category==="Films" && i.editorial?.filmTier==="acclaimed" && i.date===day &&
     localTime(i.start)>="19:00" && localTime(i.start)<"23:00" ? 4 : 0;
-  const priority=item=>dailyEditorialPriority(item,preferences,day)+(overviewFilm(item)?12:0)+filmDistinction(item)+primeCinema(item);
+  // Compare reviewed prime-time opportunities with the rest of *this*
+  // evening. No reserved place, second copy, or bonus for tomorrow's repeat.
+  const primeReview=i=>i.editorial?.reviewedSlot && !i.editorial.forYouOnly && !i.editorial.priorityTeam && i.date===day &&
+    localTime(i.start)>="19:00" && localTime(i.start)<"23:00" ? 12 : 0;
+  const distinction=i=>filmDistinction(i)+primeCinema(i)+primeReview(i);
+  const priority=item=>dailyEditorialPriority(item,preferences,day)+(overviewFilm(item)?12:0)+distinction(item);
   const ranked = picks.sort((a,b)=>Number(!!elapsedLabel(a,now))-Number(!!elapsedLabel(b,now))||priority(b)-priority(a)||a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const select = (rows, limit, key) => {
     const seen = new Set();
@@ -2623,7 +2639,7 @@ export function eveningEditorial(items, day, now, preferences, dailyCandidates=i
   }
   const compareFilms=(a,b)=>Number(preferences.saved.includes(b.id))-Number(preferences.saved.includes(a.id)) ||
     Number(overviewFilm(b))-Number(overviewFilm(a)) ||
-    (editorialPriority(b,preferences)+filmDistinction(b)+primeCinema(b))-(editorialPriority(a,preferences)+filmDistinction(a)+primeCinema(a)) ||
+    (editorialPriority(b,preferences)+distinction(b))-(editorialPriority(a,preferences)+distinction(a)) ||
     compareEditorialFilms(a,b,preferences);
   const film=watch.filter(i=>i.category==="Films").sort(compareFilms)[0];
   const currentFilm=viewing.filter(i=>i.category==="Films"&&!imminentClassic(i,now)&&!preferences.saved.includes(i.id)).sort((a,b)=>compareFilms(b,a))[0];
