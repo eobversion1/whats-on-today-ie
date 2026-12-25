@@ -27,6 +27,8 @@ class Service:
 # Exact Irish cinema rebrands. Keep the saved channel ID and require the
 # observed EPG number, both cinema groups and HD broadcast in the directory.
 CINEMA_BRANDS = {
+    Service("4018", "sky-cinema-family", "IE", "SkyShaunHD", "HD"): ("304", "Sky Shaun HD"),
+    Service("4062", "sky-cinema-thriller", "IE", "Sky M:I HD", "HD"): ("309", "Sky M:I HD"),
     Service("4018", "sky-cinema-family", "IE", "SkyJumanjiHD", "HD"): ("304", "Sky Jumanji HD"),
     Service("4015", "sky-cinema-greats", "IE", "Favourites HD", "HD"): ("307", "Sky Cinema Favourites HD"),
     Service("4062", "sky-cinema-thriller", "IE", "Sky Bourne HD", "HD"): ("309", "Sky Bourne HD"),

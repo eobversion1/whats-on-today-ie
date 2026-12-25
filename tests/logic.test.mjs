@@ -3144,3 +3144,48 @@ test("V393 a reviewed live matchup competes once and can lose to stronger picks"
   assert.equal(picks(rivals.map(i=>({...i,editorial:{...i.editorial,seasonal:true}}))).some(i=>i.id===game.id),false);
   assert.equal(eveningEditorial([game],date,new Date(date+"T22:01:00Z"),preferences).viewing.length,0);
 });
+
+test("St Stephen's Day selections stay on their reviewed Irish transmissions",()=>{
+  const date="2026-12-26", now=new Date("2026-12-25T13:50:00Z");
+  const rows=[
+    ["Wicked","rte-one","18:30","21:20",2024],
+    ["Wild London with David Attenborough","rte2","20:35","21:40"],
+    ["Mission Impossible: Dead Reckoning","rte-one","21:40","00:35",2023],
+    ["The Holdovers","rte2","21:40","00:05",2023]
+  ].map(([title,channel,start,end,year])=>{
+    const raw=pickRow(title,{title,channel,date,category:year?"Films":"TV",source:"sky-epg-authorised",
+      start:date+"T"+start+":00Z",end:(end<start?shift(date,1):date)+"T"+end+":00Z",
+      verifiedAt:"2026-12-25T13:00:00Z",providerNewFlag:false,providerNewLabel:false,editorial:null});
+    const match=(delta,p=preferences)=>editorialMatch({...raw,...delta},profile,p,catalogue300);
+    const editorial=match({});
+    assert.ok(editorial?.reviewedSlot,title);
+    for(const delta of [{channel:"other"},{broadcast:"Repeat"},{publicationEligible:false},
+      {status:"cancelled"},{date:shift(date,1),start:shift(date,1)+"T"+start+":00Z"},{stale:true}])
+      assert.ok(!match(delta)?.reviewedSlot,title);
+    if(year) assert.equal(match({releaseYear:year+1}),null);
+    else assert.equal(match({},makePreferences({genres:[]})),null);
+    const row={...raw,editorial};
+    assert.ok(personalRelevant(row,preferences));
+    assert.ok(!personalRelevant(row,makePreferences({hidden:[title]})));
+    assert.ok(!personalRelevant(row,makePreferences({accessOnly:true,excludedChannels:[channel]})));
+    return row;
+  });
+  const cards=flattened(editorialEdition(rows,date,now,preferences,true));
+  assert.deepEqual(cards.map(i=>i.id).sort(),rows.map(i=>i.id).sort());
+  assert.deepEqual(eveningEditorial(rows,date,now,preferences).viewing.map(i=>i.id),["The Holdovers"]);
+});
+
+test("A full weekend film section still shows the reviewed transmission without expanding the shortlist",()=>{
+  const date="2026-12-26", now=new Date("2026-12-25T13:50:00Z");
+  const film=(id,fit)=>pickRow(id,{date,start:date+"T21:40:00Z",end:"2026-12-27T00:35:00Z",
+    verifiedAt:"2026-12-25T13:00:00Z",editorial:{fit,filmTier:"major",forYouOnly:true}});
+  const busy=Array.from({length:9},(_,i)=>film("ordinary"+i,4.9));
+  const last=film("dead-reckoning",3.6);
+  const cards=rows=>flattened(editorialEdition(rows,date,now,preferences,true)).map(i=>i.id);
+  const baseline=cards([...busy,last]);
+  assert.equal(baseline.length,8);
+  assert.ok(!baseline.includes(last.id));
+  const reviewed={...last,editorial:{...last.editorial,reviewedSlot:{start:last.start,channels:[last.channel]}}};
+  assert.deepEqual(cards([...busy,reviewed]),[...baseline,last.id]);
+  assert.deepEqual(eveningEditorial([...busy,reviewed],date,now,preferences).viewing,[]);
+});

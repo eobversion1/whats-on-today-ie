@@ -196,10 +196,29 @@ def elapsed_greats_gap(rows, requested_day, now):
                        coverage["overlapSeconds"] == 0) else 0
 
 
+def elapsed_schedule_gap(rows, day, now):
+    """Report partial coverage only for a documented, elapsed gap."""
+    gap = elapsed_greats_gap(rows, day, now)
+    if gap or not now or day != "2026-12-25" or now < utc(day + "T06:05:00Z"):
+        return gap
+    # Sky's Irish RTÉ News schedule leaves five minutes between EuroNews
+    # blocks. Do not join the blocks or infer what aired in the interval.
+    if not rows or any(r.get("scheduleRegion") != "IE" or r.get("skyServiceId") != "2804"
+                       or r.get("channel") != "rte-news" for r in rows):
+        return 0
+    left, right = utc(day + "T06:00:00Z"), utc(day + "T06:05:00Z")
+    if (not any(r["title"] == "EuroNews" and utc(r["end"]) == left for r in rows)
+            or not any(r["title"] == "EuroNews" and utc(r["start"]) == right for r in rows)
+            or any(utc(r["start"]) < right and utc(r["end"]) > left for r in rows)):
+        return 0
+    coverage = sky_epg.coverage(rows, requested_day="20261225")
+    return 300 if coverage["gapSeconds"] == 300 and not coverage["overlapSeconds"] else 0
+
+
 def checked_sky_day(rows, day, now=None):
     """Keep normal full-day validation; disclose a verified partial day."""
     coverage = sky_epg.coverage(rows, requested_day=day.replace("-", ""))
-    gap = elapsed_greats_gap(rows, day, now) if coverage["gapSeconds"] else 0
+    gap = elapsed_schedule_gap(rows, day, now) if coverage["gapSeconds"] else 0
     if not gap:
         coverage_error(coverage)
     selected = [schedule_row(row) for row in rows if row['date'] <= day and
@@ -588,7 +607,7 @@ def valid_cached_epg_unit(name, unit):
             gap = unit["partialCoverageSeconds"]
             if (source != SKY or type(gap) is not int or not 0 < gap <= 1800 or
                     not unit.get("succeededAt") or
-                    elapsed_greats_gap(rows, day, utc(unit["succeededAt"])) != gap):
+                    elapsed_schedule_gap(rows, day, utc(unit["succeededAt"])) != gap):
                 return False
         return True
     except (AttributeError, KeyError, TypeError, ValueError, OverflowError):

@@ -3014,5 +3014,74 @@
       "Drama"
     ],
     "why": "Paul Mescal steps into the arena, but watch Denzel Washington working the corridors of power in Ridley Scott’s sequel."
+  },
+  "Wicked": {
+    "category": "Films",
+    "reviewedSlot": {
+      "start": "2026-12-26T18:30:00Z",
+      "channels": [
+        "rte-one"
+      ]
+    },
+    "genres": [
+      "Musical",
+      "Drama"
+    ],
+    "why": "Watch how Cynthia Erivo and Ariana Grande turn a squabble over a shared room into the friendship at the heart of Oz.",
+    "year": 2024,
+    "filmTier": "major",
+    "reviewedMainstream": true,
+    "forYouOnly": true
+  },
+  "Wild London with David Attenborough": {
+    "category": "TV",
+    "reviewedSlot": {
+      "start": "2026-12-26T20:35:00Z",
+      "channels": [
+        "rte2"
+      ]
+    },
+    "genres": [
+      "Documentary"
+    ],
+    "why": "David Attenborough goes looking for wildlife in his own city. A one-hour change of pace between the evening films.",
+    "regularMagazine": true,
+    "strandChannel": "rte2",
+    "forYouOnly": true
+  },
+  "Mission Impossible: Dead Reckoning": {
+    "category": "Films",
+    "reviewedSlot": {
+      "start": "2026-12-26T21:40:00Z",
+      "channels": [
+        "rte-one"
+      ]
+    },
+    "genres": [
+      "Action",
+      "Thriller"
+    ],
+    "why": "The motorbike jump gets the headlines. The real fun is watching Tom Cruise and Hayley Atwell negotiate Rome in a tiny yellow Fiat.",
+    "year": 2023,
+    "filmTier": "major",
+    "reviewedMainstream": true,
+    "forYouOnly": true
+  },
+  "The Holdovers": {
+    "category": "Films",
+    "reviewedSlot": {
+      "start": "2026-12-26T21:40:00Z",
+      "channels": [
+        "rte2"
+      ]
+    },
+    "genres": [
+      "Comedy",
+      "Drama"
+    ],
+    "why": "A teacher, a pupil and the school cook spend Christmas in an almost empty boarding school. Paul Giamatti makes the most of every barbed exchange.",
+    "year": 2023,
+    "filmTier": "acclaimed",
+    "reviewedMainstream": true
   }
 }

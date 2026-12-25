@@ -59,6 +59,8 @@ class PublicEPGTests(TestCase):
 
     def test_december_cinema_renames_preserve_only_exact_irish_services(self):
         for sid, name, number, channel, label in (
+                ('4018', 'SkyShaunHD', '304', 'sky-cinema-family', 'Sky Shaun HD · 304'),
+                ('4062', 'Sky M:I HD', '309', 'sky-cinema-thriller', 'Sky M:I HD · 309'),
                 ('4018', 'Spider-Man HD', '304', 'sky-cinema-family', 'Spider-Man HD · 304'),
                 ('4016', 'SkyHallmark+HD', '310', 'sky-cinema-drama', 'Sky Hallmark+ HD · 310'),
                 ('4017', 'MockingjayHD', '311', 'sky-cinema-sci-fi-horror', 'Mockingjay HD · 311')):
@@ -66,7 +68,7 @@ class PublicEPGTests(TestCase):
                 raw = directory(sid=sid)
                 entry = raw['services'][0]
                 entry.update(t=name, c=number, sg=6, xsg=6)
-                for change in (dict(t=name+'1'), dict(c='309'), dict(sg=7), dict(xsg=1),
+                for change in (dict(t=name+'1'), dict(c='308'), dict(sg=7), dict(xsg=1),
                                dict(sf='SD'), dict(adult=True), dict(avail=['OTT']), dict(sid='4019')):
                     self.assertFalse(sky_epg.services({'services': [{**entry, **change}]}, region='IE'))
                 self.assertFalse(sky_epg.services(raw, region='NI'))
@@ -624,6 +626,30 @@ class GreatsPartialCoverageTests(TestCase):
         deferred=refresh.defer_job(job,unit,NOW+timedelta(hours=7))
         self.assertEqual(deferred["error"],"DeferredError")
         self.assertTrue(refresh.published_snapshot({name:deferred},NOW+timedelta(hours=7),NOW.date(),NOW.date())["listings"][0]["stale"])
+
+    def test_rte_news_christmas_gap_stays_partial_and_must_already_have_ended(self):
+        from test_sky_epg import service
+        day = "2026-12-25"
+        now = datetime(2026, 12, 25, 7, tzinfo=UTC)
+        rows = sky_epg.parse_schedule(schedule(
+            event(day+"T00:00:00Z", 21600, "a", title="EuroNews"),
+            event(day+"T06:05:00Z", 64500, "b", title="EuroNews"),
+            sid="2804", day="20261225"), service=service("IE", "2804"), requested_day="20261225")
+        selected = epg.checked_sky_day(rows, day, now)
+        self.assertEqual(selected.gap_seconds, 300)
+        self.assertEqual(len(selected), 2)
+        name = "sky:IE:2804:" + day
+        unit = refresh.run_job(refresh.Job(name, epg.SKY, day, 6, lambda: selected, False), {}, now, False)
+        self.assertTrue(epg.valid_cached_epg_unit(name, unit))
+        self.assertFalse(epg.valid_cached_epg_unit(name, {**unit, "partialCoverageSeconds": 60}))
+        self.assertEqual(epg.channel_checks({name: unit})[day]["rte-news"]["status"], "failed")
+        for change in (dict(title="Other"), dict(channel="rte-one"), dict(skyServiceId="2816"),
+                       dict(start=day+"T06:06:00Z"), dict(end=day+"T23:59:00Z")):
+            identity = {k: v for k, v in change.items() if k in ("channel", "skyServiceId")}
+            with self.assertRaises(epg.ScheduleGapError):
+                epg.checked_sky_day([{**rows[0], **identity}, {**rows[1], **change}], day, now)
+        with self.assertRaises(epg.ScheduleGapError):
+            epg.checked_sky_day(rows, day, now.replace(hour=6, minute=4))
 
     def test_gap_and_overlap_guards_remain_strict(self):
         for intervals,sid,clock in [

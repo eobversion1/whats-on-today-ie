@@ -2341,14 +2341,17 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     JSON.stringify([item.category,item.id]) : protectedNFL(item) || protectedDarts(item) ? sportSessionKey(item) : item.editorial?.lateNightFavourite ? JSON.stringify(["late-night-favourite",item.editorial.lateNightFavourite,item.date]) : JSON.stringify([item.category, item.category === "Streaming" ? [item.platform, item.date, item.season] : "",
     item.category === "Streaming" ? item.seriesId || item.tmdb?.id || normalize(item.title) :
       item.eventId || item.episodeId || (item.programmeId ? [item.programmeId,item.season,item.episodeNumber,item.episodeTitle] : item.id)]);
-  function pick(rows, count) {
+  function pick(rows, count, includeReviewedFilms=false) {
     const result = [];
     for (const item of rows) {
+      // Keep explicitly reviewed transmissions visible when the detailed
+      // film section fills up. The cover and overview retain their limits.
+      if (result.length >= count && !item.editorial?.reviewedSlot) continue;
       const key = contentKey(item);
       if (used.has(key)) continue;
       used.add(key);
       result.push(item);
-      if (result.length === count) break;
+      if (result.length === count && !includeReviewedFilms) break;
     }
     return result;
   }
@@ -2394,7 +2397,7 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     ["Films", "Classic & vintage cinema", item => item.category === "Films" && item.editorial?.filmClassic && recommended(item), Number.MAX_SAFE_INTEGER],
     ["Films", "Secondary films", item => item.category === "Films" && item.editorial?.secondaryRecommendation && recommended(item), Number.MAX_SAFE_INTEGER],
     ["Films", "Modern classics", item => item.category === "Films" && item.editorial?.modernClassic && recommended(item), 4],
-    ["Films", "Major films on main TV channels", item => item.category === "Films" && !item.editorial?.filmClassic && !item.editorial?.daytimeFilm && filmOutletTier(item) === "mainstream" && recommended(item), weekend?8:5],
+    ["Films", "Major films on main TV channels", item => item.category === "Films" && !item.editorial?.filmClassic && !item.editorial?.daytimeFilm && filmOutletTier(item) === "mainstream" && recommended(item), weekend?8:5, true],
     ["Films", "Selected Film4, Sky Cinema & specialist films", item => item.category === "Films" && !item.editorial?.filmClassic && !item.editorial?.daytimeFilm && filmOutletTier(item) === "specialist" && recommended(item), weekend?5:3],
     ["Films", weekend?"Weekend daytime movies":"Daytime movies", item => !!item.editorial?.daytimeFilm && recommended(item), weekend?8:4],
     ["TV", "Television highlights", item => regularOneShow(item) || !forOverview&&item.category==="TV"&&item.editorial?.regularMagazine, Number.MAX_SAFE_INTEGER],
@@ -2410,10 +2413,11 @@ export function editorialEdition(items, day, now, preferences, retainElapsed = f
     const order=([view,title])=>title==="Republic of Ireland football"||title.startsWith("Must-watch")?0:view==="News"?1:view==="Soaps"?2:view==="Films"?3:view==="TV"||view==="Radio"?4:5;
     definitions.sort((a,b)=>order(a)-order(b));
   }
-  const sections = definitions.map(([view, title, predicate, count]) => ({view, title,
+  const sections = definitions.map(([view, title, predicate, count, reviewedOverflow]) => ({view, title,
     // A non-sport lead must not shrink the five-place overview's eligible
     // sports pool to the four-place magazine section before protection runs.
-    items: pick(today.filter(predicate).filter(item=>!weekday || view!=="Soaps" || firstRunSoap(item) || regularSoap(item) || scheduledEveningSoap(item)), forOverview && view==="Sport" ? Math.max(5,count) : count)})).filter(section => section.items.length);
+    items: pick(today.filter(predicate).filter(item=>!weekday || view!=="Soaps" || firstRunSoap(item) || regularSoap(item) || scheduledEveningSoap(item)), forOverview && view==="Sport" ? Math.max(5,count) : count,
+      !forOverview && reviewedOverflow)})).filter(section => section.items.length);
   // Multi-day recommendations are rendered only by the separate planner.
   return {lead, sections, upcoming:[], upcomingPremium:[]};
 }
