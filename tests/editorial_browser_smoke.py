@@ -247,6 +247,9 @@ def main():
                   guests=["Invited Artist"], musicalGuests=["Test Ensemble"]),
             timed("Shetland", "TV", "bbc-one-ni", 21, programmeId="sky:synthetic"),
             timed("Shetland", "TV", "bbc-one", 21, season=11, episodeNumber=6, episodeId="tvmaze:synthetic"),
+            listing("Synthetic Christmas takeover", "Radio", "verified", source, channel="rte-gold",
+                    day=day.isoformat(), status="announced", significance=4, verifiedAt=stamp,
+                    hosts=["Synthetic Presenter"], theme="Christmas music selection"),
             timed("Synthetic Concert", "Radio", "rte-gold", 22, genres=["Classical music"]),
             timed("Fair City", "Soaps", "rte-one", 20),
             timed("New: Coronation Street", "TV", "vm-one", 20),
@@ -316,6 +319,11 @@ def main():
                 page.goto(preview + "/" + portable.name,timeout=10000)
                 ctx.set_offline(True)
                 expect(page.locator('a[href*="tvmaze.com"]')).to_have_count(0)
+                notice = page.locator(".announcement-card").filter(has_text="Synthetic Christmas takeover")
+                expect(notice).to_have_count(1)
+                assert notice.inner_text().strip().splitlines() == [
+                    "Synthetic Christmas takeover", "RTÉ Gold · Time to be confirmed", "Programme details"]
+                expect(notice).to_have_accessible_name(re.compile("Programme details"))
                 expect(page.locator(".footer")).not_to_contain_text("TVmaze")
                 expect(page.locator(".footer")).not_to_contain_text("CC BY-SA 4.0")
                 page.locator(".footer [data-view=\"Source health\"]").click()

@@ -2,7 +2,7 @@ import {
   nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, viewingClashes, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatcher, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, priorityDarts, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3931";
+} from "./logic.js?v=3932";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -508,6 +508,23 @@ function coverArt(item) {
   </svg>`;
 }
 
+// Keep untimed notices separate from confirmed picks. Full credits and
+// source notes remain available through the usual programme disclosure.
+function announcementSection(items, planner = false) {
+  if (!items.length) return "";
+  const cards = items.map(item => {
+    const outlet = viewingOptions(item) || item.category;
+    const timing = item.start ? localTime(item.start)+" (provisional)" : "Time to be confirmed";
+    return `<button type="button" class="highlight-card edition-card edition-compact announcement-card ${tonal[item.category]}" data-open="${escape(item.id)}" data-open-date="${escape(item.date)}">
+      <strong>${escape(displayTitle(item))}</strong>
+      <span class="edition-context">${escape(outlet)} · ${escape(timing)}</span>
+      <span class="edition-action"><span class="visually-hidden">Programme details</span>${icon("chevron",16)}</span>
+    </button>`;
+  }).join("");
+  return `<section class="${planner ? "planner-announced" : "edition-section"}" aria-label="Announced programmes">
+    <div class="edition-grid">${cards}</div></section>`;
+}
+
 function editorialCard(item, lead = false, compact = false) {
   const year = item.tmdb?.year ?? item.editorial?.year;
   const time = item.category === "Streaming" ? "New release" : localTime(item.start) + (item.end ? "–"+(item.endConfidence==="estimated"?"≈":"")+localTime(item.end) : "");
@@ -559,7 +576,7 @@ function weekPlanner(items,days=state.range,start=selectedDay()) {
       ${editorialCoverageNotice(date)}
       ${picks.length ? `<div class="edition-grid">${picks.sort(byTime).map(i=>editorialCard(i,false,true)).join("")}</div>` :
         announced.length ? "" : '<p class="secondary">No timed picks from available listings.</p>'}
-      ${announced.length ? `<div class="planner-announced"><strong>Announced · time TBC</strong>${announced.map(i=>editorialCard(i,false,true)).join("")}</div>` : ""}
+      ${announcementSection(announced,true)}
     </section>`).join("")}</section>`;
 }
 let promotionCache;
@@ -617,9 +634,7 @@ function magazine(overview) {
   const announced=items.some(i=>i.status==="announced") ?
     weeklyEditorial(items,selectedDay(),1,state.now,state.preferences)[0].announced : [];
   const scheduleNote=planningCoverage(selectedDay());
-  const advance=announced.length ? `<section class="edition-section">
-    <div class="section-caption"><h2>Announced · time TBC</h2></div>
-    <div class="edition-grid">${announced.map(i=>editorialCard(i)).join("")}</div></section>` : "";
+  const advance=announcementSection(announced);
   if(!lead && !sections.length && advance) return advance;
   if (!lead && !sections.length && personalStreamingReleases(items,selectedDay(),state.now,state.preferences).length) return "";
   if (!lead && !sections.length) return `<section class="edition-quiet"><h2>${scheduleNote.state==="checked"?"No personal picks for this date":"No confirmed personal picks from available listings"}</h2><p>Browse the available listings below.</p></section>`;

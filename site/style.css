@@ -907,3 +907,19 @@ html {scroll-padding-top:82px;}
 @media (max-width:480px) {
   .magazine .section-caption {flex-wrap:wrap;row-gap:4px;}
 }
+
+/* An announced programme is a single, tappable notice. */
+.edition-card.announcement-card {
+  grid-template-columns:minmax(0,1fr) auto;
+  gap:4px 12px;
+  min-height:0;
+  padding:12px 14px;
+  border:1px solid var(--subtle-line);
+  border-left:3px solid var(--tone);
+  border-radius:5px;
+  background:var(--surface);
+}
+.announcement-card > strong {overflow-wrap:anywhere;}
+.announcement-card .edition-context {grid-column:1;grid-row:2;}
+.announcement-card .edition-action {grid-row:1/3;}
+.announcement-card:hover {background:var(--hover);}
