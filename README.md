@@ -352,3 +352,7 @@ The [V396 reference](https://github.com/eobversion1/whats-on-today-ie/actions/ru
 - Review absent RTÉ Gold timing within the next three guide dates. Keep partial Times Radio checks visible and leave recovery to the existing refresh. These advisories request evidence without manufacturing slots, extending expiry or triggering futile network retries.
 
 The production browser gate checks eligible overnight streams in the preceding evening’s magazine, and the reviewed simulcast in both personal views including its alternatives. Run the V397 reader tests, TG4 continuity and operational tests, the seven-day rehearsal, and the real desktop and mobile comparison. For a rollback, revert the affected reader and cache changes together and run the guarded refresh. Retain the TG4 outlet mapping while the accepted ledger contains its bindings.
+
+### Reader maintenance · 3971
+
+Use `python3 scripts/reader_version.py 3971` with the target version for a release. The last digit identifies the cache patch. The updater checks all three files before changing the reader label, cache name and local asset URLs. The release regression uses 3960 because those digits also occur in the cover illustration colour #396065. Restore that original colour and retain the V397 editorial choices.
