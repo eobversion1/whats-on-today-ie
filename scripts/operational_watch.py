@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 DUBLIN = ZoneInfo("Europe/Dublin")
 MAX_SNAPSHOT_AGE = timedelta(hours=5)
+MISSED_REFRESH_AGE = timedelta(hours=2)
 PREVENTIVE_AGE = timedelta(hours=3)
 RECOVERY_COOLDOWN = timedelta(hours=2)
 ACTIVE = {"queued", "in_progress", "requested", "waiting", "pending"}
@@ -40,13 +41,19 @@ def age_reasons(snapshot, now):
 
 
 def preventive_due(snapshot, now):
-    """Allow two hours for a delayed refresh, without moving the health limit."""
-    return PREVENTIVE_AGE <= now - stamp(snapshot["attemptedAt"]) < MAX_SNAPSHOT_AGE
+    """Use an earlier due-only opportunity when both EPG feeds are safe to retry."""
+    age = now - stamp(snapshot["attemptedAt"])
+    if MISSED_REFRESH_AGE <= age < PREVENTIVE_AGE:
+        return safe_epg_checks(snapshot)
+    return PREVENTIVE_AGE <= age < MAX_SNAPSHOT_AGE
 
 
 def safe_epg_checks(snapshot):
     epg = {"sky-epg-authorised", "bbc-rms-authorised"}
-    safe = {"DeferredError", "ScheduleGapError", "ScheduleOverlapError", "ScheduleIdentityError"}
+    # IncompleteDay records a verified gap in one day, not a provider pause.
+    # The affected check stays incomplete and never counts as a deferral.
+    safe = {"DeferredError", "ScheduleGapError", "ScheduleOverlapError",
+            "ScheduleIdentityError", "IncompleteDay"}
     feeds = {f["id"]: f for f in snapshot.get("sources", []) if f.get("id") in epg}
     return set(feeds) == epg and all(set(f.get("errors", [])) <= safe for f in feeds.values())
 

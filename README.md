@@ -312,3 +312,11 @@ The [Irish directory](https://awk.epgsky.com/hawk/linear/services/4104/50) and C
 The eleven new pairs in guide/reconciliation_reviews.json preserve both observations in a single listing only while the exact reviewed inputs remain current. A revised episode number on Channel 4's Alternative Christmas Message requires a new match. The 30 December Countdown finish is 13:15, with the other feed's 13:20 estimate retained in corroboration. All source checks, requests and refresh limits remain in force.
 
 Run the existing Python, Node, publication and browser suites, then check the seven-day report and All Listings at 390 and 1280 pixels. Reader and offline cache version 3931 travel together. Revert this patch on current main and use the normal guarded refresh to roll back to V393 behaviour.
+
+## V394 · Recovery after missed hourly refreshes
+
+On 26 December the 08:35 UTC watchdog saw the 05:47 guide with 156 deferred checks. A documented partial day on the Sky feed prevented a catch-up for unrelated services. The watchdog now recognises IncompleteDay as a coverage gap. It never counts that gap as a deferral or marks the affected service current.
+
+The refresh is scheduled hourly at minute 17. Health checks at minutes 7, 22, 37 and 52 can request a due-only refresh from two hours of age when both EPG feeds pass the existing safety checks. Missing feeds, transport errors, access restrictions and rate limits block the earlier opportunity. The normal three-hour fallback, five-hour health limit, active-run exclusion, two-hour dispatch cooldown and 100-request budget remain in place. GitHub may delay both schedules.
+
+Run the December 26 cases in tests/test_operational_watch.py and verify the next public release in Source Health. To roll back, revert V394 on current main and allow the guarded refresh to republish current data. No reader or editorial changes.

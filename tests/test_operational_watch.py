@@ -191,6 +191,45 @@ def stamp_for_test(value):
     return datetime.fromisoformat(value.replace("Z","+00:00"))
 
 class RefreshTimingTests(unittest.TestCase):
+    def test_december_26_incomplete_day_does_not_block_unrelated_catchup(self):
+        from scripts.operational_watch import coverage_backlog, preventive_due
+        start = stamp_for_test("2026-12-26T05:47:04Z")
+        now = stamp_for_test("2026-12-26T08:35:24Z")
+        sky = {"id": "sky-epg-authorised",
+               "errors": ["DeferredError", "IncompleteDay", "ScheduleGapError"]}
+        checks = {}
+        for offset, deferred in enumerate((0, 25, 0, 0, 11, 52, 68)):
+            day = (start.date() + timedelta(days=offset)).isoformat()
+            checks[day] = {str(i): {"status": "deferred" if i < deferred else "complete"}
+                           for i in range(68)}
+        checks["2026-12-31"]["67"]["status"] = "failed"
+        data = {"attemptedAt": start.isoformat(), "channelChecks": checks,
+                "sources": [sky, {"id": "bbc-rms-authorised", "errors": ["DeferredError"]}]}
+        self.assertTrue(coverage_backlog(data, now))
+        self.assertIsNone(recovery_blocker([], now))
+        self.assertFalse(age_reasons(data, now))
+        for error in ("HTTP 403", "HTTP 429", "HTTP 503", "TimeoutError", "unknown"):
+            with self.subTest(error=error):
+                sky["errors"].append(error)
+                self.assertFalse(coverage_backlog(data, now))
+                self.assertFalse(preventive_due(data, now))
+                sky["errors"].pop()
+
+    def test_missed_hourly_runs_with_no_backlog(self):
+        from scripts.operational_watch import coverage_backlog, preventive_due
+        start = stamp_for_test("2026-12-26T05:47:04Z")
+        data = {"attemptedAt": start.isoformat(), "sources": [
+            {"id": "sky-epg-authorised", "errors": []},
+            {"id": "bbc-rms-authorised", "errors": []}]}
+        due = start + timedelta(hours=2)
+        self.assertFalse(coverage_backlog(data, due))
+        self.assertFalse(preventive_due(data, due - timedelta(seconds=1)))
+        self.assertTrue(preventive_due(data, due))
+        self.assertFalse(preventive_due(data, start + timedelta(hours=5)))
+        data["sources"].pop()
+        self.assertFalse(preventive_due(data, due))
+        self.assertTrue(preventive_due(data, start + timedelta(hours=3)))
+
     def test_december_21_delayed_schedule(self):
         from scripts.operational_watch import preventive_due
         data = {"attemptedAt": "2026-12-21T10:41:00Z"}
