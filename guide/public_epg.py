@@ -424,8 +424,27 @@ def priority_plan(plan, today, previous=None):
     return sorted(ordered, key=lambda job: 0 if job.day in (None, today) else share.get(job.name, 2))
 
 
-# Christmas week coverage, limited to the approved seven-day window.
+# Dated priorities only apply inside the existing seven-day window.
 CHRISTMAS_DAYS = frozenset({"2026-12-24", "2026-12-25", "2026-12-26"})
+NEW_YEAR_DAYS = frozenset({"2026-12-31", "2027-01-01"})
+HOLIDAY_DAYS = CHRISTMAS_DAYS | NEW_YEAR_DAYS
+
+# BBC One and ITV1 already have fixed positions, as do near-term sports.
+# These are the remaining essential outlets in the movable forward queue.
+FORWARD_CHANNELS = (
+    "rte-one", "rte2", "bbc-one-ni", "vm-one", "tg4", "bbc-two-ni",
+    "channel-4", "5", "film4", "bbc-radio-3-unwind", "bbc-radio-3", "gold",
+)
+FORWARD_RANK = {channel: rank for rank, channel in enumerate(FORWARD_CHANNELS)}
+
+
+def _essential_rank(job):
+    parts = job.name.split(":")
+    if job.source == BBC:
+        channel = bbc_rms.SERVICES[parts[1]]
+    else:
+        channel = sky_epg.SEEDS[parts[1]][parts[2]][0]
+    return FORWARD_RANK.get(channel)
 
 
 def _forward_order(job, previous, recovered):
@@ -440,10 +459,11 @@ def _forward_order(job, previous, recovered):
     if (previous.get(job.name, {}).get("error") == "ScheduleIdentityError"
             and service in recovered):
         return 1
-    if job.day in CHRISTMAS_DAYS and parts[0] == "sky":
+    if job.day in HOLIDAY_DAYS and parts[0] == "sky":
         channel = sky_epg.SEEDS[parts[1]][parts[2]][0]
-        if channel in {"5", "sky-arts", "sky-cinema-christmas", "sky-cinema-greats",
-                       "sky-cinema-premiere", "sky-sports-mix", "sky-sports-plus"}:
+        if (channel in {"5", "sky-arts", "sky-cinema-greats", "sky-cinema-premiere",
+                        "sky-sports-mix", "sky-sports-plus"}
+                or job.day in CHRISTMAS_DAYS and channel == "sky-cinema-christmas"):
             return 2
         if channel.startswith("sky-cinema-") or service in SECONDARY_WEEKLY_JOBS:
             return 3
@@ -451,9 +471,9 @@ def _forward_order(job, previous, recovered):
 
 
 def _forward_weight(day, count):
-    # First fill the same 22-check floor everywhere. Then give Christmas
+    # First fill the same 22-check floor everywhere. Then give holiday
     # dates a bounded lead of up to six checks, without changing any TTL.
-    if day in CHRISTMAS_DAYS:
+    if day in HOLIDAY_DAYS:
         return count - min(6, max(0, count - 22) / 3)
     return count
 
@@ -505,23 +525,33 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
         queues[job.day].append(job)
         movable.add(job.name)
 
-    # Rank only due, movable jobs within each date. Nearest date wins ties.
-    # This prevents a freshly added day at the end of the horizon from
-    # consuming the remaining budget while an intermediate date goes empty.
+    # Count missing core services separately. A date with 56 current checks
+    # can still be missing every main broadcaster. Fill the largest essential
+    # gap first, then balance total coverage. Nearest date wins ties.
     heap = []
+    gaps = defaultdict(int)
+
+    def enqueue(day, count):
+        weight = -gaps[day] if gaps[day] else _forward_weight(day, count)
+        heappush(heap, (weight, day, count))
+
     for day, jobs in queues.items():
-        if jobs:
-            if day in CHRISTMAS_DAYS or any(
-                    previous.get(j.name, {}).get("error") == "ScheduleIdentityError"
-                    and tuple(j.name.split(":")[1:3]) in recovered for j in jobs):
-                queues[day] = deque(sorted(jobs, key=lambda j: _forward_order(j, previous, recovered)))
-            heappush(heap, (_forward_weight(day, current[day]), day, current[day]))
+        essential, other = [], []
+        for job in jobs:
+            (essential if _essential_rank(job) is not None else other).append(job)
+        essential.sort(key=_essential_rank)
+        other.sort(key=lambda j: _forward_order(j, previous, recovered))
+        queues[day] = deque(essential + other)
+        gaps[day] = len(essential)
+        enqueue(day, current[day])
     balanced = deque()
     while heap:
         _, day, count = heappop(heap)
         balanced.append(queues[day].popleft())
+        if gaps[day]:
+            gaps[day] -= 1
         if queues[day]:
-            heappush(heap, (_forward_weight(day, count + 1), day, count + 1))
+            enqueue(day, count + 1)
     # A newly added date can still be ten checks behind Christmas Eve.
     # Counting every missing service equally previously let low-priority
     # channels on that date displace deferred Irish and regional networks.

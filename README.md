@@ -320,3 +320,13 @@ On 26 December the 08:35 UTC watchdog saw the 05:47 guide with 156 deferred chec
 The refresh is scheduled hourly at minute 17. Health checks at minutes 7, 22, 37 and 52 can request a due-only refresh from two hours of age when both EPG feeds pass the existing safety checks. Missing feeds, transport errors, access restrictions and rate limits block the earlier opportunity. The normal three-hour fallback, five-hour health limit, active-run exclusion, two-hour dispatch cooldown and 100-request budget remain in place. GitHub may delay both schedules.
 
 Run the December 26 cases in tests/test_operational_watch.py and verify the next public release in Source Health. To roll back, revert V394 on current main and allow the guarded refresh to republish current data. No reader or editorial changes.
+
+## V395 · Forward channel coverage and New Year
+
+The [26 December 12:33 UTC edition](https://github.com/eobversion1/whats-on-today-ie/actions/runs/51948287438) had 56 current checks for 29 December but had deferred RTÉ One, RTÉ2, BBC One, ITV1 and eight other key outlets. New Year's Eve had two current checks and 1 January had none.
+
+Keep today's priority, tomorrow's allocation, protected originals, live sport reservations and fixed BBC One and ITV1 positions. For the other due checks from day three onwards, first serve the date missing the most essential outlets, breaking ties by the nearer date. These outlets are RTÉ One, RTÉ2, BBC One NI, Virgin Media One, TG4, BBC Two NI, Channel 4, Channel 5, Film4, BBC Radio 3 Unwind, BBC Radio 3 and Gold Radio UK. Then balance total coverage. The separate RTÉ Gold source is unaffected.
+
+Give 31 December 2026 and 1 January 2027 the holiday weighting after 22 checks, capped at six extra positions. Include arts, cinema and additional sports outlets in the holiday order. The seven-day window, 100-request ceiling, provider pacing, cache lifetimes, failed-check reporting, reader and editorial rules are unchanged. Ordering cannot guarantee complete data.
+
+Replay the checks in tests/test_forward_coverage.py and the seven-day rehearsal in tests/operational_week.py. A simulation using the published channel statuses and timestamps at 12:55 UTC with 96 channel requests and four reserved for the calendar and directories left 16 essential gaps under V394 and zero under V395, assuming successful responses. Verify actual coverage against the next Pages publication. Roll back by reverting V395 on main and running the guarded refresh with current data.
