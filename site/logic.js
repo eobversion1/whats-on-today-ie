@@ -670,7 +670,10 @@ export function editorialMatch(item, profile, preferences, editorial) {
   // Never infer a new episode or an appearance from a series title.
   if(item.category==="TV" && item.status==="confirmed" && item.start && !item.stale &&
       item.publicationEligible!==false && curated?.strandChannel && item.source==="sky-epg-authorised" &&
-      curated.genres.some(g=>(preferences.genres??profile.genres).some(w=>normalize(w)===normalize(g)))) {
+      // Related interests on a dated review can explain the match without
+      // turning them into genre labels in the programme details.
+      [...curated.genres,...(curated.reviewedSlot?.relatedInterests??[])].some(g=>
+        (preferences.genres??profile.genres).some(w=>normalize(w)===normalize(g)))) {
     return {...curated,fit:4.6,exceptionalProgramme:"Editorial selection",why:curated.why};
   }
   const event = majorEvent(item);
@@ -2613,7 +2616,9 @@ export function eveningEditorial(items, day, now, preferences, dailyCandidates=i
     (feature && count>=2 ? reserve : first).push(item);
   }
   // The compact overview is an editorial shortlist, not a quota of arts features.
-  const overviewFeature=i=>i.category==="TV" && i.editorial?.strandChannel && !i.following && !preferences.saved.includes(i.id) && !i.editorial?.personalFavourite && !i.editorial?.newFavourite && !i.editorial?.majorEvent;
+  // A dated prime-time selection competes on score. The backfill rule
+  // still applies to routine catalogue features.
+  const overviewFeature=i=>i.category==="TV" && !primeReview(i) && i.editorial?.strandChannel && !i.following && !preferences.saved.includes(i.id) && !i.editorial?.personalFavourite && !i.editorial?.newFavourite && !i.editorial?.majorEvent;
   const varied=[...first.filter(i=>!overviewFeature(i)),...reserve.filter(i=>!overviewFeature(i)),...first.filter(overviewFeature),...reserve.filter(overviewFeature)];
   let viewing=select(varied,5,key);
   // Owner explicitly prefers one championship darts session instead of an

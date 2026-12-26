@@ -3083,5 +3083,54 @@
     "year": 2023,
     "filmTier": "acclaimed",
     "reviewedMainstream": true
+  },
+  "Callan Kicks The Year 2026": {
+    "category": "TV",
+    "reviewedSlot": {
+      "start": "2026-12-31T21:20:00Z",
+      "channels": [
+        "rte-one"
+      ]
+    },
+    "genres": [
+      "Comedy"
+    ],
+    "why": "Oliver Callan takes a second swipe at 2026 in the concluding half of his satirical review of the year.",
+    "regularMagazine": true,
+    "strandChannel": "rte-one",
+    "forYouOnly": true
+  },
+  "The Late Late New Year's Eve Show": {
+    "category": "TV",
+    "reviewedSlot": {
+      "start": "2026-12-31T22:25:00Z",
+      "channels": [
+        "rte-one"
+      ]
+    },
+    "genres": [
+      "Comedy",
+      "Music"
+    ],
+    "why": "Patrick Kielty counts down to midnight with a mix of live music and chat from RTÉ. The show runs until 00:20.",
+    "regularMagazine": true,
+    "strandChannel": "rte-one"
+  },
+  "The Traitors": {
+    "category": "TV",
+    "reviewedSlot": {
+      "start": "2027-01-01T20:00:00Z",
+      "relatedInterests": ["Crime"],
+      "channels": [
+        "bbc-one-ni"
+      ]
+    },
+    "genres": [
+      "Reality",
+      "Game show"
+    ],
+    "why": "Series five opens at the castle. Pick your suspects early and see how many survive the first round of accusations.",
+    "regularMagazine": true,
+    "strandChannel": "bbc-one-ni"
   }
 }

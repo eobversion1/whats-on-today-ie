@@ -3189,3 +3189,43 @@ test("A full weekend film section still shows the reviewed transmission without 
   assert.deepEqual(cards([...busy,reviewed]),[...baseline,last.id]);
   assert.deepEqual(eveningEditorial([...busy,reviewed],date,now,preferences).viewing,[]);
 });
+
+test("V396 uses the reviewed Irish broadcasts across midnight and keeps secondary picks out of headlines",()=>{
+  const day="2026-12-31", next=shift(day,1), now=new Date("2026-12-26T13:00:00Z");
+  assert.equal(next,"2027-01-01");
+  const rows=[
+    ["Callan Kicks The Year 2026","rte-one",day,"21:20","21:50"],
+    ["The Late Late New Year's Eve Show","rte-one",day,"22:25","00:20"],
+    ["The Traitors","bbc-one-ni",next,"20:00","21:05"]
+  ].map(([title,channel,date,start,end])=>{
+    const raw=pickRow(title,{title,channel,date,category:"TV",source:"sky-epg-authorised",
+      start:date+"T"+start+":00Z",end:(end<start?next:date)+"T"+end+":00Z",
+      verifiedAt:"2026-12-26T12:50:00Z",maxAgeHours:48,providerNewFlag:false,editorial:null});
+    const match=(delta,p=preferences)=>editorialMatch({...raw,...delta},profile,p,catalogue300);
+    const editorial=match({});
+    assert.ok(editorial?.reviewedSlot,title);
+    for(const delta of [{channel:"other"},{broadcast:"Repeat"},{publicationEligible:false},{stale:true},
+        {source:"tvmaze-gb"},{status:"cancelled"},{date:shift(date,1),start:shift(date,1)+"T"+start+":00Z"}])
+      assert.ok(!match(delta)?.reviewedSlot,title);
+    assert.ok(!match({},makePreferences({genres:[]}))?.reviewedSlot);
+    assert.ok(!match({},makePreferences({unfollowed:[title]}))?.reviewedSlot);
+    const row={...raw,editorial};
+    assert.ok(personalRelevant(row,preferences));
+    assert.ok(!personalRelevant(row,makePreferences({hidden:[title]})));
+    assert.ok(!personalRelevant(row,makePreferences({accessOnly:true,excludedChannels:[channel]})));
+    assert.ok(flattened(editorialEdition([row],date,now,preferences,true)).some(i=>i.id===title));
+    return row;
+  });
+  const [callan,late,game]=rows;
+  assert.equal(irelandDate(late.end),next);
+  assert.ok(!game.editorial.genres.includes("Crime"));
+  const london={...game,id:"network",channel:"bbc-one",market:"GB",editorial:null};
+  assert.deepEqual(curatedBroadcasts([london,game],preferences,now).filter(i=>personalRelevant(i,preferences)).map(i=>i.id),[game.id]);
+  const rivals=Array.from({length:5},(_,k)=>pickRow("daytime"+k,{date:day,start:day+"T"+(12+k)+":00:00Z",
+    end:day+"T"+(14+k)+":00:00Z",verifiedAt:late.verifiedAt,editorial:{filmTier:"acclaimed",fit:4.2}}));
+  const picks=eveningEditorial([callan,late,...rivals],day,now,preferences).viewing;
+  assert.ok(picks.some(i=>i.id===late.id));
+  assert.ok(!picks.some(i=>i.id===callan.id));
+  assert.ok(!eveningEditorial([callan],day,now,preferences).viewing.length);
+  assert.equal(seasonalPick({category:"Films",title:"White Christmas",date:"2027-01-07"},{filmTier:"classic"}),false);
+});

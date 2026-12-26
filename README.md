@@ -1,4 +1,4 @@
-# What's On Today Ireland · V393 Dated editorial picks
+# What's On Today Ireland · V396 New Year’s Eve and New Year’s Day
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -330,3 +330,13 @@ Keep today's priority, tomorrow's allocation, protected originals, live sport re
 Give 31 December 2026 and 1 January 2027 the holiday weighting after 22 checks, capped at six extra positions. Include arts, cinema and additional sports outlets in the holiday order. The seven-day window, 100-request ceiling, provider pacing, cache lifetimes, failed-check reporting, reader and editorial rules are unchanged. Ordering cannot guarantee complete data.
 
 Replay the checks in tests/test_forward_coverage.py and the seven-day rehearsal in tests/operational_week.py. A simulation using the published channel statuses and timestamps at 12:55 UTC with 96 channel requests and four reserved for the calendar and directories left 16 essential gaps under V394 and zero under V395, assuming successful responses. Verify actual coverage against the next Pages publication. Roll back by reverting V395 on main and running the guarded refresh with current data.
+
+## V396 · New Year’s Eve and New Year’s Day
+
+The [26 December refresh](https://github.com/eobversion1/whats-on-today-ie/actions/runs/51950720183) supplied all 98 key channel checks for the seven-day window. Eight pairs at the same start and one BBC One schedule revision remained on 1 January. Keep the primary schedule and the other observation as evidence only when the reviewed pair matches exactly. The second part of the BBC concert has no provider season number. The exception covers that specific pair after the fireworks, with a 00:10 start and a 00:45 finish.
+
+Use the [RTÉ One schedule](https://saorview.ie/en/television/1/#31-12-2026) for the 21:20 second part of Callan Kicks The Year 2026 in For You and the 22:25 Late Late New Year's Eve Show in For You and the competitive overview. Graham Norton and Jools Holland retain their previous treatment. The Traitors opens on [BBC One NI](https://www.zaptv.co.uk/channels/bbc-one-northern-ireland) at 20:00 on 1 January. Match the Irish regional transmission selected by the guide. Its murder mystery premise can appeal to a Crime preference while the card retains its actual reality and game show genres. Reviewed prime-time television can compete on score with other picks. Routine features remain subject to the existing limits. No headline is reserved.
+
+The thirteen dated originals from 29 December to 1 January use ITV1, BBC One and RTÉ One only. Compare the [festive soap schedule](https://cstonline.tv/christmas-soap-schedule-2026), [EastEnders episode guide](https://www.radiotimes.com/tv/soaps/eastenders/eastenders-christmas-new-year-spoilers-linda-carter-wed-max-branning-slaters-discovery/) and [Saorview](https://saorview.ie/en/television/1/#01-01-2027) with the dated links in the evidence catalogue. Retain the original verification time and require unchanged provider evidence for renewal. No unconfirmed RTÉ Gold slots or Times Radio replacements are added.
+
+Run the V396 cases in tests/logic.test.mjs and tests/test_reconciliation.py, the seven-day editorial browser gate and the operational rehearsal. Compare the magazine, timeline, headlines and All Listings at 390 and 1280 pixels. Revert V396 as one commit and run the guarded refresh to roll back the reader, cache 3960 and dated reviews together.

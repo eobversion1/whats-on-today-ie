@@ -307,14 +307,27 @@ def reviewed_transmissions(rows, now):
             continue
         group = slots[(primary["channel"], primary["start"])]
         if primary["start"] != secondary["start"]:
-            # The BBC revised the final after the episode feed was issued.
-            # Require both reviewed boundaries, the identical numbered
-            # episode and a single observation at each exact start.
+            # A BBC schedule revision needs both reviewed boundaries and a
+            # single observation at each exact start. For the post-fireworks
+            # segment only, the provider omits the season. Both full event
+            # fingerprints are still checked against the live inputs below.
             other = slots[(secondary["channel"], secondary["start"])]
+            same_number = all(primary.get(k) and primary[k] == secondary[k]
+                              for k in ("season", "episodeNumber"))
+            after_fireworks = (
+                primary["channel"] == "bbc-one" and primary["market"] == "GB"
+                and primary["title"] == secondary["title"] == "The Big NYE Party with Steps & Blue"
+                and primary["start"] == "2027-01-01T00:10:00Z"
+                and secondary["start"] == "2027-01-01T00:15:00Z"
+                and primary["end"] == secondary["end"] == "2027-01-01T00:45:00Z"
+                and primary["episodeNumber"] == secondary["episodeNumber"] == 2
+                and primary["season"] is None and secondary["season"] == 1
+                and secondary["source"] == "tvmaze-gb"
+                and fact["url"] == "https://www.tvguidetonight.com/channel/bbc-one-london?date=2026-12-31")
             if (len(group) != 1 or len(other) != 1 or primary["channel"] != secondary["channel"]
                     or primary["market"] != secondary["market"] or secondary["endConfidence"] != "estimated"
                     or fact.get("confirmedStart") != primary["start"] or fact.get("confirmedEnd") != primary["end"]
-                    or any(not primary.get(k) or primary[k] != secondary[k] for k in ("season", "episodeNumber"))):
+                    or not (same_number or after_fireworks)):
                 continue
             group = group + other
         if len(group) != 2 or any(

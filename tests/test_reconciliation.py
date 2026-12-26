@@ -359,3 +359,36 @@ class ChristmasTG4Tests(TestCase):
                       [{**a, "sportKind":"live-labelled-event"}, b], [a, {**b, "episodeId":"changed"}],
                       [{**a, "stale":True}, b], [a, {**b, "broadcast":"Repeat"}]):
             self.assertEqual(reconciliation.reviewed_transmissions(group, now), group)
+
+
+class NewYearReviewTests(TestCase):
+    def test_new_year_originals_require_exact_outlet_and_provider_evidence(self):
+        from pathlib import Path
+        from guide import sources, editorial_renewal, reconciliation
+        from guide.model import reconciled
+        manual = list(sources.verified_entries(Path(reconciliation.__file__).with_name("editorial_broadcasts.json")))
+        expected = {
+            "2026-12-29": ("19:30", "20:00", None, None),
+            "2026-12-30": ("20:00", "20:30", "19:30", None),
+            "2026-12-31": ("19:00", "20:00", "19:45", "20:30"),
+            "2027-01-01": ("20:00", "20:30", "19:30", "19:00"),
+        }
+        outlets = [("Emmerdale", "itv1"), ("Coronation Street", "itv1"),
+                   ("EastEnders", "bbc-one"), ("Fair City", "rte-one")]
+        for day, slots in expected.items():
+            for (title, channel), time in zip(outlets, slots):
+                if not time:
+                    continue
+                start = f"{day}T{time}:00Z"
+                row, = [r for r in manual if (r["title"], r["channel"], r["start"]) == (title, channel, start)]
+                self.assertTrue(editorial_renewal.original(row))
+                sky = {**row, "id": "a"*20, "programmeId": "sky:observed", "source": "sky-epg-authorised",
+                       "url": "https://example.test/guide", "publicationEligible": True,
+                       "providerNewFlag": False, "broadcast": None, "originalDate": None}
+                now = utc(row["verifiedAt"])
+                self.assertIn(row["id"], editorial_renewal.capture_bindings([row, sky], {}, now))
+                self.assertFalse(editorial_renewal.capture_bindings([row, {**sky, "channel": "other"}], {}, now))
+                merged, = reconciled([dict(sky), dict(row)])
+                self.assertTrue(editorial_renewal.original(merged))
+                self.assertEqual(merged["originalDate"], day)
+                self.assertFalse(editorial_renewal.original(sky))
