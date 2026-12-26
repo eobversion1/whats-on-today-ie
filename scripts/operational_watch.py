@@ -220,6 +220,8 @@ def expiry_findings(report, now):
             if expiry <= min(end, now + timedelta(minutes=75)):
                 message = f'protected evidence expires imminently: {row["title"]} {row["start"]} at {row["expiresAt"]}'
                 (operator if row.get("manualOnly") else recover).append(message)
+        for note in day.get("reviewNotes", []):
+            notes.append(f'{day["day"]} · {note}')
         for key in day.get("renewalGaps", []):
             notes.append(f'{day["day"]}: dated original source renewal required: {key}')
         for event in day.get("eventReviews", []):

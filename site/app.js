@@ -2,7 +2,7 @@ import {
   nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, viewingClashes, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatcher, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, priorityDarts, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3960";
+} from "./logic.js?v=3970";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -488,7 +488,7 @@ function coverArt(item) {
     : `<path fill="#163947" d="M0 168l215-37 120 18 153-40 100-3v91H0Z"/>
     <path fill="#14333d" d="M315 173v-54h4l7-47 7 47h4v29l16-10 42 17v18Z"/>
     <circle cx="326" cy="127" r="4" fill="#ffe4a3"/>${lights(322,139,2,6)}
-    ${[[105,157,48,"#396065"],[164,159,31,"#b86443"],[197,146,36,"#597777"],[234,152,28,"#ca8364"],[263,154,29,"#467678"],[293,161,39,"#985543"],[340,151,35,"#c17b55"],[379,143,38,"#74968c"],[419,151,42,"#a3573d"],[467,138,39,"#68847d"]].map(a=>house(...a)).join("")}
+    ${[[105,157,48,"#397065"],[164,159,31,"#b86443"],[197,146,36,"#597777"],[234,152,28,"#ca8364"],[263,154,29,"#467678"],[293,161,39,"#985543"],[340,151,35,"#c17b55"],[379,143,38,"#74968c"],[419,151,42,"#a3573d"],[467,138,39,"#68847d"]].map(a=>house(...a)).join("")}
     <path d="M0 171q160 11 300 2t280-14v81H0" fill="#295766"/>
     ${repeat(34,i=>`<path d="M${145+i*71%350} ${179+i*13%52}h${5+i*19%51}" stroke="${i%4?"#599596":"#ffbd79"}" opacity=".7"/>`)}
     <path fill="#0c2935" fill-rule="evenodd" d="M200 205q135-41 327-30v50H200Zm66 11a37 20 0 0 1 74-8Zm89-9a40 21 0 0 1 80-5Zm96-4a31 20 0 0 1 62-4Z"/>
@@ -811,7 +811,7 @@ function coverageReport() {
   const checkedAt = state.data?.lastSuccessful;
   const age = checkedAt ? Math.max(0, Math.floor((state.now.valueOf() - Date.parse(checkedAt)) / 60000)) : null;
   return `<section class="diagnostics">
-    <p class="secondary">Reader 396 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
+    <p class="secondary">Reader 397 · ${Object.keys(state.channels).length} registered channels · ${(state.data?.listings??[]).filter(i=>i.date===selectedDay() && isStale(i,state.now)).length} older listings on this date</p>
     <div class="health-summary">
       <div><span>Last attempt</span><strong>${timeLabel(state.data?.attemptedAt)}</strong></div>
       <div><span>Last successful check</span><strong>${timeLabel(checkedAt)}</strong></div>

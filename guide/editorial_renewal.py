@@ -16,6 +16,7 @@ LOG = logging.getLogger("guide")
 ORIGINALS = {
     ("TV", "the one show"): "bbc-one",
     ("Soaps", "fair city"): "rte-one",
+    ("Soaps", "ros na run"): "tg4",
     ("Soaps", "eastenders"): "bbc-one",
     ("Soaps", "emmerdale"): "itv1",
     ("Soaps", "coronation street"): "itv1",

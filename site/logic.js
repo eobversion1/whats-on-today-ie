@@ -1764,6 +1764,17 @@ export function personalStreamingReleases(items,day,now,preferences) {
   return groupStreamingReleases(items.filter(i=>i.date===day&&newIrishRelease(i)&&
       !isStale(i,now)&&personalRelevant(i,preferences)&&accessAllowed(i,preferences)));
 }
+// A cross-network simulcast needs an independently reviewed identity for
+// each outlet. Never infer it from a generic title, a holiday or a time.
+const reviewedSimulcasts = [{
+  start:"2027-01-01T10:15:00Z",end:"2027-01-01T12:45:00Z",
+  offers:[
+    ["rte-one","Vienna Philharmonic's New Year's Concert 2027","sky-epg-authorised","programmeId","sky:91d1b9f1-8d9c-44b8-9a28-a194fffa8376"],
+    ["bbc-two-ni","New Year's Day Concert: Live from Vienna 2027","sky-epg-authorised","programmeId","sky:573e2384-9d0e-4506-8066-663a0edc1eed"],
+    ["bbc-two","New Year's Day Concert","tvmaze-gb","episodeId","tvmaze:3868408"]
+  ]
+}];
+
 export function curatedBroadcasts(items, preferences, now) {
   const soapName = programmeTitle;
   const eligible = item => !preferences.hidden.includes(item.id) && accessAllowed(item, preferences);
@@ -1961,6 +1972,29 @@ export function curatedBroadcasts(items, preferences, now) {
       Date.parse(a.start)-Date.parse(b.start) || Number(b.channel==="sky-sports-darts")-Number(a.channel==="sky-sports-darts") ||
       a.id.localeCompare(b.id));
     other.push(offers.reduce(combine,main));
+  }
+  // Keep the choice on the personal card. Search, All Listings and
+  // Watchlist retain the separate source rows and their own end confidence.
+  for(const review of reviewedSimulcasts) {
+    const matches=rest.filter(i=>i.start===review.start && i.end===review.end &&
+      i.category==="TV" && i.status==="confirmed" && i.publicationEligible!==false &&
+      i.access!=="UK-only" && !isStale(i,now) && !editorialReplay(i) &&
+      review.offers.some(([channel,title,source,field,id])=>
+        i.channel===channel && i.title===title && i.source===source && i[field]===id));
+    if(matches.length<2 || new Set(matches.map(i=>i.channel)).size!==matches.length ||
+       new Set(matches.map(i=>i.id)).size!==matches.length) continue;
+    const rank=i=>review.offers.findIndex(([channel])=>i.channel===channel);
+    const [main,...offers]=matches.sort((a,b)=>
+      Number(personalRelevant(b,preferences))-Number(personalRelevant(a,preferences)) ||
+      Number(preferences.saved.includes(b.id))-Number(preferences.saved.includes(a.id)) || rank(a)-rank(b));
+    const card=offers.reduce(combine,main);
+    // The local feed can have a lower discovery score than the BBC feeds.
+    // Keep an eligible reviewed card in the magazine once, outside its cap.
+    if(card.editorial && personalRelevant(card,preferences)) {
+      card.editorial={...card.editorial,regularMagazine:true,discovery:false,reviewedSimulcast:true};
+    }
+    other.push(card);
+    for(const i of matches) rest.splice(rest.indexOf(i),1);
   }
   // Reconcile regional simulcasts before generic identity-based dedup.
   // Limit to confirmed exact title/start/category matches, preserve

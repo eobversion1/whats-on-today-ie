@@ -97,5 +97,32 @@ class EditorialRenewalTests(unittest.TestCase):
         self.assertEqual(result["originalEvidenceVerifiedAt"], MANUAL["verifiedAt"])
         self.assertEqual(renewal.capture_bindings([MANUAL, provider], kept, at("2026-12-21T11:35:00Z")), {})
 
+
+
+class TG4ContinuityTests(unittest.TestCase):
+    def test_exact_dated_episodes_renew_but_repeats_and_replacements_do_not(self):
+        from datetime import timedelta
+        from pathlib import Path
+        from guide import sources
+        path = Path(renewal.__file__).with_name("editorial_broadcasts.json")
+        for day, time, number in (("2026-12-29", "21:00", 31), ("2026-12-31", "21:15", 32)):
+            row, = [r for r in sources.verified_entries(path)
+                    if r["channel"] == "tg4" and r["start"] == f"{day}T{time}:00Z" and r["title"] == "Ros na Rún"]
+            now = at(row["verifiedAt"])
+            self.assertTrue(renewal.original(row))
+            sky = {**SKY, "title": row["title"], "channel": "tg4", "date": day, "start": row["start"],
+                   "end": row["end"], "season": 31, "episodeNumber": number, "verifiedAt": row["verifiedAt"]}
+            bound = renewal.capture_bindings([row, sky], {}, now)
+            self.assertIn(row["id"], bound)
+            later = now + timedelta(hours=37)
+            proof = {**sky, "verifiedAt": later.isoformat()}
+            renewed = renewal.renew_rows([row, proof], bound, later)[0]
+            self.assertEqual(renewed["originalEvidenceVerifiedAt"], row["verifiedAt"])
+            self.assertTrue(renewal.original(reconciled([renewed, proof])[0]))
+            for change in ({"episodeNumber": number+1}, {"start": day+"T23:45:00Z"},
+                           {"broadcast": "Repeat"}, {"programmeId": "sky:replaced"}):
+                self.assertEqual(renewal.renew_rows([row, {**proof, **change}], bound, later)[0], row)
+
+
 if __name__ == "__main__":
     unittest.main()

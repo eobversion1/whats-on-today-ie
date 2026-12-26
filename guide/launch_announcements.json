@@ -1084,5 +1084,24 @@
     "verifiedAt": "2026-12-22T16:53:59Z",
     "significance": 3,
     "changeNote": "MyAEW lists dynamite-122326 as live upcoming at 01:00 Irish time on 24 December. This is the stream start. AEW lists Holiday Bash on 23 December in the US."
+  },
+  {
+    "category": "Sport",
+    "platform": "Netflix",
+    "market": "IE",
+    "access": "subscription",
+    "competition": "WWE",
+    "broadcast": "Live",
+    "timeKind": "Coverage starts",
+    "sourceTimezone": "America/New_York",
+    "verifiedAt": "2026-12-26T13:17:23Z",
+    "significance": 3,
+    "title": "WWE Raw",
+    "url": "https://www.postwrestling.com/2026/12/21/tag-title-showdown-ethan-page-vs-joe-hendry-set-for-final-wwe-raw-of-2026/",
+    "start": "2026-12-29T00:00:00Z",
+    "eventId": "wwe:raw-2026-12-28",
+    "rightsUrl": "https://www.netflix.com/ie/title/81788927",
+    "watchUrl": "https://www.netflix.com/ie/title/81788927",
+    "changeNote": "The Tampa show starts early at 7pm Eastern on Monday 28 December. That is midnight at the start of Tuesday in Ireland. No finish time has been confirmed."
   }
 ]

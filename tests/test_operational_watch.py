@@ -19,6 +19,13 @@ def report(count, day=DAY, failures=()):
 
 
 class TestOperationalWatch(unittest.TestCase):
+    def test_unverified_coverage_prompts_do_not_trigger_blind_recovery(self):
+        evidence = report(30)
+        evidence["days"][0]["reviewNotes"] = ["Check TG4", "Check Raw"]
+        recover, operator, notes = expiry_findings(evidence, BUILD)
+        self.assertFalse(recover or operator)
+        self.assertEqual(notes, [DAY+" · Check TG4", DAY+" · Check Raw"])
+
     def test_detect_missed_refresh_before_freshness_cliff(self):
         data = {"attemptedAt": BUILD.isoformat()}
         self.assertFalse(age_reasons(data, BUILD + timedelta(hours=4, minutes=59)))

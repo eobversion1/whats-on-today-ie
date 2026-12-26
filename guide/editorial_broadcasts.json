@@ -1201,5 +1201,31 @@
     "url": "https://www.itv.com/watch/tv-guide/2027-01-01",
     "verifiedAt": "2026-12-26T13:03:38Z",
     "changeNote": "The ITV1 guide and the dated Christmas soap schedule agree on this original evening episode."
+  },
+  {
+    "title": "Ros na Rún",
+    "category": "Soaps",
+    "channel": "tg4",
+    "start": "2026-12-29T21:00:00Z",
+    "end": "2026-12-29T21:30:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-29",
+    "url": "https://saorview.ie/en/television/201/#29-12-2026",
+    "verifiedAt": "2026-12-26T13:17:23Z",
+    "changeNote": "Saorview lists the evening showing of episode 31 on TG4 and marks the later screening as a repeat."
+  },
+  {
+    "title": "Ros na Rún",
+    "category": "Soaps",
+    "channel": "tg4",
+    "start": "2026-12-31T21:15:00Z",
+    "end": "2026-12-31T21:45:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2026-12-31",
+    "url": "https://saorview.ie/en/television/201/#31-12-2026",
+    "verifiedAt": "2026-12-26T13:17:23Z",
+    "changeNote": "Saorview lists the evening showing of episode 32 on TG4 and marks the later screening as a repeat."
   }
 ]

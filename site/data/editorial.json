@@ -2083,6 +2083,7 @@
   },
   "The Big Heat": {
     "category": "Films",
+    "overviewPriority": true,
     "year": 1953,
     "filmTier": "classic",
     "director": "Fritz Lang",

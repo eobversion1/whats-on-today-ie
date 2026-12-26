@@ -1,7 +1,7 @@
 // Acceptance criteria for explicitly dated, independently sourced episodes.
 // No recurring timetable inference and no synthetic listing creation.
-import {normalize, irelandDate, shift, isStale, editorialReplay} from "../site/logic.js";
-const outlets=new Map([["eastenders","bbc-one"],["emmerdale","itv1"],["coronation street","itv1"],["fair city","rte-one"]]);
+import {normalize, irelandDate, localTime, shift, isStale, editorialReplay} from "../site/logic.js";
+const outlets=new Map([["eastenders","bbc-one"],["emmerdale","itv1"],["coronation street","itv1"],["fair city","rte-one"],["ros na run","tg4"]]);
 export function datedSoapKey(row) {
   const name=normalize(row.title).replace(/^(?:new |live )+/,"");
   const instant=Date.parse(row.start);
@@ -129,4 +129,32 @@ export function eventEvidenceReview(records,day,now) {
       stale:isStale(row,now),due:isStale(row,deadline),
       expiresBeforeAiring:isStale(row,new Date(Math.max(start,now.valueOf())))};
   });
+}
+
+// Operator prompts only. A review day, a negative new flag or a missing
+// schedule cannot establish a broadcast, a cancellation or a start time.
+export function coverageReviews(day,now,rows,soapSource,records) {
+  const notes=[];
+  if(new Date(day+"T12:00:00Z").getUTCDay()===1) {
+    // Use the event's US date, even if an early start moves the Irish slot
+    // either side of midnight. Do not prescribe a recurring airtime.
+    const dated=records.some(r=>r.eventId==="wwe:raw-"+day && r.competition==="WWE" &&
+      r.platform==="Netflix" && r.market==="IE" && r.url?.startsWith("https://") &&
+      r.rightsUrl?.startsWith("https://") && Date.parse(r.verifiedAt)<=now.valueOf() &&
+      Number.isFinite(Date.parse(r.start)) && [day,shift(day,1)].includes(irelandDate(r.start)) &&
+      (wrestlingKey(r) || ["cancelled","rescheduled"].includes(r.status) ||
+       ["Scheduled coverage","Recorded","Taped"].includes(r.broadcast)));
+    if(!dated) notes.push("WWE Raw – check the dated US event, live status and Irish Netflix start.");
+  }
+  for(const [name,channel] of outlets) {
+    const matches=soapSource.filter(r=>r.channel===channel && normalize(r.title).replace(/^(?:new |live )+/,"")===name);
+    const suspect=matches.find(r=>r.reason==="explicit repeat flag" && r.start &&
+      localTime(r.start)>="17:00" && localTime(r.start)<"23:00");
+    if(suspect && !matches.some(r=>r.reason==="positive evidence"))
+      notes.push(suspect.title+" "+localTime(suspect.start)+" – check the evening repeat flag against the broadcaster.");
+  }
+  if(day<=shift(irelandDate(now),2) && !rows.some(r=>r.channel==="rte-gold" &&
+      r.date===day && r.start && r.status==="confirmed" && r.publicationEligible!==false && !isStale(r,now)))
+    notes.push("RTÉ Gold – no current timed listings. Check the dated schedule.");
+  return notes;
 }

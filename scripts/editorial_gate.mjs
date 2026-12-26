@@ -5,9 +5,9 @@ import path from "node:path";
 import {acceptableSnapshot, canonicalEditorialItem, currentCredits, editorialMatch, followMatch,
   isStale, makePreferences, normalize, irelandDate, localTime, shift, validDate, editorialReplay,
   accessAllowed, priorityDarts, liveSportEligible, editorialEdition, eveningEditorial, promotionPool,
-  personalRelevant, personalArchivePicks, curatedRadioPicks, curatedBroadcasts, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, dayCoverage, channelCheckState, regularOneShow, oneShowTitle} from "../site/logic.js";
+  personalRelevant, personalArchivePicks, curatedRadioPicks, curatedBroadcasts, overnightWrestling, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, dayCoverage, channelCheckState, regularOneShow, oneShowTitle} from "../site/logic.js";
 
-import {evidenceForDay, wrestlingKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, datedProgrammeReviewKeys, datedReviewDeadline, specialEvidenceKey, eventEvidenceReview, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
+import {coverageReviews, evidenceForDay, wrestlingKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, datedProgrammeReviewKeys, datedReviewDeadline, specialEvidenceKey, eventEvidenceReview, stageKeyMap, missingStageKeys} from "./editorial_contract.mjs";
 const dir=process.argv[2], now=new Date(process.argv[3]);
 // Only the real refresh supplies the independent evidence catalogue. Fixtures
 // must not inherit production expectations from another date or snapshot.
@@ -148,6 +148,17 @@ for(let n=0;n<7;n++){
   const eligibleCount=broadcasts.filter(i=>personalRelevant(i,prefs)).length;
   const relevant=personalArchivePicks(broadcasts,prefs,now).filter(i=>personalRelevant(i,prefs) && accessAllowed(i,prefs));
   const timeline=curatedRadioPicks(relevant,prefs,now,true).filter(i=>i.category!=="Streaming");
+  const simulcasts=timeline.filter(i=>i.editorial?.reviewedSimulcast).map(i=>({
+    id:i.id,alternatives:i.alternatives.filter(a=>a.simulcast).map(a=>({id:a.id,outlet:a.outlet}))
+  }));
+  for(const card of simulcasts) {
+    if(selected.filter(i=>i.id===card.id).length!==1 ||
+       [...selected,...timeline].some(i=>card.alternatives.some(alt=>alt.id===i.id)))
+      failures.push(day+" reviewed simulcast missing or repeated "+card.id);
+  }
+  // An eligible overnight stream belongs in the preceding evening's
+  // magazine as well as the actual day's protected schedule.
+  const overnightIds=overnightWrestling(items,day,now,prefs).filter(i=>verifiedLiveKey(i)).map(i=>i.id);
   const stageKeys={magazine:stageKeyMap(selected,cardKeys),timeline:stageKeyMap(timeline,cardKeys)};
   const exactStages={magazine:stageKeyMap(selected,i=>[watchIdentity(i)].filter(Boolean)),
     timeline:stageKeyMap(timeline,i=>[watchIdentity(i)].filter(Boolean))};
@@ -200,7 +211,7 @@ for(let n=0;n<7;n++){
     if(i.category==="Sport"&&!liveSportEligible(i)) failures.push(day+" non-live personal sport: "+i.title);
     if(oneShowTitle(i)&&!regularOneShow(i)) failures.push(day+" ineligible One Show transmission");
   }
-  const soapCoverage=["eastenders","emmerdale","coronation street","fair city"].map(name=>({name,eligible:required.has("soap:"+name),
+  const soapCoverage=Object.keys(soapChannels).map(name=>({name,eligible:required.has("soap:"+name),
     evidence:soapSource.filter(r=>title(r)===name).length}));
   const shown=overview.map(i=>({id:i.id,title:i.title,channel:i.channel,at:localTime(i.start)}));
   const contenders=daily.filter(i=>i.category==="Films"&&i.editorial?.filmTier==="acclaimed"&&baseEligible(i)&&
@@ -215,7 +226,8 @@ for(let n=0;n<7;n++){
     if(!timeline.some(i=>i.id===choice.preferred)) failures.push(day+" preferred film absent from timeline "+choice.title);
     if([...selected,...timeline,...overview].some(i=>choice.suppressed.includes(i.id))) failures.push(day+" duplicate personal film "+choice.title);
   }
-  days.push({day,expired,renewalGaps,eventReviews,filmChoices,watchSlots,dartsJoins,explicitChanges,watchSourceChecks:Object.fromEntries(Object.entries(data.channelChecks?.[day]??{}).map(([channel,check])=>[channel,channelCheckState(check,now)])),coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
+  const reviewNotes=process.argv[4] ? coverageReviews(day,now,sourceRows,soapSource,records) : [];
+  days.push({day,reviewNotes,simulcasts,overnightIds,expired,renewalGaps,eventReviews,filmChoices,watchSlots,dartsJoins,explicitChanges,watchSourceChecks:Object.fromEntries(Object.entries(data.channelChecks?.[day]??{}).map(([channel,check])=>[channel,channelCheckState(check,now)])),coverage:dayCoverage(data,day,now).message,required:[...required],stageKeys,soapSource,soapCoverage,
     overview:shown,contenders,editionCount:selected.length,eligibleCount,timelineCount:timeline.length,timelineIds:timeline.map(i=>i.id)});
 }
 console.log(JSON.stringify({clock:now.toISOString(),snapshot:data.attemptedAt,days,failures}));

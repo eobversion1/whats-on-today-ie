@@ -7,7 +7,7 @@ import {
   completedProgramme, acceptableSnapshot, singleFlight, freshChannelCounts, makePreferences, importPreferences, isRadioChannel, liveSportEligible, liveSportRemaining, monday, personalRelevant, premiumWrestling, priorityDarts, rugbyEditorialScope, provincePriority, daytimeFilmWindow, majorEvent, seasonalPick, upcomingExceptional, stateOf, validDate, weeklyEditorial,
 } from "../site/logic.js";
 import { createHost } from "../worker/host.js";
-import {evidenceForDay, wrestlingKey, datedSoapKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, datedProgrammeReviewKeys, datedReviewDeadline, specialEvidenceKey, eventEvidenceReview, stageKeyMap, missingStageKeys} from "../scripts/editorial_contract.mjs";
+import {coverageReviews, evidenceForDay, wrestlingKey, datedSoapKey, datedProgrammeKey, datedSoapExpectations, datedSoapKeysForDay, datedProgrammeReviewKeys, datedReviewDeadline, specialEvidenceKey, eventEvidenceReview, stageKeyMap, missingStageKeys} from "../scripts/editorial_contract.mjs";
 
 const profile = JSON.parse(await readFile(new URL("../site/data/public-defaults.json", import.meta.url), "utf8"));
 const later = date => new Date(date);
@@ -3228,4 +3228,88 @@ test("V396 uses the reviewed Irish broadcasts across midnight and keeps secondar
   assert.ok(!picks.some(i=>i.id===callan.id));
   assert.ok(!eveningEditorial([callan],day,now,preferences).viewing.length);
   assert.equal(seasonalPick({category:"Films",title:"White Christmas",date:"2027-01-07"},{filmTier:"classic"}),false);
+});
+
+test("V397 reports missing evidence and preserves the actual Irish date of early Raw",async()=>{
+  const records=JSON.parse(await readFile(new URL("../guide/launch_announcements.json",import.meta.url),"utf8"));
+  const raw=records.find(r=>r.eventId==="wwe:raw-2026-12-28");
+  const now=new Date(raw.verifiedAt), day="2026-12-28", next=shift(day,1);
+  assert.equal(raw.start,next+"T00:00:00Z");
+  assert.ok(wrestlingKey(raw));
+  const review=rows=>coverageReviews(day,now,[],[],rows).filter(s=>s.includes("Raw"));
+  assert.equal(review([]).length,1);
+  assert.equal(review([{...raw,rightsUrl:null}]).length,1);
+  assert.equal(review([{...raw,start:"2026-12-22T00:00:00Z"}]).length,1);
+  assert.equal(review(records).length,0);
+  assert.equal(review([{...raw,broadcast:"Taped"}]).length,0);
+  assert.ok(!wrestlingKey({...raw,broadcast:"Taped"}));
+  assert.equal(eventEvidenceReview([raw],next,now)[0].expiresBeforeAiring,true);
+  assert.equal(eventEvidenceReview([raw],next,new Date(now.valueOf()+37*3600000))[0].stale,true);
+  const event=pickRow("early",{...raw,channel:null,date:next,source:"verified",end:null,following:"WWE",sportKind:"live-event"});
+  assert.deepEqual(overnightWrestling([event],day,now,preferences).map(x=>x.id),["early"]);
+  assert.deepEqual(overnightWrestling([{...event,broadcast:"Replay"}],day,now,preferences),[]);
+  assert.equal(coverageReviews(day,now,[],[],records).filter(s=>s.includes("Gold")).length,1);
+  const radio={channel:"rte-gold",date:day,status:"confirmed",start:day+"T20:00:00Z",verifiedAt:raw.verifiedAt};
+  assert.deepEqual(coverageReviews(day,now,[radio],[],records),[]);
+  assert.ok(coverageReviews(day,now,[{...radio,stale:true}],[],records).length);
+});
+
+test("V397 flags a rejected evening TG4 episode without promoting the overnight repeat",()=>{
+  const now=new Date("2026-12-26T14:00:00Z"),date="2026-12-31";
+  const row=pickRow("ros",{title:"Ros na Rún",category:"Soaps",channel:"tg4",date,start:date+"T21:15:00Z",
+    end:date+"T21:45:00Z",verifiedAt:now.toISOString(),source:"verified",broadcast:"New",originalDate:date,editorial:null});
+  const repeat={...row,date:"2027-01-01",start:"2027-01-01T00:45:00Z",providerNewFlag:false};
+  const notes=r=>coverageReviews(date,now,[],[{...r,reason:"explicit repeat flag"}],[]);
+  assert.ok(notes(row).some(s=>s.includes("Ros na Rún")));
+  assert.deepEqual(notes(repeat),[]);
+  assert.ok(datedSoapKey(row));
+  assert.equal(datedSoapKey(repeat),null);
+  assert.ok(!personalRelevant(repeat,preferences));
+  assert.ok(!personalRelevant(row,makePreferences({unfollowed:["Ros na Rún"]})));
+  assert.ok(personalRelevant(row,preferences));
+  assert.equal(eveningEditorial([row],date,now,preferences).viewing.length,0);
+});
+
+test("V397 preserves The Big Heat ahead of Shawshank without overriding hidden or inaccessible screenings",()=>{
+  const now=new Date("2026-12-26T13:30:00Z"),day="2026-12-31",next=shift(day,1);
+  const movie=(title,date,start,end,channel)=>{
+    const row=pickRow(title,{title,date,channel,start:date+"T"+start+":00Z",end:next+"T"+end+":00Z",
+      source:"sky-epg-authorised",verifiedAt:now.toISOString(),editorial:null});
+    return {...row,editorial:editorialMatch(row,profile,preferences,catalogue300)};
+  };
+  const heat=movie("The Big Heat",next,"04:50","06:30","sky-cinema-thriller");
+  const shaw=movie("The Shawshank Redemption",day,"22:00","00:40","sky-atlantic");
+  assert.ok(heat.editorial?.overviewPriority);
+  assert.ok(personalRelevant(shaw,preferences));
+  const rivals=Array.from({length:4},(_,n)=>pickRow("classic"+n,{date:day,start:day+"T"+(12+n)+":00:00Z",
+    end:day+"T"+(14+n)+":00:00Z",verifiedAt:now.toISOString(),editorial:{fit:4.9,filmClassic:true,seasonal:true}}));
+  const picks=(p={})=>eveningEditorial([...rivals,shaw,heat],day,now,makePreferences(p)).viewing.map(i=>i.id);
+  assert.ok(picks().includes(heat.id));
+  assert.ok(!picks().includes(shaw.id));
+  assert.ok(picks({hidden:[heat.id]}).includes(shaw.id));
+  assert.ok(!picks({accessOnly:true,excludedChannels:[heat.channel]}).includes(heat.id));
+});
+
+test("V397 reviewed Vienna simulcast keeps all three source rows and rejects loose matches",()=>{
+  const date="2027-01-01", now=new Date("2026-12-26T14:00:00Z");
+  const base={date,start:date+"T10:15:00Z",end:date+"T12:45:00Z",category:"TV",verifiedAt:now.toISOString(),source:"sky-epg-authorised"};
+  const rte=pickRow("irish",{...base,channel:"rte-one",title:"Vienna Philharmonic's New Year's Concert 2027",
+    programmeId:"sky:91d1b9f1-8d9c-44b8-9a28-a194fffa8376"});
+  const ni=pickRow("ni",{...base,channel:"bbc-two-ni",title:"New Year's Day Concert: Live from Vienna 2027",
+    programmeId:"sky:573e2384-9d0e-4506-8066-663a0edc1eed"});
+  const gb=pickRow("network",{...base,channel:"bbc-two",market:"GB",source:"tvmaze-gb",title:"New Year's Day Concert",
+    episodeId:"tvmaze:3868408",endConfidence:"estimated"});
+  const rows=[gb,ni,rte], group=(items,p={})=>curatedBroadcasts(items,makePreferences(p),now);
+  const [card]=group(rows);
+  assert.equal(group(rows).length,1);
+  assert.equal(card.id,rte.id);
+  assert.deepEqual(card.alternatives.map(i=>i.id),["ni","network"]);
+  assert.equal(card.alternatives[1].endConfidence,"estimated");
+  assert.ok(rows.every(i=>!i.alternatives));
+  assert.equal(group(rows,{hidden:["irish"]})[0].id,"ni");
+  assert.equal(group(rows,{saved:["network"]})[0].id,"network");
+  assert.equal(group(rows,{accessOnly:true,excludedChannels:["bbc-two"]})[0].alternatives.length,1);
+  for(const delta of [{episodeId:"tvmaze:other"},{start:date+"T11:00:00Z"},{end:date+"T12:46:00Z"},
+      {channel:"bbc-four"},{status:"cancelled"},{broadcast:"Repeat"},{stale:true},{category:"Radio"}])
+    assert.equal(group([rte,{...gb,...delta}]).length,2);
 });

@@ -52,6 +52,11 @@ def editorial_gate(path):
         print("  - Protected opportunities: " + (", ".join(day["required"]) or "none identified in source rows"))
         print("  - Overview: " + ("; ".join(f'{r["at"]} {r["title"]}' for r in day["overview"]) or "no viewing picks"))
         print("  - Other acclaimed prime-time films: " + ("; ".join(f'{r["at"]} {r["title"]}' for r in day["contenders"]) or "none"))
+        for note in day.get("reviewNotes", []):
+            print(f'  - Review {day["day"]} · {note}')
+            if os.environ.get("GITHUB_ACTIONS") == "true":
+                safe = note.replace("%", "%25").replace("\n", "%0A").replace("\r", "%0D")
+                print(f'::warning title=Coverage review {day["day"]}::{safe}')
         for label in day["expired"]:
             print(f"  - Historical dated evidence expired for {label}; current transmission must have independent or continuity evidence.")
         for label in day.get("renewalGaps", []):

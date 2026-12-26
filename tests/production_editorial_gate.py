@@ -19,6 +19,21 @@ def check_day(page, day, width, phase, failures):
         ids = page.locator(selector).evaluate_all("(els,attr)=>els.map(e=>e.getAttribute(attr))", attr)
         if stage == "timeline" and "timelineIds" in day and sorted(ids) != sorted(day["timelineIds"]):
             failures.append(f"{width}px {phase} {date} visible timeline differs from projected listings")
+        if stage == "magazine":
+            for uid in day.get("overnightIds", []):
+                if uid not in ids:
+                    failures.append(f"{width}px {phase} {date} missing overnight stream {uid}")
+        for card in day.get("simulcasts", []):
+            uid = card["id"]
+            offers = card["alternatives"]
+            if ids.count(uid) != 1 or any(a["id"] in ids for a in offers):
+                failures.append(f"{width}px {phase} {date} {stage} missing or duplicate simulcast {uid}")
+            if stage == "timeline":
+                # Some source policies permit a channel name but no outbound link.
+                options = page.locator(f'#timeline details[data-item="{uid}"] .alternatives li')
+                labels = [text.split("·")[1].strip() for text in options.all_text_contents() if "·" in text]
+                if sorted(labels) != sorted(a["outlet"] for a in offers):
+                    failures.append(f"{width}px {phase} {date} missing alternative channels for {uid}")
         keys = day["stageKeys"][stage]
         seen = {key for uid in ids for key in keys.get(uid, [])}
         for missing in sorted(set(day["required"]) - seen):
