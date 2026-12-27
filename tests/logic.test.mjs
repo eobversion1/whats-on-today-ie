@@ -3243,8 +3243,15 @@ test("V397 reports missing evidence and preserves the actual Irish date of early
   assert.equal(review(records).length,0);
   assert.equal(review([{...raw,broadcast:"Taped"}]).length,0);
   assert.ok(!wrestlingKey({...raw,broadcast:"Taped"}));
-  assert.equal(eventEvidenceReview([raw],next,now)[0].expiresBeforeAiring,true);
-  assert.equal(eventEvidenceReview([raw],next,new Date(now.valueOf()+37*3600000))[0].stale,true);
+  // Keep the original expiry case independent of later catalogue rechecks.
+  const original={...raw,verifiedAt:"2026-12-26T13:17:23Z"};
+  const firstCheck=new Date(original.verifiedAt);
+  assert.equal(eventEvidenceReview([original],next,firstCheck)[0].expiresBeforeAiring,true);
+  assert.equal(eventEvidenceReview([original],next,new Date(firstCheck.valueOf()+37*3600000))[0].stale,true);
+  assert.equal(raw.end??null,null);
+  assert.equal(eventEvidenceReview([raw],next,now)[0].expiresBeforeAiring,false);
+  // Cover the full operational review window without assigning an end time.
+  assert.equal(eventEvidenceReview([raw],next,new Date(next+"T02:59:59Z"))[0].stale,false);
   const event=pickRow("early",{...raw,channel:null,date:next,source:"verified",end:null,following:"WWE",sportKind:"live-event"});
   assert.deepEqual(overnightWrestling([event],day,now,preferences).map(x=>x.id),["early"]);
   assert.deepEqual(overnightWrestling([{...event,broadcast:"Replay"}],day,now,preferences),[]);
