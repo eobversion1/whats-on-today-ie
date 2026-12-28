@@ -315,3 +315,40 @@ class RefreshTimingTests(unittest.TestCase):
             self.assertTrue(recovery_blocker([{"status": "in_progress"}], now))
         run = dict(status="completed", event="workflow_dispatch", created_at="2026-12-22T11:27:29Z")
         self.assertTrue(recovery_blocker([run], stamp_for_test("2026-12-22T11:37:00Z")))
+
+
+class December28RecoveryTests(unittest.TestCase):
+    def test_recent_publication_with_older_service_checks(self):
+        from scripts.operational_watch import preventive_due
+        start = stamp_for_test("2026-12-28T08:04:58Z")
+        now = start + timedelta(minutes=75)
+        checks = {str(i): dict(status="complete", checkedAt="2026-12-28T08:00:40Z")
+                  for i in range(68)}
+        sky = {"id": "sky-epg-authorised", "errors": ["ScheduleGapError"]}
+        data = {"attemptedAt": start.isoformat(), "channelChecks": {"2026-12-28": checks},
+                "sources": [sky, {"id": "bbc-rms-authorised", "errors": []}]}
+        self.assertTrue(age_reasons(data, stamp_for_test("2026-12-28T15:00:00Z")))
+        self.assertFalse(preventive_due(data, now))
+        for i in range(17):
+            checks[str(i)]["checkedAt"] = (now - timedelta(hours=6)).isoformat()
+        self.assertFalse(preventive_due(data, now - timedelta(seconds=1)))
+        self.assertTrue(preventive_due(data, now))
+        for state in ("failed", "deferred"):
+            checks["0"]["status"] = state
+            self.assertFalse(preventive_due(data, now))
+        checks["0"]["status"] = "complete"
+        for error in ("HTTP 403", "HTTP 429", "TimeoutError"):
+            sky["errors"] = [error]
+            self.assertFalse(preventive_due(data, now))
+
+    def test_post_publish_check_cannot_dispatch_a_refresh(self):
+        path = Path(__file__).resolve().parents[1] / ".github/workflows"
+        health = (path / "health.yml").read_text()
+        self.assertIn('cron: "29,44 * * * *"', health)
+        self.assertIn('workflows: ["Refresh and deploy Irish guide"]', health)
+        self.assertIn('branches: [main]', health)
+        self.assertIn("github.event.workflow_run.conclusion == 'success'", health)
+        branch = health.index('if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then')
+        finish = health.index("exit 0", branch)
+        self.assertIn('python scripts/operational_watch.py "${args[@]}" |', health[branch:finish])
+        self.assertLess(finish, health.index("gh workflow run"))

@@ -4,6 +4,13 @@ on:
     # Extra watchdog opportunities only. Refresh remains due-only with
     # the existing active-run guard and two-hour dispatch cooldown.
     - cron: "7,22,37,52 * * * *"
+    # Separate fallback slots between the ordinary checks. They use the
+    # same health decision, cooldown and active-refresh lock.
+    - cron: "29,44 * * * *"
+  workflow_run:
+    workflows: ["Refresh and deploy Irish guide"]
+    branches: [main]
+    types: [completed]
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,6 +21,8 @@ concurrency:
 
 jobs:
   health:
+    # Only inspect successful publications from this repository's main.
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
@@ -76,6 +85,12 @@ jobs:
               echo "::error::Public build identity does not match an identifiable main refresh run."
               rm -f "$live/build-provenance.json"
             fi
+          fi
+          # A completion check can report failure but must never trigger
+          # another workflow, even if the public copy is still stale.
+          if [ "$GITHUB_EVENT_NAME" = workflow_run ]; then
+            python scripts/operational_watch.py "${args[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
           fi
           set +e
           python scripts/operational_watch.py "${args[@]}" --preventive | tee -a "$GITHUB_STEP_SUMMARY"

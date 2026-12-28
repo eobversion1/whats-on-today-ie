@@ -356,3 +356,11 @@ The production browser gate checks eligible overnight streams in the preceding e
 ### Reader maintenance · 3971
 
 Use `python3 scripts/reader_version.py 3971` with the target version for a release. The last digit identifies the cache patch. The updater checks all three files before changing the reader label, cache name and local asset URLs. The release regression uses 3960 because those digits also occur in the cover illustration colour #396065. Restore that original colour and retain the V397 editorial choices.
+
+## V397.2 · 28 December maintenance
+
+The 08:04 UTC schedule from Pages run 52252848162 passed publication checks but exceeded the five-hour limit again at 13:04. The last independent health check had run just before 08:00. Two additional checks at minutes 29 and 44 use the existing dispatch lock and cooldown. A successful main publication also triggers a verification that cannot dispatch another refresh. All scheduled checks still depend on GitHub Actions delivery.
+
+After a missed hourly slot and 15 minutes of grace, a safe pair of EPG feeds can trigger a due-only refresh when at least a quarter of today’s services have completed checks six hours old. On forward dates with at least 22 current checks, up to two empty Sky schedules with a confirmed gap last attempted at least two hours ago move ahead of routine secondary backfill, oldest first. A failed check stays failed. The 100-request ceiling, pacing, protected broadcasts and expiry rules remain in force.
+
+The dated BBC and ITV schedules linked in guide/reconciliation_reviews.json confirm seven shared slots on 2 and 3 January. Both provider observations survive each exact match. A changed episode, time, identity or repeat flag forces a fresh review. The previous edition is commit 77a9809. To roll back, revert this patch on current main and republish using current data.

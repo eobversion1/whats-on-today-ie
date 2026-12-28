@@ -779,3 +779,34 @@ class ChristmasBudgetTests(TestCase):
         missed = refresh.defer_job(job, previous[target], now)
         self.assertEqual(missed["error"], "DeferredError")
         self.assertEqual(missed["succeededAt"], "2026-12-22T11:27:49Z")
+
+
+class ForwardGapRotationTests(TestCase):
+    def test_december_28_empty_sky_days_receive_bounded_rechecks(self):
+        now = datetime(2026, 12, 28, 15, tzinfo=UTC)
+        jobs = list(epg.planned_jobs(None, now.date(), 7, ('sky','bbc','film')))
+        day = '2027-01-03'
+        old = {j.name: dict(succeededAt=iso(now), rows=[{}]) for j in jobs if j.day}
+        targets = ['sky:IE:' + sid + ':' + day for sid in ('1284','3939','4007','4022')]
+        targets.extend(['sky:IE:4022:2027-01-02','sky:GB-LONDON:1005:2026-12-31'])
+        for i, name in enumerate(targets):
+            self.assertIn(name, old)
+            old[name] = dict(error="ScheduleGapError", rows=[],
+                             attemptedAt=iso(now - timedelta(hours=7, minutes=6-i)))
+        core = 'sky:IE:2816:' + day
+        old[core] = dict(error='DeferredError')
+        def forward():
+            ordered = epg.priority_plan(jobs, now.date(), old)
+            result = epg.fair_forward_plan(ordered, old, now, now.date())
+            self.assertCountEqual([j.name for j in ordered], [j.name for j in result])
+            return [j.name for j in result if j.day == day and old[j.name].get('error')]
+        initial = json.dumps(old)
+        self.assertEqual(forward()[:3], [core, *targets[:2]])
+        self.assertEqual(initial, json.dumps(old))
+        for name in targets[:2]:
+            old[name]['attemptedAt'] = iso(now)
+        self.assertEqual(forward()[:3], [core, *targets[2:4]])
+        for name in targets[2:4]:
+            old[name]['attemptedAt'] = iso(now)
+        self.assertIn(forward()[1], targets[2:4])
+        self.assertTrue(all(old[k]['error'] == "ScheduleGapError" for k in targets))

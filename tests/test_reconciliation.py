@@ -274,6 +274,22 @@ class DatedTransmissionReviewTests(TestCase):
                       [{**a, "stale":True}, b], [a, {**b, "broadcast":"Repeat"}]):
             self.assertEqual(reviewed_transmissions(group, now), group)
 
+    def test_december_28_seven_weekend_conflicts(self):
+        from guide.reconciliation import reviewed_transmissions
+        expected = {"tvmaze:" + str(n) for n in
+                    (3855934, 3858029, 3859666, 3868416, 3860779, 3860771, 3860750)}
+        facts = [f for f in self.facts if f["secondary"].get("episodeId") in expected]
+        now = utc("2026-12-28T15:15:00Z")
+        rows = [self.row(f[k], "2026-12-28T08:00:40Z") for f in facts for k in ("primary", "secondary")]
+        self.assertEqual(len(rows), 14)
+        merged = reviewed_transmissions(rows, now)
+        self.assertEqual(len(merged), 7)
+        self.assertEqual({r["corroboration"][0]["episodeId"] for r in merged}, expected)
+        self.assertEqual({r["id"] for r in merged}, {f["primary"]["id"] for f in facts})
+        for row in rows:
+            row["stale"] = True
+        self.assertEqual(reviewed_transmissions(rows, now), rows)
+
     def test_exact_dated_review_preserves_check_and_declines_changed_inputs(self):
         from guide.reconciliation import reviewed_transmissions
         for fact in (f for f in self.facts if f["kind"] == "same-transmission"):

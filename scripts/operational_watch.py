@@ -43,6 +43,16 @@ def age_reasons(snapshot, now):
 def preventive_due(snapshot, now):
     """Use an earlier due-only opportunity when both EPG feeds are safe to retry."""
     age = now - stamp(snapshot["attemptedAt"])
+    # A recent publication can carry older service checks. Once an hourly
+    # slot is missed, recover a due batch without waiting for snapshot age
+    # alone. Never count failures or deferrals as completed observations.
+    if timedelta(minutes=75) <= age < MISSED_REFRESH_AGE and safe_epg_checks(snapshot):
+        today = now.astimezone(DUBLIN).date().isoformat()
+        checks = snapshot.get("channelChecks", {}).get(today, {})
+        due = sum(unit.get("status") == "complete" and bool(unit.get("checkedAt"))
+                  and now - stamp(unit["checkedAt"]) >= timedelta(hours=6)
+                  for unit in checks.values())
+        return bool(checks) and due * 4 >= len(checks)
     if MISSED_REFRESH_AGE <= age < PREVENTIVE_AGE:
         return safe_epg_checks(snapshot)
     return PREVENTIVE_AGE <= age < MAX_SNAPSHOT_AGE

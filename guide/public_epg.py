@@ -4,6 +4,7 @@ The offline parsers remain restricted. Only the minimal schedule facts produced
 here may enter the public edition. Never use private Site credentials or caches.
 """
 import json
+import logging
 import re
 import time
 from datetime import date, timedelta
@@ -220,6 +221,12 @@ def checked_sky_day(rows, day, now=None):
     coverage = sky_epg.coverage(rows, requested_day=day.replace("-", ""))
     gap = elapsed_schedule_gap(rows, day, now) if coverage["gapSeconds"] else 0
     if not gap:
+        if coverage["gapSeconds"] and not coverage["overlapSeconds"]:
+            # Record only aggregate coverage, never the source response.
+            logging.getLogger(__name__).warning(
+                "Sky %s %s: %ss missing across %s supplied slots; day withheld",
+                rows[0]["skyServiceId"] if rows else "unknown", day,
+                coverage["gapSeconds"], coverage["intersectingRows"])
         coverage_error(coverage)
     selected = [schedule_row(row) for row in rows if row['date'] <= day and
                 utc(row['end']).astimezone(DUBLIN).date().isoformat() >= day]
@@ -540,7 +547,21 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
         for job in jobs:
             (essential if _essential_rank(job) is not None else other).append(job)
         essential.sort(key=_essential_rank)
-        other.sort(key=lambda j: _forward_order(j, previous, recovered))
+        # On an established date, give a limited number of old, empty
+        # service days another chance ahead of routine non-core backfill.
+        # Rotate by real last attempt. Never displace the essential tier,
+        # fixed sports/soap slots or protected events. Do not retry in-run.
+        def missed_gap(job):
+            old = previous.get(job.name, {})
+            return (job.source == SKY and old.get("error") == "ScheduleGapError"
+                    and not old.get("rows") and old.get("attemptedAt")
+                    and now - utc(old["attemptedAt"]) >= timedelta(hours=2))
+        retries = []
+        if current[day] >= 22:
+            retries = sorted((j for j in other if missed_gap(j)),
+                             key=lambda j: previous[j.name]["attemptedAt"])[:2]
+        other.sort(key=lambda j: (-0.5, retries.index(j)) if j in retries
+                   else (_forward_order(j, previous, recovered), 0))
         queues[day] = deque(essential + other)
         gaps[day] = len(essential)
         enqueue(day, current[day])
