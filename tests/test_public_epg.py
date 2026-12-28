@@ -810,3 +810,36 @@ class ForwardGapRotationTests(TestCase):
             old[name]['attemptedAt'] = iso(now)
         self.assertIn(forward()[1], targets[2:4])
         self.assertTrue(all(old[k]['error'] == "ScheduleGapError" for k in targets))
+
+    def test_weekend_gaps_compete_across_established_dates_only(self):
+        now = datetime(2026, 12, 28, 22, tzinfo=UTC)
+        jobs = list(epg.planned_jobs(None, now.date(), 7, ('sky','bbc','film')))
+        old = {j.name: dict(succeededAt=iso(now), rows=[{}]) for j in jobs if j.day}
+        targets = {f'sky:IE:{sid}:2027-01-03' for sid in ('4022','4007')}
+        for sid in ('1284','3939','4007','4022'):
+            old[f'sky:IE:{sid}:2027-01-03'] = dict(error="ScheduleGapError", rows=[],
+                                                  attemptedAt="2026-12-28T19:01:00Z")
+        core = 'sky:IE:2816:2026-12-31'
+        old[core] = dict(error='DeferredError')
+        other = [j.name for j in jobs if j.day == '2026-12-30' and j.source == epg.SKY
+                 and epg._essential_rank(j) is None and tuple(j.name.split(':')[1:3])
+                 not in epg.PRIORITY_SKY_JOBS | epg.PRIORITY_SOAP_JOBS]
+        for name in other[:16]:
+            old[name] = dict(error='DeferredError')
+
+        def due():
+            ordered = epg.priority_plan(jobs, now.date(), old)
+            result = epg.fair_forward_plan(ordered, old, now, now.date())
+            self.assertCountEqual([j.name for j in jobs], [j.name for j in result])
+            return [j.name for j in result if j.day and old[j.name].get('error')]
+
+        self.assertEqual(due()[0], core)
+        self.assertEqual(set(due()[1:3]), targets)
+        self.assertIn(due()[3], other)
+        for name in targets:
+            old[name]['attemptedAt'] = iso(now)
+        self.assertEqual(set(due()[1:3]), {f'sky:IE:{sid}:2027-01-03' for sid in ('1284','3939')})
+        for j in jobs:
+            if j.day == '2026-12-30':
+                old[j.name] = dict(error='DeferredError')
+        self.assertFalse(any(name.endswith('2027-01-03') for name in due()[:10]))

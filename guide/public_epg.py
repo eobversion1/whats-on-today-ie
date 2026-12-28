@@ -542,6 +542,16 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
         weight = -gaps[day] if gaps[day] else _forward_weight(day, count)
         heappush(heap, (weight, day, count))
 
+    def sport_rank(job):
+        _, region, sid, day = job.name.split(":")
+        if date.fromisoformat(day).weekday() < 5:
+            return 2
+        channel = sky_epg.SEEDS[region][sid][0]
+        if channel in {"sky-sports-nfl", "sky-sports-main-event"}:
+            return 0
+        return 1 if channel.startswith("sky-sports-") else 2
+
+    weekend_retries = []
     for day, jobs in queues.items():
         essential, other = [], []
         for job in jobs:
@@ -559,7 +569,8 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
         retries = []
         if current[day] >= 22:
             retries = sorted((j for j in other if missed_gap(j)),
-                             key=lambda j: previous[j.name]["attemptedAt"])[:2]
+                             key=lambda j: (previous[j.name]["attemptedAt"], sport_rank(j)))[:2]
+            weekend_retries.extend(j for j in retries if sport_rank(j) < 2)
         other.sort(key=lambda j: (-0.5, retries.index(j)) if j in retries
                    else (_forward_order(j, previous, recovered), 0))
         queues[day] = deque(essential + other)
@@ -588,6 +599,17 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
                  if i < len(jobs)]
         selected = {job.name for job in first}
         balanced = deque(first + [job for job in balanced if job.name not in selected])
+    # A nearly full Sunday can be stranded behind routine backfill on
+    # another day. Advance at most two of the existing rotated gap checks
+    # across dates, only after the floor, essential and holiday catch-up.
+    if weekend_retries and min(current[day] for day in queues) >= 22:
+        first = sorted(weekend_retries, key=lambda j: (previous[j.name]["attemptedAt"],
+                                                       sport_rank(j), j.day))[:2]
+        selected = {j.name for j in first}
+        core = [j for j in balanced if _essential_rank(j) is not None
+                or _forward_order(j, previous, recovered) == -1]
+        keep = selected | {j.name for j in core}
+        balanced = deque(core + first + [j for j in balanced if j.name not in keep])
     plan = [balanced.popleft() if job.name in movable else job for job in ordered]
 
     # A full rollover can leave as few as 29 requests after today's checks

@@ -21,13 +21,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      skip: ${{ steps.queue.outputs.skip }}
+      prior: ${{ steps.queue.outputs.prior }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - id: queue
+        name: Find the previous publication and check for duplicate work
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PAGE_URL: https://eobversion1.github.io/whats-on-today-ie/
+          DUE_ONLY: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.preventive) }}
+        run: python3 scripts/publication_run.py plan "$GITHUB_RUN_ID"
+
   refresh:
+    needs: plan
+    if: needs.plan.outputs.skip != 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 18
     outputs:
       pages_artifact: ${{ steps.identity.outputs.pages }}
       edition_artifact: ${{ steps.identity.outputs.edition }}
       schedule_sha: ${{ steps.identity.outputs.schedule_sha }}
+      manifest_sha: ${{ steps.identity.outputs.manifest_sha }}
       ledger_sha: ${{ steps.identity.outputs.ledger_sha }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
@@ -78,13 +99,13 @@ jobs:
       - name: Restore accepted durable editorial state
         env:
           GH_TOKEN: ${{ github.token }}
+          PRIOR: ${{ needs.plan.outputs.prior }}
           PUBLIC_SITE: https://eobversion1.github.io/whats-on-today-ie
         run: |
           set -euo pipefail
           mkdir -p .cache/public "$RUNNER_TEMP/ledger-restore"
           dir="$RUNNER_TEMP/ledger-restore"
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/refresh.yml/runs?branch=main&status=success&per_page=20" > "$dir/runs.json"
-          read -r prior_run prior_attempt prior_sha < <(jq -r --argjson run "$GITHUB_RUN_ID" '[.workflow_runs[] | select(.id < $run and .conclusion == "success")] | sort_by(.id) | last | "\(.id) \(.run_attempt) \(.head_sha)"' "$dir/runs.json")
+          read -r prior_run prior_attempt prior_sha <<< "$PRIOR"
           [[ "$prior_run" =~ ^[0-9]+$ && "$prior_attempt" =~ ^[0-9]+$ && "$prior_sha" =~ ^[a-f0-9]{40}$ ]]
           # The live accepted copy is primary. A separate 30-day artifact is
           # retained even if the ordinary Pages artifact or caches disappear.
@@ -138,6 +159,7 @@ jobs:
           echo "pages=github-pages-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
           echo "edition=public-edition-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" >> "$GITHUB_OUTPUT"
           echo "schedule_sha=$(sha256sum dist/data/schedule.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          echo "manifest_sha=$(sha256sum dist/build-provenance.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
           echo "ledger_sha=$(sha256sum dist/editorial-ledger.json | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
       - name: Cache only redistributable listing units
         run: |
@@ -176,9 +198,13 @@ jobs:
       name: github-pages
       url: ${{ steps.rollout.outputs.page_url }}
     permissions:
+      contents: read
       pages: write
       id-token: write
     steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6
         with:
           enablement: true
@@ -189,25 +215,12 @@ jobs:
       - name: Verify the public schedule matches the validated build
         env:
           PAGE_URL: ${{ steps.rollout.outputs.page_url }}
+          EXPECTED_MANIFEST: ${{ needs.refresh.outputs.manifest_sha }}
           EXPECTED_SHA: ${{ needs.refresh.outputs.schedule_sha }}
           EXPECTED_LEDGER: ${{ needs.refresh.outputs.ledger_sha }}
         run: |
           set -euo pipefail
-          test -n "$EXPECTED_SHA"
-          for attempt in 1 2 3 4 5 6; do
-            if curl -fsSL --max-time 25 -H "Cache-Control: no-cache" "${PAGE_URL%/}/data/schedule.json?verify=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${attempt}" -o "$RUNNER_TEMP/live-schedule.json"; then
-              actual=$(sha256sum "$RUNNER_TEMP/live-schedule.json" | cut -d' ' -f1)
-              if [ "$actual" = "$EXPECTED_SHA" ] &&
-                 curl -fsSL --max-time 25 -H "Cache-Control: no-cache" "${PAGE_URL%/}/editorial-ledger.json?verify=${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}-${attempt}" -o "$RUNNER_TEMP/live-ledger.json" &&
-                 [ "$(sha256sum "$RUNNER_TEMP/live-ledger.json" | cut -d' ' -f1)" = "$EXPECTED_LEDGER" ]; then
-                echo "Public schedule and durable ledger match the validated artifact." | tee -a "$GITHUB_STEP_SUMMARY"
-                exit 0
-              fi
-            fi
-            sleep 10
-          done
-          echo "::error::Public schedule is missing or does not match the validated artifact."
-          exit 1
+          python3 scripts/publication_run.py verify | tee -a "$GITHUB_STEP_SUMMARY"
 
   github-edition:
     needs: refresh

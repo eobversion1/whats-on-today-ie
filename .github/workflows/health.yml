@@ -71,14 +71,11 @@ jobs:
                 gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GITHUB_REPOSITORY/contents/guide/$file.json?ref=$deployed_sha" > "$catalogue/$file.json" || ok=false
               done
               if [ "$ok" = true ]; then args+=(--catalogue "$catalogue"); fi
-              if gh api "repos/$GITHUB_REPOSITORY/actions/workflows/refresh.yml/runs?branch=main&status=success&per_page=20" > "$RUNNER_TEMP/accepted.json"; then
-                prior_run=$(jq -r --argjson live "$deployed_run" '[.workflow_runs[] | select(.id < $live and .conclusion == "success")] | sort_by(.id) | last // {} | if .id then "\(.id) \(.run_attempt)" else "" end' "$RUNNER_TEMP/accepted.json")
-                if [ -n "$prior_run" ]; then
-                  read -r prior_id prior_attempt <<< "$prior_run"
-                  if gh run download "$prior_id" --repo "$GITHUB_REPOSITORY" --name "github-pages-$prior_id-$prior_attempt" --dir "$prior" &&
-                     tar -xf "$prior/artifact.tar" -C "$prior"; then
-                    args+=(--previous "$prior/data" --previous-manifest "$prior/build-provenance.json")
-                  fi
+              if prior_run=$(python scripts/publication_run.py previous "$deployed_run"); then
+                read -r prior_id prior_attempt <<< "$prior_run"
+                if gh run download "$prior_id" --repo "$GITHUB_REPOSITORY" --name "github-pages-$prior_id-$prior_attempt" --dir "$prior" &&
+                   tar -xf "$prior/artifact.tar" -C "$prior"; then
+                  args+=(--previous "$prior/data" --previous-manifest "$prior/build-provenance.json")
                 fi
               fi
             else
