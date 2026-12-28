@@ -105,7 +105,10 @@ def coverage_backlog(snapshot, now):
         return False
     counts = [sum(unit.get("status") == "deferred" for unit in day.values()) for day in week]
     size = max(map(len, week))
-    if sum(counts) >= size:
+    # A busy same-day recheck can exhaust the budget partway through
+    # tomorrow. Recover a fifth of a day concentrated on either near date
+    # after the same 15-minute grace, even if later dates are complete.
+    if sum(counts) >= size or max(counts[:2]) * 5 >= size:
         return True
     # Give the normal hourly run a 15-minute grace period. A quarter
     # service-day across multiple dates merits one due-only catch-up.

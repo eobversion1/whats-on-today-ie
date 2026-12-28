@@ -364,3 +364,7 @@ The 08:04 UTC schedule from Pages run 52252848162 passed publication checks but 
 After a missed hourly slot and 15 minutes of grace, a safe pair of EPG feeds can trigger a due-only refresh when at least a quarter of today’s services have completed checks six hours old. On forward dates with at least 22 current checks, up to two empty Sky schedules with a confirmed gap last attempted at least two hours ago move ahead of routine secondary backfill, oldest first. A failed check stays failed. The 100-request ceiling, pacing, protected broadcasts and expiry rules remain in force.
 
 The dated BBC and ITV schedules linked in guide/reconciliation_reviews.json confirm seven shared slots on 2 and 3 January. Both provider observations survive each exact match. A changed episode, time, identity or repeat flag forces a fresh review. The previous edition is commit 77a9809. To roll back, revert this patch on current main and republish using current data.
+
+### V397.2 follow-up
+
+Run 52322367775 used the full request budget and left 14 of tomorrow’s 68 checks deferred, with a separate Sky Sports Plus gap. A single day could fall below both weekly recovery thresholds. After 15 minutes the scheduled health check may request a due-only catch-up if at least one fifth of a full service day is deferred on today or tomorrow alone. Actual failures do not count. Keep the provider, active-run and cooldown checks. The post-publication verification remains read-only. Revert this follow-up to return to the previous thresholds.

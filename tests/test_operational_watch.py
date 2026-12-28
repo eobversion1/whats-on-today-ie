@@ -352,3 +352,26 @@ class December28RecoveryTests(unittest.TestCase):
         finish = health.index("exit 0", branch)
         self.assertIn('python scripts/operational_watch.py "${args[@]}" |', health[branch:finish])
         self.assertLess(finish, health.index("gh workflow run"))
+
+    def test_december_28_concentrated_near_term_deferrals(self):
+        from scripts.operational_watch import coverage_backlog
+        start = stamp_for_test("2026-12-28T15:09:05Z")
+        now = start + timedelta(minutes=15)
+        days = [(start.date() + timedelta(days=i)).isoformat() for i in range(7)]
+        week = {day: {str(i): {"status": "complete"} for i in range(68)} for day in days}
+        sky = {"id": "sky-epg-authorised", "errors": ["DeferredError", "ScheduleGapError"]}
+        data = {"attemptedAt": start.isoformat(), "channelChecks": week,
+                "sources": [sky, {"id": "bbc-rms-authorised", "errors": []}]}
+        for day in days[:3]:
+            for i in range(14):
+                week[day][str(i)]["status"] = "deferred"
+            week[day]["14"]["status"] = "failed"
+            self.assertFalse(coverage_backlog(data, now - timedelta(seconds=1)))
+            self.assertEqual(coverage_backlog(data, now), day in days[:2])
+            sky["errors"].append("HTTP 429")
+            self.assertFalse(coverage_backlog(data, now))
+            sky["errors"].pop()
+            week[day]["0"]["status"] = "failed"
+            self.assertFalse(coverage_backlog(data, now))
+            for i in range(15):
+                week[day][str(i)]["status"] = "complete"
