@@ -1,4 +1,4 @@
-# What's On Today Ireland · V397.4 overnight refresh and January listings
+# What's On Today Ireland · V397.5 overnight publication and AEW checks
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -9,6 +9,14 @@ The guide uses Irish local time. Start with the essential pick and Today at a gl
 Version 300 keeps the two-column daily edition. It checks which film is actually showing before giving it a recommendation, picks one useful future screening and makes room for concerts, opera and guest appearances. Save any listing to Watchlist even if it falls outside the editorial selection. Use Hide recommendation on a single broadcast without unfollowing the series. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-300), [coverage audit](COVERAGE.md#version-300) and [Irish release evidence](DATA_SOURCES.md#version-300).
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
+
+## V397.5 overnight publication and AEW checks (29 December 2026)
+
+If Pages still serves an older run or attempt, the observer now waits 30 seconds and tries again. It shares eleven retries across stale responses and read errors, separate from the nine normal observations. A newer run or attempt retires the observer. Only the exact publication can trigger a health assessment, using its original source check time. If an older edition persists, the observer warns and stops. A skipped deployment cannot authorise recovery.
+
+The health report requests dated Irish MyAEW confirmation for [New Year’s Smash](https://www.allelitewrestling.com/news/mjf-takeshita-tnt-national-tbs-titles-mercedes-mone-aew-dynamite-new-years-smash-january-1-2027). The [US broadcast schedule](https://www.fightful.com/wrestling/aew-tv-schedule-announced-for-january/) places Dynamite on 1 January and Collision overnight into 3 January in Ireland. These review dates do not establish Irish streaming availability. Delayed ITV4 transmissions stay in All Listings. No reader, ranking or source permissions changed.
+
+The release branch replays Pages run 52521525052 at 13:00 UTC on 29 December. Roll back by reverting the patch on main to the previous code at a03ab50, keeping automatic refreshes enabled.
 
 ## V397.4 overnight refresh and January listings (29 December 2026)
 

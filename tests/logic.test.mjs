@@ -3337,3 +3337,21 @@ test("V397.4 requests evidence for The One Show without promoting provider-only 
   for(const change of [{stale:true},{channel:"bbc-one-ni"},{start:day+"T10:00:00Z"},{status:"cancelled"}])
     assert.deepEqual(notes([{...old,...change}]),[]);
 });
+
+test("V397.5 keeps both New Year’s Smash reviews open without fresh Irish live evidence",()=>{
+  for(const [show,us,day,time] of [["Dynamite","2027-01-01","2027-01-01","20:45"],
+                                  ["Collision","2027-01-02","2027-01-03","01:00"]]){
+    const now=new Date(day+"T00:00:00Z");
+    const row={title:"AEW "+show,category:"Sport",market:"IE",competition:"AEW",platform:"MyAEW",
+      eventId:"aew:"+show.toLowerCase()+"-"+us,start:day+"T"+time+":00Z",broadcast:"Live",
+      verifiedAt:now.toISOString(),url:"https://myaew.com/",rightsUrl:"https://www.allelitewrestling.com/"};
+    const notes=(records,date=day)=>coverageReviews(date,now,[],[],records).filter(s=>s.includes(show));
+    assert.equal(notes([]).length,1);
+    assert.deepEqual(notes([row]),[]);
+    assert.deepEqual(notes([],"2027-01-02"),[]);
+    for(const change of [{platform:"ITV4"},{market:"US"},{broadcast:"Taped"},{eventId:"aew:other"},
+      {start:"2027-01-02T23:15:00Z"},{rightsUrl:""},{stale:true},{verifiedAt:"2026-12-29T12:00:00Z"},
+      {verifiedAt:"2027-01-04T00:00:00Z"},{competition:"WWE"},{publicationEligible:false}])
+      assert.equal(notes([{...row,...change}]).length,1,JSON.stringify(change));
+  }
+});

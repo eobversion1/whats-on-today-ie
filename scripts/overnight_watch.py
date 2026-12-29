@@ -24,15 +24,30 @@ def watch(run, read, clock, sleep):
     # Poll the small public manifest only. A superseding publication retires
     # this check. The existing health workflow independently validates the
     # complete public files, current clock, active runs and cooldown.
-    for attempt in range(12):
+    # Nine successful observations span two hours. Share a separate, bounded
+    # retry allowance across transport errors and stale Pages edges.
+    retries = 11
+    for attempt in range(9 + retries):
         try:
             doc = json.loads(read("build-provenance.json", attempt))
             identity = (doc["workflowRunId"], doc["workflowRunAttempt"], doc["sourceCommit"])
             checked = stamp(doc["sourceCheckedAt"])
+            version = (int(identity[0]), int(identity[1]))
         except (OSError, KeyError, TypeError, ValueError, AttributeError) as error:
             print("Manifest unavailable:", type(error).__name__, flush=True)
-            if attempt == 11:
+            if not retries:
                 raise
+            retries -= 1
+            sleep(30)
+            continue
+        if version < (run["id"], run["run_attempt"]):
+            # A coalesced refresh may have skipped publication altogether.
+            # Never use an older run or attempt to set or satisfy the timer.
+            if not retries:
+                print("::warning::Pages still shows an older edition. No follow-up authorised.")
+                return False
+            print(f"Older Pages manifest {version}, retrying in 30s", flush=True)
+            retries -= 1
             sleep(30)
             continue
         if identity != expected:

@@ -131,6 +131,13 @@ export function eventEvidenceReview(records,day,now) {
   });
 }
 
+// Dated review targets keyed by Irish day. Event IDs retain the US date.
+// These dates are never used to generate a listing or infer a stream time.
+const aewReviews=new Map([
+  ["2027-01-01",["Dynamite","aew:dynamite-2027-01-01"]],
+  ["2027-01-03",["Collision","aew:collision-2027-01-02"]]
+]);
+
 // Operator prompts only. A review day, a negative new flag or a missing
 // schedule cannot establish a broadcast, a cancellation or a start time.
 export function coverageReviews(day,now,rows,soapSource,records) {
@@ -145,6 +152,14 @@ export function coverageReviews(day,now,rows,soapSource,records) {
       (wrestlingKey(r) || ["cancelled","rescheduled"].includes(r.status) ||
        ["Scheduled coverage","Recorded","Taped"].includes(r.broadcast)));
     if(!dated) notes.push("WWE Raw – check the dated US event, live status and Irish Netflix start.");
+  }
+  const aew=aewReviews.get(day);
+  if(aew) {
+    const [show,eventId]=aew;
+    const verified=records.some(r=>r.eventId===eventId && r.competition==="AEW" &&
+      r.platform==="MyAEW" && r.publicationEligible!==false && wrestlingKey(r) &&
+      irelandDate(r.start)===day && Date.parse(r.verifiedAt)<=now.valueOf() && !isStale(r,now));
+    if(!verified) notes.push("AEW "+show+" – verify New Year’s Smash live coverage and Irish start on MyAEW.");
   }
   // A negative feed flag also hid the first One Show of 2027. Request
   // a dated review only, without turning a regular slot into evidence.
