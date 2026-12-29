@@ -1,6 +1,6 @@
 // Acceptance criteria for explicitly dated, independently sourced episodes.
 // No recurring timetable inference and no synthetic listing creation.
-import {normalize, irelandDate, localTime, shift, isStale, editorialReplay} from "../site/logic.js";
+import {normalize, irelandDate, localTime, shift, isStale, editorialReplay, oneShowTitle, regularOneShow} from "../site/logic.js";
 const outlets=new Map([["eastenders","bbc-one"],["emmerdale","itv1"],["coronation street","itv1"],["fair city","rte-one"],["ros na run","tg4"]]);
 export function datedSoapKey(row) {
   const name=normalize(row.title).replace(/^(?:new |live )+/,"");
@@ -146,6 +146,14 @@ export function coverageReviews(day,now,rows,soapSource,records) {
        ["Scheduled coverage","Recorded","Taped"].includes(r.broadcast)));
     if(!dated) notes.push("WWE Raw – check the dated US event, live status and Irish Netflix start.");
   }
+  // A negative feed flag also hid the first One Show of 2027. Request
+  // a dated review only, without turning a regular slot into evidence.
+  const evening=rows.find(r=>r.date===day && r.channel==="bbc-one" && oneShowTitle(r) &&
+    r.status==="confirmed" && r.providerNewFlag===false && r.start &&
+    r.publicationEligible!==false && !isStale(r,now) && Date.parse(r.start)>now.valueOf() &&
+    localTime(r.start)>="17:00" && localTime(r.start)<"23:00");
+  if(evening && !rows.some(r=>r.start===evening.start && regularOneShow(r) && !isStale(r,now)))
+    notes.push("The One Show "+localTime(evening.start)+" – check the evening repeat flag against the broadcaster.");
   for(const [name,channel] of outlets) {
     const matches=soapSource.filter(r=>r.channel===channel && normalize(r.title).replace(/^(?:new |live )+/,"")===name);
     const suspect=matches.find(r=>r.reason==="explicit repeat flag" && r.start &&

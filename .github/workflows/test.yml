@@ -346,3 +346,16 @@ jobs:
           gh run download 51322573776 --repo "$GITHUB_REPOSITORY" --name github-pages-51322573776-1 --dir "$dir"
           tar -xf "$dir/artifact.tar" -C "$dir"
           python tests/v390_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V397.4 compare all seven editions with the 29 December Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v397-4-publication'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/ref-52504798684"
+          mkdir -p "$dir"
+          gh run download 52504798684 --repo "$GITHUB_REPOSITORY" --name github-pages-52504798684-1 --dir "$dir"
+          tar -xf "$dir/artifact.tar" -C "$dir"
+          python tests/v397_4_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"

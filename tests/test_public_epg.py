@@ -843,3 +843,33 @@ class ForwardGapRotationTests(TestCase):
             if j.day == '2026-12-30':
                 old[j.name] = dict(error='DeferredError')
         self.assertFalse(any(name.endswith('2027-01-03') for name in due()[:10]))
+
+    def test_december_29_radio_and_monday_sport_rotate_behind_core(self):
+        now = datetime(2026, 12, 29, 13, tzinfo=UTC)
+        jobs = list(epg.planned_jobs(None, now.date(), 7, ('sky','bbc','film')))
+        old = {j.name: dict(succeededAt=iso(now), rows=[{}]) for j in jobs if j.day}
+        radio = "sky:GB-LONDON:1005:2026-12-31"
+        sunday = "sky:IE:3939:2027-01-03"
+        monday = ["sky:IE:" + sid + ":2027-01-04" for sid in ("4007", "4022")]
+        for name in [radio, sunday, *monday]:
+            old[name] = dict(error="ScheduleGapError", rows=[], attemptedAt=iso(now - timedelta(hours=3)))
+        core = "sky:IE:2816:2027-01-02"
+        old[core] = dict(error="DeferredError")
+        for job in jobs:
+            if job.day == "2027-01-02" and job.source == epg.SKY and epg._essential_rank(job) is None:
+                if job.name.split(":")[2] in ["4007","4022","3939","1284","4015","4017"]:
+                    old[job.name] = dict(error="DeferredError")
+        def due():
+            ordered = epg.priority_plan(jobs, now.date(), old)
+            result = epg.fair_forward_plan(ordered, old, now, now.date())
+            self.assertCountEqual([j.name for j in jobs], [j.name for j in result])
+            return [j.name for j in result if j.day and old[j.name].get("error")]
+        self.assertEqual(due()[:3], [core, radio, sunday])
+        for name in (radio, sunday):
+            old[name]["attemptedAt"] = iso(now)
+        self.assertEqual(due()[0], core)
+        self.assertEqual(set(due()[1:3]), set(monday))
+        old[monday[0]]["error"] = "HTTP 429"
+        old[monday[1]]["rows"] = [{}]
+        self.assertNotIn(monday[0], due()[:3])
+        self.assertNotIn(monday[1], due()[:3])

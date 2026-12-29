@@ -3320,3 +3320,20 @@ test("V397 reviewed Vienna simulcast keeps all three source rows and rejects loo
       {channel:"bbc-four"},{status:"cancelled"},{broadcast:"Repeat"},{stale:true},{category:"Radio"}])
     assert.equal(group([rte,{...gb,...delta}]).length,2);
 });
+
+test("V397.4 requests evidence for The One Show without promoting provider-only repeats",async()=>{
+  const day="2027-01-04", start=day+"T19:00:00Z";
+  const records=JSON.parse(await readFile(new URL("../guide/editorial_broadcasts.json",import.meta.url),"utf8"));
+  const fact=records.find(r=>r.start===start && r.title==="The One Show");
+  const now=new Date(fact.verifiedAt);
+  const old=pickRow("5c7af59a0f7964f666c0",{category:"TV",channel:"bbc-one",title:fact.title,date:day,
+    start,end:fact.end,source:"sky-epg-authorised",providerNewFlag:false,verifiedAt:fact.verifiedAt});
+  const notes=rows=>coverageReviews(day,now,rows,[],records).filter(s=>s.includes("One Show"));
+  assert.equal(notes([old]).length,1);
+  assert.equal(datedProgrammeKey(old),null);
+  const reviewed={...old,...fact,source:"verified",providerNewFlag:undefined};
+  assert.ok(datedProgrammeKey(reviewed));
+  assert.deepEqual(notes([old,reviewed]),[]);
+  for(const change of [{stale:true},{channel:"bbc-one-ni"},{start:day+"T10:00:00Z"},{status:"cancelled"}])
+    assert.deepEqual(notes([{...old,...change}]),[]);
+});

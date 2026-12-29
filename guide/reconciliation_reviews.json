@@ -5800,5 +5800,58 @@
       "providerNewLabel": null,
       "url": "https://www.tvmaze.com/episodes/3868416/romesh-ranganathans-parents-evening-3x01-episode-1"
     }
+  },
+  {
+    "kind": "same-transmission",
+    "checked": "2026-12-29T12:28:22Z",
+    "url": "https://www.tvguidetonight.com/tv-guide/2027-01-04",
+    "primary": {
+      "id": "9c40a72236725063c04b",
+      "source": "sky-epg-authorised",
+      "title": "New: Taskmaster's New Year Treat",
+      "channel": "channel-4",
+      "category": "TV",
+      "market": "IE",
+      "start": "2027-01-04T21:00:00Z",
+      "end": "2027-01-04T22:00:00Z",
+      "endConfidence": "confirmed",
+      "season": null,
+      "episodeNumber": 0,
+      "episodeId": null,
+      "seriesId": "sky:dfe73a9c-3faf-4b65-9d37-698e51064aee",
+      "programmeId": "sky:3be7bf1c-54df-4bb7-a8ed-a0111b96a6fc",
+      "skyEventId": "E4e2-e85",
+      "skyServiceId": "1250",
+      "scheduleRegion": "IE",
+      "broadcast": null,
+      "originalDate": null,
+      "providerNewFlag": false,
+      "providerNewLabel": true,
+      "url": "https://awk.epgsky.com/hawk/linear/schedule/20270104/1250"
+    },
+    "secondary": {
+      "id": "dc2d6c0cbe97928c55b9",
+      "source": "tvmaze-gb",
+      "title": "Taskmaster",
+      "channel": "channel-4",
+      "category": "TV",
+      "market": "GB",
+      "start": "2027-01-04T21:00:00Z",
+      "end": "2027-01-04T22:00:00Z",
+      "endConfidence": "estimated",
+      "season": 22,
+      "episodeNumber": null,
+      "episodeId": "tvmaze:3840468",
+      "seriesId": null,
+      "programmeId": null,
+      "skyEventId": null,
+      "skyServiceId": null,
+      "scheduleRegion": null,
+      "broadcast": "New",
+      "originalDate": "2027-01-04",
+      "providerNewFlag": null,
+      "providerNewLabel": null,
+      "url": "https://www.tvmaze.com/episodes/3840468/taskmaster-s22-special-taskmaster-new-years-treat-episode-1"
+    }
   }
 ]

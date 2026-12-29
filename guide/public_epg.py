@@ -542,16 +542,21 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
         weight = -gaps[day] if gaps[day] else _forward_weight(day, count)
         heappush(heap, (weight, day, count))
 
-    def sport_rank(job):
+    def gap_rank(job):
         _, region, sid, day = job.name.split(":")
-        if date.fromisoformat(day).weekday() < 5:
-            return 2
         channel = sky_epg.SEEDS[region][sid][0]
-        if channel in {"sky-sports-nfl", "sky-sports-main-event"}:
+        when = date.fromisoformat(day)
+        # A near radio outage and Monday's overnight NFL coverage used
+        # to miss cross-date rotation, even after a full provider retry.
+        if channel == "times-radio" and when <= today + timedelta(days=3):
             return 0
-        return 1 if channel.startswith("sky-sports-") else 2
+        if when.weekday() >= 5 and channel.startswith("sky-sports-"):
+            return 1 if channel in {"sky-sports-nfl", "sky-sports-main-event"} else 2
+        if when.weekday() == 0 and channel in {"sky-sports-nfl", "sky-sports-main-event"}:
+            return 3
+        return 4
 
-    weekend_retries = []
+    priority_retries = []
     for day, jobs in queues.items():
         essential, other = [], []
         for job in jobs:
@@ -569,8 +574,8 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
         retries = []
         if current[day] >= 22:
             retries = sorted((j for j in other if missed_gap(j)),
-                             key=lambda j: (previous[j.name]["attemptedAt"], sport_rank(j)))[:2]
-            weekend_retries.extend(j for j in retries if sport_rank(j) < 2)
+                             key=lambda j: (previous[j.name]["attemptedAt"], gap_rank(j)))[:2]
+            priority_retries.extend(j for j in retries if gap_rank(j) < 4)
         other.sort(key=lambda j: (-0.5, retries.index(j)) if j in retries
                    else (_forward_order(j, previous, recovered), 0))
         queues[day] = deque(essential + other)
@@ -599,12 +604,12 @@ def fair_forward_plan(ordered, previous, now, today, force=False, *, originals=(
                  if i < len(jobs)]
         selected = {job.name for job in first}
         balanced = deque(first + [job for job in balanced if job.name not in selected])
-    # A nearly full Sunday can be stranded behind routine backfill on
+    # A nearly complete day can be stranded behind routine backfill on
     # another day. Advance at most two of the existing rotated gap checks
     # across dates, only after the floor, essential and holiday catch-up.
-    if weekend_retries and min(current[day] for day in queues) >= 22:
-        first = sorted(weekend_retries, key=lambda j: (previous[j.name]["attemptedAt"],
-                                                       sport_rank(j), j.day))[:2]
+    if priority_retries and min(current[day] for day in queues) >= 22:
+        first = sorted(priority_retries, key=lambda j: (previous[j.name]["attemptedAt"],
+                                                        gap_rank(j), j.day))[:2]
         selected = {j.name for j in first}
         core = [j for j in balanced if _essential_rank(j) is not None
                 or _forward_order(j, previous, recovered) == -1]
