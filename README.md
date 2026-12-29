@@ -1,4 +1,4 @@
-# What's On Today Ireland · V397.3 publication reliability
+# What's On Today Ireland · V397.4 overnight refresh and January listings
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -9,6 +9,18 @@ The guide uses Irish local time. Start with the essential pick and Today at a gl
 Version 300 keeps the two-column daily edition. It checks which film is actually showing before giving it a recommendation, picks one useful future screening and makes room for concerts, opera and guest appearances. Save any listing to Watchlist even if it falls outside the editorial selection. Use Hide recommendation on a single broadcast without unfollowing the series. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-300), [coverage audit](COVERAGE.md#version-300) and [Irish release evidence](DATA_SOURCES.md#version-300).
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
+
+## V397.4 overnight refresh and January listings (29 December 2026)
+
+The 02:26 UTC snapshot reached five hours before the next scheduled check at 07:28. A separate workflow now observes successful main-branch push and scheduled publications completed between 01:00 and 04:00 Irish time. It checks the public manifest every 15 minutes until a newer edition replaces it or the snapshot reaches two hours. At two hours it can request one ordinary health assessment. The original completion check stays read-only. An automatically dispatched refresh cannot start a chain of overnight jobs.
+
+The observer uses a read-only Actions runner for up to two hours. Only the short follow-up job can dispatch the existing health workflow. That workflow checks the public files, programme evidence, active refreshes and two-hour cooldown before taking action. Once started, the observer needs no further cron event. It still depends on Actions, Pages and a qualifying publication. The five-hour limit and normal refreshes remain in force.
+
+Times Radio gaps within three days and Monday Sky Sports NFL and Main Event gaps join weekend sport in the existing two-check rotation. The oldest eligible attempts lead, subject to essential services and the existing coverage floor. A failed full-day check still withholds that service day. No additional feed or request allowance was introduced.
+
+The 29 December replay checks six original soap transmissions and the first One Show of 2027 on 3–4 January. ITV1 and [EverySoap](https://www.everysoap.com/soap-schedules/) identify the ITV episodes. Saorview distinguishes Sunday's Fair City from Monday's repeat. The BBC One slots were checked against [Monday's listings](https://www.tvguidetonight.com/tv-guide/2027-01-04) and dated episode guides. A negative evening One Show flag now prompts review. Channel 4's Taskmaster special keeps its Irish provider entry and the matching TVmaze ID as corroboration only while both exact observations remain current. The San Antonio Raw start still needs dated live Netflix evidence.
+
+Rollback follows the normal guarded release procedure using 41c87e1d08edbf36b35e73120596831a92dc4f15 as the previous code baseline. Always build with current listings.
 
 ## V397.3 publication reliability (28 December 2026)
 
