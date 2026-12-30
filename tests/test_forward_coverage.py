@@ -96,6 +96,9 @@ class ForwardCoverage(TestCase):
         jobs = candidates()
         self.assertEqual([j.day for j in jobs], [first, second] * 68)
         self.assertEqual(jobs[0].name, "sky:IE:2816:" + first)
+        night = now.replace(hour=22)
+        rollover = {j.name: dict(rows=[{}], succeededAt=iso(night - timedelta(hours=20))) for j in plan}
+        self.assertEqual(list(epg.forward_renewals(plan, rollover, night, night.date())), [])
         for job, delta in zip(jobs, (dict(error="ScheduleGapError"), dict(rows=[]),
                                      dict(succeededAt=iso(now-timedelta(hours=24))),
                                      dict(succeededAt=iso(now-timedelta(hours=19))),

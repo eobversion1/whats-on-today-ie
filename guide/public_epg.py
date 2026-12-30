@@ -753,8 +753,10 @@ def forward_renewals(plan, results, now, today):
         if (unit.get("error") or unit.get("partialCoverageSeconds") or not unit.get("rows")
                 or not unit.get("succeededAt") or unit.get("deferredAt")):
             continue
-        age = now - utc(unit["succeededAt"])
-        if timedelta(hours=20) <= age < timedelta(hours=24):
+        # Do not pull tomorrow's checks into tonight. The shorter TTL on
+        # rollover must still expose outages on the newly current date.
+        due = utc(unit["succeededAt"]) + timedelta(hours=job.ttl)
+        if due.astimezone(DUBLIN).date() == today and now < due <= now + timedelta(hours=4):
             groups[job.day].append(job)
     if min(map(len, groups.values())) < 14:
         return
