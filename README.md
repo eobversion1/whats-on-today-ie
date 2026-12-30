@@ -18,6 +18,12 @@ Compare future For You counts by date against the last verified edition. Flag a 
 
 The 1 January 20:00 premiere of The Traitors has matching BBC One and BBC One NI evidence in both snapshots. Prefer NI when current. Only accept the reviewed BBC One alternative with matching programme ID, season, episode, times and eligible source. The V397.6 replay checks the original loss, restored recommendation, both RTÉ specials, The Big Heat and seven days of mobile and desktop output. The release branch and production workflow logs record the results.
 
+### V397.6 release evidence
+
+[458c985](https://github.com/eobversion1/whats-on-today-ie/commit/458c9858b22618638c95fea341d66742a29737bc) passed the [release rehearsal](https://github.com/eobversion1/whats-on-today-ie/actions/runs/52642900592) with 329 Python tests, 238 JavaScript tests and 308 simulated refreshes. The two published snapshots reproduced the decline. The candidate restored the BBC One premiere to the magazine, timeline and overview on both 390px and 1280px screens, with no lost timeline entries across the seven days.
+
+[Production run 52643249199](https://github.com/eobversion1/whats-on-today-ie/actions/runs/52643249199) matched the public schedule, ledger and manifest at 00:14 UTC on 30 December. Both browser widths passed the seven-day checks. The first midnight refresh restored the New Year's Eve timeline to 29 entries and New Year's Day to 33. It used the full request budget, leaving 15, 23, 3 and 68 checks deferred on 31 December, 1, 2 and 5 January respectively. These still need real checks. A separate two-run fixture in tests/test_forward_coverage.py verifies that spare capacity before the peak reduces the next backlog without exceeding the request ceiling.
+
 ## V397.5 overnight publication and AEW checks (29 December 2026)
 
 If Pages still serves an older run or attempt, the observer now waits 30 seconds and tries again. It shares eleven retries across stale responses and read errors, separate from the nine normal observations. A newer run or attempt retires the observer. Only the exact publication can trigger a health assessment, using its original source check time. If an older edition persists, the observer warns and stops. A skipped deployment cannot authorise recovery.

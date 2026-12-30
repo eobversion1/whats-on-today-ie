@@ -139,3 +139,44 @@ class ForwardCoverage(TestCase):
         self.assertIn("timeline 29 to 22",losses[0])
         self.assertIn("cards 37 to 25",losses[1])
         self.assertEqual(list(forward_losses(b,a,now)),[])
+
+    def test_quiet_run_reduces_next_peak_within_budget(self):
+        """Reproduce a quiet refresh followed by the same-day and forward TTLs falling due."""
+        from unittest.mock import Mock, patch
+        from operational_week import FixtureFeed
+
+        now = datetime(2026, 12, 29, 18, 48, 49, tzinfo=UTC)
+        peak = now.replace(hour=22, minute=18, second=33)
+        cache = Mock()
+        cache.request.side_effect = AssertionError("unexpected network fallback")
+
+        def run(previous, clock):
+            feed = FixtureFeed(clock)
+            result = epg.units(cache, previous, clock, clock.date(), 7, fetch=feed)
+            self.assertLessEqual(feed.requests, 100)
+            return result
+
+        units = {}
+        for _ in range(7):
+            units = run(units, now)
+        days = ["2026-12-31", "2027-01-01"]
+        # Give 25 and 27 checks the old 18:57 batch time from run 52589463835.
+        # Exclude the fixture's intentionally missing Sky service.
+        for day, size in zip(days, (25, 27)):
+            group = [u for u in units.values() if u.get("day") == day and not u.get("error")]
+            self.assertGreaterEqual(len(group), size)
+            for unit in group[:size]:
+                unit.update(succeededAt="2026-12-28T18:57:42Z", attemptedAt="2026-12-28T18:57:42Z")
+                unit.pop("deferredAt", None)
+        for unit in units.values():
+            if unit.get("day") == "2026-12-29" and not unit.get("error"):
+                unit.update(succeededAt="2026-12-29T15:54:00Z", attemptedAt="2026-12-29T15:54:00Z")
+
+        def backlog():
+            quiet = run(units, now)
+            busy = epg.channel_checks(run(quiet, peak))
+            return sum(c["status"] == "deferred" for day in days for c in busy[day].values())
+
+        with patch.object(epg, "forward_renewals", return_value=[]):
+            self.assertGreater(backlog(), 0)
+        self.assertEqual(backlog(), 0)
