@@ -221,7 +221,12 @@ def checked_sky_day(rows, day, now=None):
     coverage = sky_epg.coverage(rows, requested_day=day.replace("-", ""))
     gap = elapsed_schedule_gap(rows, day, now) if coverage["gapSeconds"] else 0
     if not gap:
-        if coverage["gapSeconds"] and not coverage["overlapSeconds"]:
+        if coverage["overlapSeconds"]:
+            logging.getLogger(__name__).warning(
+                "Sky %s %s: %ss overlapping, %ss missing across %s supplied slots; day withheld",
+                rows[0]["skyServiceId"] if rows else "unknown", day,
+                coverage["overlapSeconds"], coverage["gapSeconds"], coverage["intersectingRows"])
+        elif coverage["gapSeconds"]:
             # Record only aggregate coverage, never the source response.
             logging.getLogger(__name__).warning(
                 "Sky %s %s: %ss missing across %s supplied slots; day withheld",
@@ -737,6 +742,46 @@ def early_original_check(job, old, now, today, originals):
             and timedelta(hours=4) <= now - utc(old["succeededAt"]) < timedelta(hours=job.ttl))
 
 
+def renewal_window(job, unit, now, today):
+    """Only complete, unexpired batches due within four hours on this Irish date."""
+    if (unit.get("error") or unit.get("partialCoverageSeconds") or not unit.get("rows")
+            or not unit.get("succeededAt") or unit.get("deferredAt")):
+        return False
+    due = utc(unit["succeededAt"]) + timedelta(hours=job.ttl)
+    return due.astimezone(DUBLIN).date() == today and now < due <= now + timedelta(hours=4)
+
+
+def near_renewals(plan, results, now, today, budget):
+    """Split colliding six- and twelve-hour batches using idle capacity.
+
+    Only advance tomorrow. Today's checks still run at their normal cadence.
+    Count the same Irish date only, so midnight still forces its own checks.
+    """
+    # Avoid moving the next 12-hour batch into the last six hours of
+    # today or renewing so late that tomorrow's rollover check is skipped.
+    if ((now + timedelta(hours=6)).astimezone(DUBLIN).date() != today
+            or (now + timedelta(hours=12)).astimezone(DUBLIN).date() == today):
+        return
+    tomorrow = (today + timedelta(days=1)).isoformat()
+    intervals = {today.isoformat(): 6, tomorrow: 12}
+    current = 0
+    upcoming = []
+    for job in plan:
+        if job.source not in (SKY, BBC) or intervals.get(job.day) != job.ttl:
+            continue
+        if not renewal_window(job, results.get(job.name, {}), now, today):
+            continue
+        if job.day == tomorrow:
+            upcoming.append(job)
+        else:
+            current += 1
+    # Reserve eight requests for directories, calendar, retries and dated
+    # originals. Keep the protected ordering already established by the plan.
+    excess = current + len(upcoming) - (budget - 8)
+    if current and excess > 0:
+        yield from upcoming[:excess]
+
+
 def forward_renewals(plan, results, now, today):
     """Spread simultaneous forward batches over otherwise quiet runs.
 
@@ -749,14 +794,7 @@ def forward_renewals(plan, results, now, today):
     for job in plan:
         if job.day not in groups or job.source not in (SKY, BBC) or job.ttl != 24:
             continue
-        unit = results.get(job.name, {})
-        if (unit.get("error") or unit.get("partialCoverageSeconds") or not unit.get("rows")
-                or not unit.get("succeededAt") or unit.get("deferredAt")):
-            continue
-        # Do not pull tomorrow's checks into tonight. The shorter TTL on
-        # rollover must still expose outages on the newly current date.
-        due = utc(unit["succeededAt"]) + timedelta(hours=job.ttl)
-        if due.astimezone(DUBLIN).date() == today and now < due <= now + timedelta(hours=4):
+        if renewal_window(job, results.get(job.name, {}), now, today):
             groups[job.day].append(job)
     # Match the distributed catch-up threshold without advancing isolated
     # dates or spending any requests before normal due work. Preserve the
@@ -849,19 +887,33 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None, *, orig
     if isinstance(fetch, EPGFetcher) and not force and not fetch.blocked:
         # Leave space for a directory lookup and the schedule itself.
         # run_job retains original verification times on unsuccessful reads.
-        from itertools import islice
-        advanced = 0
-        for job in islice(forward_renewals(plan, results, now, today), 48):
+        from itertools import chain, islice
+        advanced = near = 0
+        renewals = chain(near_renewals(plan, results, now, today, fetch.budget),
+                         forward_renewals(plan, results, now, today))
+        for job in islice(renewals, 48):
             if fetch.blocked or fetch.budget - fetch.requests < 2:
                 break
             results[job.name] = refresh.run_job(job, results[job.name], now, True)
             advanced += 1
+            near += job.ttl == 12
+        if near:
+            refresh.LOG.info("Tomorrow checks advanced to split near-term batches: %s", near)
         if advanced:
             refresh.LOG.info("Forward checks brought forward within budget: %s", advanced)
     if isinstance(fetch, EPGFetcher):
         refresh.LOG.info("EPG budget: %s/%s requests; %s deferred units",
                          fetch.requests, fetch.budget,
                          sum(unit.get("error") == "DeferredError" for unit in results.values()))
+        for name, unit in results.items():
+            error = unit.get("error")
+            old = previous.get(name, {})
+            if (error in ("ScheduleGapError", "ScheduleOverlapError", "ScheduleIdentityError")
+                    and old.get("error") == error and unit.get("attemptedAt") == iso(now)
+                    and old.get("attemptedAt") and old["attemptedAt"] != unit["attemptedAt"]
+                    and not unit.get("deferredAt")):
+                refresh.LOG.warning("Repeated %s for %s (previous attempt %s, last success %s)",
+                                    error, name, old["attemptedAt"], unit.get("succeededAt") or "none")
         checks = channel_checks(results)
         for day, services in sorted(checks.items()):
             counts = {state: sum(v["status"] == state for v in services.values())

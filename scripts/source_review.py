@@ -34,8 +34,14 @@ def report(document, now):
     for (day, channel, reason, providers), count in sorted(collisions.items()):
         print(f"- {day} / {channel} / {SLOT_REASONS[reason]} / {' + '.join(providers)}: {count}")
     print(f"{len(gaps)} incomplete current or future service-day checks.")
+    older = Counter((row.get("date"), row.get("channel")) for row in document["listings"]
+                    if remaining(row, now) and not fresh(row, now))
     for day, channel, status in gaps:
-        print(f"- {day} / {channel}: {status}; retain existing freshness and eligibility rules.")
+        check = document["channelChecks"][day][channel]
+        reason = check.get("failureKind", status)
+        last = check.get("checkedAt") or "none"
+        print(f"- {day} / {channel}: {status} ({reason}), last check with data {last}, "
+              f"{older[day, channel]} older remaining listings on this channel and date.")
     print("Source labels are provenance, not proof of independent corroboration.")
 
 def dependencies(document, now):

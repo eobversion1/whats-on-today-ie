@@ -3254,6 +3254,8 @@ test("V397 reports missing evidence and preserves the actual Irish date of early
   const review=rows=>coverageReviews(day,now,[],[],rows).filter(s=>s.includes("Raw"));
   assert.equal(review([]).length,1);
   assert.equal(review([{...raw,rightsUrl:null}]).length,1);
+  for(const delta of [{stale:true},{publicationEligible:false},{verifiedAt:"2026-12-24T11:00:00Z"}])
+    assert.equal(review([{...raw,...delta}]).length,1);
   assert.equal(review([{...raw,start:"2026-12-22T00:00:00Z"}]).length,1);
   assert.equal(review(records).length,0);
   assert.equal(review([{...raw,broadcast:"Taped"}]).length,0);

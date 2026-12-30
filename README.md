@@ -1,4 +1,4 @@
-# What's On Today Ireland · V397.7 New Year’s Eve and January coverage
+# What's On Today Ireland · V397.8 Afternoon refresh capacity and source checks
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -9,6 +9,14 @@ The guide uses Irish local time. Start with the essential pick and Today at a gl
 Version 300 keeps the two-column daily edition. It checks which film is actually showing before giving it a recommendation, picks one useful future screening and makes room for concerts, opera and guest appearances. Save any listing to Watchlist even if it falls outside the editorial selection. Use Hide recommendation on a single broadcast without unfollowing the series. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-300), [coverage audit](COVERAGE.md#version-300) and [Irish release evidence](DATA_SOURCES.md#version-300).
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
+
+## V397.8 Afternoon refresh capacity and source checks (30 December 2026)
+
+The [noon publication](https://github.com/eobversion1/whats-on-today-ie/actions/runs/52745515252) used 52 requests. Within four hours, 66 checks for today and 58 for tomorrow would expire. The [afternoon run](https://github.com/eobversion1/whats-on-today-ie/actions/runs/52786961739) deferred 30. After normal work, use spare capacity for tomorrow’s complete checks when this combined batch exceeds 92. Reserve eight requests for overhead and retries at the next peak. Early reads share the existing 48-check allowance, 100-request ceiling, pacing and provider stops. Only advance if the six-hour interval ends today and the twelve-hour interval reaches tomorrow in Ireland. This protects the midnight outage check. With successful reads, the replay moves 32 checks into the noon run and leaves 26 due from that batch.
+
+Report repeat schedule failures, overlap duration, last available check and older remaining listings per affected channel and date. All 38 older entries in the [evening snapshot](https://github.com/eobversion1/whats-on-today-ie/actions/runs/52849058605) were for Sky Sports Premier League. Keep the original timestamps on failure. No change to reader, selection, eligibility or provider access.
+
+Expired or ineligible evidence cannot close the Raw review. [WWE](https://corporate.wwe.com/index.php/about/news/2026/11-05-2026) confirms the 4 January event, with Irish Netflix timing still subject to confirmation. Keep both dated MyAEW reviews. [Halftime Havoc](https://www.allelitewrestling.com/news/aew-presents-the-onion-holiday-bash-halftime-havoc-december-28-2026) was staged on 28 December. [AEW’s announced stream](https://www.youtube.com/watch?v=Dq9EdADhjtc) at 21:00 ET on 31 December converts to 02:00 on 1 January in Ireland. Exclude it from live sport. Revert this patch to restore V397.7 (bf5d7a0).
 
 ## V397.7 New Year’s Eve and January coverage (30 December 2026)
 

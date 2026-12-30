@@ -210,3 +210,55 @@ class ForwardCoverage(TestCase):
         with patch.object(epg, "forward_renewals", return_value=[]):
             self.assertGreater(backlog(), 0)
         self.assertEqual(backlog(), 0)
+
+    def test_december_30_noon_splits_the_next_near_term_peak(self):
+        # Pages 52745515252 had 66 current and 58 next-day checks about
+        # to expire. Run 52786961739 could only check 28 of those 58.
+        now = datetime(2026, 12, 30, 12, 1, 23, tzinfo=UTC)
+        plan = list(epg.planned_jobs(None, now.date(), 2, ("sky", "bbc"), now))
+        current = [j for j in plan if j.ttl == 6][:66]
+        tomorrow = [j for j in plan if j.ttl == 12][:58]
+        units = {j.name: dict(rows=[{}], succeededAt="2026-12-30T07:52:51Z") for j in current}
+        for idx, job in enumerate(tomorrow):
+            stamp = "2026-12-30T00:11:10Z" if idx < 43 else "2026-12-30T00:16:52Z"
+            units[job.name] = dict(rows=[{}], succeededAt=stamp)
+
+        def renew(at=now):
+            return list(epg.near_renewals(plan, units, at, at.date(), 100))
+
+        self.assertEqual(renew(), tomorrow[:32])
+        self.assertLessEqual(52 + len(renew()), 100)
+        self.assertLessEqual(58 - len(renew()), 28)
+        for job, delta in zip(tomorrow, (dict(error="ScheduleOverlapError"), dict(rows=[]),
+                              dict(deferredAt=iso(now)), dict(partialCoverageSeconds=60),
+                              dict(succeededAt=iso(now)), dict(succeededAt=iso(now-timedelta(hours=12))))):
+            units[job.name].update(delta)
+        self.assertEqual(renew(), tomorrow[6:32])
+        for job in current:
+            units[job.name]["succeededAt"] = iso(now)
+        self.assertEqual(renew(), [])
+        night = now.replace(hour=22)
+        for job in current + tomorrow:
+            units[job.name]["succeededAt"] = iso(night - timedelta(hours=job.ttl-2))
+        self.assertEqual(renew(night), [])
+
+    def test_report_distinguishes_retained_rows_from_failed_days_without_cache(self):
+        import io
+        from contextlib import redirect_stdout
+        from scripts.source_review import report
+
+        day = "2026-12-31"
+        checked = "2026-12-30T00:11:10Z"
+        row = dict(date=day, channel="sky-sports-premier-league", stale=True,
+                   title="PRIVATE TEST TITLE", start=day+"T09:00:00Z")
+        doc = dict(listings=[row]*38 + [dict(row, date="2026-12-29", start="2026-12-29T09:00:00Z")],
+                   channelChecks={day: {row["channel"]: dict(status="failed", checkedAt=checked,
+                       failureKind="overlapping schedule"), "times-radio": dict(status="failed",
+                       failureKind="incomplete day")}})
+        buf = io.StringIO()
+        with redirect_stdout(buf):
+            report(doc, datetime(2026, 12, 30, 22, 3, 30, tzinfo=UTC))
+        self.assertIn("overlapping schedule", buf.getvalue())
+        self.assertIn(checked + ", 38 older", buf.getvalue())
+        self.assertIn("incomplete day), last check with data none, 0 older", buf.getvalue())
+        self.assertNotIn(row["title"], buf.getvalue())

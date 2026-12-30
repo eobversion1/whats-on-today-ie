@@ -149,6 +149,7 @@ export function coverageReviews(day,now,rows,soapSource,records) {
       r.platform==="Netflix" && r.market==="IE" && r.url?.startsWith("https://") &&
       r.rightsUrl?.startsWith("https://") && Date.parse(r.verifiedAt)<=now.valueOf() &&
       Number.isFinite(Date.parse(r.start)) && [day,shift(day,1)].includes(irelandDate(r.start)) &&
+      r.publicationEligible!==false && !isStale(r,now) &&
       (wrestlingKey(r) || ["cancelled","rescheduled"].includes(r.status) ||
        ["Scheduled coverage","Recorded","Taped"].includes(r.broadcast)));
     if(!dated) notes.push("WWE Raw – check the dated US event, live status and Irish Netflix start.");
