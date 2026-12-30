@@ -737,6 +737,43 @@ def early_original_check(job, old, now, today, originals):
             and timedelta(hours=4) <= now - utc(old["succeededAt"]) < timedelta(hours=job.ttl))
 
 
+def forward_renewals(plan, results, now, today):
+    """Spread two large, simultaneous batches over otherwise quiet runs.
+
+    Inspect actual successful checks *after* normal work. Only bring forward
+    the final four hours of a 24h cache interval. Never retry a failure or
+    an already-attempted request. Alternate the two days, core outlets first.
+    """
+    days = [(today + timedelta(days=n)).isoformat() for n in (2, 3)]
+    groups = {day: [] for day in days}
+    for job in plan:
+        if job.day not in groups or job.source not in (SKY, BBC) or job.ttl != 24:
+            continue
+        unit = results.get(job.name, {})
+        if (unit.get("error") or unit.get("partialCoverageSeconds") or not unit.get("rows")
+                or not unit.get("succeededAt") or unit.get("deferredAt")):
+            continue
+        age = now - utc(unit["succeededAt"])
+        if timedelta(hours=20) <= age < timedelta(hours=24):
+            groups[job.day].append(job)
+    if min(map(len, groups.values())) < 14:
+        return
+
+    def rank(job):
+        core = _essential_rank(job)
+        if core is not None:
+            return (0, core)
+        if job.source == SKY and tuple(job.name.split(":")[1:3]) in PRIORITY_SKY_JOBS:
+            return (1, 0)
+        return (2, 0)
+
+    from itertools import zip_longest
+    for pair in zip_longest(*(sorted(group, key=rank) for group in groups.values())):
+        for job in pair:
+            if job is not None:
+                yield job
+
+
 def units(cache, previous, now, today, horizon, force=False, fetch=None, *, originals=(), protected=()):
     """Fair, bounded daily checks; keep accepted historical units, not raw bodies."""
     from . import refresh, sources
@@ -799,6 +836,18 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None, *, orig
         # Keep the cache available if Sky coverage changes on the next run;
         # publication_units suppresses it while Sky is current.
         results[name] = old
+    if isinstance(fetch, EPGFetcher) and not force and not fetch.blocked:
+        # Leave space for a directory lookup and the schedule itself.
+        # run_job retains original verification times on unsuccessful reads.
+        from itertools import islice
+        advanced = 0
+        for job in islice(forward_renewals(plan, results, now, today), 48):
+            if fetch.blocked or fetch.budget - fetch.requests < 2:
+                break
+            results[job.name] = refresh.run_job(job, results[job.name], now, True)
+            advanced += 1
+        if advanced:
+            refresh.LOG.info("Forward checks brought forward within budget: %s", advanced)
     if isinstance(fetch, EPGFetcher):
         refresh.LOG.info("EPG budget: %s/%s requests; %s deferred units",
                          fetch.requests, fetch.budget,

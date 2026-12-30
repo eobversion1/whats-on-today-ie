@@ -3355,3 +3355,23 @@ test("V397.5 keeps both New Year’s Smash reviews open without fresh Irish live
       assert.equal(notes([{...row,...change}]).length,1,JSON.stringify(change));
   }
 });
+
+test("V397.6 only uses the reviewed network simulcast when the regional row goes stale",()=>{
+  const now=new Date("2026-12-29T22:18:33Z"), date="2027-01-01";
+  const network=pickRow("network",{title:"The Traitors",category:"TV",channel:"bbc-one",market:"GB",
+    date,start:date+"T20:00:00Z",end:date+"T21:05:00Z",source:"sky-epg-authorised",
+    programmeId:"sky:d226384d-808c-4ee7-a40b-ae9032093363",season:5,episodeNumber:1,
+    verifiedAt:now.toISOString(),providerNewFlag:false,editorial:null});
+  const ni={...network,id:"regional",channel:"bbc-one-ni",market:"IE"};
+  const match=(row,p=preferences)=>editorialMatch(row,profile,p,catalogue300);
+  const picks=(rows,p=preferences)=>curatedBroadcasts(rows.map(r=>({...r,editorial:match(r,p)})),p,now)
+    .filter(r=>personalRelevant(r,p)).map(r=>r.id);
+  assert.deepEqual(picks([network,ni]),["regional"]);
+  assert.deepEqual(picks([{...ni,stale:true},network]),["network"]);
+  assert.deepEqual(picks([network],makePreferences({accessOnly:true,excludedChannels:["bbc-one"]})),[]);
+  assert.deepEqual(picks([network],makePreferences({unfollowed:["The Traitors"]})),[]);
+  for(const delta of [{episodeNumber:2},{season:4},{programmeId:null},{channel:"bbc-two"},
+      {start:date+"T20:05:00Z"},{end:date+"T21:00:00Z"},{stale:true},{broadcast:"Repeat"},
+      {source:"tvmaze-gb"},{status:"cancelled"},{publicationEligible:false}])
+    assert.ok(!match({...network,...delta})?.reviewedSlot);
+});

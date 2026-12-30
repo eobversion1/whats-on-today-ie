@@ -599,9 +599,18 @@ export function editorialMatch(item, profile, preferences, editorial) {
   // to a repeat, another region, a reschedule or an untimed announcement.
   const entry = conflictingYears ? null : (actualYear && editorial[normalize(title+" "+actualYear)] || editorial[title]);
   const slot = entry?.reviewedSlot;
+  // An independently reviewed simulcast must identify the same episode.
+  // Match the real outlet before ranking. Never borrow a stale row's metadata.
+  const alt = slot?.simulcast;
+  const simulcast = alt && item.category==="TV" && item.channel===alt.channel &&
+    alt.programmeId && item.programmeId===alt.programmeId && alt.end && item.end===alt.end &&
+    Number.isInteger(alt.season) && item.season===alt.season &&
+    Number.isInteger(alt.episodeNumber) && item.episodeNumber===alt.episodeNumber;
+  const reviewed = simulcast ? {...entry,strandChannel:item.channel} : entry;
   const catalogueEntry = !slot || (entry.category===item.category && item.status==="confirmed" &&
     item.source==="sky-epg-authorised" && item.start===slot.start && item.date===irelandDate(slot.start) &&
-    slot.channels.includes(item.channel) && !preferences.unfollowed.some(n=>programmeTitle({title:n})===title)) ? entry : null;
+    (slot.channels.includes(item.channel) || simulcast) &&
+    !preferences.unfollowed.some(n=>programmeTitle({title:n})===title)) ? reviewed : null;
   const compatible = !catalogueEntry?.category ||
     (mediaType==="movie" ? catalogueEntry.category==="Films" : mediaType==="tv" ? catalogueEntry.category==="TV" : catalogueEntry.category===item.category);
   const curated = compatible && catalogueEntry && (!catalogueEntry.strandChannel || catalogueEntry.strandChannel===item.channel) && (!catalogueEntry.year || years.every(y=>Number(catalogueEntry.year)===y)) ? catalogueEntry : null;

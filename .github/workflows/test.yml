@@ -372,3 +372,18 @@ jobs:
           gh run download 52521525052 --repo "$GITHUB_REPOSITORY" --name github-pages-52521525052-1 --dir "$dir"
           tar -xf "$dir/artifact.tar" -C "$dir"
           python tests/v397_5_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V397.6 replay the holiday coverage drop on mobile and desktop
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v397-6-publication'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          for id in 52589463835 52625871097; do
+            dir="$RUNNER_TEMP/ref-$id"
+            mkdir -p "$dir"
+            gh run download "$id" --repo "$GITHUB_REPOSITORY" --name "github-pages-$id-1" --dir "$dir"
+            tar -xf "$dir/artifact.tar" -C "$dir"
+          done
+          python tests/v397_6_snapshot.py "$RUNNER_TEMP/ref-52589463835" "$RUNNER_TEMP/ref-52625871097" | tee -a "$GITHUB_STEP_SUMMARY"

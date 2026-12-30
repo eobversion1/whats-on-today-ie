@@ -108,6 +108,10 @@ def coverage_backlog(snapshot, now):
     # A busy same-day recheck can exhaust the budget partway through
     # tomorrow. Recover a fifth of a day concentrated on either near date
     # after the same 15-minute grace, even if later dates are complete.
+    # Two adjacent forward days can both lose their main networks long
+    # before the full-week threshold. Keep the single distant-day guard.
+    if size and min(counts[2:4]) * 5 >= size:
+        return True
     if sum(counts) >= size or max(counts[:2]) * 5 >= size:
         return True
     # Give the normal hourly run a 15-minute grace period. A quarter
@@ -138,6 +142,23 @@ def projection_reasons(baseline, current, now):
     if current.get("failures"):
         reasons.append("current editorial acceptance has " + str(len(current["failures"])) + " failure(s)")
     return reasons
+
+
+def forward_losses(previous, current, now):
+    """Compare like Irish dates, never array offsets or elapsed days."""
+    today = now.astimezone(DUBLIN).date().isoformat()
+    prior = {d["day"]: d for d in previous["days"]}
+    for day in current["days"]:
+        date = day["day"]
+        if date <= today or date not in prior:
+            continue
+        changes = []
+        for field, label in (("timelineCount", "timeline"), ("editionCount", "cards")):
+            old, new = prior[date].get(field), day.get(field)
+            if old is not None and new is not None and old - new >= 5 and new * 5 <= old * 4:
+                changes.append(f"{label} {old} to {new}")
+        if changes:
+            yield f"{date} For You fell since previous verified release: " + ", ".join(changes)
 
 
 def recovery_blocker(runs, now):
@@ -283,6 +304,9 @@ def assess(directory, now, catalogue=None, previous=None, manifest=None, previou
             if old_clock >= published:
                 raise ValueError("comparison build is not older than live snapshot")
             prior = gate(previous, old_clock)
+            # Counts alone cannot distinguish schedule changes from omissions.
+            # Warn without blocking publication or bypassing provider guards.
+            notes.extend(forward_losses(prior, current, now))
             for target, values in zip((recover, operator, notes),
                                       exact_findings(prior, current, now, "since previous verified release")):
                 target.extend(values)

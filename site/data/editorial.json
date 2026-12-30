@@ -3122,6 +3122,13 @@
     "reviewedSlot": {
       "start": "2027-01-01T20:00:00Z",
       "relatedInterests": ["Crime"],
+      "simulcast": {
+        "channel": "bbc-one",
+        "programmeId": "sky:d226384d-808c-4ee7-a40b-ae9032093363",
+        "end": "2027-01-01T21:05:00Z",
+        "season": 5,
+        "episodeNumber": 1
+      },
       "channels": [
         "bbc-one-ni"
       ]
