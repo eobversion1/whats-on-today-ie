@@ -738,13 +738,13 @@ def early_original_check(job, old, now, today, originals):
 
 
 def forward_renewals(plan, results, now, today):
-    """Spread two large, simultaneous batches over otherwise quiet runs.
+    """Spread simultaneous forward batches over otherwise quiet runs.
 
     Inspect actual successful checks *after* normal work. Only bring forward
     the final four hours of a 24h cache interval. Never retry a failure or
-    an already-attempted request. Alternate the two days, core outlets first.
+    an already-attempted request. Rotate across the affected days, core outlets first.
     """
-    days = [(today + timedelta(days=n)).isoformat() for n in (2, 3)]
+    days = [(today + timedelta(days=n)).isoformat() for n in range(2, 7)]
     groups = {day: [] for day in days}
     for job in plan:
         if job.day not in groups or job.source not in (SKY, BBC) or job.ttl != 24:
@@ -758,7 +758,15 @@ def forward_renewals(plan, results, now, today):
         due = utc(unit["succeededAt"]) + timedelta(hours=job.ttl)
         if due.astimezone(DUBLIN).date() == today and now < due <= now + timedelta(hours=4):
             groups[job.day].append(job)
-    if min(map(len, groups.values())) < 14:
+    # Match the distributed catch-up threshold without advancing isolated
+    # dates or spending any requests before normal due work. Preserve the
+    # V397.6 paired-date ordering when only those dates are under pressure.
+    batches = [group for group in groups.values() if len(group) >= 5]
+    if len(batches) >= 3 and sum(map(len, batches)) >= 34:
+        active = batches
+    elif min(len(groups[day]) for day in days[:2]) >= 14:
+        active = [groups[day] for day in days[:2]]
+    else:
         return
 
     def rank(job):
@@ -770,7 +778,7 @@ def forward_renewals(plan, results, now, today):
         return (2, 0)
 
     from itertools import zip_longest
-    for pair in zip_longest(*(sorted(group, key=rank) for group in groups.values())):
+    for pair in zip_longest(*(sorted(group, key=rank) for group in active)):
         for job in pair:
             if job is not None:
                 yield job

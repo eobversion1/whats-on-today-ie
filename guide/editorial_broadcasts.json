@@ -1318,5 +1318,83 @@
     "url": "https://www.itv.com/watch/tv-guide/2027-01-04",
     "verifiedAt": "2026-12-29T12:28:22Z",
     "changeNote": "ITV1 confirms this slot. EverySoap identifies episode 12020 in the first-run sequence."
+  },
+  {
+    "title": "The One Show",
+    "category": "TV",
+    "channel": "bbc-one",
+    "start": "2027-01-05T19:00:00Z",
+    "end": "2027-01-05T19:30:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2027-01-05",
+    "url": "https://bbcinsight.pages.dev/schedules/p00fzl6w/2027/01/05",
+    "verifiedAt": "2026-12-30T11:55:14Z",
+    "changeNote": "The BBC One schedule identifies the 05/01/2027 edition with Alex Jones and Roman Kemp. TV Radar confirms the Tuesday slot."
+  },
+  {
+    "title": "EastEnders",
+    "category": "Soaps",
+    "channel": "bbc-one",
+    "start": "2027-01-05T19:30:00Z",
+    "end": "2027-01-05T20:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2027-01-05",
+    "url": "https://www.everysoap.com/soap-schedules/",
+    "verifiedAt": "2026-12-30T11:55:14Z",
+    "changeNote": "EverySoap lists episode 7466. The dated BBC One schedule identifies the matching 5 January episode."
+  },
+  {
+    "title": "Emmerdale",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2027-01-05T20:00:00Z",
+    "end": "2027-01-05T20:30:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2027-01-05",
+    "url": "https://www.itv.com/watch/tv-guide/2027-01-05",
+    "verifiedAt": "2026-12-30T11:55:14Z",
+    "changeNote": "ITV confirms the Tuesday transmission. EverySoap lists episode 10736 following Monday’s 10735."
+  },
+  {
+    "title": "Fair City",
+    "category": "Soaps",
+    "channel": "rte-one",
+    "start": "2027-01-05T20:00:00Z",
+    "end": "2027-01-05T20:30:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2027-01-05",
+    "url": "https://saorview.ie/en/television/1/#05-01-2027",
+    "verifiedAt": "2026-12-30T11:55:14Z",
+    "changeNote": "Saorview marks the matching Wednesday 14:30 transmission as a repeat of the Tuesday evening episode."
+  },
+  {
+    "title": "Coronation Street",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2027-01-05T20:30:00Z",
+    "end": "2027-01-05T21:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2027-01-05",
+    "url": "https://www.itv.com/watch/tv-guide/2027-01-05",
+    "verifiedAt": "2026-12-30T11:55:14Z",
+    "changeNote": "ITV confirms the Tuesday transmission. EverySoap lists episode 12021 following Monday’s 12020."
+  },
+  {
+    "title": "Ros na Rún",
+    "category": "Soaps",
+    "channel": "tg4",
+    "start": "2027-01-05T20:30:00Z",
+    "end": "2027-01-05T21:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2027-01-05",
+    "url": "https://saorview.ie/en/television/201/#05-01-2027",
+    "verifiedAt": "2026-12-30T11:55:14Z",
+    "changeNote": "Saorview distinguishes the TG4 original from the matching repeat at 00:10 the next morning."
   }
 ]

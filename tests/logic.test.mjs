@@ -3190,7 +3190,7 @@ test("A full weekend film section still shows the reviewed transmission without 
   assert.deepEqual(eveningEditorial([...busy,reviewed],date,now,preferences).viewing,[]);
 });
 
-test("V396 uses the reviewed Irish broadcasts across midnight and keeps secondary picks out of headlines",()=>{
+test("V397.7 lets both reviewed Irish specials compete for headlines and preserves the overnight priority",()=>{
   const day="2026-12-31", next=shift(day,1), now=new Date("2026-12-26T13:00:00Z");
   assert.equal(next,"2027-01-01");
   const rows=[
@@ -3225,8 +3225,23 @@ test("V396 uses the reviewed Irish broadcasts across midnight and keeps secondar
     end:day+"T"+(14+k)+":00:00Z",verifiedAt:late.verifiedAt,editorial:{filmTier:"acclaimed",fit:4.2}}));
   const picks=eveningEditorial([callan,late,...rivals],day,now,preferences).viewing;
   assert.ok(picks.some(i=>i.id===late.id));
-  assert.ok(!picks.some(i=>i.id===callan.id));
-  assert.ok(!eveningEditorial([callan],day,now,preferences).viewing.length);
+  assert.ok(picks.some(i=>i.id===callan.id));
+  const film=(id,date,time,fields={})=>pickRow(id,{title:id,date,channel:"sky-cinema-christmas",
+    start:date+"T"+time+":00Z",end:next+"T06:30:00Z",verifiedAt:late.verifiedAt,
+    editorial:{filmClassic:true,filmTier:"classic",fit:5,seasonal:true,...fields}});
+  const white=film("White Christmas",next,"00:00"),heat=film("The Big Heat",next,"04:50",{overviewPriority:true});
+  const group=[late,callan,white,heat,film("It's A Wonderful Life",day,"21:45"),
+    pickRow("news",{title:"RTÉ News: Six One",date:day,channel:"rte-one",category:"News",
+      start:day+"T18:01:00Z",end:day+"T18:30:00Z",verifiedAt:late.verifiedAt,editorial:{fit:5,regularNews:true}})];
+  const ids=(items,p=preferences)=>eveningEditorial(items,day,now,p).viewing.map(i=>i.id);
+  const shortlist=ids(group);
+  assert.ok([callan,late,heat].every(i=>shortlist.includes(i.id)),shortlist.join());
+  assert.equal(shortlist.length,5);
+  assert.ok(!shortlist.includes(white.id));
+  assert.ok(ids(group,makePreferences({saved:[white.id]})).includes(white.id));
+  assert.ok(ids(group.filter(i=>i!==callan)).includes(white.id));
+  for(const delta of [{stale:true},{publicationEligible:false},{status:"cancelled"}])
+    assert.ok(!ids([{...callan,...delta}]).includes(callan.id));
   assert.equal(seasonalPick({category:"Films",title:"White Christmas",date:"2027-01-07"},{filmTier:"classic"}),false);
 });
 

@@ -2760,6 +2760,18 @@ export function eveningEditorial(items, day, now, preferences, dailyCandidates=i
       else if(replaceable) viewing=viewing.map(i=>i.id===replaceable.id?cinema:i);
     }
   }
+  // Before midnight, an eligible reviewed evening special can take a
+  // surplus overnight film slot. Keep the strongest overnight film and
+  // never trade a saved, imminent or owner-prioritised screening.
+  const eveningSpecial=watch.find(i=>i.category==="TV" && primeReview(i) &&
+    !viewing.some(v=>key(v)===key(i)));
+  if(eveningSpecial) {
+    const overnightFilms=viewing.filter(i=>i.category==="Films" && i.date===next)
+      .sort(compareFilms);
+    const swap=overnightFilms.slice(1).reverse().find(i=>!preferences.saved.includes(i.id) &&
+      !imminentClassic(i,now) && !overviewFilm(i) && !i.following && !i.editorial?.personalFavourite);
+    if(swap) viewing=viewing.map(i=>i.id===swap.id?eveningSpecial:i);
+  }
   viewing.sort((a,b)=>a.start.localeCompare(b.start)||a.id.localeCompare(b.id));
   const listening=ranked.filter(i=>i.category==="Radio");
   // Saved choices and still-playing late favourites outrank tomorrow's

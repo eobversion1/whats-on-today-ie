@@ -89,7 +89,7 @@ class ForwardCoverage(TestCase):
     def test_simultaneous_batches_only_advance_current_forward_rows(self):
         now = datetime(2026, 12, 29, 18, 48, tzinfo=UTC)
         plan = list(epg.planned_jobs(None, now.date(), 7, ("sky", "bbc"), now))
-        results = {j.name: dict(rows=[{}], succeededAt=iso(now - timedelta(hours=23))) for j in plan}
+        results = {j.name: dict(rows=[{}], succeededAt=iso(now - timedelta(hours=23))) for j in plan if j.day in ("2026-12-31", "2027-01-01")}
         def candidates():
             return list(epg.forward_renewals(plan, results, now, now.date()))
         first, second = "2026-12-31", "2027-01-01"
@@ -127,6 +127,36 @@ class ForwardCoverage(TestCase):
         for i in range(3):
             checks["2026-12-31"][str(i)]["status"] = "failed"
         self.assertFalse(coverage_backlog(data, now))
+
+    def test_distributed_thirty_december_backlogs_and_early_rotation(self):
+        for hour, counts in [(7, [5, 12, 12, 12, 0]), (10, [6, 10, 12, 13, 0])]:
+            start = datetime(2026, 12, 30, hour, 52, tzinfo=UTC)
+            days = [(start.date() + timedelta(days=i)).isoformat() for i in range(7)]
+            checks = {day: {str(i): {"status": "deferred" if i < n else "complete"}
+                            for i in range(68)} for day, n in zip(days, [0, 0] + counts)}
+            sky = {"id": epg.SKY, "errors": ["ScheduleGapError", "DeferredError"]}
+            data = {"attemptedAt": iso(start), "channelChecks": checks,
+                    "sources": [sky, {"id": epg.BBC, "errors": ["DeferredError"]}]}
+            now = start + timedelta(minutes=15)
+            self.assertFalse(coverage_backlog(data, now - timedelta(seconds=1)))
+            self.assertTrue(coverage_backlog(data, now))
+            sky["errors"].append("HTTP 429")
+            self.assertFalse(coverage_backlog(data, now))
+            sky["errors"].pop()
+            for unit in checks[days[4]].values():
+                unit["status"] = "failed"
+            self.assertFalse(coverage_backlog(data, now))
+            plan = list(epg.planned_jobs(None, start.date(), 7, ("sky", "bbc"), start))
+            units = {}
+            for day, count in zip(days[2:], counts):
+                for job in [j for j in plan if j.day == day][:count]:
+                    units[job.name] = dict(rows=[{}], succeededAt=iso(start-timedelta(hours=22)))
+            advanced = list(epg.forward_renewals(plan, units, start, start.date()))
+            self.assertEqual([j.day for j in advanced[:4]], days[2:6])
+            self.assertCountEqual([j.name for j in advanced], units.keys())
+            for j in advanced[:8]:
+                units[j.name]["deferredAt"] = iso(start)
+            self.assertEqual(list(epg.forward_renewals(plan, units, start, start.date())), [])
 
     def test_compare_overlapping_dates_and_ignore_small_or_elapsed_changes(self):
         now = datetime(2026, 12, 30, tzinfo=UTC)

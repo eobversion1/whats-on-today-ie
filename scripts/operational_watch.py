@@ -110,6 +110,11 @@ def coverage_backlog(snapshot, now):
     # after the same 15-minute grace, even if later dates are complete.
     # Two adjacent forward days can both lose their main networks long
     # before the full-week threshold. Keep the single distant-day guard.
+    # Four medium queues on 30 December (41 checks) survived both
+    # pairwise thresholds. Catch a distributed half-day in the same grace
+    # window, provided at least three dates have material deferrals.
+    if size and sum(counts[2:]) * 2 >= size and sum(n >= 5 for n in counts[2:]) >= 3:
+        return True
     if size and min(counts[2:4]) * 5 >= size:
         return True
     if sum(counts) >= size or max(counts[:2]) * 5 >= size:

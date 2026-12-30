@@ -1,4 +1,4 @@
-# What's On Today Ireland · V397.6 forward coverage and regional listings
+# What's On Today Ireland · V397.7 New Year’s Eve and January coverage
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -9,6 +9,14 @@ The guide uses Irish local time. Start with the essential pick and Today at a gl
 Version 300 keeps the two-column daily edition. It checks which film is actually showing before giving it a recommendation, picks one useful future screening and makes room for concerts, opera and guest appearances. Save any listing to Watchlist even if it falls outside the editorial selection. Use Hide recommendation on a single broadcast without unfollowing the series. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-300), [coverage audit](COVERAGE.md#version-300) and [Irish release evidence](DATA_SOURCES.md#version-300).
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
+
+## V397.7 New Year’s Eve and January coverage (30 December 2026)
+
+The 30 December decision supersedes V396’s For You restriction on Callan Kicks The Year. The 21:20 RTÉ One edition and the 22:25 Late Late special can both appear at a glance. When a reviewed evening TV special would otherwise miss out to multiple films from the following morning, it may replace one surplus film. Keep the highest ranked overnight film, saved picks, personal favourites, imminent classics and reviewed cinema priorities. No extra headline slot. Recheck the date, outlet, programme eligibility and reader preferences on every projection.
+
+[Pages run 52735734388](https://github.com/eobversion1/whats-on-today-ie/actions/runs/52735734388) left 41 delayed checks spread across four dates, below each paired trigger. When at least three dates two through six days ahead have five or more deferrals each and the forward total reaches half a service day, request a due-only catch-up after 15 minutes. Keep the existing provider pauses, two-hour dispatch cooldown and active-run guard. In otherwise unused capacity rotate up to 48 upcoming checks across large batches due within four hours on the same Irish date. The 100-request ceiling and normal expiry rules still apply.
+
+The release replay checks the original five headlines, all twelve reviewed January source pairs and six 5 January originals. Dated comparisons retain the full provider fingerprints and alternative metadata. For Traffic Cops the same Derbyshire cases appear under different episode numbers in [TVmaze](https://www.tvmaze.com/seasons/191808/traffic-cops-season-13/episodeguide) and [TV Radar](https://tvradar.uk/traffic-cops). For 5 January check [BBC One](https://bbcinsight.pages.dev/schedules/p00fzl6w/2027/01/05), [EverySoap](https://www.everysoap.com/soap-schedules/), [ITV](https://www.itv.com/watch/tv-guide/2027-01-05) and Saorview’s repeat markers for [RTÉ One](https://saorview.ie/en/television/1/) and [TG4](https://saorview.ie/en/television/201/). No inferred sports transmissions. Revert this patch to return to 8025c67, leaving scheduled publication enabled.
 
 ## V397.6 forward coverage and regional listings (30 December 2026)
 
