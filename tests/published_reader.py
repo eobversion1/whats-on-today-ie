@@ -1,4 +1,5 @@
 """Read-only, independent mobile and desktop check after a main code publication."""
+from hashlib import sha256
 import os
 from pathlib import Path
 import sys
@@ -31,11 +32,22 @@ def verify(site, run, sha):
             page = context.new_page()
             page.on("pageerror", lambda exc: errors.append(str(exc)))
             page.clock.set_fixed_time(clock)
-            with page.expect_response(lambda r: "/data/schedule.json" in r.url) as received:
-                page.goto(URL)
-            if received.value.body() != (site / "data/schedule.json").read_bytes():
-                raise ValueError("Browser did not receive the validated edition")
-            page.locator("#timeline").wait_for()
+            # Chromium can evict a 10 MB body from the inspector before
+            # Response.body() runs. Check the original upstream bytes in
+            # transit, then pass that same response through to the reader.
+            observed = []
+
+            def observe(route):
+                response = route.fetch(max_redirects=0, timeout=45000)
+                observed.append((response.status, sha256(response.body()).hexdigest()))
+                route.fulfill(response=response)
+
+            page.route(URL + "data/schedule.json", observe)
+            page.goto(URL, timeout=60000)
+            page.locator("#timeline").wait_for(timeout=60000)
+            if not observed or any(pair != (200, manifest["scheduleSha256"]) for pair in observed):
+                raise ValueError(f"{width}px unexpected live schedule {observed}")
+            print(f"{width}px received verified public schedule {manifest['scheduleSha256']}")
             for day in report["days"]:
                 page.locator('.date-cell[data-date="' + day["day"] + '"]').click()
                 page.locator("#timeline").wait_for()

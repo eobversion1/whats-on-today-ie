@@ -1,5 +1,8 @@
 name: Verify live reader
 on:
+  push:
+    branches-ignore: [main]
+    paths: [tests/published_reader.py, .github/workflows/reader-live.yml]
   workflow_run:
     workflows: ["Refresh and deploy Irish guide"]
     types: [completed]
@@ -10,15 +13,16 @@ permissions:
 jobs:
   verify:
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
+      github.event_name == 'push' ||
+      (github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
-      github.event.workflow_run.head_repository.full_name == github.repository
+      github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
@@ -36,6 +40,15 @@ jobs:
           CHROMIUM_BIN: /usr/bin/google-chrome
         run: |
           set -euo pipefail
+          # Rehearse verifier changes against the last published edition on branch pushes.
+          if [ "$GITHUB_EVENT_NAME" = push ]; then
+            read -r RUN ATTEMPT SHA < <(python - <<'PY'
+          from scripts.publication_run import prior_publication
+          r = prior_publication(10**18)
+          print(r["id"], r["run_attempt"], r["head_sha"])
+          PY
+            )
+          fi
           gh run download "$RUN" --repo "$GITHUB_REPOSITORY" --name "github-pages-$RUN-$ATTEMPT" --dir accepted
           tar -xf accepted/artifact.tar -C accepted
           unset GH_TOKEN
