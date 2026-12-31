@@ -27,6 +27,7 @@ jobs:
     outputs:
       skip: ${{ steps.queue.outputs.skip }}
       prior: ${{ steps.queue.outputs.prior }}
+      review: ${{ steps.release.outputs.review }}
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
@@ -39,9 +40,35 @@ jobs:
           DUE_ONLY: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.preventive) }}
         run: python3 scripts/publication_run.py plan "$GITHUB_RUN_ID"
 
-  refresh:
+      - name: Separate code changes from recurring data checks
+        id: release
+        if: steps.queue.outputs.skip != 'true'
+        env:
+          PRIOR: ${{ steps.queue.outputs.prior }}
+        run: |
+          set -euo pipefail
+          read -r run attempt published <<< "$PRIOR"
+          [[ "$published" =~ ^[a-f0-9]{40}$ ]]
+          review=false
+          if [[ "$published" != "$GITHUB_SHA" ]]; then
+            git fetch --no-tags --depth=1 origin "$published"
+            if ! git diff --quiet "$published" HEAD -- site guide scripts tests .github/workflows; then
+              review=true
+            fi
+          fi
+          echo "review=$review" >> "$GITHUB_OUTPUT"
+
+  review:
     needs: plan
-    if: needs.plan.outputs.skip != 'true'
+    if: needs.plan.outputs.review == 'true'
+    uses: ./.github/workflows/reader-review.yml
+
+  refresh:
+    needs: [plan, review]
+    if: >-
+      always() && !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.skip != 'true' &&
+      ((needs.plan.outputs.review == 'false' && needs.review.result == 'skipped') ||
+       (needs.plan.outputs.review == 'true' && needs.review.result == 'success'))
     runs-on: ubuntu-latest
     timeout-minutes: 18
     outputs:
@@ -193,6 +220,7 @@ jobs:
 
   pages:
     needs: refresh
+    if: always() && !cancelled() && needs.refresh.result == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -224,6 +252,7 @@ jobs:
 
   github-edition:
     needs: refresh
+    if: always() && !cancelled() && needs.refresh.result == 'success'
     runs-on: ubuntu-latest
     permissions:
       contents: write

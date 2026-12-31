@@ -43,6 +43,9 @@ def digest(value):
 def review_errors(report, reviewed):
     # A previous exception cannot cover a new code pair or a new editorial delta.
     failures = list(report["failures"])
+    for row in report["editorial"]:
+        if row["surface"].endswith("/all") and len(row["after"]) < len(row["before"]):
+            failures.append(f"Original listing lost from {row['surface']} {row['id']}")
     for kind in ("editorial", "visual"):
         delta = report[kind]
         if not delta:

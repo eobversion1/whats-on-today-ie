@@ -1,4 +1,4 @@
-# What's On Today Ireland · V397.9 Dated episode checks
+# What's On Today Ireland · V397.10 Editorial and visual release checks
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -9,6 +9,25 @@ The guide uses Irish local time. Start with the essential pick and Today at a gl
 Version 300 keeps the two-column daily edition. It checks which film is actually showing before giving it a recommendation, picks one useful future screening and makes room for concerts, opera and guest appearances. Save any listing to Watchlist even if it falls outside the editorial selection. Use Hide recommendation on a single broadcast without unfollowing the series. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-300), [coverage audit](COVERAGE.md#version-300) and [Irish release evidence](DATA_SOURCES.md#version-300).
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
+
+## V397.10 Editorial and visual release checks (31 December 2026)
+
+The reader, rankings and refresh cadence are unchanged. [The first paired run](https://github.com/eobversion1/whats-on-today-ie/actions/runs/52998907795) compared the published 14:46 edition from run 52984422078 with the candidate using the same clock, schedule and default profile. All ten browser and width combinations agreed and all six screenshot pairs matched.
+
+### Before release
+
+The Compare guide releases workflow runs on development branches, pull requests and manual requests. The production plan repeats the review when code, configuration, evidence or tests differ from the last successful Pages release. Same-code refreshes keep the ordinary publication checks without installing extra browsers. A failed review blocks promotion. Keep proposed work on a branch until the comparison is clear.
+
+1. Download the reader-comparison artifact from the Actions run. Open index.html locally to inspect the two isolated editions. It contains full-page Chromium captures for the snapshot day at 320, 390, 430, 768, 1280 and 1440 pixels. Firefox and WebKit also check seven days at 390 and 1280. These are emulated viewports.
+2. Check comparison.json for additions, removals, repeated IDs and rank changes in the cover, overview, current picks, magazine, cards, timeline and All Listings. A cold-load median regression greater than both 300 ms and 35% fails at either main Chromium width. Timings are local laboratory samples. Review visual quality and accessibility manually as well.
+3. For an intentional difference, inspect each change and record the approved matching reviewKeys value and a specific reason in tests/reader_review.json under editorial or visual. Each entry has fields key and reason. A different reader pair or different delta requires review again. Never approve a catch-all. Source rules, protected picks, lost original listings, geometry failures and speed checks remain blocking. A UI-only release must have zero editorial changes.
+4. Keep running the normal logic, browser and operational suites. They cover quiet weekdays, holiday originals, live darts and wrestling, film overpromotion, stale data and changed episode numbers. The V380 duplicate film case also replays directly from the two recorded BBC transmissions without depending on an expiring archive. Treat gaps in the upstream feeds separately from reader differences.
+
+### Verify and recover
+
+After a successful main push publication the read-only Verify live reader workflow checks the served schedule and seven visible editions on mobile and desktop. Inspect its result alongside the Pages identity check and the independent health monitor.
+
+Each code comparison rehearses a reverse patch in an isolated Git index and checks the restored paths against the previous published commit. The comparison artifact includes rollback.json and, for changed paths, rollback.patch. For recovery, confirm the candidate matches the current main commit and inspect the patch first. On a clean recovery branch run `git apply --check rollback.patch` and `git apply --index rollback.patch`, review the diff, commit and repeat release checks. If main has moved, prepare a new targeted revert. Always rebuild with current listings. The rehearsal never pushes a revert or restores an old schedule.
 
 ## V397.9 Dated episode checks (31 December 2026)
 

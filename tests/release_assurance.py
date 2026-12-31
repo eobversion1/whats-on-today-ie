@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import sys
 import time
+import tempfile
 from urllib.parse import urlparse
 
 from PIL import Image, ImageChops
@@ -152,7 +153,24 @@ def publish(report, out, titles):
         raise SystemExit("Release comparison failed")
 
 
+def rehearse_visual_failure():
+    """Prove that a changed pixel and a longer page are both detected."""
+    with tempfile.TemporaryDirectory() as work:
+        root = Path(work)
+        sample = Image.new("RGB", (320, 10), "white")
+        sample.save(root / "before-320.png")
+        sample.save(root / "after-320.png")
+        assert visual(root, 320) is None
+        sample.putpixel((23, 8), (0, 0, 0))
+        sample.save(root / "after-320.png")
+        assert visual(root, 320)["bounds"] == (23, 8, 24, 9)
+        Image.new("RGB", (320, 16), "white").save(root / "after-320.png")
+        assert visual(root, 320)["after"] == (320, 16)
+        print("PASS: changed pixel and excess page height detected")
+
+
 def main():
+    rehearse_visual_failure()
     parser = argparse.ArgumentParser()
     parser.add_argument("baseline", type=Path)
     parser.add_argument("candidate", type=Path)

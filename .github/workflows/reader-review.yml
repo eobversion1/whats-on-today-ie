@@ -23,6 +23,10 @@ jobs:
         with:
           node-version: "24"
           package-manager-cache: false
+      - name: Replay recurring editorial and recovery incidents
+        run: |
+          node tests/release_history.mjs
+          python -m unittest discover -s tests -p test_release_diff.py
       - name: Fetch the latest successful Pages publication
         env:
           GH_TOKEN: ${{ github.token }}
@@ -44,6 +48,12 @@ jobs:
           assert (pub["workflowRunId"],pub["workflowRunAttempt"],pub["sourceCommit"]) == (str(r["id"]),str(r["run_attempt"]),r["head_sha"])
           print(name, pub["sourceCommit"], pub["sourceCheckedAt"])
           PY
+      - name: Rehearse restoring the published code without touching listings
+        run: |
+          set -euo pipefail
+          base=$(jq -er '.sourceCommit' baseline/build-provenance.json)
+          git fetch --no-tags --depth=1 origin "$base"
+          python scripts/prepare_rollback.py "$base" review
       - name: Build a separate public preview with the same schedule
         run: |
           cp baseline/data/schedule.json site/data/schedule.json
