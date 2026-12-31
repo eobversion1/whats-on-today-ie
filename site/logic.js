@@ -1599,6 +1599,32 @@ const dailyBulletins = [
   ["five-lunchtime", ["5 news at lunchtime"], ["5"]],
   ["five-at-five", ["5 news at 5","5 news at five","5 news with dan walker"], ["5"]],
 ];
+// A double bill describes the order on this channel, never an episode number.
+// Index the complete edition before preference or elapsed-time filtering.
+export function doubleBillLabels(items, catalogue) {
+  const groups=new Map(), labels=new Map();
+  for(const item of items) {
+    if(item.category!=="TV" || !item.channel || !item.date || !item.title ||
+       catalogue?.[normalize(item.title)]?.category!=="TV") continue;
+    const key=JSON.stringify([item.channel,item.date,item.title]);
+    if(!groups.has(key)) groups.set(key,[]);
+    groups.get(key).push(item);
+  }
+  for(const rows of groups.values()) {
+    if(rows.length!==2 || !rows.every(i=>i.source==="sky-epg-authorised" &&
+        i.id && i.seriesId && i.programmeId && i.status==="confirmed" &&
+        i.publicationEligible===true && !i.stale && !i.sportKind &&
+        !i.episodeNumber && !i.episodeTitle && !i.episodeId &&
+        i.endConfidence==="confirmed" && Date.parse(i.start)<Date.parse(i.end))) continue;
+    const [a,b]=rows.sort((x,y)=>Date.parse(x.start)-Date.parse(y.start));
+    if(a.end!==b.start || a.id===b.id || a.seriesId!==b.seriesId ||
+       a.programmeId===b.programmeId || a.season!==b.season) continue;
+    labels.set(a.id,{order:"First of two", companion:"Next at "+localTime(b.start)});
+    labels.set(b.id,{order:"Second of two", companion:"First at "+localTime(a.start)});
+  }
+  return labels;
+}
+
 // Presentation only. Catalogue matching, search and evidence retain the raw title.
 export function displayTitle(item) {
   if(item.source!=="sky-epg-authorised" || !/^New:\s+\S/.test(item.title)) return item.title;

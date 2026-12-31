@@ -81,7 +81,30 @@ def ids(page, selector):
         "els=>els.map(e=>e.dataset.item||e.dataset.open)")
 
 
-def collect(browser, url, width, clock, days, label, failures, screenshot=None, projection=False):
+# These expectations belong only to the 31 December 21:07 published fixture.
+# A later schedule may move or replace a broadcast.
+BROLLY = (("afe52a8bdc613fa0acd1", "First of two", "Next at 09:00"),
+          ("88fa0d7910678c221ed6", "Second of two", "First at 08:10"))
+
+
+def check_double_bill(page, section, label, failures, screenshot):
+    for uid, order, companion in BROLLY:
+        row = page.locator(f'{section} details[data-item="{uid}"]')
+        if row.count() != 1 or order not in row.locator("summary").inner_text():
+            failures.append(f"{label} {section} missing {order}")
+            continue
+        if section == "#timeline":
+            if companion not in row.text_content():
+                failures.append(f"{label} missing companion time for {order}")
+            card = page.locator(f'.magazine [data-open="{uid}"], #cover-slot [data-open="{uid}"]')
+            if (uid == BROLLY[0][0] and card.count() != 1) or (card.count() and order + " · " + companion not in card.inner_text()):
+                failures.append(f"{label} missing double bill card context")
+            if screenshot:
+                row.locator("summary").screenshot(path=screenshot.parent / f"{screenshot.stem}-{uid}.png")
+    print(f"Checked Monday double bill in {section} on {label}", flush=True)
+
+
+def collect(browser, url, width, clock, days, label, failures, screenshot=None, projection=False, replay_pair=False):
     page, elapsed = open_page(browser, url, width, clock, failures)
     result = {}
     try:
@@ -96,6 +119,8 @@ def collect(browser, url, width, clock, days, label, failures, screenshot=None, 
             geometry(page, f"{label} {width}px {date}", failures)
             if projection:
                 check_day(page, day, width, label, failures)
+            if replay_pair and date == "2027-01-04":
+                check_double_bill(page, "#timeline", label, failures, screenshot)
             for name, selector in SURFACES.items():
                 result[f"{date}/{name}"] = ids(page, selector)
         page.locator('#primary [data-view="All Listings"]').click()
@@ -104,6 +129,8 @@ def collect(browser, url, width, clock, days, label, failures, screenshot=None, 
             page.locator(f'.date-cell[data-date="{date}"]').click()
             page.locator(f'.date-cell.selected[data-date="{date}"]').wait_for()
             result[f"{date}/all"] = ids(page, "#guide-body details[data-item]")
+            if replay_pair and date == "2027-01-04":
+                check_double_bill(page, "#guide-body", label, failures, None)
             if not result[f"{date}/all"] and day["timelineCount"]:
                 failures.append(f"{label} {width}px {date} empty All Listings")
         page.locator('#primary [data-view="For You"]').click()
@@ -203,7 +230,8 @@ def main():
                 for i, side in enumerate(("before", "after")):
                     view, ms = collect(browser, urls[i], w, clock, days if w in FULL else days[:1],
                                        label + "/" + side, problems, out / f"{side}-{w}.png" if chrome else None,
-                                       projection=bool(i) and w in FULL)
+                                       projection=bool(i) and w in FULL,
+                                       replay_pair=bool(i) and pub["workflowRunId"] == "53038400141")
                     pair.append(view)
                     samples[i].append(ms)
                 for change in changes(*pair):

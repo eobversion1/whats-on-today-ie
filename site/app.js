@@ -1,8 +1,8 @@
 import {
-  nowAndNext, currentPersonalChoices, displayTitle, promotionLabel, promotionPool, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
+  nowAndNext, currentPersonalChoices, displayTitle, doubleBillLabels, promotionLabel, promotionPool, filmBreaks, personalScreenings, dailyFilmGroups, suppressedDailyFilms, festiveDate, favouriteGaps, newIrishRelease, rugbyEditorialScope, rugbyHighlightPriority,
   currentCredits, accessAllowed, accessLabel, playerLinks, viewingClashes, personalArchivePicks, personalStreamingReleases, canonicalEditorialItem, categories, curatedBroadcasts, curatedRadioPicks, displayDate, editorialEdition, eveningEditorial, overnightWrestling, editorialMatch, editorialReplay, followMatcher, groupStreamingReleases, irelandDate, isStale, liveSportRemaining,
   elapsedLabel, timeLabel, remainingTime, contextualFollows, editorialDiscoveries, seasonalClassic, rankSearchResults, matchesListingSearch, migrateBroadcasts, acceptableSnapshot, singleFlight, freshChannelCounts, premiumWrestling, priorityDarts, localTime, makePreferences, importPreferences, editableTasteLists, isRadioChannel, sportCoverageLabel, monday, normalize, personalRelevant, period, shift, stateOf, validDate, weeklyEditorial, upcomingExceptional, zone, channelCheckState, dayCoverage, editorialCoverageNote,
-} from "./logic.js?v=3977";
+} from "./logic.js?v=39711";
 
 const paths = {
   star: '<path d="m12 3 2.7 5.5 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.8 1-6.1-4.4-4.3 6.1-.9L12 3Z"/>',
@@ -254,9 +254,10 @@ function decorated() {
     }
     return {...item, following, editorial};
   }));
+  const doubleBills=doubleBillLabels(items,state.editorial);
   const personal=personalScreenings(items,state.preferences);
   promotionCache=null;
-  decorationCache={data:state.data,profile:state.profile,editorial:state.editorial,prefs,now,until,items,personal,saved:[...saved],hidden:JSON.stringify(hidden)};
+  decorationCache={doubleBills,data:state.data,profile:state.profile,editorial:state.editorial,prefs,now,until,items,personal,saved:[...saved],hidden:JSON.stringify(hidden)};
   return displayItems(decorationCache);
 }
 function displayItems(cache) {
@@ -311,6 +312,12 @@ function chips(item) {
     + (label ? `<span class="status-chip ${active}">${escape(label)}</span>` : "") + (remainingTime(item,state.now) ? `<span class="remaining-time">${escape(remainingTime(item,state.now))}</span>` : "");
 }
 
+function doubleBillLabel(item, expanded=false) {
+  const pair=decorationCache?.doubleBills.get(item.id);
+  if(!pair) return "";
+  return expanded ? pair.order+" · "+pair.companion : pair.order;
+}
+
 function episodeLabel(item) {
   if(item.category==="Streaming" && item.releaseFormat) return item.releaseFormat;
   if(!["TV","Streaming","Soaps"].includes(item.category) || !(item.episodeNumber>0)) return "";
@@ -336,7 +343,7 @@ function programmeContext(item) {
   // an ongoing observation, when a live listing has no confirmed finish.
   const kind=sports[item.sportKind];
   const promotion=promotionLabel(item);
-  return [viewingOptions(item), promotion && promotion!==stateOf(item,state.now) && promotion, episodeLabel(item),
+  return [viewingOptions(item), promotion && promotion!==stateOf(item,state.now) && promotion, episodeLabel(item), doubleBillLabel(item),
     item.category==="Films" && (item.tmdb?.year??item.editorial?.year),
     item.category==="Sport" && kind && !normalize(item.title).includes(normalize(kind)) &&
       (kind==="Live" && !item.end ? "Scheduled live" : kind),
@@ -388,6 +395,7 @@ function details(item) {
     "Provider title": item.sourceTitle || (displayTitle(item)!==item.title ? item.title : null),
     "Live check": item.ongoingVerifiedAt && localTime(item.ongoingVerifiedAt),
     "Also listed as": (item.corroboration??[]).filter(c=>c.title && c.title!==item.title).map(c=>c.title).join(" · "),
+    "Double bill": doubleBillLabel(item,true),
     Episode: episodeLabel(item), "Personal fit":item.editorial?.fit ? `${item.editorial.fit.toFixed(1)} / 5` : null,
     "Source time (UTC offset)": item.originalStart,
     Competition: item.competition, "Coverage type": sportCoverageLabel(item), Participants: item.teams?.join(" · "), "Original event or air date": item.originalDate,
@@ -531,7 +539,7 @@ function editorialCard(item, lead = false, compact = false) {
   const timing = state.view!==plannerView && item.date !== selectedDay() ? `${shortDate.format(new Date(item.start??item.date+"T12:00:00Z"))} · ${time}` : time;
   const context = [viewingOptions(item), promotionLabel(item), item.category === "Films" && year && !item.title.endsWith("("+year+")") ? year : null,
     item.category === "Sport" ? item.competition : null, item.releaseFormat ?? (item.category === "Streaming" ? (item.mediaType === "movie" ? "Film" : episodeLabel(item)) : null),
-    item.category!=="Streaming" && episodeLabel(item),
+    item.category!=="Streaming" && episodeLabel(item), doubleBillLabel(item,true),
     item.combinedFilm && `${item.filmBreak.title} ${localTime(item.filmBreak.start)}–${localTime(item.filmBreak.resume)}`].filter(Boolean).join(" · ");
   const coverage = lead && item.editorial?.why?.startsWith("Coverage begins") ? "" : eventTime(item);
   const reason = item.editorial?.why ?? (item.following ? "A programme you follow." : "");

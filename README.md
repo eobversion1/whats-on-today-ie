@@ -1,4 +1,4 @@
-# What's On Today Ireland · V397.10 Editorial and visual release checks
+# What's On Today Ireland · V397.11 Back-to-back TV programmes
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -9,6 +9,14 @@ The guide uses Irish local time. Start with the essential pick and Today at a gl
 Version 300 keeps the two-column daily edition. It checks which film is actually showing before giving it a recommendation, picks one useful future screening and makes room for concerts, opera and guest appearances. Save any listing to Watchlist even if it falls outside the editorial selection. Use Hide recommendation on a single broadcast without unfollowing the series. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-300), [coverage audit](COVERAGE.md#version-300) and [Irish release evidence](DATA_SOURCES.md#version-300).
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
+
+## V397.11 Back-to-back TV programmes (31 December 2026)
+
+[Pages run 53038400141](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53038400141) carries two unnumbered Virgin Media Four programmes under Sport Stories: Joe Brolly at 08:10 and 09:00 on Monday 4 January. Both belong in the schedule. The matching series and distinct programme IDs establish a double bill. They do not establish official episode numbers.
+
+The reader shows First of two and Second of two alongside the outlet. Cards and details include the other start time. This applies to matching catalogue TV titles with exactly two confirmed, fresh, consecutive broadcasts from the same Sky service and series on the same day. Existing episode metadata takes priority. Do not label ambiguous pairs, repeats of a single programme ID, or longer runs. Preserve the underlying titles, preferences, rankings, both watchlist IDs and all source records. Cache version 39711 updates existing readers.
+
+Run `node tests/release_history.mjs` to replay the identity and ordering checks. The release comparison checks the Monday timeline, programme details, displayed cards and All Listings on the original snapshot. To recover, restore the previous reader and checks from a68a61c69c70df3843716eed169d77a93326fca7 through a reviewed release with current data.
 
 ## V397.10 Editorial and visual release checks (31 December 2026)
 
