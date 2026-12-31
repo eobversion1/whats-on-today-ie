@@ -210,7 +210,29 @@ def near(slot, now):
     return active(slot, now) and stamp(slot["start"]) <= now + timedelta(hours=4)
 
 
-def exact_findings(before, after, now, label):
+def changed_originals(data, ledger, current, now):
+    """A complete feed with a changed identity needs independent review."""
+    from guide import editorial_renewal as renewal
+    gaps = {key for day in current["days"] for key in day.get("renewalGaps", [])}
+    if not gaps:
+        return set()
+    network = renewal.network_candidates(data["listings"], now)
+    review = set()
+    for binding in ledger["bindings"].values():
+        manual = binding["manual"]
+        slot = tuple(manual["slot"])
+        kind, title, channel, start = slot
+        prefix = "dated-tv" if kind == "TV" else "dated-soap"
+        instant = stamp(start).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+        key = f"{prefix}:{title}:{channel}:{instant}"
+        if key in gaps:
+            proof = renewal.same_sky(network.get(slot, []), manual)
+            if renewal.changed_fields(binding, proof):
+                review.add(key)
+    return review
+
+
+def exact_findings(before, after, now, label, changed=()):
     """Compare actual exact transmission keys and each personal stage.
 
     An absent, expired, repeat-classified or moved row is not cancellation.
@@ -244,7 +266,10 @@ def exact_findings(before, after, now, label):
             state = current.get("watchSourceChecks", {}).get(old.get("channel"), "unverified")
             detail = "platform evidence" if old.get("platform") else f"channel check {state}"
             message = f"{label}: protected transmission missing from {', '.join(sorted(missing))}: {text}; {detail}"
-            (operator if old.get("manualOnly") else recover).append(message)
+            if state == "complete" and old["key"] in changed:
+                operator.append(message + "; provider identity changed, recheck dated evidence")
+            else:
+                (operator if old.get("manualOnly") else recover).append(message)
     return recover, operator, notes
 
 
@@ -288,6 +313,12 @@ def assess(directory, now, catalogue=None, previous=None, manifest=None, previou
         return recover, operator, notes
     baseline = gate(directory, published)
     current = gate(directory, now, catalogue)
+    ledger = None
+    changed = set()
+    if manifest and identity.get("editorialLedgerSha256") and ledger_path:
+        from scripts.editorial_ledger import read_ledger, baseline as ledger_baseline, missing_event_notes
+        ledger = read_ledger(ledger_path, manifest, now)
+        changed = changed_originals(data, ledger, current, now)
     # The former broad count alarm is retained. Classify exact gate failures
     # rather than forcing a network refresh for manual-only platform evidence.
     recover.extend(projection_reasons(baseline, {**current, "failures": []}, now))
@@ -296,7 +327,7 @@ def assess(directory, now, catalogue=None, previous=None, manifest=None, previou
     for failure in current.get("failures", []):
         target = operator if any(k in failure for k in manual_keys) else recover
         target.append("editorial acceptance: " + failure)
-    for result in (exact_findings(baseline, current, now, "since publication"), expiry_findings(current, now)):
+    for result in (exact_findings(baseline, current, now, "since publication", changed), expiry_findings(current, now)):
         for target, values in zip((recover, operator, notes), result):
             target.extend(values)
     if previous:
@@ -313,20 +344,18 @@ def assess(directory, now, catalogue=None, previous=None, manifest=None, previou
             # Warn without blocking publication or bypassing provider guards.
             notes.extend(forward_losses(prior, current, now))
             for target, values in zip((recover, operator, notes),
-                                      exact_findings(prior, current, now, "since previous verified release")):
+                                      exact_findings(prior, current, now, "since previous verified release", changed)):
                 target.extend(values)
         except (OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as error:
             notes.append(f"cross-release comparison unavailable: {error}")
     else:
         notes.append("cross-release comparison unavailable: no retained previous verified artifact")
     if manifest and identity.get("editorialLedgerSha256"):
-        if not ledger_path:
+        if ledger is None:
             operator.append("accepted durable editorial ledger unavailable")
         else:
-            from scripts.editorial_ledger import read_ledger, baseline as ledger_baseline, missing_event_notes
-            ledger = read_ledger(ledger_path, manifest, now)
             for target, values in zip((recover, operator, notes),
-                                      exact_findings(ledger_baseline(ledger, now), current, now, "durable evidence ledger")):
+                                      exact_findings(ledger_baseline(ledger, now), current, now, "durable evidence ledger", changed)):
                 target.extend(values)
             notes.extend(missing_event_notes(ledger, current, now))
     if catalogue is None:

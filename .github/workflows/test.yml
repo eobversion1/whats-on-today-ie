@@ -415,3 +415,16 @@ jobs:
             tar -xf "$dir/artifact.tar" -C "$dir"
           done
           python tests/v397_8_snapshot.py "$RUNNER_TEMP/ref-52745515252" "$RUNNER_TEMP/ref-52786961739" "$RUNNER_TEMP/ref-52849058605" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V397.9 replay the 31 December episode renumbering and both RTÉ specials
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v397-9-publication'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/ref-52950325545"
+          mkdir -p "$dir"
+          gh run download 52950325545 --repo "$GITHUB_REPOSITORY" --name github-pages-52950325545-1 --dir "$dir"
+          tar -xf "$dir/artifact.tar" -C "$dir"
+          python -u tests/v397_9_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"

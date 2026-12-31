@@ -1276,9 +1276,9 @@
     "endConfidence": "confirmed",
     "broadcast": "New",
     "originalDate": "2027-01-04",
-    "url": "https://tvradar.uk/the-one-show",
-    "verifiedAt": "2026-12-29T12:28:22Z",
-    "changeNote": "TV Radar identifies the first edition of 2027 with Alex Jones and Roman Kemp on BBC One."
+    "url": "https://bbcinsight.pages.dev/schedules/p00fzl6w/2027/01/04",
+    "verifiedAt": "2026-12-31T11:08:09Z",
+    "changeNote": "BBC One lists the 4 January edition with Alex Jones and Roman Kemp at 19:00. Dated edition rechecked following a provider episode renumbering."
   },
   {
     "title": "EastEnders",
@@ -1329,8 +1329,8 @@
     "broadcast": "New",
     "originalDate": "2027-01-05",
     "url": "https://bbcinsight.pages.dev/schedules/p00fzl6w/2027/01/05",
-    "verifiedAt": "2026-12-30T11:55:14Z",
-    "changeNote": "The BBC One schedule identifies the 05/01/2027 edition with Alex Jones and Roman Kemp. TV Radar confirms the Tuesday slot."
+    "verifiedAt": "2026-12-31T11:08:09Z",
+    "changeNote": "BBC One lists the 5 January edition with Alex Jones and Roman Kemp at 19:00. Dated edition rechecked following a provider episode renumbering."
   },
   {
     "title": "EastEnders",
@@ -1396,5 +1396,57 @@
     "url": "https://saorview.ie/en/television/201/#05-01-2027",
     "verifiedAt": "2026-12-30T11:55:14Z",
     "changeNote": "Saorview distinguishes the TG4 original from the matching repeat at 00:10 the next morning."
+  },
+  {
+    "title": "The One Show",
+    "category": "TV",
+    "channel": "bbc-one",
+    "start": "2027-01-06T19:00:00Z",
+    "end": "2027-01-06T19:30:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2027-01-06",
+    "url": "https://bbcinsight.pages.dev/schedules/p00fzl6w/2027/01/06",
+    "verifiedAt": "2026-12-31T11:08:09Z",
+    "changeNote": "BBC One lists the 6 January edition with Alex Jones and Lauren Laverne at 19:00."
+  },
+  {
+    "title": "EastEnders",
+    "category": "Soaps",
+    "channel": "bbc-one",
+    "start": "2027-01-06T19:30:00Z",
+    "end": "2027-01-06T20:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2027-01-06",
+    "url": "https://bbcinsight.pages.dev/schedules/p00fzl6w/2027/01/06",
+    "verifiedAt": "2026-12-31T11:08:09Z",
+    "changeNote": "BBC One lists the dated 6 January episode between The One Show and The Traitors."
+  },
+  {
+    "title": "Emmerdale",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2027-01-06T20:00:00Z",
+    "end": "2027-01-06T20:30:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2027-01-06",
+    "url": "https://www.itv.com/watch/tv-guide/2027-01-06",
+    "verifiedAt": "2026-12-31T11:08:09Z",
+    "changeNote": "ITV confirms the Wednesday transmission. TV Guide identifies the new episode as 10737."
+  },
+  {
+    "title": "Coronation Street",
+    "category": "Soaps",
+    "channel": "itv1",
+    "start": "2027-01-06T20:30:00Z",
+    "end": "2027-01-06T21:00:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2027-01-06",
+    "url": "https://www.itv.com/watch/tv-guide/2027-01-06",
+    "verifiedAt": "2026-12-31T11:08:09Z",
+    "changeNote": "ITV confirms the Wednesday transmission. TV Guide identifies episode 12022 following Tuesday’s 12021."
   }
 ]

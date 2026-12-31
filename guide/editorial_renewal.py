@@ -6,6 +6,7 @@ is captured while both sources are current and remains specific to one airing.
 """
 from datetime import timedelta
 import logging
+import os
 import re
 
 from .config import DUBLIN, key
@@ -111,6 +112,15 @@ def same_sky(rows, original_row):
     return max(sky, key=lambda r: utc(r["verifiedAt"]))
 
 
+def changed_fields(binding, proof):
+    """Compare only complete, unambiguous observations of a bound airing."""
+    previous = binding.get("provider")
+    current = proof_signature(proof) if proof else None
+    if not isinstance(previous, dict) or not current or previous.keys() != current.keys():
+        return ()
+    return tuple(k for k, value in current.items() if previous[k] != value)
+
+
 def capture_bindings(rows, old, now):
     """Keep immutable exact-airing bindings; never bootstrap from expired facts."""
     old = old if isinstance(old, dict) else {}
@@ -126,6 +136,18 @@ def capture_bindings(rows, old, now):
                 bound = utc(existing["boundAt"])
                 checked = utc(identity["checkedAt"])
                 if checked <= bound <= now and bound - checked <= timedelta(hours=36):
+                    # Check before renew_rows skips a still-fresh original.
+                    # Never silently replace the independently reviewed identity.
+                    key = slot(row)
+                    proof = same_sky(network.get(key, []), row)
+                    changed = changed_fields(existing, proof)
+                    if changed and utc(row["start"]) > now:
+                        message = (f"Review {key[1]} on {key[2]} at {key[3]}: "
+                                   f"provider changed {', '.join(changed)}. "
+                                   "Recheck the dated original before renewal.")
+                        LOG.warning("%s", message)
+                        if os.environ.get("GITHUB_ACTIONS") == "true":
+                            print("::warning title=Editorial evidence changed::" + message)
                     bindings[row["id"]] = existing
                     continue
             except (KeyError, TypeError, ValueError, OverflowError):
