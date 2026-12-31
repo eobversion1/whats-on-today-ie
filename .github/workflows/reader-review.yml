@@ -1,0 +1,65 @@
+name: Compare guide releases
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+permissions:
+  contents: read
+  actions: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: "24"
+          package-manager-cache: false
+      - name: Fetch the latest successful Pages publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          from scripts.publication_run import prior_publication
+          import os, subprocess
+          r = prior_publication(10**18)
+          name = f"github-pages-{r['id']}-{r['run_attempt']}"
+          subprocess.run(["gh","run","download",str(r['id']),"--repo",os.environ['GITHUB_REPOSITORY'],
+                          "--name",name,"--dir","baseline"],check=True)
+          subprocess.run(["tar","-xf","baseline/artifact.tar","-C","baseline"],check=True)
+          from scripts.operational_watch import snapshot_identity
+          from pathlib import Path
+          site = Path("baseline")
+          (site/"artifact.tar").unlink()
+          pub, data = snapshot_identity(site/"data",site/"build-provenance.json")
+          assert (pub["workflowRunId"],pub["workflowRunAttempt"],pub["sourceCommit"]) == (str(r["id"]),str(r["run_attempt"]),r["head_sha"])
+          print(name, pub["sourceCommit"], pub["sourceCheckedAt"])
+          PY
+      - name: Build a separate public preview with the same schedule
+        run: |
+          cp baseline/data/schedule.json site/data/schedule.json
+          python scripts/build.py --public
+          python -m pip install playwright==1.56.0 Pillow==11.3.0
+          python -m playwright install --with-deps firefox webkit
+      - name: Check both readers, all seven editions and six widths
+        env:
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          python -u tests/release_assurance.py baseline dist review | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: reader-comparison-${{ github.run_id }}-${{ github.run_attempt }}
+          path: review
+          retention-days: 7
+          if-no-files-found: warn
