@@ -1,7 +1,7 @@
-import {acceptableSnapshot} from "./logic.js?v=39711";
+import {acceptableSnapshot} from "./logic.js?v=3978";
 
-const CACHE = "wot-ie-public-v39711";
-const SHELL = ["./", "./index.html", "./style.css?v=39711", "./app.js?v=39711", "./logic.js?v=39711", "./icon.svg", "./manifest.webmanifest",
+const CACHE = "wot-ie-public-v3978";
+const SHELL = ["./", "./index.html", "./style.css?v=3978", "./app.js?v=3978", "./logic.js?v=3978", "./icon.svg", "./manifest.webmanifest",
   "./data/channels.json", "./data/public-defaults.json", "./data/editorial.json"];
 self.addEventListener("install", event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL.map(url=>new Request(url,{cache:"reload"})))).then(() => self.skipWaiting()));
@@ -99,7 +99,7 @@ self.addEventListener("fetch", event => {
     // Only the exact versioned code assets are immutable within this release.
     // Always revalidate schedule JSON, navigation and unversioned resources.
     const url=new URL(request.url);
-    const immutable=["./app.js?v=39711","./logic.js?v=39711","./style.css?v=39711"]
+    const immutable=["./app.js?v=3978","./logic.js?v=3978","./style.css?v=3978"]
       .some(path=>new URL(path,self.registration.scope).href===url.href);
     if(immutable){
       const hit=await cache.match(request);
