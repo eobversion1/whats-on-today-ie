@@ -1,6 +1,9 @@
 """31 December 2026: provider renumbered the 4 January edition 16 -> 15."""
+from contextlib import redirect_stdout
 from datetime import timedelta
+from io import StringIO
 import unittest
+from unittest.mock import patch
 
 from guide import editorial_renewal as renewal
 from guide.model import utc
@@ -29,9 +32,15 @@ class DatedIdentityTests(unittest.TestCase):
     def test_warn_before_expiry_require_new_review_and_preserve_repeat_guards(self):
         early = utc("2026-12-30T00:00:00Z")
         changed = dict(self.sky, verifiedAt="2026-12-29T23:59:00Z")
-        with self.assertLogs("guide", level="WARNING") as logs:
+        # Capture the simulated annotation so it never appears as a real
+        # production warning when the release workflow runs this test.
+        with (self.assertLogs("guide", level="WARNING") as logs,
+              patch.dict("os.environ", GITHUB_ACTIONS="true"),
+              redirect_stdout(StringIO()) as annotations):
             kept = renewal.capture_bindings([self.fact, changed], self.bound, early)
         self.assertIn("provider changed episodeNumber", logs.output[0])
+        self.assertIn("::warning title=Editorial evidence changed::", annotations.getvalue())
+        self.assertIn("provider changed episodeNumber", annotations.getvalue())
         self.assertEqual(kept, self.bound)
         self.assertEqual(renewal.renew_rows([self.fact, self.sky], kept, self.now)[0], self.fact)
         reviewed = dict(self.fact, verifiedAt="2026-12-31T11:08:09Z")
