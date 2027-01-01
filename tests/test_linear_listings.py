@@ -67,6 +67,25 @@ class LinearListings(unittest.TestCase):
             other = dict(raw, **change)
             self.assertEqual(reviewed_linear_listings([other], CLOCK), [other])
 
+    def test_publication_corrects_cached_rows_without_rewriting_provider_units(self):
+        from guide.refresh import published_snapshot
+        from copy import deepcopy
+        rows = [
+            dict(self.early, id="early", outlet="ITV1", platform=None, end="2027-01-01T07:22:00Z"),
+            dict(self.sky, id="doc", channel="vm-four", scheduleRegion="IE", skyServiceId="1316",
+                 outlet="Virgin Media Four", platform=None, title="Sports Stories: Joe Brolly",
+                 category="Sport", start="2027-01-01T19:00:00Z", end="2027-01-01T20:00:00Z",
+                 seriesId="sky:5a6506af-f3b3-42a5-a71b-49a6f07941bc",
+                 programmeId="sky:71bb207e-2776-43ab-8a0c-704cd9ff99af",
+                 url="https://awk.epgsky.com/hawk/linear/schedule/20270101/1316"),
+        ]
+        units = {r["id"]: dict(source=r["source"], day=r["date"], rows=[r],
+                              succeededAt=self.sky["verifiedAt"], maxAgeHours=12) for r in rows}
+        copy = deepcopy(units)
+        listing, = published_snapshot(units, CLOCK, CLOCK.date(), CLOCK.date())["listings"]
+        self.assertEqual((listing["id"], listing["category"]), ("doc", "TV"))
+        self.assertEqual(units, copy)
+
     def test_only_exact_sports_directory_switch_preserves_subscription(self):
         payload = directory(sid="3835")
         entry = payload["services"][0]

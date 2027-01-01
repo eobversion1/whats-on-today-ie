@@ -37,11 +37,13 @@ def inspect(page, url, report, width, corrected):
     assert rows("#timeline", FIRST).count() == int(corrected)
     assert rows("#timeline", SECOND).count() == rows("#timeline", EVENING).count() == 1
     assert page.locator(f'.magazine [data-open="{EVENING}"]').count() == 1
+    magazine = page.locator('.magazine .edition-card[data-open], #cover-slot [data-open]').evaluate_all(
+        "els=>els.map(e=>e.dataset.open)")
+    assert magazine.count(EARLY) == int(not corrected)
     if corrected:
         pair("#timeline", (FIRST, SECOND))
-        assert not page.locator(f'.magazine [data-open="{EARLY}"]').count()
-        card = page.locator(f'.magazine [data-open="{FIRST}"]')
-        assert card.count() == 1 and "Next at 20:00" in card.inner_text()
+        assert "Next at 20:00" in rows("#timeline", FIRST).text_content()
+        assert "First at 19:00" in rows("#timeline", SECOND).text_content()
     page.locator('#primary [data-view="All Listings"]').click()
     for uid in (FIRST, SECOND, EVENING, "56a2b825bf19315fc1a5", "7b1c25c467e781361364"):
         assert rows("#guide-body", uid).count() == 1, uid
@@ -53,9 +55,14 @@ def inspect(page, url, report, width, corrected):
     page.locator('#primary [data-view="For You"]').click()
     page.locator("#timeline").wait_for()
     pair("#timeline", MONDAY)
+    card = page.locator(f'.magazine [data-open="{MONDAY[0]}"]')
+    assert card.count() == 1 and "Next at 09:00" in card.inner_text()
     check_day(page, report["days"][3], width, "Monday", failures)
     assert not failures, failures
     print(width, "corrected" if corrected else "original", "magazine, timeline, headlines, All Listings and Monday checked")
+
+
+    return magazine
 
 
 def replay(site, candidate):
@@ -81,13 +88,20 @@ def replay(site, candidate):
             assert a["timelineIds"] == b["timelineIds"]
     with sync_playwright() as runtime:
         browser = runtime.chromium.launch(executable_path=os.environ["CHROMIUM_BIN"])
+        baseline = {}
         for path, report, corrected in ((site, original, False), (candidate, updated, True)):
             with serve(path) as url:
                 for width in (390, 1280):
                     page = browser.new_page(viewport={"width":width,"height":844}, timezone_id="Europe/Dublin",
                                             has_touch=width < 600, service_workers="block")
                     page.clock.set_fixed_time(clock)
-                    inspect(page, url, report, width, corrected)
+                    cards = inspect(page, url, report, width, corrected)
+                    if corrected:
+                        # Both parts belong in the timeline. Preserve the existing
+                        # limited highlights, including their order, at this clock.
+                        assert cards == [uid for uid in baseline[width] if uid != EARLY]
+                    else:
+                        baseline[width] = cards
                     page.close()
         browser.close()
     print("PASS: 53155047493 corrected first documentary and ITV1 release, seven headline sets unchanged")
