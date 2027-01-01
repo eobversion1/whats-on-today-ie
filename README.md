@@ -1,4 +1,4 @@
-# What's On Today Ireland · V397.11 Back-to-back TV programmes
+# What's On Today Ireland · V397.12 Preventive refresh follow-up
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -9,6 +9,14 @@ The guide uses Irish local time. Start with the essential pick and Today at a gl
 Version 300 keeps the two-column daily edition. It checks which film is actually showing before giving it a recommendation, picks one useful future screening and makes room for concerts, opera and guest appearances. Save any listing to Watchlist even if it falls outside the editorial selection. Use Hide recommendation on a single broadcast without unfollowing the series. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-300), [coverage audit](COVERAGE.md#version-300) and [Irish release evidence](DATA_SOURCES.md#version-300).
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
+
+## V397.12 Preventive refresh follow-up (1 January 2027)
+
+The [09:41 publication](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53120707615) left 37 checks deferred across four dates. The [09:56 health check](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53122320741) correctly respected the two-hour cooldown. No further scheduled check appeared by 14:30.
+
+When a scheduled health check requests a preventive refresh, a separate read-only job follows the exact dispatch ID. It allows up to 20 minutes for completion and requires a successful first attempt and Pages job on main. It checks the public manifest every 15 minutes until superseded or the original source check reaches two hours. At most one further ordinary health assessment can be requested. It still checks current evidence, active runs, source safety and cooldown. A manual health assessment cannot start a second observer. The health decision lock is released before waiting. A missed initial schedule, delayed runner or provider outage can still leave gaps. No extra provider allowance, ranking changes or reader changes.
+
+[Sky’s January guide notice](https://helpforum.sky.com/t5/What-s-On/Changes-to-the-TV-Guide-January-2027/m-p/5437089) and the [Irish directory and schedule test](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53152862078) confirm SkyNewYearHD on 302. Retain the saved channel ID and require the exact Irish 4020 HD broadcast identity and both cinema groups. Reject unexpected changes. The release branch replays the archived morning publication with a simulated clock. Roll back via a reviewed revert to 41001c6c94a088dd1893087099b6d99cb49e224d with current data, keeping ordinary scheduled refreshes enabled.
 
 ## V397.11 Back-to-back TV programmes (31 December 2026)
 

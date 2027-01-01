@@ -15,12 +15,15 @@ on:
 permissions:
   contents: read
   actions: write
-concurrency:
-  group: guide-production-health
-  cancel-in-progress: false
 
 jobs:
   health:
+    # Serialise decisions, never hold the health lock while observing Pages.
+    concurrency:
+      group: guide-production-health
+      cancel-in-progress: false
+    outputs:
+      preventive: ${{ steps.assess.outputs.preventive }}
     # Only inspect successful publications from this repository's main.
     if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
@@ -37,6 +40,7 @@ jobs:
           node-version: "24"
           package-manager-cache: false
       - name: Check public guide and recover if degraded
+        id: assess
         env:
           GH_TOKEN: ${{ github.token }}
           PUBLIC_DATA: https://eobversion1.github.io/whats-on-today-ie/data
@@ -104,7 +108,17 @@ jobs:
           decision=$(python scripts/operational_watch.py --runs "$RUNNER_TEMP/runs.json")
           if [ "$status" = 3 ]; then
             if [ "$decision" = dispatch ]; then
-              gh workflow run refresh.yml --repo "$GITHUB_REPOSITORY" --ref main -f preventive=true
+              if [ "$GITHUB_EVENT_NAME" = schedule ]; then
+                # Capture this dispatch directly. Never infer it from the latest run.
+                id=$(gh api -X POST -H 'X-GitHub-Api-Version: 2026-03-10' \
+                  "repos/$GITHUB_REPOSITORY/actions/workflows/refresh.yml/dispatches" \
+                  -f ref=main -f 'inputs[preventive]=true' --jq '.workflow_run_id')
+                [[ "$id" =~ ^[1-9][0-9]*$ ]]
+                echo "preventive=$id" >> "$GITHUB_OUTPUT"
+                echo "Watching preventive publication $id."
+              else
+                gh workflow run refresh.yml --repo "$GITHUB_REPOSITORY" --ref main -f preventive=true
+              fi
               decision="preventive refresh requested"
             fi
             echo "Before the five-hour limit: $decision." | tee -a "$GITHUB_STEP_SUMMARY"
@@ -120,3 +134,38 @@ jobs:
           # independent check must confirm restoration.
           echo "::error::Public guide degraded; see recovery decision above."
           exit 1
+
+  observe:
+    needs: health
+    if: github.event_name == 'schedule' && needs.health.outputs.preventive != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      due: ${{ steps.watch.outputs.due }}
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - id: watch
+        name: Watch the preventive publication through the cooldown
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVENTIVE_RUN: ${{ needs.health.outputs.preventive }}
+          PAGE_URL: https://eobversion1.github.io/whats-on-today-ie/
+        run: python3 scripts/overnight_watch.py
+
+  recheck:
+    needs: observe
+    if: github.event_name == 'schedule' && needs.observe.outputs.due == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      actions: write
+    steps:
+      - name: Request one ordinary health assessment without starting another observer
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run health.yml --repo "$GITHUB_REPOSITORY" --ref main

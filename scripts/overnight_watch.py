@@ -1,4 +1,4 @@
-"""One bounded follow-up for an overnight publication, independent of cron delivery."""
+"""One bounded follow-up for a verified publication, independent of cron delivery."""
 from datetime import datetime, timezone
 import json
 import os
@@ -11,13 +11,16 @@ from scripts.operational_watch import DUBLIN, MISSED_REFRESH_AGE, stamp
 from scripts.publication_run import fetch
 
 
-def watch(run, read, clock, sleep):
-    # A manually dispatched recovery must not start another recovery chain.
-    if (run["event"] not in ("schedule", "push") or run["head_branch"] != "main"
+def watch(run, read, clock, sleep, *, preventive_id=None):
+    if (run["head_branch"] != "main"
             or run["conclusion"] != "success" or run["path"] != ".github/workflows/refresh.yml"):
         return False
     completed = stamp(run["updated_at"])
-    if not 1 <= completed.astimezone(DUBLIN).hour < 4:
+    if preventive_id is None:
+        if run["event"] not in ("schedule", "push") or not 1 <= completed.astimezone(DUBLIN).hour < 4:
+            return False
+    elif (run["event"] != "workflow_dispatch" or run["id"] != preventive_id
+          or run["run_attempt"] != 1):
         return False
     expected = (str(run["id"]), str(run["run_attempt"]), run["head_sha"])
     anchor = None
@@ -62,11 +65,41 @@ def watch(run, read, clock, sleep):
         if remaining <= 0:
             return True
         sleep(min(900, remaining))
-    raise RuntimeError("Overnight check did not reach a decision")
+    raise RuntimeError("Publication check did not reach a decision")
+
+
+def preventive_watch(run_id, api, read, clock, sleep):
+    """Observe only the preventive run returned to this scheduled health check."""
+    if type(run_id) is not int or run_id < 1:
+        raise ValueError("Invalid preventive dispatch")
+    for attempt in range(21):
+        run = api(f"runs/{run_id}")
+        if run["id"] != run_id or run["run_attempt"] != 1:
+            return False
+        if run["status"] == "completed":
+            if run["conclusion"] != "success":
+                return False
+            jobs = api(f"runs/{run_id}/attempts/1/jobs")["jobs"]
+            if not any(j["name"] == "pages" and j["conclusion"] == "success" for j in jobs):
+                return False
+            return watch(run, read, clock, sleep, preventive_id=run_id)
+        if attempt < 20:
+            sleep(60)
+    print("::warning::Preventive run has not completed. No follow-up authorised.")
+    return False
 
 
 if __name__ == "__main__":
-    event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-    due = watch(event["workflow_run"], fetch, lambda: datetime.now(timezone.utc), time.sleep)
+    def now():
+        return datetime.now(timezone.utc)
+
+    if os.environ.get("PREVENTIVE_RUN"):
+        from scripts.publication_run import api
+        if os.environ["GITHUB_EVENT_NAME"] != "schedule":
+            raise ValueError("Only a scheduled health check can start a preventive observer")
+        due = preventive_watch(int(os.environ["PREVENTIVE_RUN"]), api, fetch, now, time.sleep)
+    else:
+        event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
+        due = watch(event["workflow_run"], fetch, now, time.sleep)
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
         print(f"due={str(due).lower()}", file=out)

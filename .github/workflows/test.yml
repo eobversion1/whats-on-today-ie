@@ -451,3 +451,35 @@ jobs:
           check_public({'distribution':'public','listings':rows,'sources':[]})
           print('Validated Irish New Year schedule:', len(rows), 'rows in', client.requests, 'requests')
           PY
+
+      - name: V397.12 replay the preventive publication during the 1 January scheduling gap
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v397-12-refresh-follow-up'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/ref-53120707615"
+          mkdir -p "$dir"
+          gh run download 53120707615 --repo "$GITHUB_REPOSITORY" --name github-pages-53120707615-1 --dir "$dir"
+          tar -xf "$dir/artifact.tar" -C "$dir"
+          python - "$dir" <<'PY'
+          from datetime import timedelta
+          from pathlib import Path
+          import sys
+          from scripts.operational_watch import snapshot_identity, stamp, coverage_backlog, recovery_blocker, preventive_due
+          from scripts.overnight_watch import preventive_watch
+          from scripts.publication_run import api
+          site = Path(sys.argv[1])
+          manifest, data = snapshot_identity(site/'data', site/'build-provenance.json')
+          run = api('runs/53120707615')
+          assert manifest['workflowRunId'] == str(run['id']) and manifest['sourceCommit'] == run['head_sha']
+          clock = stamp('2027-01-01T09:56:50Z')
+          assert coverage_backlog(data, clock) and recovery_blocker([run], clock)
+          def advance(seconds):
+              global clock
+              clock += timedelta(seconds=seconds)
+          assert preventive_watch(run['id'], api, lambda name, _: (site/name).read_bytes(), lambda: clock, advance)
+          assert clock == stamp(data['attemptedAt']) + timedelta(hours=2)
+          assert preventive_due(data, clock) and not recovery_blocker([run], clock)
+          print("Recovery eligible on the verified January snapshot at", clock.isoformat())
+          PY
