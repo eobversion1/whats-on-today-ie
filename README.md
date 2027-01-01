@@ -18,6 +18,12 @@ When a scheduled health check requests a preventive refresh, a separate read-onl
 
 [Sky’s January guide notice](https://helpforum.sky.com/t5/What-s-On/Changes-to-the-TV-Guide-January-2027/m-p/5437089) and the [Irish directory and schedule test](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53152862078) confirm SkyNewYearHD on 302. Retain the saved channel ID and require the exact Irish 4020 HD broadcast identity and both cinema groups. Reject unexpected changes. The release branch replays the archived morning publication with a simulated clock. Roll back via a reviewed revert to 41001c6c94a088dd1893087099b6d99cb49e224d with current data, keeping ordinary scheduled refreshes enabled.
 
+### V397.12 release evidence
+
+[62d57c0](https://github.com/eobversion1/whats-on-today-ie/commit/62d57c0741cdf10cdbee86a50ea761730b0eedd1) passed [345 Python and 238 JavaScript tests](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53153131849). The morning replay reached eligibility at 11:41:26 UTC. The [paired browser review](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53153131850) recorded no editorial or visual differences across ten browser and width combinations on identical data. Both rollback rehearsals passed.
+
+[Publication 53153524822](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53153524822) verified on Pages at 14:50 UTC. All 68 checks were current for 1 January, including 14 rows on Sky New Year HD. The [live reader](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53154436237) passed at 390 and 1280 pixels. After the five-hour gap, the 100-request ceiling left 187 future checks deferred. The [health report](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53154436170) flagged reduced selections on 2–4 January. Recover those dates with ordinary due-only refreshes and keep failures distinct from deferrals.
+
 ## V397.11 Back-to-back TV programmes (31 December 2026)
 
 [Pages run 53038400141](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53038400141) carries two unnumbered Virgin Media Four programmes under Sport Stories: Joe Brolly at 08:10 and 09:00 on Monday 4 January. Both belong in the schedule. The matching series and distinct programme IDs establish a double bill. They do not establish official episode numbers.
