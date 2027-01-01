@@ -16,7 +16,7 @@ from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from urllib.robotparser import RobotFileParser
 
-from .reconciliation import misassigned_iplayer_extra, amended_films, amended_overnight_sport, reconcile_tv, reviewed_slots, reviewed_transmissions, reviewed_radio_revision
+from .reconciliation import reviewed_linear_listings, misassigned_iplayer_extra, amended_films, amended_overnight_sport, reconcile_tv, reviewed_slots, reviewed_transmissions, reviewed_radio_revision
 from . import sources, radio, licensed_feed, streaming, tmdb, sport, quality, public_epg, liveradio, editorial_renewal
 from xml.etree.ElementTree import ParseError
 from .config import DATA, DUBLIN, ROOT
@@ -395,6 +395,7 @@ def published_snapshot(units, now, start, end):
     combined = reconciled(public_epg.deduplicate(rows))
     classified = [sources.episode_credits(sport.classify(row), now) for row in combined]
     listings = reviewed_radio_revision(reviewed_transmissions(reviewed_slots(reconcile_tv(sport.reconcile_rugby(amended_overnight_sport(amended_films(classified, now), now))), now), now), now)
+    listings = reviewed_linear_listings(listings, now)
     return {
         "schemaVersion": 1, "market": "IE", "timezone": DUBLIN.key,
         "attemptedAt": iso(now), "lastSuccessful": max((row["lastSuccess"] for row in diagnostics if row["lastSuccess"] and row["id"] not in PUBLIC_DISCOVERY), default=None),

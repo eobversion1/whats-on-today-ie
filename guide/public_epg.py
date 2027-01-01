@@ -140,7 +140,7 @@ def schedule_row(row):
               'season', 'episodeNumber', 'teams', 'competition',
               'sportAliases', 'coverageType') if k in row}
     if source == SKY and row.get("outlet"):
-        for service, outlet in sky_epg.CINEMA_OUTLETS.items():
+        for service, outlet in sky_epg.BRANDED_OUTLETS.items():
             if (row.get("skyServiceId") == service.sid and row.get("scheduleRegion") == service.region
                     and row["channel"] == service.channel and row["outlet"] == outlet):
                 fields["outlet"] = outlet

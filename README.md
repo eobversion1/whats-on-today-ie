@@ -1,4 +1,4 @@
-# What's On Today Ireland · V397.12 Preventive refresh follow-up
+# What's On Today Ireland · V397.13 Linear listings and Sky channel names
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -9,6 +9,14 @@ The guide uses Irish local time. Start with the essential pick and Today at a gl
 Version 300 keeps the two-column daily edition. It checks which film is actually showing before giving it a recommendation, picks one useful future screening and makes room for concerts, opera and guest appearances. Save any listing to Watchlist even if it falls outside the editorial selection. Use Hide recommendation on a single broadcast without unfollowing the series. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-300), [coverage audit](COVERAGE.md#version-300) and [Irish release evidence](DATA_SOURCES.md#version-300).
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
+
+## V397.13 Linear listings and Sky channel names (1 January 2027)
+
+[Pages 53155047493](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53155047493) placed a 07:00 Emmerdale release on ITV1. [ITV](https://www.itv.com/watch/tv-guide/2027-01-01) shows In for a Penny until 07:10 and Emmerdale at 20:00. Exclude the reviewed misassignment. For subsequent ITV1 releases of Emmerdale and Coronation Street, require an estimated 07:00 local TVmaze slot contradicted by a current confirmed linear programme. Never manufacture a streaming offer or move the transmission. Keep independently verified linear episodes.
+
+The 19:00 and 20:00 Virgin Media Four programmes have the same series and respective programme IDs as Monday’s double bill. Normalise the reviewed plural Joe Brolly title only for the matching Irish service and programme identities. Preserve the source title, broadcast IDs, repeat evidence and timings. The reader continues to determine double bills independently. Replay the archived site with CHROMIUM_BIN set and `python tests/v397_13_snapshot.py PATH_TO_SITE`.
+
+[Sky’s January notice](https://helpforum.sky.com/t5/What-s-On/Changes-to-the-TV-Guide-January-2027/m-p/5437089) announces changes on 2 and 4 January. The [1 January Irish directory](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53158180776) confirms the existing HD service numbers and both group fields. Accept The Hobbit HD on 304, Sky Box Set HD on 303 and SkySp F1 HD on 407 only when the directory confirms the exact replacement identity. Use the existing service keys for access, caching and watchlists. Keep full-day validation and the request budget. Actual new names remain subject to the directory at changeover. No ranking or layout changes. To roll back, restore e8d97c061ba081921a115cb8b7ad592b0791f1dd through a reviewed release with current data.
 
 ## V397.12 Preventive refresh follow-up (1 January 2027)
 

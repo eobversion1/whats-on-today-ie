@@ -482,3 +482,65 @@ def reviewed_slots(rows, now):
     if any("originalStart" in row for row in changes.values()):
         result.sort(key=lambda r: (r["date"], r.get("start") or "", r["title"]))
     return result
+
+
+# Reviewed against ITV's dated linear guide and the two Virgin Media Four
+# title spellings in Pages 53155047493. Work on published copies so that
+# restored provider units retain their original title, category and clock.
+_BROLLY_PROGRAMMES = {
+    "sky:71bb207e-2776-43ab-8a0c-704cd9ff99af",
+    "sky:a9252fc5-f8c0-4496-8b12-6900c36238c5",
+}
+
+
+def _documentary_title(row, now):
+    if (row.get("title") != "Sports Stories: Joe Brolly"
+            or row.get("source") != "sky-epg-authorised" or row.get("channel") != "vm-four"
+            or row.get("scheduleRegion") != "IE" or row.get("skyServiceId") != "1316"
+            or row.get("seriesId") != "sky:5a6506af-f3b3-42a5-a71b-49a6f07941bc"
+            or row.get("programmeId") not in _BROLLY_PROGRAMMES
+            or row.get("status") != "confirmed" or not fresh(row, now)
+            or row.get("category") not in {"TV", "Sport"}
+            or row.get("sportKind") not in (None, "documentary")
+            or row.get("coverageType") not in (None, "unclassified")
+            or row.get("teams") or row.get("competition") or row.get("fixtureStart")):
+        return row
+    corrected = dict(row, title="Sport Stories: Joe Brolly", sourceTitle=row["title"], category="TV")
+    corrected.pop("sportKind", None)
+    corrected.pop("coverageType", None)
+    return corrected
+
+
+def _conflicting_itv_release(row, slots):
+    # A TVmaze early release is not a second ITV1 airing. Require a conflicting
+    # confirmed linear programme at that instant, or this exact dated correction:
+    # https://www.itv.com/watch/tv-guide/2027-01-01 (In for a Penny until 07:10).
+    if (row.get("source") != "tvmaze-gb" or row.get("market") != "GB"
+            or row.get("channel") != "itv1" or row.get("category") != "Soaps"
+            or row.get("title") not in {"Emmerdale", "Coronation Street"}
+            or row.get("broadcast") != "New" or row.get("status") != "confirmed"
+            or row.get("endConfidence") != "estimated" or not row.get("start")
+            or row.get("originalDate") != row.get("date") or row.get("corroboration")
+            or row.get("alternatives") or not row.get("episodeId")):
+        return False
+    start = utc(row["start"]).astimezone(DUBLIN)
+    if (start.hour, start.minute, start.second) != (7, 0, 0):
+        return False
+    covering = [s for s in slots.get(row["date"], []) if s["start"] <= row["start"] < s["end"]]
+    if covering:
+        return len(covering) == 1 and covering[0]["category"] in {"TV", "Films", "News"} and (
+            key(row["title"]) not in key(covering[0]["title"]))
+    return (row["title"] == "Emmerdale" and row["start"] == "2027-01-01T07:00:00Z"
+            and row["episodeId"] == "tvmaze:3878002"
+            and row.get("url") == "https://www.tvmaze.com/episodes/3878002/emmerdale-56x01-friday-1st-january")
+
+
+def reviewed_linear_listings(rows, now):
+    slots = defaultdict(list)
+    for row in rows:
+        if (row.get("channel") == "itv1" and row.get("source") == "sky-epg-authorised"
+                and row.get("scheduleRegion") == "GB-LONDON" and row.get("skyServiceId") == "6504"
+                and row.get("endConfidence") == "confirmed" and row.get("status") == "confirmed"
+                and row.get("start") and row.get("end") and fresh(row, now)):
+            slots[row["date"]].append(row)
+    return [_documentary_title(r, now) for r in rows if not _conflicting_itv_release(r, slots)]

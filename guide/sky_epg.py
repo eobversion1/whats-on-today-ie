@@ -27,6 +27,8 @@ class Service:
 # Exact Irish cinema rebrands. Keep the saved channel ID and require the
 # observed EPG number, both cinema groups and HD broadcast in the directory.
 CINEMA_BRANDS = {
+    Service("4018", "sky-cinema-family", "IE", "The Hobbit HD", "HD"): ("304", "The Hobbit HD"),
+    Service("4033", "sky-cinema-animation", "IE", "Sky Box Set HD", "HD"): ("303", "Sky Box Set HD"),
     Service("4020", "sky-cinema-christmas", "IE", "SkyNewYearHD", "HD"): ("302", "Sky New Year HD"),
     Service("4018", "sky-cinema-family", "IE", "SkyShaunHD", "HD"): ("304", "Sky Shaun HD"),
     Service("4062", "sky-cinema-thriller", "IE", "Sky M:I HD", "HD"): ("309", "Sky M:I HD"),
@@ -40,6 +42,12 @@ CINEMA_BRANDS = {
 CINEMA_OUTLETS = {
     service: f"{label} · {number}" for service, (number, label) in CINEMA_BRANDS.items()
 }
+
+
+# Service 3835 keeps its subscription and watchlist identity. Only display
+# the new outlet once the Irish directory actually confirms the switch.
+F1_HD = Service("3835", "sky-sports-darts", "IE", "SkySp F1 HD", "HD")
+BRANDED_OUTLETS = {**CINEMA_OUTLETS, F1_HD: "Sky Sports F1 HD · 407"}
 
 
 def services(payload, *, region):
@@ -68,7 +76,8 @@ def services(payload, *, region):
         if isinstance(raw.get("t"), str):
             candidate = Service(sid, channel, region, raw["t"], fmt)
             brand = CINEMA_BRANDS.get(candidate)
-            if (brand and raw.get("c") == brand[0] and raw.get("sg") == raw.get("xsg") == 6
+            identity = ("407", 7) if candidate == F1_HD else (brand[0], 6) if brand else None
+            if (identity and raw.get("c") == identity[0] and raw.get("sg") == raw.get("xsg") == identity[1]
                     and raw.get("sf") == fmt == "HD"):
                 found[sid] = candidate
                 continue
@@ -119,7 +128,7 @@ def parse_schedule(payload, *, service, requested_day):
     """
     day = _day(requested_day)
     seed = SEEDS.get(service.region, {}).get(service.sid)
-    outlet = CINEMA_OUTLETS.get(service)
+    outlet = BRANDED_OUTLETS.get(service)
     if not seed or (not outlet and list(seed) != [service.channel, service.name, service.format]):
         raise ValueError("Service identity has not been validated")
     if not isinstance(payload, dict) or payload.get("date") != requested_day:

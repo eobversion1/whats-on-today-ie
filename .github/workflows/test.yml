@@ -498,3 +498,16 @@ jobs:
               print("IE directory", sid, {k: row.get(k) for k in ("t","c","sg","xsg","sf")})
               assert sid in services, "Unreviewed Irish service identity"
           PY
+
+      - name: V397.13 replay New Year's Day on mobile and desktop
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v397-13-linear-listings'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/ref-53155047493"
+          mkdir -p "$dir"
+          gh run download 53155047493 --repo "$GITHUB_REPOSITORY" --name github-pages-53155047493-1 --dir "$dir"
+          tar -xf "$dir/artifact.tar" -C "$dir"
+          python -u tests/v397_13_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
