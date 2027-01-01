@@ -1190,18 +1190,34 @@ export function channelCheckState(check, now) {
   return isStale({...check,verifiedAt:check.checkedAt},now) ? "expired" : "complete";
 }
 
+// The evening provider check sets partialCoverageSeconds only after proving
+// continuous coverage from the end of a leading gap through Irish midnight.
+// Never treat a generic incomplete day, old copy or future date as equivalent.
+function elapsedEveningGap(check, day, now) {
+  const gap = check.partialCoverageSeconds;
+  const stamp = Date.parse(check.checkedAt);
+  return check.failureKind === "incomplete day" && Number.isInteger(check.rows) && check.rows >= 2 &&
+    Number.isInteger(gap) && gap > 0 && gap <= 6 * 3600 &&
+    Number.isFinite(stamp) && stamp <= now.valueOf() && Number.isFinite(check.maxAgeHours) &&
+    check.maxAgeHours > 0 && !isStale({...check,verifiedAt:check.checkedAt},now) &&
+    irelandDate(stamp) === day && irelandDate(now) === day && localTime(stamp) >= "18:00";
+}
+
 export function dayCoverage(data, day, now) {
   const dates = data?.channelChecks ?? {};
   const known = new Set(Object.values(dates).flatMap(checks => Object.keys(checks ?? {})));
   const checks = Object.values(dates[day] ?? {});
-  const summary = {planned:known.size, recorded:checks.length, current:0, failed:0,
+  const summary = {planned:known.size, recorded:checks.length, current:0, failed:0, elapsedGaps:0,
     deferred:0, expired:0, unverified:0, empty:0, notChecked:known.size-checks.length};
   for (const check of checks) {
     const status = channelCheckState(check,now);
     if (status === "complete") {
       summary.current++;
       if (check.rows === 0) summary.empty++;
-    } else summary[status]++;
+    } else {
+      summary[status]++;
+      if (status === "failed" && elapsedEveningGap(check,day,now)) summary.elapsedGaps++;
+    }
   }
   const state = !summary.recorded ? "unavailable" : summary.current < summary.planned ? "partial" : "checked";
   const details = [[summary.failed,"failed"],[summary.deferred,"deferred"],[summary.expired,"expired"],
@@ -1219,7 +1235,9 @@ export function dayCoverage(data, day, now) {
 // that missing service checks imply a particular programme is cancelled.
 export function editorialCoverageNote(coverage) {
   if (!coverage.current) return "Limited schedule information for this date.";
-  return coverage.planned - coverage.current >= 5 ? "Listings still updating" : "";
+  const outstanding = coverage.planned - coverage.current;
+  if (outstanding === coverage.elapsedGaps) return "";
+  return outstanding >= 5 ? "Listings still updating" : "";
 }
 
 // Count fresh confirmed transmissions, including their alternative outlets.

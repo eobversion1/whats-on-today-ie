@@ -2213,7 +2213,7 @@ test("dated service coverage distinguishes empty, expired, failed, deferred and 
     "2026-12-14":{g:complete},"2026-12-15":{a:complete,b:complete,c:complete,d:complete,e:complete,f:complete,g:complete}}};
   const day=dayCoverage(data,"2026-12-13",now);
   assert.deepEqual(Object.fromEntries(Object.entries(day).filter(([k])=>k!=="message")),
-    {planned:7,recorded:6,current:2,failed:1,deferred:1,expired:1,unverified:1,empty:1,notChecked:1,state:"partial"});
+    {planned:7,recorded:6,current:2,failed:1,elapsedGaps:0,deferred:1,expired:1,unverified:1,empty:1,notChecked:1,state:"partial"});
   assert.match(day.message,/Picks may be missing/);
   assert.equal(dayCoverage(data,"2026-12-14",now).state,"partial");
   assert.equal(dayCoverage(data,"2026-12-15",now).state,"checked");
@@ -3074,6 +3074,43 @@ test("viewing clashes respect favourites, first runs and verified ways to watch 
     assert.equal(pairs[0].second.id,"c");
   }
   assert.equal(top({...c,channel:"a"}),"b");
+});
+
+test("1 January evening: all 25 elapsed gaps stay in Source health without a reader alert",async()=>{
+  const {dayCoverage,editorialCoverageNote}=await import("../site/logic.js");
+  const now=new Date("2027-01-01T23:35:10Z");
+  const full={status:"complete",checkedAt:"2027-01-01T23:21:52Z",maxAgeHours:12,rows:24};
+  const gaps=[1200,2400,4800,1200,600,900,3000,1200,1800,7200,1800,1800,300,21600,
+    1800,900,900,1500,3600,3600,3600,3600,3600,3600,3600];
+  const checks=Object.fromEntries(Array.from({length:68},(_,i)=>[i,i<25?
+    {...full,status:"failed",failureKind:"incomplete day",partialCoverageSeconds:gaps[i]}:full]));
+  const coverage=(override={},day="2027-01-01")=>dayCoverage(
+    {channelChecks:{[day]:{...checks,0:{...checks[0],...override}}}},day,now);
+  const c=coverage();
+  assert.equal(c.current,43);
+  assert.equal(c.failed,25);
+  assert.equal(c.elapsedGaps,25);
+  assert.equal(c.state,"partial");
+  assert.match(c.message,/43 of 68 known service checks current .*25 failed/);
+  assert.equal(editorialCoverageNote(c),"");
+  for(const override of [{partialCoverageSeconds:undefined},{partialCoverageSeconds:0},
+    {partialCoverageSeconds:21601},{rows:1},{failureKind:"overlapping schedule"},
+    {status:"deferred"},{checkedAt:"invalid"},{checkedAt:"2027-01-01T23:50:00Z"},
+    {checkedAt:"2027-01-01T17:59:59Z"},{checkedAt:"2027-01-01T18:00:00Z",maxAgeHours:1},
+    {maxAgeHours:0}])
+    assert.equal(editorialCoverageNote(coverage(override)),"Listings still updating",JSON.stringify(override));
+  for(const day of ["2026-12-31","2027-01-02"])
+    assert.equal(editorialCoverageNote(coverage({},day)),"Listings still updating");
+});
+
+test("evening coverage follows Irish summer time and expires at local midnight",async()=>{
+  const {dayCoverage,editorialCoverageNote}=await import("../site/logic.js");
+  const full={status:"complete",checkedAt:"2027-06-14T17:00:00Z",maxAgeHours:12,rows:20};
+  const gap={...full,status:"failed",failureKind:"incomplete day",partialCoverageSeconds:600};
+  const data={channelChecks:{"2027-06-14":{a:full,b:gap,c:gap,d:gap,e:gap,f:gap}}};
+  const note=time=>editorialCoverageNote(dayCoverage(data,"2027-06-14",new Date(time)));
+  assert.equal(note("2027-06-14T22:59:59Z"),"");
+  assert.equal(note("2027-06-14T23:00:00Z"),"Listings still updating");
 });
 
 test("the 29 December eight-check gap is flagged, small gaps stay quiet",async()=>{
