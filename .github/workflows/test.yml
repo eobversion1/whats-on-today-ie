@@ -428,3 +428,26 @@ jobs:
           gh run download 52950325545 --repo "$GITHUB_REPOSITORY" --name github-pages-52950325545-1 --dir "$dir"
           tar -xf "$dir/artifact.tar" -C "$dir"
           python -u tests/v397_9_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V397.12 check Irish cinema identity and schedule on release branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v397-12-refresh-follow-up'
+        run: |
+          python - <<'PY'
+          from datetime import date
+          import json
+          from guide import public_epg as epg, sky_epg
+          from scripts.publication_policy import check_public
+          client = epg.EPGFetcher(budget=2)
+          def fetch(url):
+              data = client(url)
+              if '/services/' in url:
+                  for row in json.loads(data)['services']:
+                      if row['sid'] == '4020':
+                          print('IE 4020 directory:', {k: row.get(k) for k in ('t','sf','c','sg','xsg')})
+              return data
+          jobs = epg.planned_jobs(fetch, date(2027,1,1), 1, {'sky'})
+          rows = next(job for job in jobs if job.name == 'sky:IE:4020:2027-01-01').run()
+          assert rows and all(row['outlet'] == 'Sky New Year HD · 302' for row in rows)
+          check_public({'distribution':'public','listings':rows,'sources':[]})
+          print('Validated Irish New Year schedule:', len(rows), 'rows in', client.requests, 'requests')
+          PY

@@ -57,8 +57,9 @@ class PublicEPGTests(TestCase):
             self.assertEqual(public['access'], 'additional subscription')
             check_public({'distribution':'public','listings':[public],'sources':[]})
 
-    def test_december_cinema_renames_preserve_only_exact_irish_services(self):
+    def test_seasonal_cinema_renames_preserve_only_exact_irish_services(self):
         for sid, name, number, channel, label in (
+                ('4020', 'SkyNewYearHD', '302', 'sky-cinema-christmas', 'Sky New Year HD · 302'),
                 ('4018', 'SkyShaunHD', '304', 'sky-cinema-family', 'Sky Shaun HD · 304'),
                 ('4062', 'Sky M:I HD', '309', 'sky-cinema-thriller', 'Sky M:I HD · 309'),
                 ('4018', 'Spider-Man HD', '304', 'sky-cinema-family', 'Spider-Man HD · 304'),
