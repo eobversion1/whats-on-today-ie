@@ -312,6 +312,13 @@ def run_job(job, previous, now, force):
         LOG.info("%s: %s usable rows", job.name, len(rows))
         unit = {"source": job.source, "day": job.day, "rows": rows, "attemptedAt": attempted, "succeededAt": attempted, "maxAgeHours": max(12, min(48, 2 * job.ttl))}
         if isinstance(result, public_epg.PartialDay):
+            # A leading gap may be a lost carry-in, never silently delete
+            # earlier same-day starts already observed in a full response.
+            if public_epg.evening_gap(rows, job.day, now):
+                first = min(utc(r["start"]) for r in rows if r["date"] == job.day)
+                if any(r.get("date") == job.day and utc(r["start"]) < first
+                       for r in previous.get("rows", [])):
+                    raise public_epg.ScheduleGapError("Missing earlier same-day transmissions")
             unit["partialCoverageSeconds"] = result.gap_seconds
             if not public_epg.valid_cached_epg_unit(job.name, unit):
                 raise ValueError("Invalid partial coverage evidence")
@@ -394,7 +401,9 @@ def published_snapshot(units, now, start, end):
     rows = [r for r in rows if not misassigned_iplayer_extra(r)]
     combined = reconciled(public_epg.deduplicate(rows))
     classified = [sources.episode_credits(sport.classify(row), now) for row in combined]
-    listings = reviewed_radio_revision(reviewed_transmissions(reviewed_slots(reconcile_tv(sport.reconcile_rugby(amended_overnight_sport(amended_films(classified, now), now))), now), now), now)
+    broadcasts = sport.reconcile_rugby(amended_overnight_sport(amended_films(classified, now), now))
+    resolved = reviewed_slots(reconcile_tv(broadcasts, now), now)
+    listings = reviewed_radio_revision(reviewed_transmissions(resolved, now), now)
     listings = reviewed_linear_listings(listings, now)
     return {
         "schemaVersion": 1, "market": "IE", "timezone": DUBLIN.key,

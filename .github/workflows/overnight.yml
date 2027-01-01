@@ -1,4 +1,4 @@
-name: Overnight publication follow-up
+name: Publication gap follow-up
 on:
   workflow_run:
     workflows: ["Refresh and deploy Irish guide"]
@@ -16,6 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read
     timeout-minutes: 130
     outputs:
       due: ${{ steps.watch.outputs.due }}
@@ -24,8 +25,9 @@ jobs:
         with:
           persist-credentials: false
       - id: watch
-        name: Check for a newer verified publication during the overnight gap
+        name: Check for a newer verified publication before the next refresh is due
         env:
+          GH_TOKEN: ${{ github.token }}
           PAGE_URL: https://eobversion1.github.io/whats-on-today-ie/
         run: python3 scripts/overnight_watch.py
 

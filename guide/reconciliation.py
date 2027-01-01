@@ -229,7 +229,58 @@ def amended_overnight_sport(rows, now):
     return [changes.get(r["id"], r) for r in rows if r["id"] not in removed]
 
 
-def reconcile_tv(rows):
+def recurring_edition(sky, tv, group, regional, now):
+    """Match a dated subject or a named simulcast, never numbering alone."""
+    if (not now or sky.get("source") != "sky-epg-authorised" or tv.get("source") != "tvmaze-gb"
+            or tv.get("market") != "GB" or tv.get("originalDate") != sky.get("date")
+            or tv.get("broadcast") != "New" or tv.get("endConfidence") != "estimated"
+            or sky.get("endConfidence") != "confirmed" or not sky.get("skyEventId")
+            or not sky.get("programmeId") or not sky.get("end") or utc(sky["end"]) <= now
+            or sky["end"] != tv.get("end") or sky.get("broadcast") or sky.get("episodeId")
+            or any(r.get("category") != "TV" or r.get("date") != sky["date"]
+                   or not fresh(r, now) or r.get("creditsVerifiedAt") or r.get("eventId")
+                   for r in group)):
+        return False
+    url = re.fullmatch(r"https://www[.]tvmaze[.]com/episodes/([0-9]+)/([a-z0-9-]+)", tv.get("url", ""))
+    if not url or tv.get("episodeId") != "tvmaze:" + url[1]:
+        return False
+    slug, day = url[2], sky["date"]
+    if (sky["channel"] == "channel-4" and sky.get("skyServiceId") == "1250"
+            and sky.get("market") == sky.get("scheduleRegion") == "IE"
+            and sky["title"] == "Countdown: Champion of Champions"
+            and tv["title"] == "Countdown: Championship of Champions"
+            and not sky.get("season") and not sky.get("episodeNumber")
+            and type(tv.get("episodeNumber")) is int and tv["episodeNumber"] > 0
+            and slug == f"countdown-championship-of-champions-{day}-episode-{tv['episodeNumber']}"):
+        # Require a second regional observation of the exact Sky programme.
+        if len(regional) != 1:
+            return False
+        peer = regional[0]
+        return (peer.get("source") == sky["source"] and peer.get("skyServiceId") == "1246"
+                and peer.get("scheduleRegion") == "NI" and peer.get("status") == "confirmed"
+                and fresh(peer, now) and not peer.get("broadcast")
+                and all(peer.get(k) == sky.get(k) for k in ("programmeId", "title", "end",
+                         "endConfidence", "date", "providerNewFlag", "providerNewLabel")))
+    # Only a complete and distinctive subject in the dated episode slug
+    # and Sky title can override a numbering difference. Retain both schemes.
+    if (sky.get("market") != "GB" or sky.get("scheduleRegion") != "GB-LONDON"
+            or not sky.get("seriesId") or tv.get("season") != int(day[:4])):
+        return False
+    strands = {("bbc-one", "3000", "Songs of Praise"): ("songs-of-praise", "Songs of Praise: ", ""),
+               ("itv1", "6504", "True Crime Presents"): ("true-crime-presents", "New: ", " True Crime Presents")}
+    rule = strands.get((sky["channel"], sky.get("skyServiceId"), tv["title"]))
+    if not rule:
+        return False
+    series, prefix, suffix = rule
+    stem = f"{series}-{day}-"
+    subject = key(slug[len(stem):])
+    title = sky["title"]
+    return (slug.startswith(stem) and len(subject.split()) >= 3 and not subject.startswith("episode ")
+            and title.startswith(prefix) and title.endswith(suffix)
+            and not title.endswith(("...", "…")) and key(title.removeprefix(prefix).removesuffix(suffix)) == subject)
+
+
+def reconcile_tv(rows, now=None):
     slots = defaultdict(list)
     for row in rows:
         if row.get("start") and row.get("channel"):
@@ -241,6 +292,12 @@ def reconcile_tv(rows):
                                 or r.get("corroboration") for r in group):
             continue
         sky, tv = sorted(group, key=lambda r: r["source"] != "sky-epg-authorised")
+        if recurring_edition(sky, tv, group, slots.get(("channel-4-ni", sky["start"]), []), now):
+            # Preserve the outlet, timing, access, repeat flags and primary
+            # identity. A supporting record is not proof of first run.
+            merged[sky["id"]] = {**sky, "corroboration": [evidence(tv)]}
+            removed.add(tv["id"])
+            continue
         if (not same_programme(sky, tv) or sky.get("creditsVerifiedAt")
                 or tv.get("creditsVerifiedAt") and tv["market"] != sky["market"]
                 or any(key(r.get("broadcast") or "") in {"repeat", "replay", "rerun"} for r in group)):

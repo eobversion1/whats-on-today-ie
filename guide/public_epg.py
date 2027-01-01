@@ -197,9 +197,43 @@ def elapsed_greats_gap(rows, requested_day, now):
                        coverage["overlapSeconds"] == 0) else 0
 
 
+def evening_gap(rows, day, now):
+    """Late Sky responses can omit the broadcast carried in from yesterday.
+
+    Accept individually supplied slots only when all missing time precedes
+    the first slot and the rest of the Irish day is continuous through midnight.
+    A partial response is never a successful full-day service check.
+    """
+    if not now or not rows:
+        return 0
+    local = now.astimezone(DUBLIN)
+    if local.hour < 18 or day != local.date().isoformat():
+        return 0
+    lo, hi = sky_epg._bounds(local.date())
+    region, sid = rows[0].get("scheduleRegion"), rows[0].get("skyServiceId")
+    seed = sky_epg.SEEDS.get(region, {}).get(sid)
+    if not seed or any(r.get("scheduleRegion") != region or r.get("skyServiceId") != sid
+                       or r.get("channel") != seed[0] or not r.get("skyEventId")
+                       or r.get("endConfidence") != "confirmed" for r in rows):
+        return 0
+    intervals = sorted((utc(r["start"]), utc(r["end"])) for r in rows
+                       if utc(r["start"]) < hi and utc(r["end"]) > lo)
+    if len(intervals) < 2:
+        return 0
+    first = intervals[0][0]
+    if not lo < first <= min(now, lo + timedelta(hours=6)):
+        return 0
+    cursor = first
+    for start, end in intervals:
+        if start != cursor or end <= start:
+            return 0
+        cursor = end
+    return int((first-lo).total_seconds()) if cursor >= hi else 0
+
+
 def elapsed_schedule_gap(rows, day, now):
     """Report partial coverage only for a documented, elapsed gap."""
-    gap = elapsed_greats_gap(rows, day, now)
+    gap = elapsed_greats_gap(rows, day, now) or evening_gap(rows, day, now)
     if gap or not now or day != "2026-12-25" or now < utc(day + "T06:05:00Z"):
         return gap
     # Sky's Irish RTÉ News schedule leaves five minutes between EuroNews
@@ -688,7 +722,7 @@ def valid_cached_epg_unit(name, unit):
                     return False
         if "partialCoverageSeconds" in unit:
             gap = unit["partialCoverageSeconds"]
-            if (source != SKY or type(gap) is not int or not 0 < gap <= 1800 or
+            if (source != SKY or type(gap) is not int or not 0 < gap <= 6 * 3600 or
                     not unit.get("succeededAt") or
                     elapsed_schedule_gap(rows, day, utc(unit["succeededAt"])) != gap):
                 return False
@@ -858,7 +892,18 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None, *, orig
     old = previous.get(name, {})
     if old.get('source') != VIRGIN or old.get('day') != day:
         old = {}
-    if not VIRGIN_CHANNELS <= covered:
+    tomorrow = (today + timedelta(days=1)).isoformat()
+    future_name = "virgin-authorised:" + tomorrow
+    # The same authorised response may supply tomorrow, too. Only request
+    # it for a real shortfall, never to fill an invented future grid.
+    forward_loss = horizon > 1 and any(
+        c in VIRGIN_CHANNELS and record["status"] == "failed"
+        for c, record in channel_checks(results).get(tomorrow, {}).items())
+    future = previous.get(future_name, {})
+    if horizon > 1 and future:
+        results[future_name] = future
+    if not VIRGIN_CHANNELS <= covered or forward_loss:
+        supplied = []
         def virgin():
             robots = RobotFileParser()
             robots.parse(cache.request('https://www.virginmediatelevision.ie/robots.txt', 24).splitlines())
@@ -867,6 +912,7 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None, *, orig
             rows = sources.virgin(cache.request(sources.VIRGIN_GUIDE, 0, force=force, retain_body=False))
             if not any(row['date'] == day for row in rows):
                 raise ValueError('Wrong Virgin schedule date')
+            supplied.extend(rows)
             # Cache all authorised channels for the requested day, independent
             # of the transient Sky coverage. Keep genuine overnight overlap.
             return [schedule_row(row) for row in rows
@@ -880,6 +926,18 @@ def units(cache, previous, now, today, horizon, force=False, fetch=None, *, orig
         if not unit.get('error') and unit.get('succeededAt'):
             unit = {**unit, 'fallbackScope': VIRGIN_CACHE_SCOPE}
         results[name] = unit
+        if horizon > 1 and supplied and not unit.get("error"):
+            # Never migrate an overnight carry-out to a second civil day.
+            # Never give cached or absent future rows a new timestamp.
+            dated = [r for r in supplied if r["channel"] in VIRGIN_CHANNELS and r["date"] == tomorrow
+                     and utc(r["start"]).astimezone(DUBLIN).date().isoformat() == tomorrow
+                     and utc(r["end"]) > utc(r["start"])]
+            if dated:
+                job = refresh.Job(future_name, VIRGIN, tomorrow, 3,
+                                  lambda: [schedule_row(r) for r in dated], False)
+                projected = refresh.run_job(job, future, now, True)
+                if not projected.get("error") and valid_cached_epg_unit(future_name, projected):
+                    results[future_name] = {**projected, "fallbackScope": VIRGIN_CACHE_SCOPE}
     elif old:
         # Keep the cache available if Sky coverage changes on the next run;
         # publication_units suppresses it while Sky is current.

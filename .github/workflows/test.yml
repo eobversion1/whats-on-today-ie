@@ -511,3 +511,16 @@ jobs:
           gh run download 53155047493 --repo "$GITHUB_REPOSITORY" --name github-pages-53155047493-1 --dir "$dir"
           tar -xf "$dir/artifact.tar" -C "$dir"
           python -u tests/v397_13_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V398 replay evening publication on mobile and desktop
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v398-reliability'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/ref-53211034149"
+          mkdir -p "$dir"
+          gh run download 53211034149 --repo "$GITHUB_REPOSITORY" --name github-pages-53211034149-1 --dir "$dir"
+          tar -xf "$dir/artifact.tar" -C "$dir"
+          python -u tests/v398_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"

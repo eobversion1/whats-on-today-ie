@@ -11,13 +11,15 @@ from scripts.operational_watch import DUBLIN, MISSED_REFRESH_AGE, stamp
 from scripts.publication_run import fetch
 
 
-def watch(run, read, clock, sleep, *, preventive_id=None):
+def watch(run, read, clock, sleep, *, preventive_id=None, all_hours=False):
     if (run["head_branch"] != "main"
             or run["conclusion"] != "success" or run["path"] != ".github/workflows/refresh.yml"):
         return False
     completed = stamp(run["updated_at"])
     if preventive_id is None:
-        if run["event"] not in ("schedule", "push") or not 1 <= completed.astimezone(DUBLIN).hour < 4:
+        if run["event"] not in ("schedule", "push"):
+            return False
+        if not all_hours and not 1 <= completed.astimezone(DUBLIN).hour < 4:
             return False
     elif (run["event"] != "workflow_dispatch" or run["id"] != preventive_id
           or run["run_attempt"] != 1):
@@ -100,6 +102,12 @@ if __name__ == "__main__":
         due = preventive_watch(int(os.environ["PREVENTIVE_RUN"]), api, fetch, now, time.sleep)
     else:
         event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text())
-        due = watch(event["workflow_run"], fetch, now, time.sleep)
+        run = event["workflow_run"]
+        # A coalesced run has no Pages job. It must not retire the observer
+        # of the last real deployment or start a second timer.
+        from scripts.publication_run import api
+        jobs = api(f"runs/{run['id']}/attempts/{run['run_attempt']}/jobs")["jobs"]
+        published = any(j["name"] == "pages" and j["conclusion"] == "success" for j in jobs)
+        due = published and watch(run, fetch, now, time.sleep, all_hours=True)
     with open(os.environ["GITHUB_OUTPUT"], "a") as out:
         print(f"due={str(due).lower()}", file=out)

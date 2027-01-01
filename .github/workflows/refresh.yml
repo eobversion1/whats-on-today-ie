@@ -180,6 +180,19 @@ jobs:
           python scripts/editorial_ledger.py build dist/data/schedule.json "$GUIDE_ACCEPTED_EDITORIAL_REPORT" .cache/public/units.json .cache/public/restored-editorial-ledger.json dist
           mkdir -p "$RUNNER_TEMP/ledger-backup"
           cp dist/editorial-ledger.json dist/build-provenance.json "$RUNNER_TEMP/ledger-backup/"
+      - name: Compare seven and thirty days of publication quality
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PRIOR: ${{ needs.plan.outputs.prior }}
+        run: |
+          set -euo pipefail
+          read -r run attempt sha <<< "$PRIOR"
+          [[ "$run" =~ ^[0-9]+$ && "$attempt" =~ ^[0-9]+$ ]]
+          prior="$RUNNER_TEMP/quality/$run"
+          gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "editorial-ledger-$run-$attempt" --dir "$prior" ||
+            echo "::warning::Prior aggregate unavailable. Sample coverage will be reduced."
+          python scripts/reliability.py "$prior" "$RUNNER_TEMP/ledger-backup" | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Identify this validated build
         id: identity
         run: |

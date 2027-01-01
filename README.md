@@ -1,4 +1,4 @@
-# What's On Today Ireland · V397.13 Linear listings and Sky channel names
+# What's On Today Ireland · V398 Publication reliability
 
 [Open the guide](https://eobversion1.github.io/whats-on-today-ie/) · [Download the current interactive edition](https://github.com/eobversion1/whats-on-today-ie/releases/tag/public-guide) · [Stable functional baseline](https://github.com/eobversion1/whats-on-today-ie/tree/v100)
 
@@ -9,6 +9,18 @@ The guide uses Irish local time. Start with the essential pick and Today at a gl
 Version 300 keeps the two-column daily edition. It checks which film is actually showing before giving it a recommendation, picks one useful future screening and makes room for concerts, opera and guest appearances. Save any listing to Watchlist even if it falls outside the editorial selection. Use Hide recommendation on a single broadcast without unfollowing the series. See the [editorial comparison and screenshots](DESIGN_EDITION_STATUS.md#version-300), [coverage audit](COVERAGE.md#version-300) and [Irish release evidence](DATA_SOURCES.md#version-300).
 
 V344 uses weekday-aware editorial selection: news and confirmed first-run soaps rise in the personal edition, routine sport is less prominent Monday–Thursday and before Friday evening, and major events retain priority. Senior Republic of Ireland men's and women's football qualifiers receive the same protected treatment. Worth catching now offers independently selected current or imminent TV and radio options, without forced fillers.
+
+## V398 Publication reliability (1 January 2027)
+
+The [16:38 edition](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53167212194) was followed by the [22:42 edition](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53211034149). The publication observer now covers all Irish hours. Each successful scheduled or push publication with a completed Pages job can request one ordinary health assessment after two hours if the same manifest still leads. A newer deployment stops the timer. The observer never forces a refresh or starts on a manual recovery. Existing provider guards, active-run exclusion and cooldown remain. This works without another cron event but still requires GitHub Actions. A runner outage or a further missed event after the bounded recovery remains possible.
+
+After 18:00 Irish time, accept individually validated Sky slots on today's service when a leading gap of up to six hours has already elapsed, at least two slots cover the remainder through local midnight continuously and no known earlier same-day starts would be lost. Keep the day incomplete. Interior gaps, overlaps and missing ends still fail validation. The authorised Virgin fallback can use explicitly dated tomorrow rows supplied by the same response when a service is missing. No new access grants, no inferred timings and no extra Sky allowance.
+
+Resolve a Countdown title variation only with matching Irish and NI programme identities, the exact dated TVmaze episode and matching times. Songs of Praise and True Crime Presents require matching full subjects and dated episode links. Retain the two provider identities, timing provenance and original new/repeat evidence. The January 1 archive replay checks six pairs, unchanged personal selections and separate regional transmissions. No ranking or interface change.
+
+The Actions refresh summary shows trailing 7-day and 30-day publication samples. The initial 34 samples cover selected successful Pages runs from 18 December through 1 January. Each subsequent build carries aggregate counts from the previous verified release in its 30-day ledger artifact. A missed history download is disclosed. The time windows are relative to the check timestamp and can include partial Irish days. Missing runs are excluded. Compare like coverage windows and inspect the sample count before drawing conclusions. A successful build alone does not establish outlet coverage.
+
+To roll back, restore the code at 536ef98c5b1e7f846978f43374bbb4c021cdb00d via the normal reviewed release with current listings. Keep the accepted evidence ledger.
 
 ## V397.13 Linear listings and Sky channel names (1 January 2027)
 
