@@ -24,6 +24,12 @@ When a scheduled health check requests a preventive refresh, a separate read-onl
 
 [Publication 53153524822](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53153524822) verified on Pages at 14:50 UTC. All 68 checks were current for 1 January, including 14 rows on Sky New Year HD. The [live reader](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53154436237) passed at 390 and 1280 pixels. After the five-hour gap, the 100-request ceiling left 187 future checks deferred. The [health report](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53154436170) flagged reduced selections on 2–4 January. Recover those dates with ordinary due-only refreshes and keep failures distinct from deferrals.
 
+### Recovery after an extended scheduling gap
+
+Compare `INFO EPG coverage` by Irish date with the last verified edition. A fresh publication time alone does not establish that the forward queue has cleared. Keep the 100-request ceiling, pauses and normal cache intervals. Use due-only work for a backlog and check the Pages result between passes. A forced refresh can spend capacity on current services.
+
+On 1 January the [14:52 snapshot](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53154546162) reduced deferrals from 187 to 95. Saturday recovered from 38 to 67 current checks, Sunday from 19 to 50 and Monday from 14 to 43. The Sky 302 identity errors on 5 and 6 January cleared. Sky Sports Tennis on 2 January still had overlapping slots and Sky Sports Darts on 5 January still had missing time. Keep these full-day checks incomplete pending corrected provider evidence.
+
 ## V397.11 Back-to-back TV programmes (31 December 2026)
 
 [Pages run 53038400141](https://github.com/eobversion1/whats-on-today-ie/actions/runs/53038400141) carries two unnumbered Virgin Media Four programmes under Sport Stories: Joe Brolly at 08:10 and 09:00 on Monday 4 January. Both belong in the schedule. The matching series and distinct programme IDs establish a double bill. They do not establish official episode numbers.
