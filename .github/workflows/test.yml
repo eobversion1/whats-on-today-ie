@@ -483,3 +483,18 @@ jobs:
           assert preventive_due(data, clock) and not recovery_blocker([run], clock)
           print("Recovery eligible on the verified January snapshot at", clock.isoformat())
           PY
+
+      - name: V397.13 inspect the authorised Irish guide for the announced Sky changes
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v397-13-linear-listings'
+        run: |
+          python - <<'PY'
+          from guide import public_epg, sky_epg
+          import json
+          client = public_epg.EPGFetcher(budget=1)
+          directory = json.loads(client(f"{sky_epg.ROOT}/services/{sky_epg.DIRECTORIES['IE']}"))
+          services = sky_epg.services(directory, region="IE")
+          for sid in ("4018", "4033", "3835", "4015"):
+              row, = [r for r in directory["services"] if r["sid"] == sid]
+              print("IE directory", sid, {k: row.get(k) for k in ("t","c","sg","xsg","sf")})
+              assert sid in services, "Unreviewed Irish service identity"
+          PY
