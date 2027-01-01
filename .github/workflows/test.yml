@@ -524,3 +524,16 @@ jobs:
           gh run download 53211034149 --repo "$GITHUB_REPOSITORY" --name github-pages-53211034149-1 --dir "$dir"
           tar -xf "$dir/artifact.tar" -C "$dir"
           python -u tests/v398_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: V398.1 replay the three changed episode numbers and Thursday
+        if: github.event_name == 'push' && github.ref == 'refs/heads/v398-1-dated-evidence'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CHROMIUM_BIN: /usr/bin/google-chrome
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/ref-53215021807"
+          mkdir -p "$dir"
+          gh run download 53215021807 --repo "$GITHUB_REPOSITORY" --name github-pages-53215021807-1 --dir "$dir"
+          tar -xf "$dir/artifact.tar" -C "$dir"
+          python -u tests/v398_1_snapshot.py "$dir" | tee -a "$GITHUB_STEP_SUMMARY"

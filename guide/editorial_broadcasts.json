@@ -1277,8 +1277,8 @@
     "broadcast": "New",
     "originalDate": "2027-01-04",
     "url": "https://bbcinsight.pages.dev/schedules/p00fzl6w/2027/01/04",
-    "verifiedAt": "2026-12-31T11:08:09Z",
-    "changeNote": "BBC One lists the 4 January edition with Alex Jones and Roman Kemp at 19:00. Dated edition rechecked following a provider episode renumbering."
+    "verifiedAt": "2027-01-01T23:24:30Z",
+    "changeNote": "BBC One lists the dated 4 January edition at 19:00 with Alex Jones and Roman Kemp."
   },
   {
     "title": "EastEnders",
@@ -1329,8 +1329,8 @@
     "broadcast": "New",
     "originalDate": "2027-01-05",
     "url": "https://bbcinsight.pages.dev/schedules/p00fzl6w/2027/01/05",
-    "verifiedAt": "2026-12-31T11:08:09Z",
-    "changeNote": "BBC One lists the 5 January edition with Alex Jones and Roman Kemp at 19:00. Dated edition rechecked following a provider episode renumbering."
+    "verifiedAt": "2027-01-01T23:24:30Z",
+    "changeNote": "BBC One lists the dated 5 January edition at 19:00 with Alex Jones and Roman Kemp."
   },
   {
     "title": "EastEnders",
@@ -1407,8 +1407,8 @@
     "broadcast": "New",
     "originalDate": "2027-01-06",
     "url": "https://bbcinsight.pages.dev/schedules/p00fzl6w/2027/01/06",
-    "verifiedAt": "2026-12-31T11:08:09Z",
-    "changeNote": "BBC One lists the 6 January edition with Alex Jones and Lauren Laverne at 19:00."
+    "verifiedAt": "2027-01-01T23:24:30Z",
+    "changeNote": "BBC One lists the dated 6 January edition at 19:00 with Alex Jones and Lauren Laverne."
   },
   {
     "title": "EastEnders",
@@ -1448,5 +1448,18 @@
     "url": "https://www.itv.com/watch/tv-guide/2027-01-06",
     "verifiedAt": "2026-12-31T11:08:09Z",
     "changeNote": "ITV confirms the Wednesday transmission. TV Guide identifies episode 12022 following Tuesday’s 12021."
+  },
+  {
+    "title": "The One Show",
+    "category": "TV",
+    "channel": "bbc-one",
+    "start": "2027-01-07T19:00:00Z",
+    "end": "2027-01-07T19:30:00Z",
+    "endConfidence": "confirmed",
+    "broadcast": "New",
+    "originalDate": "2027-01-07",
+    "url": "https://bbcinsight.pages.dev/schedules/p00fzl6w/2027/01/07",
+    "verifiedAt": "2027-01-01T23:24:30Z",
+    "changeNote": "BBC One lists the dated 7 January edition at 19:00 with Alex Jones and Roman Kemp."
   }
 ]

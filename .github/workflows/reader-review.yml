@@ -48,6 +48,9 @@ jobs:
           assert (pub["workflowRunId"],pub["workflowRunAttempt"],pub["sourceCommit"]) == (str(r["id"]),str(r["run_attempt"]),r["head_sha"])
           print(name, pub["sourceCommit"], pub["sourceCheckedAt"])
           PY
+      - name: Check protected episode numbers at the current clock before promotion
+        if: github.ref != 'refs/heads/main'
+        run: python scripts/release_originals.py baseline
       - name: Rehearse restoring the published code without touching listings
         run: |
           set -euo pipefail

@@ -73,3 +73,17 @@ class DatedIdentityTests(unittest.TestCase):
         self.assertFalse(review)
         current["days"][0]["renewalGaps"] = []
         self.assertFalse(changes(self.sky))
+
+    def test_release_checks_current_clock_even_while_magazine_is_visible(self):
+        from scripts.release_originals import pending
+        proof = self.sky
+        visible = dict(self.fact, episodeNumber=proof["episodeNumber"], corroboration=[proof])
+        clock = utc(self.fact["verifiedAt"]) + timedelta(hours=35)
+        for row in (proof, visible):
+            self.assertEqual(list(pending([row], self.bound, [self.fact], clock)),
+                             [(self.fact["title"],self.fact["start"])])
+            checked = dict(self.fact, verifiedAt=clock.isoformat())
+            self.assertFalse(list(pending([row], self.bound, [checked], clock)))
+            for change in (dict(broadcast="Repeat"), dict(channel="bbc-one-ni"),
+                           dict(verifiedAt=(clock+timedelta(minutes=1)).isoformat())):
+                self.assertTrue(list(pending([row], self.bound, [dict(checked, **change)], clock)))
