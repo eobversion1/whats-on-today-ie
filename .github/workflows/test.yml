@@ -545,6 +545,7 @@ jobs:
           CHROMIUM_BIN: /usr/bin/google-chrome
         run: |
           set -euo pipefail
+          python -m pip install Pillow==11.3.0
           dir="$RUNNER_TEMP/ref-53216616821"
           mkdir -p "$dir"
           gh run download 53216616821 --repo "$GITHUB_REPOSITORY" --name github-pages-53216616821-1 --dir "$dir"
